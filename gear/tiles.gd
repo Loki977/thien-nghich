@@ -1,12 +1,50 @@
 extends RefCounted
 
-const FLUID = ["ff3654","30acff","ffce81","60eb7b","009dff","ff7617","ce883d","b459fc","fff5a5","ff4089","00e6be","a2b6fa"]
+const SHEET=preload("res://gear/relics.png")
+const MATERIALS=["seeds","pills","flowers","ore","cores","gather","stones","blood","fur","dew","bone","soul","feather","ice","foundation","coins","shards","forge","essence","marks"]
+var cache={}
+
+func art(index):
+	if not cache.has(index):
+		var image=AtlasTexture.new()
+		image.atlas=SHEET
+		image.region=Rect2(index%16*48,index/16*48,48,48)
+		image.filter_clip=true
+		cache[index]=image
+	return cache[index]
+
+func item(id,rank):
+	return art(id*7+maxi(rank-1,0) if id<=10 else 77+(id-11)*4+clampi(rank-1,0,3))
+
+func resource_icon(v,pos,key,size):
+	var index=MATERIALS.find(key)
+	if index<0:return
+	v.draw_texture_rect(art(125+index),Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),false)
+
+func aura(v,r,tint,grade):
+	if grade<=1:return
+	var phase=Time.get_ticks_msec()*.002+r.position.x*.023+r.position.y*.01
+	var pulse=.8+.2*sin(phase)
+	for j in 6:
+		var extent=r.size.x*(.53-.063*j)
+		v.draw_circle(r.get_center(),extent,Color(tint,.012*grade*pulse))
+	if grade<3:return
+	for side in [-1.,1.]:
+		var p=Vector2(r.get_center().x+side*(r.size.x*.42),r.get_center().y+side*sin(phase*.8)*r.size.y*.33)
+		for i in 3:
+			v.draw_rect(Rect2(p-Vector2(3-i,7-i*2),Vector2(6-i*2,14-4*i)),Color(tint.lightened(.6),.09*grade*pulse))
+	if grade>=5:
+		for i in range(grade-2):
+			var a=phase*.52+i*TAU/(grade-2)
+			var pt=r.get_center()+Vector2.from_angle(a)*r.size.x*.43
+			v.draw_circle(pt,2.6,Color(tint,.56))
+			v.draw_circle(pt,1.2,Color.WHITE)
 const GLOW = ["60ffff","ffbe38","ff537b"]
 const MATS = ["ff3974","51cafa","ffd455","b789ff","ffcd59","5beafb"]
 const CHESTS = ["c98957","91d4ff","ffce50","62dbac","bc8fff","fc6644"]
 
 func tile(h,r: Rect2,tint: Color,shine: bool,plus := 0):
-	var accent := Color(GLOW[plus/5-1]) if plus>=5 else tint
+	var accent := tint
 	var bg := Color("081223").lerp(accent,.38 if plus>=5 else (.32 if shine else .23))
 	h.frame(r,bg,accent,4)
 	var v = h.view
@@ -37,36 +75,6 @@ func tile(h,r: Rect2,tint: Color,shine: bool,plus := 0):
 			v.draw_rect(Rect2(p-Vector2(w,1),Vector2(2*w,2)),col)
 			v.draw_rect(Rect2(p-Vector2(1,w),Vector2(2,2*w)),col)
 
-func flask(v,size: int,c: Color):
-	# Pixel scanlines, from neck down to the thick glass base.
-	var rows: Array = [[2,2,3,5,6,6,6,6,5,4],[2,2,2,2,3,4,5,6,7,8,8,8,7,6,4],[3,3,3,6,8,9,9,9,9,9,9,9,9,9,9,8,7],[3,3,4,7,9,10,10,9,8,8,9,10,11,11,10,9,7,5]][size-1]
-	var y := 27-rows.size()
-	var gold := Color("ffcc62")
-	var ink := Color("24132b")
-	for i in rows.size():
-		var w: int = rows[i]
-		var liquid := i>=rows.size()/3
-		var col := c if liquid else Color("6295bf")
-		v.draw_rect(Rect2(15-w,y+i,2*w+2,2),ink)
-		v.draw_rect(Rect2(16-w,y+i,2*w,1),col.lightened(.42))
-		v.draw_rect(Rect2(17-w,y+i,2*w-2,1),col.darkened(.42))
-		v.draw_rect(Rect2(17-w,y+i,w+1,1),col if liquid else Color("294461"))
-		if i==rows.size()/3:
-			v.draw_rect(Rect2(17-w,y+i,2*w-2,1),c.lightened(.8))
-		if i>rows.size()/3 and i<rows.size()/3+4:
-			v.draw_rect(Rect2(18-w,y+i,2,1),Color.WHITE)
-	v.draw_rect(Rect2(13,y-5,6,4),Color("884027"))
-	v.draw_rect(Rect2(13,y-5,5,2),Color("efab58"))
-	v.draw_rect(Rect2(11,y-3,10,4),ink)
-	v.draw_rect(Rect2(12,y-2,8,2),gold)
-	v.draw_rect(Rect2(12,y-2,4,1),Color.WHITE)
-	if size>=3:
-		for row in [y+5,24]:
-			v.draw_rect(Rect2(6,row,20,2),Color("a2592a"))
-			v.draw_rect(Rect2(7,row,16,1),gold)
-	if size==4:
-		facet(v,[Vector2(16,13),Vector2(20,18),Vector2(16,23),Vector2(12,18)],gold)
-
 func facet(v,points: Array,c: Color):
 	var center := Vector2.ZERO
 	for pt in points:
@@ -93,4 +101,3 @@ func material(v,id: int,c: Color):
 	else:
 		facet(v,[Vector2(7,12),Vector2(17,5),Vector2(25,11),Vector2(23,22),Vector2(14,27),Vector2(6,20)],c)
 		facet(v,[Vector2(16,9),Vector2(21,15),Vector2(14,23),Vector2(10,17)],c.lightened(.32))
-

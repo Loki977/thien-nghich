@@ -49,7 +49,7 @@ func refresh():
 	var point=r.player[0].global_position
 	feet=r.cam.unproject_position(point)
 	var depth=maxf(1.,-r.cam.to_local(point).z)
-	scale_px=r.player[0].pixel_size*810./(16.*tan(deg_to_rad(r.cam.fov*.5))*depth)
+	scale_px=r.player[1].scale.x*r.player[0].pixel_size*810./(16.*tan(deg_to_rad(r.cam.fov*.5))*depth)
 	var paint=r.player[1]
 	paint.pose()
 	var grip=paint.pivot+paint.wrist.rotated(paint.tilt)

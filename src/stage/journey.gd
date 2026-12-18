@@ -167,7 +167,6 @@ func build(kit) -> Dictionary:
 	for i in range(1,kit.pet.count):
 		pet += kit.pet.power(i)
 	rating = [roundi(score(base)),roundi(score(gear)-score(base)+pet_score(gear)-pet_score(base)),roundi(skills),roundi(pet)]
-	rating[1] += kit.journal.rating(kit)
 	total = rating.reduce(func(a,b):return a+b,0)
 	return scaled
 

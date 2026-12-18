@@ -84,6 +84,7 @@ func bamboo(x,z,size,y_override=null):
 
 func lawn():
 	var points=PackedVector3Array()
+	var roots=PackedVector2Array()
 	var cols=PackedColorArray()
 	var uv=PackedVector2Array()
 	for i in 4800:
@@ -97,15 +98,17 @@ func lawn():
 		var flowers=rng.randf()<.28
 		var c=["9dc13b","689d36","a3bf46","75ab48"][i%4]
 		var fl=["ffe381","fff4df","ec819b","bba1ff"][i%4]
-		var len=rng.randf_range(1.7,5.5)
+		var len=rng.randf_range(3.2,8.6)
 		var base=Vector3(x,h+.18,z/D)
 		for j in 6:
 			var a=base+Vector3(rng.randf_range(-3.4,3.4),0,rng.randf_range(-3,3))
+			var root=Vector2(a.x,a.z)
 			var b=a+Vector3((j-2)*.84,rng.randf_range(.6,1.25)*len,rng.randf_range(-2,2))
 			var e=Vector3(.58,0,0)
 			points.append_array([a-e,a+e,b])
 			cols.append_array([Color("456830"),Color(c),Color(c).lightened(.24)])
 			uv.append_array([Vector2.ZERO,Vector2.ZERO,Vector2(0,1)])
+			roots.append_array([root,root,root])
 			if j==2 and flowers:
 				for f in 4:
 					var dir=Vector3(cos(f*1.57),sin(f*1.57),0)*1.65
@@ -113,10 +116,12 @@ func lawn():
 					points.append_array([b,b+dir+side,b+dir-side])
 					cols.append_array([Color("ffa321"),Color(fl),Color(fl)])
 					uv.append_array([Vector2(0,1),Vector2(0,1),Vector2(0,1)])
+					roots.append_array([root,root,root])
 	var arr=[]
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX]=points
 	arr[Mesh.ARRAY_COLOR]=cols
+	arr[Mesh.ARRAY_TEX_UV2]=roots
 	arr[Mesh.ARRAY_TEX_UV]=uv
 	var mesh=ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)

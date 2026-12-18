@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://cjbts7efqtma"
+path="res://.godot/imported/fault.efkefc-d691b356bd574923cfd9221ae394af92.res"
+
+[deps]
+
+source_file="res://shock/astral/fault.efkefc"
+dest_files=["res://.godot/imported/fault.efkefc-d691b356bd574923cfd9221ae394af92.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

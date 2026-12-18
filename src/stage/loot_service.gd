@@ -69,11 +69,12 @@ func boss_rewards(kit,j,rewards: Dictionary,lv: int):
 		if rng.randf()>=[b.blood,b.star,b.ember][i]:
 			continue
 		var receipt := Vector2i(-1-i,1)
-		rewards[receipt] = rewards.get(receipt,0)+1
+		var quantity=[1,int(b.shards),int(b.coins)*j.mob_coins()][i]
+		rewards[receipt] = rewards.get(receipt,0)+quantity
 		match i:
 			0: kit.blood += 1
-			1: kit.shards += int(b.shards)
-			2: j.coins += int(b.coins)*j.mob_coins()
+			1: kit.shards += quantity
+			2: j.coins += quantity
 
 func materials(journal,grade: int,receipts: Dictionary):
 	var cfg: Dictionary = journal.cfg

@@ -257,8 +257,8 @@ func ridges():
 		post(p-Vector3.UP*(height+59),p,r,col,6,true)
 		orb(p,Vector3(.5,.28,.52)*r,col,6)
 		orb(p+Vector3.UP*r*.2,Vector3(.47,.15,.5)*r,"829445" if autumn else "45706c",6)
-		if i%3==0: pine(p+Vector3.UP*r*.21,.71,1)
-	# Gradual changes in elevation and a perimeter of wooded bluffs.
+
+	# Grounded tree line with occasional freestanding rock groups.
 	for i in zone.outline.size():
 		var a=zone.outline[i]/zone.s
 		var b=zone.outline[(i+1)%zone.outline.size()]/zone.s
@@ -271,13 +271,13 @@ func ridges():
 			if zone.gates.any(func(gate):return (gate.p/zone.s).distance_to(f)<58.): continue
 			var c=Vector3(f.x*unit,terrain_height(f.x,f.y),f.y*unit/D)
 			var s=rng.randf_range(.49,1.1)
-			var ht=7. if f.y>249 else 18.
-			var r=Vector3(21.,ht,22.)*s*unit
-			orb(c,r,vary("605b52" if autumn else "42595a",.14),3)
-			orb(c+Vector3.UP*r.y*.72,r*Vector3(.8,.42,.8),vary("998c31" if autumn else "457e47"),3)
-			if j%3==0: tree(f.x*unit,f.y*unit,s*.96,2 if autumn else 1,false,c.y+r.y*.79)
-			elif autumn: pine(c+Vector3.UP*r.y*.71,s,0)
-			else: bamboo(f.x*unit,f.y*unit,s*1.5,c.y+r.y*.67)
+			if (i+j)%5==2:
+				var r=Vector3(9.,6.,8.)*s*unit
+				orb(c,r,vary("605b52" if autumn else "42595a",.14),3)
+				orb(c+Vector3(r.x,.1,r.z*.44),r*.57,vary("938671" if autumn else "5d7667"),3)
+			elif j%3==0: tree(f.x*unit,f.y*unit,s*.96,2 if autumn else 1,false,c.y)
+			elif autumn: pine(c,s,0)
+			else: bamboo(f.x*unit,f.y*unit,s*1.5,c.y)
 
 func pine(a,k,tone):
 	var color=["3e6541","294e4c","446e6a"][tone]
@@ -298,25 +298,21 @@ func outcrop(b):
 	var z=b[1]
 	var r=minf(b[2],b[3])*unit
 	var a=pt(x,z,-2.)
-	var gate_side=autumn and x<82
-	var width=Vector3(b[2]*unit*.95,r*.56,b[3]*unit/D*.94)
+	# Keep the trunk rooted at terrain height. Only one side has stones.
+	paint_shadow(mask,x+2,z+2,b[2]*1.25,b[3]*1.14,.48)
 	var dark="63574a" if autumn else "4c6261"
-	paint_shadow(mask,x+5,z+3,b[2]*1.66,b[3]*1.65,.64)
-	orb(a,width,vary(dark),3)
-	for i in 15:
-		var h=rng.randf_range(.21,.83)
-		var p=a+Vector3(sin(i*1.83),rng.randf_range(-.2,.77),cos(i*1.83))*width*.65
-		var stone=Vector3(.65,.92,.82)*r*h
-		orb(p,stone,vary(dark,.17),3)
-		orb(p+Vector3.UP*stone.y*.66,stone*Vector3(.84,.46,.87),vary("939231" if autumn else "497444",.16),3)
+	for i in 3:
+		var theta=i*1.08+.35
+		var stone=Vector3(.39,.32,.34)*r*(1.-i*.15)
+		var at=a+Vector3(cos(theta)*r*.65,stone.y*.43,sin(theta)*r*.6)
+		orb(at,stone,vary(dark,.16),3)
+		orb(at+Vector3.UP*stone.y*.71,stone*Vector3(.77,.35,.83),vary("939231" if autumn else "497444",.16),3)
 	if autumn:
-		tree(x*unit,z*unit,(.84 if gate_side else clampf(r*.04,.75,1.32)),2,true,a.y+r*.53)
-		if r>28 and not gate_side:
-			for i in [-1,1]: tree(x*unit+i*r*.83,z*unit-12,.78,2 if i==1 else 0,false,a.y+9)
+		tree(x*unit,z*unit,clampf(r*.065,.78,1.25),2,true,a.y+2.)
 	else:
 		for i in range(-2,3):
-			bamboo(x*unit+i*r*.39,z*unit+sin(i*4)*5.,rng.randf_range(.85,1.85),a.y+r*.34)
-		if x>290 and x<325: tree(x*unit,z*unit,1.21,0,true,a.y+r*.42)
+			bamboo(x*unit+i*r*.35,z*unit+sin(i*4)*4.,rng.randf_range(.85,1.55),a.y+2.)
+		if x>290 and x<325: tree(x*unit,z*unit,1.12,0,true,a.y+2.)
 
 func riverbank():
 	for i in 232:
@@ -412,6 +408,7 @@ func hermitage():
 
 func foliage():
 	var points=PackedVector3Array()
+	var roots=PackedVector2Array()
 	var cols=PackedColorArray()
 	var coords=PackedVector2Array()
 	var meadow=["dfb949","cf782a","e7c959","bab23c","bd9331"] if autumn else ["629b35","359950","799f45","a4bd49","42834a"]
@@ -432,16 +429,18 @@ func foliage():
 		if not clear:
 			if i%2==0: block(pt(x,z,.62),Vector3(1.56,.23,.63),flowers[i%3],rng.randf()*TAU,5)
 			continue
-		var length=rng.randf_range(2.4,7.6)
+		var length=rng.randf_range(4.4,10.8)
 		var seed_color=Color(meadow[i%5])
 		var cluster=pt(x,z,-.12)
 		for j in 8:
 			var a=cluster+Vector3(rng.randf_range(-5.,5.),0,rng.randf_range(-5.,5.))
+			var root=Vector2(a.x,a.z)
 			var b=a+Vector3((j-3.)*.66,length*rng.randf_range(.57,1.18),rng.randf_range(-2.,2.))
 			var dir=Vector3(.69,0,.48)
 			points.append_array([a-dir,b,a+dir])
 			cols.append_array([seed_color.darkened(.5),seed_color.lightened(.26),seed_color])
 			coords.append_array([Vector2.ZERO,Vector2.DOWN,Vector2.ZERO])
+			roots.append_array([root,root,root])
 			if i%6==0 and j==3:
 				for r in 4:
 					var side=Vector3(cos(r*1.57),sin(r*1.57),0)*1.8
@@ -449,10 +448,12 @@ func foliage():
 					points.append_array([b,b+side+tip,b+side-tip])
 					cols.append_array([Color("ffc14a"),Color(flowers[i/6%4]),Color(flowers[i/6%4])])
 					coords.append_array([Vector2.DOWN,Vector2.DOWN,Vector2.DOWN])
+					roots.append_array([root,root,root])
 	var arr=[]
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX]=points
 	arr[Mesh.ARRAY_COLOR]=cols
+	arr[Mesh.ARRAY_TEX_UV2]=roots
 	arr[Mesh.ARRAY_TEX_UV]=coords
 	var meadow_mesh=MeshInstance3D.new()
 	meadow_mesh.mesh=ArrayMesh.new()

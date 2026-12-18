@@ -109,6 +109,7 @@ func confirm(g,cursor):
 		return
 	var pick=resolve(g,cursor)
 	if not pick.valid: return
+	if g.law.offend():return
 	g.aiming=null
 	reset()
 	origin=g.p

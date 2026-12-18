@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal particles(kind,point,height,tint)
+
 # Planar distances use the same foreshortening as the player's sword skills.
 const PLANE=preload("res://shock/sunder.gd").PLANE
 const REACH=650.
@@ -11,6 +13,9 @@ const CHANGE=1.64
 const TURN=.83
 const SLAM=1.28
 const DIVE=2.96
+const CREST=1.86
+const TIP_DOWN=2.23
+const DRILL_READY=2.58
 const DAZE=5.
 const FIRE_LIFE=6.
 const PET_ATLAS=preload("res://hero/linh_thu.png")
@@ -32,6 +37,7 @@ var altitude=28.
 var facing=1.
 var turn=1.
 var lean=0.
+var glide=0.
 var mode=&"idle"
 var elapsed=0.
 var start=Vector2.ZERO
@@ -47,7 +53,7 @@ var fired=0
 var flipped=false
 var aggro=0.
 
-func owned(): return g.gear.kit.pet.count>0
+func owned(): return g.gear.tier>=2 and g.gear.kit.pet.count>0
 func live(): return owned() and down<=0.
 func name_of_form(): return FORMS[int(dragon)]
 func max_hp(): return maxf(1.,g.gear.stats.pet_hp)
@@ -156,6 +162,7 @@ func confirm(owner,cursor):
 		return
 	var hit=resolve(cursor)
 	if not hit.valid: return
+	if g.law.offend():return
 	g.aiming=null
 	foe=hit.enemy
 	focus=foe
@@ -174,6 +181,7 @@ func confirm(owner,cursor):
 func hurt(amount):
 	if not live() or hurt_cd>0. or airborne() or mode==&"change": return
 	var lost=maxf(1.,amount*30./(60.+g.gear.stats.pet_def))
+	g.damage_number(p,lost,false,true,altitude*3.+(109. if dragon else 53.),self)
 	health=maxf(0.,health-lost/max_hp())
 	hurt_cd=.74
 	aggro=3.
@@ -227,7 +235,7 @@ func home():
 	return g.p+offset.rotated(-g.scene.region.yaw)*PLANE
 
 func ai(dt):
-	focus=choose_foe()
+	focus=null if g.airborne() or g.hero.meditating else choose_foe()
 	var goal=home()
 	var can_fight=focus!=null and not g.casting() and g.aiming!=self and health>.17
 	if can_fight:
@@ -259,7 +267,8 @@ func launch(at,enemy,fan,amount,size):
 
 func burst(at,rad,kind):
 	hits.append({"point":at,"radius":rad,"kind":kind,"age":0.})
-	g.burst(at,12 if rad<110. else 25,"ff7644" if kind==&"bite" else "c784ff",rad*1.74)
+	if kind==&"bite": g.burst(at,12,"ff7644",rad*1.74)
+	else: particles.emit(kind,at,6.,Color.WHITE)
 	g.music.play("break",-11.,1.32 if rad<110. else .78)
 
 func tick_bolts(dt):
@@ -286,7 +295,7 @@ func ground_hit(drill):
 	g.hitstop=.064 if drill else .045
 	g.music.play("rupture",-1.,.84 if drill else 1.07)
 	g.music.play("break",-5.,.79)
-	g.burst(center,46,"ffbc48",495.)
+	particles.emit(&"dive" if drill else &"slam",center,3.,Color.WHITE)
 
 func frame_weight():
 	match mode:
@@ -297,7 +306,34 @@ func frame_weight():
 
 func drill_weight():
 	if mode!=&"dive": return 0.
-	return smoothstep(1.6,2.14,elapsed)
+	return smoothstep(TIP_DOWN,DRILL_READY,elapsed)
+
+# One trajectory for the head, delayed vertebrae and light trail.
+# XY are map coordinates, Z is lift above the ground.
+func flight_at(sec):
+	var dive=mode==&"dive"
+	var high=CREST if dive else .82
+	var turn_end=2.13 if dive else 1.15
+	var t=maxf(0.,sec)
+	var rise=clampf(t/high,0.,1.)
+	var angle=TAU*(1.87 if dive else .71)*(rise*.86+.14*rise*rise)
+	angle+=maxf(0.,t-high)*5.9
+	var radius=(188. if dive else 122.)*(1.-smoothstep(high-.19,turn_end,t))
+	var ring=Vector2.from_angle(angle)*PLANE*radius
+	var pos=start.lerp(center+ring,smoothstep(0.,.52 if dive else .38,t))
+	var h=lerpf(start_h,142. if dive else 113.,rise*rise*(3.-2.*rise))
+	if dive:
+		h-=29.*smoothstep(CREST,2.31,t)
+		h-=108.*pow(smoothstep(2.46,DIVE,t),1.65)
+	else:
+		h-=94.*pow(smoothstep(.82,SLAM,t),1.6)
+		h+=smoothstep(SLAM,SLAM+.65,t)*(hover()-19.)
+	return Vector3(pos.x,pos.y,h)
+
+func fly_arc(t):
+	var at=flight_at(t)
+	p=Vector2(at.x,at.y)
+	altitude=at.z
 
 
 func act(dt):
@@ -314,7 +350,7 @@ func act(dt):
 				g.music.play("roar",-2.,.79 if dragon else 1.34)
 				g.music.play("thunder",-5.,.92)
 				g.shake=11.
-				g.burst(p,41,"ff6344" if dragon else "b487ff",360.)
+				particles.emit(&"change",p,altitude,Color("ff9850") if dragon else Color("c297ff"))
 			var rise=smoothstep(.05,.75,t)*(1.-smoothstep(.86,CHANGE,t))
 			altitude=lerpf(start_h,hover(),smoothstep(.69,1.32,t))+rise*26.
 		&"spit",&"volley":
@@ -354,21 +390,14 @@ func act(dt):
 		&"slam":
 			end=SLAM+.65
 			if t<SLAM-.23: track(dt)
-			var leap=1.-pow(1.-smoothstep(.13,.95,t),1.61)
-			var land=pow(smoothstep(.91,SLAM,t),2.04)
-			p=start.lerp(center,smoothstep(.08,SLAM-.025,t))
-			altitude=lerpf(start_h,113.,leap)-94.*land+smoothstep(SLAM,end,t)*(hover()-19.)
+			fly_arc(t)
 			if not fired and t>=SLAM:
 				fired=1
 				ground_hit(false)
 		&"dive":
 			end=DIVE
 			if t<2.51: track(dt)
-			var spin=TAU*(t*.48+.147*t*t)
-			var ring=Vector2.from_angle(spin)*PLANE*157.*(1.-smoothstep(1.27,2.09,t))
-			p=start.lerp(center+ring,smoothstep(0.,.69,t))
-			var dive=pow(clampf((t-2.39)/(DIVE-2.39),0.,1.),2.75)
-			altitude=lerpf(start_h,134.,smoothstep(.05,1.98,t))-129.*dive
+			fly_arc(t)
 			if t>=1.64 and fired==0:
 				fired=1
 				g.music.play("roar",-5.,1.13)
@@ -388,6 +417,8 @@ func act(dt):
 func tick(dt):
 	if not owned(): return
 	phase+=dt
+	var travel=smoothstep(40.,360.,(speed/PLANE).length())
+	glide=lerpf(glide,travel,1.-exp(-5.*dt))
 	turn=lerpf(turn,facing,1.-exp(-6.*dt))
 	hurt_cd=maxf(0.,hurt_cd-dt)
 	change_cd=maxf(0.,change_cd-dt)

@@ -6,7 +6,13 @@ if not exist "%godot%" (
   pause
   exit /b 1
 )
-if not exist "%~dp0.godot\imported\canopy.png-*.ctex" (
+set "need_import="
+if not exist "%~dp0.godot\imported\yao.png-*.ctex" set "need_import=1"
+if not exist "%~dp0.godot\imported\arts.png-*.ctex" set "need_import=1"
+if not exist "%~dp0.godot\imported\relics.png-*.ctex" set "need_import=1"
+if not exist "%~dp0.godot\imported\ascend.efkefc-*.res" set "need_import=1"
+if not exist "%~dp0.godot\extension_list.cfg" set "need_import=1"
+if defined need_import (
   start "" /wait "%godot%" --headless --path "%~dp0." --import
   if errorlevel 1 exit /b 1
 )

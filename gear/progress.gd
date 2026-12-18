@@ -13,7 +13,8 @@ var potion_time=0.0
 var potion=0
 var strength=0.0
 var old_cp=0
-const NAMES=["Thanh Vân Kiếm","Mũ rừng","Giáp lá","Quần da","Giày gió","Dây chuyền","Rương","Rìu chiến","Vòng cổ","Giáp thú","Bùa hộ mệnh","Hồi máu","Hồi linh lực","Kháng Kim","Kháng Mộc","Kháng Thủy","Kháng Hỏa","Kháng Thổ","Kháng Ám","Kháng Quang","Tăng công","Tăng tốc","Tăng thủ"]
+var treasury=preload("res://gear/treasury.gd").new()
+const NAMES=["Thanh Vân Kiếm","Ngọc Thanh Quan","Lưu Vân Pháp Y","Huyền Tơ Khố","Đạp Phong Ngoa","Tụ Linh Bội","Bảo Hạp","Xích Viêm Phủ","Ngự Thú Hoàn","Lân Giáp","Hộ Tâm Phù","Hoàn Huyết Đan","Hồi Nguyên Đan","Kim Cương Tán","Thanh Mộc Tán","Nhược Thủy Tán","Tị Hỏa Tán","Hậu Thổ Tán","Trừ Ma Tán","Tịnh Quang Tán","Hổ Lực Đan","Thần Hành Đan","Hộ Thể Đan"]
 const ARTS=["Kiếm khí","Thiên kiếm","Mưa kiếm","Vạn kiếm quy tông","Máu tối đa","Hồi máu","Bạo kích","Hút máu","Linh lực","Hồi linh lực","Tỉ lệ rơi rương","Phẩm chất","Thêm xu","May mắn","Tốc độ","Liên kích","Thi triển","Giảm hồi chiêu","Nguyệt Trảm","Song Nhận","Hộ Phong","Kiếm Lốc","Địa Liệt","Hồng Liên","Ảnh Kiếm","Sư Tử Hống","Vạn Kiếm","Thái Dương","Thiết Giáp","Huyết Ấn","Kiếm Tâm"]
 const ATTR=["Sức mạnh","Sinh lực","Trí lực","Nhanh nhẹn","Thể lực","Giáp"]
 const ATTR_GAIN=["+2 công","+15 máu","+2,5 thuật","Tốc, chí mạng, hồi chiêu","Thể lực lướt","+1 thủ"]
@@ -23,50 +24,95 @@ func _init():
 	# Only roll the weapon family and pet equipment that the sword disciple can use.
 	kit.rules.items.catalog=[0,7,8,1,9,2,10,3,4,5]
 
-# Every learned node keeps its existing rank and paid upgrades.
+# The two requirements are cumulative. Training ahead cannot bypass the story.
+const LESSONS=["","","Luyện Thể · Mở túi gấm","Hậu Thiên · Cứu mẹ A Đào","Tiên Thiên · Trừ tà Hỏa hồ","Luyện Khí · Nhận ấn Lyra","Trúc Cơ"]
+const GIFTS=["","","Kiếm khí [Q], lướt [Shift], Nguyệt Trảm","Địa Liệt và Hộ Phong","Vạn Kiếm [R] và Ảnh Kiếm","Khai Thiên Trảm [F]","Huyền Kiếm Sát Trận [V] và ngự kiếm [Space]"]
+const TIERS=[2,3,4,5,2,2,3,4,2,3,3,4,2,3,3,4,4,5,2,3,3,4,3,4,4,5,5,6,3,4,5]
+const SPECIAL={100:2,101:4,114:3,115:5,300:2,301:4,302:3,303:5}
+var dormant={}
+var tier=1
+
+func requirement(id):
+	return SPECIAL[id] if id>=100 else TIERS[id]
+
+func permitted(id):
+	return tier>=requirement(id)
+
+func sync_rank(row,i,id):
+	var key=str(id)
+	if permitted(id):
+		row[i]=maxi(maxi(1,row[i]),int(dormant.get(key,0)))
+		dormant.erase(key)
+	else:
+		if row[i]>1:dormant[key]=row[i]
+		row[i]=0
+
 func open_arts():
-	for row in [kit.ranks[0],kit.leaves[0],g.tree]:
-		for i in row.size(): row[i]=maxi(1,row[i])
-	for id in ["0","7"]:
-		var pair=kit.mastery.get(id,[0,0])
-		kit.mastery[id]=[maxi(1,pair[0]),maxi(1,pair[1])]
-	if g.stage==7: g.stage=8
-	# Keep the player's bindings. Only fill empty slots on first unlock.
-	for id in [18,22,24,26,27,20,23,19]:
-		if not slots.has(-1): break
-		if not slots.has(id): slots[slots.find(-1)]=id
+	if g.stage==7:g.stage=8
+	var story=1 if g.stage<2 else (2 if g.stage<6 else (3 if g.stage<8 else (4 if g.stage<9 else 6)))
+	tier=mini(g.cultivation.realm,story)
+	for i in 31:
+		sync_rank(kit.ranks[0] if i<12 else kit.leaves[0],i if i<12 else i-12,i)
+	for i in 4:sync_rank(g.tree,i,300+i)
+	for key in ["0","7"]:
+		var pair=kit.mastery.get(key,[0,0])
+		for i in 2:sync_rank(pair,i,100+2*int(key)+i)
+		kit.mastery[key]=pair
+	for i in 4:
+		if slots[i]>=0 and not permitted(slots[i]):slots[i]=-1
+	if stance>=0 and not permitted(stance):stance=-1
+	for id in [18,22,24,26]:
+		if not slots.has(-1):break
+		if permitted(id) and not slots.has(id):slots[slots.find(-1)]=id
 	refresh()
 
 func starter():
 	kit.set_worn(0,Vector2i(0,kit.pack(2,1)+2000*clampi(g.weapon-1,0,15)))
 	kit.pet.count=1
-	for id in [1,2,3,4,5,8,9,10]:
-		kit.add(Vector2i(id,2 if id in [1,3,8] else 1))
-	kit.add(Vector2i(7,3))
-	kit.add(Vector2i(0,1),3)
-	kit.add(Vector2i(6,2),3)
-	kit.add(Vector2i(11,2),2)
-	kit.add(Vector2i(12,2),2)
-	kit.journal.state.stones=10
+	for id in [2,4,8,11,12]:
+		treasury.grant(g,Vector2i(id,1),"Túi gấm",2 if id>10 else 1)
+	kit.journal.state.stones+=3
 	open_arts()
 
 func refresh():
+	g.hero.equip(kit)
 	old_cp=journey.total
 	journey.level=g.lv
 	journey.coins=g.coins
 	journey.cleared=2 if g.stage>=2 else 0
 	kit.bars[0]=[0,1,2,3]+slots.filter(func(id): return id>=0 and kit.available(id))
 	if stance>=0: kit.bars[0].append(stance)
-	stats=journey.build(kit)
-	var before=journey.score(stats)
-	stats.hp+=g.tree[2]*24
-	stats.atk+=g.tree[0]*6
-	stats.skill+=g.tree[0]*6
-	var bonus=roundi(journey.score(stats)-before)+g.tree[1]*12+g.tree[3]*7
-	journey.total+=bonus
-	journey.rating[2]+=bonus
+	stats=calculate_stats()
 	g.hp=min(g.hp,stats.hp)
 	g.qi=min(g.qi,stats.mana)
+
+func calculate_stats():
+	var values=journey.build(kit)
+	var before=journey.score(values)
+	values.hp+=g.tree[2]*24
+	values.atk+=g.tree[0]*6
+	values.skill+=g.tree[0]*6
+	g.cultivation.apply_stats(values)
+	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
+	journey.total+=bonus
+	journey.rating[2]+=bonus
+	for i in journey.rating.size():journey.rating[i]*=10
+	journey.total*=10
+	return values
+
+# Use the combat calculation for the prospective loadout without changing HP or MP.
+func compare(it):
+	var dest=kit.slot_for(it.x)
+	var old=kit.worn(dest)
+	var total=journey.total
+	var rating=journey.rating
+	kit.set_worn(dest,it)
+	var values=calculate_stats()
+	var delta=journey.total-total
+	kit.set_worn(dest,old)
+	journey.total=total
+	journey.rating=rating
+	return {"old":old,"values":values,"delta":delta}
 
 func serialize():
 	var bag=[]
@@ -75,13 +121,15 @@ func serialize():
 		var item=kit.worn(i)
 		worn.append([item.x,item.y])
 	for item in kit.bag: bag.append([item.x,item.y,kit.count(item)])
-	return {"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
+	return {"treasury":treasury.record(),"dormant":dormant,"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
 
 func restore(d):
 	if d.is_empty():
 		if g.stage>=2: starter()
 		refresh()
 		return
+	treasury.restore(d.get("treasury",{}))
+	dormant=d.get("dormant",{})
 	kit.bag.clear()
 	kit.extra.clear()
 	for entry in d.bag: kit.add(Vector2i(entry[0],entry[1]),int(entry[2]))
@@ -105,23 +153,14 @@ func restore(d):
 	slots=d.slots.map(ints)
 	stance=int(d.stance)
 	journey.pending=d.pending
-	refresh()
+	open_arts()
 
 func collect():
 	for a in journey.pending.duplicate():
 		if kit.add(Vector2i(a[0],a[1]),int(a[2])): journey.pending.erase(a)
 
 func reward(e):
-	var boss=e.k==6
-	var zone=g.z.id
-	if not boss and kit.loot.rng.randf()>0.38+kit.bonus("chest"): return
-	var grade=6 if boss else (1 if zone==1 else (2 if zone==2 else 3))
-	var code=kit.pack(grade,g.lv)
-	if not kit.add(Vector2i(6,code)):
-		journey.pending.append([6,code,1])
-		g.say("Túi đầy. Rương sẽ được nhận khi có chỗ trống.")
-	g.show_text(e.p-Vector2(0,70),"+ Rương "+["Gỗ","Bạc","Vàng","Lục","Tím","Boss"][grade-1],"ffe68c")
-	g.effect("loot",e.p,1.2,"ffe179" if boss else "84eeff")
+	treasury.hunt(g,e)
 
 func drink(item):
 	var amount=0.2+0.15*(item.y-1)
@@ -170,10 +209,13 @@ func spell(id):
 func cast(slot):
 	if g.casting() or g.dash>0 or g.warp>=0 or g.warp_t>0 or g.panel!="" or g.hp<=0: return
 	var id=slots[slot]
+	if tier<2:
+		g.say(LESSONS[2])
+		return
 	if id<18:
 		g.menu("arts")
 		return
-	if not kit.available(id):
+	if not permitted(id) or not kit.available(id):
 		g.say("Hãy trang bị đúng vũ khí cho chiêu này.")
 		return
 	if timers[slot]>0: return
@@ -181,6 +223,9 @@ func cast(slot):
 	if g.qi<a.mp:
 		g.say("Cần %d linh lực"%a.mp)
 		return
+	if g.land_for_attack(cast.bind(slot)):return
+	if g.law.offend():return
+	g.hero.meditating=false
 	var enemy=g.nearest_enemy(500)
 	var aim=g.p.direction_to(enemy.p) if enemy else g.face
 	if aim==Vector2.ZERO: aim=g.face

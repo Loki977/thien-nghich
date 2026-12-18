@@ -35,6 +35,23 @@ func sword(at,angle,k,c):
 		draw_line(Vector2(i*20,-37),Vector2(0,-27),c,5)
 	draw_set_transform(Vector2.ZERO)
 
+func missiles():
+	for shot in g.hostile_shots:
+		var f=clampf(shot.age/shot.life,0.,1.)
+		var c=Color(shot.tone)
+		var last=Vector2.ZERO
+		for i in 7:
+			var u=maxf(0.,f-i*.036)
+			var at=shot.from.lerp(shot.to,u)
+			var h=lerpf(11.,7.+shot.height,u)+sin(u*PI)*6.
+			var pos=w.camera.unproject_position(w.region.world_point(at,h)/8.)+g.cam
+			if i==0:
+				glow(pos,37.,c)
+				draw_circle(pos,9.,c)
+				draw_circle(pos,5.,"fffadf")
+			else:draw_line(last,pos,Color(c,1.-i*.13),10.-i*1.4,true)
+			last=pos
+
 func _draw():
 	if not g: return
 	t=g.clock
@@ -42,6 +59,17 @@ func _draw():
 	var cam=g.cam
 	var z=g.z
 	var player=w.pin(g.p)
+	if g.hero.lift>1.:
+		draw_set_transform(player,0.,Vector2(1.,.32))
+		draw_circle(Vector2.ZERO,24.,Color("19263777"))
+		draw_set_transform(Vector2.ZERO)
+		var feet=w.camera.unproject_position(w.region.player[0].global_position)+cam
+		glow(feet,43.,Color("6fffe958"))
+		var dir=w.screen_vector(g.vel).normalized()
+		if g.vel.length()>40.:
+			for j in [-1.,1.]:
+				var edge=feet+dir.orthogonal()*j*8.
+				draw_line(edge-dir*23.,edge-dir*(82.+sin(t*8.+j)*15.),"89ffea94",2.,true)
 	for q in w.region.lamps:
 		var pt=w.camera.unproject_position(q/8.)
 		if Rect2(-50,-50,1540,910).has_point(pt): glow(pt+cam,(66+sin(q.x+t*3)*8)*w.region.zoom,"ff8e267a")
@@ -65,7 +93,9 @@ func _draw():
 			var dir=Vector2.from_angle(sin(t*2+i)*1.3)
 			draw_line(pos-dir*(2+i%3),pos+dir*3,Color(c,0.82),1.8+abs(cos(i+t*4))*2,true)
 	if g.dash>0: glow(player-Vector2(0,40),92,"8bfffcc5")
+	missiles()
 	for f in g.fx:
+		if f.kind in ["damage","critical"]:continue
 		var u=f.t/f.life
 		var fade=1.0-u
 		var c=Color(f.color,fade)
@@ -145,5 +175,12 @@ func _draw():
 					if fall<1:
 						glow(pos,113,"ffbe45b0")
 						sword(pos,0,1 if i!=8 else 2.2,"ffe280")
+			"claw":
+				for j in 3:
+					var offset=a+Vector2(8*j,-23.-j*3.)
+					var v=Vector2(24.,-21.)
+					var tip=offset+v*(1.-pow(fade,4.))
+					draw_line(offset-v*fade,tip,Color("ff502e",fade),5.*fade,true)
+					draw_line(offset-v*fade,tip,Color("fff3bc",fade),2.*fade,true)
 			"text":
 				g.ui.world_text(self,a+f.v*u,f.txt,c,21)

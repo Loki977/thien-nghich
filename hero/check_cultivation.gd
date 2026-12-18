@@ -1,0 +1,110 @@
+extends SceneTree
+
+var failures=0
+func check(ok,label):
+	if not ok:
+		failures+=1
+		push_error(label)
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	if not OS.get_cmdline_user_args().has("test"):
+		quit(1)
+		return
+	var g=load("res://village.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g.initiation=5
+	g.stage=10
+	var c=g.cultivation
+	c.restore({},59)
+	c.restore(c.serialize(),1)
+	check(c.energy==1 and c.seconds==0,"fractional minute")
+	c.restore({},18000)
+	check(c.energy==300 and c.reserve==0,"five hours")
+	c.restore({},25200)
+	c.act(g,"claim")
+	check(c.energy==300 and c.reserve==7200,"no stones")
+	c.stones=3
+	c.act(g,"claim")
+	c.act(g,"claim")
+	c.act(g,"claim")
+	check(c.reserve==0 and c.energy==420 and c.stones==1,"two payments")
+	c.restore({"stones":1},18001)
+	c.act(g,"claim")
+	check(c.reserve==1 and c.stones==1,"avoid empty payment")
+	c.restore({},0)
+	g.hp=12.
+	g.qi=10.
+	g.toggle_meditation()
+	check(g.hero.meditating,"sit")
+	c.meditate(g,1.5)
+	check(g.hp>12 and g.qi>10 and c.energy==1,"healing")
+	g.iframe=0.
+	g.hurt(1)
+	check(not g.hero.meditating,"damage interrupts")
+	g.flight_level=1
+	g.toggle_meditation()
+	check(not g.hero.meditating,"airborne")
+	g.flight_level=0
+	c.act(g,"advance")
+	check(c.realm==1,"energy gate")
+	for i in 3:c.defeat(g,{"k":0})
+	check(c.stones==1 and c.cores==3 and c.energy==31,"drops")
+	g.flowers=1
+	g.stage=5
+	g.initiation=4
+	c.act(g,"gather")
+	check(c.gather==0 and g.flowers==1,"quest herb")
+	g.stage=10
+	c.act(g,"gather")
+	check(c.gather==1 and g.flowers==0 and c.cores==1,"craft")
+	c.act(g,"use")
+	check(c.gather==0 and c.energy==151,"consume")
+	var bonus={"hp":0,"mana":0,"atk":0,"skill":0,"def":0}
+	c.energy=10000
+	for i in 31:c.act(g,"advance")
+	c.act(g,"advance")
+	check(c.realm==5 and c.step==13 and not c.complete(),"pill gate")
+	g.flowers=3
+	g.ore=2
+	c.cores=8
+	c.act(g,"foundation")
+	g.qi=g.maxqi()
+	g.hp=g.maxhp()
+	c.act(g,"advance")
+	check(g.trial.active,"trial launched")
+	c.act(g,"advance")
+	while g.trial.active:g.trial.tick(.1)
+	c.apply_stats(bonus)
+	var full_hp=g.maxhp()
+	check(c.complete() and c.foundation==0 and c.rank_points()==32 and bonus.hp==128 and g.gear.tier==6,"foundation")
+	c.fraction=0.
+	var start=c.energy
+	c.meditate(g,5.)
+	check(c.energy==start+5,"roots")
+	g.save_path="user://practice_test_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
+	g.test=false
+	g.save_state()
+	c.restore({},0)
+	g.gear.open_arts()
+	g.load_state()
+	check(c.complete() and c.energy==start+5 and g.maxhp()==full_hp,"restore")
+	var old=JSON.parse_string(FileAccess.get_file_as_string(g.save_path))
+	old.erase("cultivation")
+	old.version=2
+	old.saved=int(Time.get_unix_time_from_system())-21600
+	var f=FileAccess.open(g.save_path,FileAccess.WRITE)
+	f.store_string(JSON.stringify(old))
+	f.close()
+	g.load_state()
+	g.save_state()
+	g.load_state()
+	check(c.realm==1 and c.energy==300 and c.reserve>=3600 and c.reserve<3610,"legacy login once")
+	check(g.tree==[0,0,0,0] and g.gear.kit.rank(18)==0 and g.gear.tier==1,"legacy mortal")
+	g.test=true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
+	print("Cultivation failures = ",failures)
+	quit(1 if failures else 0)

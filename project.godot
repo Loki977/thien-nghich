@@ -17,3 +17,13 @@ anti_aliasing/quality/msaa_3d=1
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
+
+[effekseer]
+instance_max_count=768
+square_max_count=2048
+draw_max_count=64
+sound_script="res://addons/effekseer/src/EffekseerSound.gd"
+color_space=0

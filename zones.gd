@@ -2,7 +2,7 @@ extends RefCounted
 const Village=preload("res://hamlet/layout.gd")
 const NAMES=["Thôn Vân Khê","Đồng Kim Diệp","Trúc Hải","Thiên Đài","Hàn Tinh Động"]
 const SC=[Village.S,7.0,4.7,2.38,2.44]
-const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ"]
+const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ","Nguyệt Hồ","Lôi Lang","Vân Miêu","Liên Tinh","Hỏa Nha Trư","Ngọc Giác Lộc","Ảnh Báo","Thạch Giáp Quy","Bạch Hổ","Chu Tước","Dạ Bức","Thủy Long","Kim Điệp","Băng Linh","Lục An · Thủ kho","Tô Cẩm · Vạn Bảo Các"]
 var id=0
 var s=1.0
 var bounds=Vector2.ZERO
@@ -38,7 +38,7 @@ func setup(zone,origin=-1):
 		0:
 			border([33,139,91,107,111,77,189,55,264,64,310,51,349,65,437,78,508,95,525,178,518,208,574,209,610,205,615,239,580,239,516,240,500,285,382,326,324,341,324,367,304,367,304,341,280,336,189,302,136,277,70,274,35,254])
 			gate(598,224,1)
-			npcs=[[1,xy(307,181)],[2,xy(137,216)]]
+			npcs=[[1,xy(307,181)],[2,xy(137,216)],[21,xy(248,207)],[22,xy(387,207)]]
 			spawn=xy(319,206)
 			for j in range(2):
 				for i in range(3):
@@ -75,6 +75,10 @@ func setup(zone,origin=-1):
 		for g in gates:
 			if g.dest==origin:
 				spawn=g.p+g.p.direction_to(bounds*0.5)*74
+	# Match the smaller rocky root clusters, including the navigation grid.
+	for block in blocks:
+		block[2]=minf(block[2],11.)
+		block[3]=minf(block[3],9.)
 	grid.region=Rect2i(0,0,ceili(bounds.x/STEP),ceili(bounds.y/STEP))
 	grid.cell_size=Vector2.ONE*STEP
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -84,6 +88,8 @@ func setup(zone,origin=-1):
 			var tile=Vector2i(x,y)
 			# Allow space for a walking character between a pair of grid points.
 			if not valid(Vector2(tile)*STEP,2.5): grid.set_point_solid(tile)
+	for n in npcs:
+		if not valid(n[1]):n[1]=Vector2(nearest(n[1]))*STEP
 	if not valid(spawn): spawn=Vector2(nearest(spawn))*STEP
 
 func channel(y):

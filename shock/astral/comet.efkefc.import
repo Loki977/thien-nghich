@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dm5cvmjvtbpl6"
+path="res://.godot/imported/comet.efkefc-877b8bde6106dd1113233757c569ce3f.res"
+
+[deps]
+
+source_file="res://shock/astral/comet.efkefc"
+dest_files=["res://.godot/imported/comet.efkefc-877b8bde6106dd1113233757c569ce3f.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

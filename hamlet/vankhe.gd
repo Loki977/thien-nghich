@@ -4,6 +4,7 @@ const Puppet=preload("res://actors.gd")
 var w
 var actors=[]
 var player=[]
+var seal_ring=[]
 var companion=[]
 var patches=[]
 var yaw=.14
@@ -237,7 +238,17 @@ func set_active(on):
 	if on and player.is_empty():
 		var painter=preload("res://hero/van_tri.gd").new()
 		painter.model=w.g.hero
-		player=billboard(painter,Vector2i(256,192),136,.278)
+		painter.separate_ring=true
+		painter.scale=Vector2.ONE*2.
+		var disk=preload("res://hero/van_tri.gd").new()
+		disk.model=w.g.hero
+		disk.ring_only=true
+		disk.scale=Vector2.ONE*2.
+		seal_ring=billboard(disk,Vector2i(336,336),168,.139)
+		seal_ring[0].billboard=BaseMaterial3D.BILLBOARD_DISABLED
+		seal_ring[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		seal_ring[0].alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED
+		player=billboard(painter,Vector2i(512,384),272,.139)
 		companion=billboard(preload("res://hero/companion.gd").new(),Vector2i(280,280),140,.148)
 		companion[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		companion[1].pet=w.g.pet
@@ -249,6 +260,7 @@ func set_active(on):
 		if not env.is_inside_tree():add_child(env)
 	else:
 		if env.is_inside_tree():remove_child(env)
+	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 	for pair in actors+[player,companion]:
 		pair[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
@@ -289,7 +301,7 @@ func pick(screen):
 # Hide ground effects only behind the actual pixels of the animated hero.
 func mask_hero(mat):
 	var point=player[0].global_position
-	var pixels=player[0].pixel_size*810./(16.*tan(deg_to_rad(cam.fov*.5))*maxf(1.,-cam.to_local(point).z))
+	var pixels=player[1].scale.x*player[0].pixel_size*810./(16.*tan(deg_to_rad(cam.fov*.5))*maxf(1.,-cam.to_local(point).z))
 	mat.set_shader_parameter("silhouette",player[2].get_texture())
 	mat.set_shader_parameter("feet",cam.unproject_position(point))
 	mat.set_shader_parameter("pixels",pixels)
@@ -330,6 +342,8 @@ func set_view(dt):
 		look=look.lerp(world_point(g.pet.center)/8.,focus*(.54 if change else .83))
 		look+=rot.y*focus*(2.35 if plunge else .65)
 	var shake=w.position+g.cam
+	look.y+=g.hero.ride/8.*.68
+	if g.trial.active:look.y+=g.hero.elevation/8.*.65
 	cam.position=look+rot.z*depth+rot.y*((111.+shake.y)/(L.S*8*framing))-rot.x*(shake.x/(L.S*8*framing))
 	if wheel: wheel.rotation.x=g.clock*.39
 	for patch in patches:
@@ -339,10 +353,19 @@ func set_view(dt):
 			item.visible=time>=0.
 			item.scale=Vector3.ONE*clampf(.22+time/g.GROW,.22,1.22)
 		else: item.visible=patch[1] in (g.rocks if patch[3] else g.herbs)
-	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation)+rot.z*.98
+	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation+g.hero.ride)+rot.z*.98
 	player[0].modulate=g.hero.modulate
 	player[1].queue_redraw()
-	var pet_on=g.pet.live() and g.pet.drill_weight()<1.
+	var grounded=g.hero.realm>=7 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
+	seal_ring[0].visible=grounded
+	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if grounded else SubViewport.UPDATE_DISABLED
+	if grounded:
+		var pos=actor_point(g.hero.position,1.82)
+		var along=Vector3(32.,surface(pos.x+16.,pos.z)-surface(pos.x-16.,pos.z),0.)
+		var across=Vector3(0.,surface(pos.x,pos.z-16.)-surface(pos.x,pos.z+16.),-32.)
+		seal_ring[0].transform=Transform3D(Basis(along,across,along.cross(across)).orthonormalized(),pos)
+		seal_ring[1].queue_redraw()
+	var pet_on=not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
 	companion[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if pet_on else SubViewport.UPDATE_DISABLED
 	if pet_on:
@@ -355,6 +378,9 @@ func set_view(dt):
 		companion[0].modulate=Color(1.,.5,.56) if g.pet.hurt_cd>.62 else Color.WHITE
 		companion[1].queue_redraw()
 	var used=0
+	# Enemies of the same kind share the game clock. Draw each distinct
+	# pose once per frame, keeping hit tint, facing and scale per billboard.
+	var poses={}
 	for src in g.actors.get_children():
 		if src==g.hero or src.is_queued_for_deletion(): continue
 		var feet=actor_point(src.position,.64)
@@ -364,21 +390,50 @@ func set_view(dt):
 		used+=1
 		var a2=pair[1]
 		pair[0].visible=true
-		pair[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
-		a2.kind=src.kind
 		pair[0].position=feet+rot.z*1.12
 		pair[0].scale=Vector3(src.scale.x,src.scale.y,1.)/1.68
 		pair[0].modulate=src.modulate
-		for prop in ["phase","wind","stride","rear","facing","flash"]: a2.set(prop,src.get(prop))
+		var enemy=src.kind>=4 and src.kind<21
+		pair[0].flip_h=enemy and src.facing<0
+		var texture=pair[2].get_texture()
+		if enemy:
+			# Ground beasts share a pose only at the same stride and windup.
+			var step=roundi(sin(src.wind)*6.*src.stride) if src.kind in [4,7,8,11,12,13,14,15] else 0
+			var key=Vector3i(src.kind,step,roundi(src.attack*5.))
+			if poses.has(key):
+				pair[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
+				pair[0].texture=poses[key]
+				continue
+			poses[key]=texture
+		# Stagger idle sprite refreshes, keeping movement and attack poses
+		# at full frame rate. Always refresh after a viewport was reused.
+		var stable=pair[0].visible and pair[0].texture==texture and a2.kind==src.kind
+		pair[0].texture=texture
+		var stagger=used*.47
+		if stable and enemy and src.attack==0. and a2.attack==0. and src.stride<.55 and a2.phase>0. and floori(a2.phase*42.+stagger)==floori(src.phase*42.+stagger):
+			pair[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
+			continue
+		pair[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		a2.kind=src.kind
+		a2.attack=src.attack
+		a2.phase=src.phase
+		a2.wind=src.wind
+		a2.stride=src.stride
+		a2.rear=src.rear
+		a2.facing=1 if enemy else src.facing
 		a2.queue_redraw()
 	for i in range(used,actors.size()):
 		actors[i][0].visible=false
 		actors[i][2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var hero_pos=world_point(g.p)/8.
 	pulse=pulse.lerp(Vector3.ZERO,1.-exp(-dt*8.))
+	var gust=Vector3.ZERO
 	for e in g.fx:
 		if not e.kind in ["bolt","wave","slash","pillar","shock"]:continue
 		var pt=e.p+e.v*e.r*minf(e.t/e.life*1.65,1.) if e.kind=="wave" else e.p
+		if e.kind=="wave" or e.kind=="slash":
+			var source=world_point(pt+Vector2(0,32))/8.
+			gust=Vector3(source.x,source.z,1.31*(1.-smoothstep(.53,1.,e.t/e.life)))
 		var value=(1.-e.t/e.life)*(.4 if e.kind=="slash" else .83)
 		var c=Vector3(e.color.r,e.color.g,e.color.b)*value
 		if c.length_squared()>pulse.length_squared():
@@ -413,7 +468,15 @@ func set_view(dt):
 		if f.time>=f.PLANTED:
 			pulse+=Vector3(.45,1.28,1.44)*exp(-8.*(f.time-f.PLANTED))
 		ripple_pos=world_point(f.target)/8.
+	if g.sunder.time>=g.sunder.SWEEP and g.sunder.time<g.sunder.LAND:
+		var front=world_point(g.sunder.along(smoothstep(g.sunder.SWEEP,g.sunder.HIT,g.sunder.time)))/8.
+		gust=Vector3(front.x,front.z,1.45)
+	materials[2].set_shader_parameter("travel",Vector2(g.vel.x,g.vel.y/D)/242.)
+	materials[2].set_shader_parameter("riding",smoothstep(0.,22.,g.hero.lift))
+	materials[2].set_shader_parameter("gust",gust)
+	var rider=cam.to_local(player[0].global_position+Vector3.UP*1.1)
 	for mat in materials:
+		mat.set_shader_parameter("rider",rider)
 		mat.set_shader_parameter("clock",g.clock)
 		mat.set_shader_parameter("hero",hero_pos)
 		mat.set_shader_parameter("focus_depth",depth)

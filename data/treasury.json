@@ -1,0 +1,317 @@
+{
+  "materials": {
+    "fur": [
+      "Hỏa Hồ Vĩ",
+      "Hỏa hồ, linh miêu và yêu thú ở Đồng Kim Diệp",
+      2,
+      "ff996d"
+    ],
+    "dew": [
+      "Thanh Mộc Lộ",
+      "Tinh quái và linh thú trong Trúc Hải",
+      3,
+      "7aedba"
+    ],
+    "bone": [
+      "Hàn Ngọc Cốt",
+      "Giáp thú, băng linh và dị thú Hàn Tinh Động",
+      3,
+      "88cbff"
+    ],
+    "soul": [
+      "Tinh Phách",
+      "Hiếm gặp khi săn yêu thú, nhận từ nhiệm vụ và boss",
+      4,
+      "d9a1ff"
+    ],
+    "feather": [
+      "Thiên Vũ Linh",
+      "Dực Vệ trên Thiên Đài",
+      5,
+      "ffbb60"
+    ],
+    "ice": [
+      "Hàn Tinh Tủy",
+      "Dực Vệ Hàn Tinh trong Hàn Tinh Động",
+      5,
+      "80efff"
+    ]
+  },
+  "offers": [
+    {
+      "group": 0,
+      "key": "seeds",
+      "name": "Hạt Linh Thảo",
+      "price": 8,
+      "sell": 2,
+      "realm": 1,
+      "info": "Gieo ở vườn thuốc sau khi gặp A Đào."
+    },
+    {
+      "group": 0,
+      "key": "pills",
+      "name": "Hồi Xuân Đan",
+      "price": 15,
+      "sell": 2,
+      "realm": 1,
+      "info": "Hồi 70 sinh lực bằng phím H."
+    },
+    {
+      "group": 0,
+      "key": "flowers",
+      "name": "Linh Thảo",
+      "price": 24,
+      "sell": 4,
+      "realm": 2,
+      "info": "Dược liệu luyện đan. Có thể trồng hoặc hái ngoài thôn."
+    },
+    {
+      "group": 0,
+      "key": "ore",
+      "name": "Quặng Sao",
+      "price": 46,
+      "sell": 9,
+      "realm": 2,
+      "info": "Phá tinh thể, vượt phó bản hoặc mua tại đây."
+    },
+    {
+      "group": 0,
+      "key": "cores",
+      "name": "Yêu Đan",
+      "price": 35,
+      "sell": 6,
+      "realm": 2,
+      "info": "Hạ yêu thú để lấy nguyên liệu luyện đan."
+    },
+    {
+      "group": 0,
+      "key": "gather",
+      "name": "Tụ Khí Đan",
+      "price": 110,
+      "sell": 0,
+      "realm": 3,
+      "info": "Dùng tại Hành công để nhận 120 linh khí."
+    },
+    {
+      "group": 0,
+      "key": "stones",
+      "name": "Linh Thạch",
+      "price": 90,
+      "sell": 0,
+      "realm": 3,
+      "info": "Nhận thời gian tu luyện vượt quá 5 giờ miễn phí."
+    },
+    {
+      "group": 1,
+      "key": "gear",
+      "id": 0,
+      "rank": 2,
+      "price": 85,
+      "realm": 2,
+      "info": "Kiếm nhập môn tăng công kích."
+    },
+    {
+      "group": 1,
+      "key": "gear",
+      "id": 2,
+      "rank": 2,
+      "price": 95,
+      "realm": 2,
+      "info": "Pháp y tăng phòng thủ."
+    },
+    {
+      "group": 1,
+      "key": "gear",
+      "id": 4,
+      "rank": 3,
+      "price": 170,
+      "realm": 3,
+      "info": "Bộ pháp nhẹ nhàng, tăng tốc chạy."
+    },
+    {
+      "group": 1,
+      "key": "gear",
+      "id": 9,
+      "rank": 3,
+      "price": 185,
+      "realm": 3,
+      "info": "Giáp hộ thể dành cho linh thú."
+    },
+    {
+      "group": 1,
+      "key": "gear",
+      "id": 7,
+      "rank": 4,
+      "price": 410,
+      "realm": 4,
+      "info": "Linh binh hệ Hỏa tăng công kích."
+    },
+    {
+      "group": 1,
+      "key": "gear",
+      "id": 5,
+      "rank": 4,
+      "price": 450,
+      "realm": 5,
+      "info": "Pháp khí hộ thân đeo ở cổ."
+    },
+    {
+      "group": 2,
+      "key": "gather",
+      "id": 0,
+      "rank": 0,
+      "realm": 2,
+      "cost": {
+        "fur": 3
+      },
+      "info": "Dùng ở Hành công để nhận 120 linh khí.",
+      "name": "Tụ Khí Đan"
+    },
+    {
+      "group": 2,
+      "key": "stones",
+      "id": 0,
+      "rank": 0,
+      "realm": 2,
+      "cost": {
+        "dew": 2
+      },
+      "info": "Dùng nhận linh khí tu luyện offline.",
+      "name": "Linh Thạch"
+    },
+    {
+      "group": 2,
+      "key": "blood",
+      "id": 0,
+      "rank": 0,
+      "realm": 3,
+      "cost": {
+        "bone": 3,
+        "soul": 1
+      },
+      "info": "Dùng để thức tỉnh trang bị đủ phẩm cấp.",
+      "name": "Chân Linh Huyết"
+    },
+    {
+      "group": 2,
+      "key": "gear",
+      "id": 8,
+      "rank": 4,
+      "realm": 3,
+      "cost": {
+        "fur": 5,
+        "dew": 3
+      },
+      "info": "Linh hoàn tăng sát thương của linh thú.",
+      "name": ""
+    },
+    {
+      "group": 2,
+      "key": "gear",
+      "id": 0,
+      "rank": 5,
+      "realm": 5,
+      "cost": {
+        "feather": 3,
+        "soul": 4
+      },
+      "info": "Kiếm Thiên phẩm đúc từ lông Dực Vệ.",
+      "name": ""
+    },
+    {
+      "group": 2,
+      "key": "gear",
+      "id": 2,
+      "rank": 5,
+      "realm": 4,
+      "cost": {
+        "ice": 3,
+        "soul": 4
+      },
+      "info": "Pháp y Thiên phẩm luyện bằng Hàn Tinh Tủy.",
+      "name": ""
+    },
+    {
+      "group": 2,
+      "key": "gear",
+      "id": 0,
+      "rank": 6,
+      "realm": 6,
+      "cost": {
+        "ice": 5,
+        "feather": 5,
+        "soul": 10
+      },
+      "info": "Tiên kiếm rèn từ tinh hoa hai phó bản.",
+      "name": ""
+    }
+  ],
+  "quests": {
+    "2": [
+      [
+        "chest",
+        1,
+        1
+      ],
+      [
+        "soul",
+        1
+      ]
+    ],
+    "5": [
+      [
+        "dew",
+        2
+      ]
+    ],
+    "6": [
+      [
+        "gather",
+        1
+      ],
+      [
+        "chest",
+        2,
+        1
+      ]
+    ],
+    "8": [
+      [
+        "soul",
+        2
+      ],
+      [
+        "chest",
+        3,
+        1
+      ]
+    ],
+    "9": [
+      [
+        "gather",
+        2
+      ],
+      [
+        "dew",
+        3
+      ]
+    ],
+    "10": [
+      [
+        "soul",
+        3
+      ]
+    ],
+    "11": [
+      [
+        "gear",
+        5,
+        5
+      ],
+      [
+        "stones",
+        5
+      ]
+    ]
+  }
+}

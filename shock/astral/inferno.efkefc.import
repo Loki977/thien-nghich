@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://48tfaaf7w073"
+path="res://.godot/imported/inferno.efkefc-6c3e5328aca6e7bc83ea192ad9388707.res"
+
+[deps]
+
+source_file="res://shock/astral/inferno.efkefc"
+dest_files=["res://.godot/imported/inferno.efkefc-6c3e5328aca6e7bc83ea192ad9388707.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

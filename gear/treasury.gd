@@ -1,0 +1,245 @@
+extends RefCounted
+
+const CAP=60
+const CHESTS=["Túi Càn Khôn","Hộp Thanh Trúc","Hộp Tụ Linh","Hộp Bích Ngọc","Hộp Tử Kim","Rương Trấn Yêu"]
+const CARGO={"seeds":"Hạt Linh Thảo","flowers":"Linh Thảo","pills":"Hồi Xuân Đan","ore":"Quặng Sao","cores":"Yêu Đan","stones":"Linh Thạch","gather":"Tụ Khí Đan","blood":"Chân Linh Huyết"}
+var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/treasury.json"))
+var vault={}
+var unlocked=false
+var order=[]
+# Stackable resources share a persistent refinement level, including subsequent drops.
+var refinements={}
+func grade(key):
+	return int(refinements.get(key,1))
+
+func boost(key):
+	return 1.+.1*(grade(key)-1)
+
+func refine(g,key):
+	var level=grade(key)
+	if level>=5:return "Đã đạt cấp tinh luyện tối đa."
+	if key not in ["pills","gather","flowers","ore","cores"] and key not in data.materials:return "Không thể tinh luyện."
+	var cost=80*level
+	if g.coins<cost or count(g,key)<3:return "Cần 3 vật phẩm và %d xu."%cost
+	if g.stage==5 and key in ["flowers","pills"] and count(g,key)<=3:return "Giữ lại vật phẩm cho A Đào."
+	change(g,key,-3)
+	g.coins-=cost
+	refinements[key]=level+1
+	g.gear.refresh()
+	g.save_state()
+	return "Tinh luyện thành công   ·   Cấp %d"%(level+1)
+
+func required(key,amount):
+	return maxi(1,roundi(amount/boost(key))) if amount>0 else 0
+
+var materials={}
+var claimed=[]
+var history=[]
+var pity=0
+
+func record():
+	var rows=[]
+	for it in vault:rows.append([it.x,it.y,vault[it]])
+	return {"refinements":refinements,"unlocked":unlocked,"order":order,"vault":rows,"materials":materials,"claimed":claimed,"history":history,"pity":pity}
+
+func restore(d):
+	vault.clear()
+	refinements=d.get("refinements",{}).duplicate()
+	unlocked=d.get("unlocked",false) or not d.get("vault",[]).is_empty()
+	order=d.get("order",[]).duplicate()
+	for row in d.get("vault",[]):
+		vault[Vector2i(row[0],row[1])]=int(row[2])
+	materials=d.get("materials",{}).duplicate()
+	claimed=d.get("claimed",[]).duplicate()
+	history=d.get("history",[]).duplicate()
+	pity=int(d.get("pity",0))
+
+func log_entry(source,what):
+	history.push_front([source,what])
+	if history.size()>24:history.pop_back()
+
+func item_name(g,it):
+	if it.x==6:return CHESTS[it.y%10-1]
+	if it.y and not g.gear.kit.potion(it.x):
+		if it.y%10==4 and it.x==4:return "Thiên Vũ Ngoa"
+		if it.y%10==4 and it.x==9:return "Băng Lân Thú Giáp"
+		if it.y%10==6 and it.x==0:return "Thiên Sương Tiên Kiếm"
+		if it.y%10==5 and it.x==0:return "Dực Vân Kiếm"
+		if it.y%10==5 and it.x==2:return "Hàn Tinh Pháp Y"
+		if it.y%10==5 and it.x==5:return "Vân Khê Đạo Ấn"
+	return g.gear.NAMES[it.x]
+
+func owner(g,key):
+	if key=="blood":return g.gear.kit
+	if key in ["cores","gather","stones"]:return g.cultivation
+	return g
+
+func count(g,key):
+	if key in data.materials:return int(materials.get(key,0))
+	return int(owner(g,key).get(key))
+
+func change(g,key,n):
+	var value=count(g,key)+n
+	if key in data.materials:materials[key]=value
+	else:owner(g,key).set(key,value)
+
+func grant(g,it,source,n=1):
+	var k=g.gear.kit
+	var label=item_name(g,it)
+	if it.x!=6 and not k.potion(it.x):label+=" · "+k.tiers[it.y%10-1].name
+	if not k.add(it,n):
+		g.gear.journey.pending.append([it.x,it.y,n])
+		label+=" (chờ nhận)"
+	log_entry(source,label+" ×%d"%n)
+	return label
+
+func quest(g,to):
+	var key=str(to)
+	if not data.quests.has(key) or key in claimed:return
+	claimed.append(key)
+	var source={2:"Nhập môn",5:"Vườn thuốc",6:"Cứu người",8:"Trừ tà",9:"Mở phong ấn",10:"Mảnh sao",11:"Lập đạo cơ"}[to]
+	var names=[]
+	for r in data.quests[key]:
+		if r[0] in ["gear","chest"]:
+			var item=Vector2i(6 if r[0]=="chest" else int(r[1]),g.gear.kit.pack(int(r[1] if r[0]=="chest" else r[2]),g.lv))
+			names.append(grant(g,item,source))
+		else:
+			change(g,r[0],int(r[1]))
+			var label=(data.materials[r[0]][0] if r[0] in data.materials else CARGO[r[0]])+" ×%d"%r[1]
+			log_entry(source,label)
+			names.append(label)
+	g.show_text(g.p-Vector2(0,86)," + ".join(names),"ffe686")
+
+func clear_dungeon(g):
+	var key="dungeon_"+str(g.z.id)
+	var source=g.z.NAMES[g.z.id]
+	log_entry(source,"Quặng Sao ×3  ·  70 xu")
+	if key in claimed:return
+	claimed.append(key)
+	var id=4 if g.z.id==3 else 9
+	var gift=grant(g,Vector2i(id,g.gear.kit.pack(4,g.lv)),"Lần đầu phá trận")
+	g.show_text(g.p-Vector2(0,125),"Thưởng lần đầu   ·   "+gift,"ddaaff")
+
+func hunt(g,e):
+	var k=g.gear.kit
+	var rng=k.loot.rng
+	var source=g.z.PEOPLE[e.species]
+	if e.k==6:
+		var key="ice" if g.z.id==4 else "feather"
+		change(g,key,1)
+		change(g,"soul",1)
+		log_entry(g.z.NAMES[g.z.id],data.materials[key][0]+" + Tinh Phách")
+		grant(g,Vector2i(6,k.pack(6,g.lv)),source)
+		g.show_text(e.p-Vector2(0,85),"Rương Trấn Yêu + "+data.materials[key][0],"ffbd54")
+		g.effect("loot",e.p,1.5,"ffe179")
+		return
+	var key="fur"
+	if g.z.id==4 or e.species in [15,18,19,20]:key="bone"
+	elif g.z.id==2 or e.species in [5,9,10,12,16,17]:key="dew"
+	var labels=[]
+	var color="94eccb"
+	if rng.randf()<.55:
+		change(g,key,1)
+		labels.append(data.materials[key][0])
+		log_entry(source,labels.back())
+	if rng.randf()<.06:
+		change(g,"soul",1)
+		log_entry(source,"Tinh Phách")
+		labels.append("Tinh Phách")
+		color="edacff"
+	var roll=rng.randf()
+	var band=clampi(g.z.id,1,3)
+	if roll<.1:
+		var grade=k.loot.weighted([[66,27,6,1],[38,42,17,3],[12,44,36,7,1]][band-1])
+		var item=k.loot.upgrade(k.rules.items.catalog,grade-1)
+		item.y=k.pack(grade,g.lv)
+		labels.append(grant(g,item,source))
+		color=k.tiers[grade-1].color.trim_prefix("#")
+	elif roll<minf(.85,.28+k.bonus("chest")):
+		labels.append(grant(g,Vector2i(6,k.pack(band,g.lv)),source))
+	if labels:
+		g.show_text(e.p-Vector2(0,83)," + ".join(labels),color)
+		g.effect("loot",e.p,1.1,color)
+
+var drops=[]
+func open(g,it):
+	drops.clear()
+	var k=g.gear.kit
+	var loot=k.open_many(it,1,g.gear.journey)
+	if loot.is_empty():return "Rương đã mở."
+	var names=[]
+	var rare=false
+	drops.append([Vector2i(-2,1),1,"Tinh Phách Thú"])
+	log_entry(item_name(g,it),"Tinh Phách Thú ×1")
+	for reward in loot:
+		var label=item_name(g,reward) if reward.x>=0 else ["Chân Linh Huyết","Tinh Phách Thú","Xu","Đá cường hóa","Hạt thức tỉnh"][-reward.x-1]
+		drops.append([reward,loot[reward],label])
+		if reward.x>=0 and not k.potion(reward.x):
+			label+=" · "+k.tiers[reward.y%10-1].name
+			if reward.y%10>=5:rare=true
+		elif reward.x>=0:label+=" bậc %d"%reward.y
+		if loot[reward]>1:label+=" ×%d"%loot[reward]
+		log_entry(item_name(g,it),label)
+		names.append(label)
+	if it.y%10==6:
+		pity=0 if rare else pity+1
+		if pity>=8:
+			var prize=k.loot.upgrade(k.rules.items.catalog,4)
+			prize.y=k.pack(5,k.level_of(it.y))
+			drops.append([prize,1,item_name(g,prize)])
+			names.append(grant(g,prize,"Bảo đảm rương thứ 8"))
+			rare=true
+			pity=0
+	if rare:g.music.play("ring",-4.,.76)
+	return ("Kỳ trân   ·   " if rare else "")+"   /   ".join(names.slice(0,2))+("   ·   Xem sổ nhận" if names.size()>2 else "")
+
+func move_stack(g,it,deposit,n):
+	var k=g.gear.kit
+	if n<1:return "Số lượng không hợp lệ."
+	if deposit:
+		if vault.size()>=CAP and not vault.has(it):return "Kho đã đầy."
+		if not k.take(it,n):return "Không còn đủ trong túi."
+		vault[it]=int(vault.get(it,0))+n
+	else:
+		if int(vault.get(it,0))<n:return "Không còn đủ trong kho."
+		if not k.add(it,n):return "Túi đầy. Cất bớt đồ trước khi rút."
+		vault[it]-=n
+		if vault[it]==0:vault.erase(it)
+	k.clear_forge()
+	g.gear.collect()
+	g.save_state()
+	return ("Đã cất " if deposit else "Đã rút ")+item_name(g,it)+" ×%d"%n
+
+func product(g,r):
+	return Vector2i(int(r.id),g.gear.kit.pack(int(r.rank),g.lv))
+
+func price(g,r):
+	if r.key!="gear":return int(r.price)
+	return maxi(int(r.price),g.gear.kit.sale_price(product(g,r))*4)
+
+func trade(g,index,sell=false):
+	var r=data.offers[index]
+	var label=item_name(g,product(g,r)) if r.key=="gear" else r.name
+	if sell:
+		if int(r.get("sell",0))<=0:return "Món này không thu mua."
+		var keep=int((r.key=="flowers" and g.stage==5 and g.initiation==4) or (r.key=="pills" and g.stage==5 and g.initiation==5) or (r.key=="seeds" and g.stage in [2,3]))
+		if count(g,r.key)<=keep:return "Không đủ vật phẩm dư để bán."
+		change(g,r.key,-1)
+		g.coins+=int(r.sell)
+	else:
+		if g.cultivation.realm<r.realm:return "Chưa đủ cảnh giới."
+		if r.has("cost"):
+			for key in r.cost:
+				if count(g,key)<required(key,r.cost[key]):return "Thiếu "+data.materials[key][0]
+		elif g.coins<price(g,r):return "Không đủ xu."
+		if r.key=="gear":
+			if not g.gear.kit.add(product(g,r)):return "Túi đã đầy."
+		else:change(g,r.key,1)
+		if r.has("cost"):
+			for key in r.cost:change(g,key,-required(key,r.cost[key]))
+		else:g.coins-=price(g,r)
+	log_entry("Bán" if sell else "Vạn Bảo Các",label)
+	g.gear.refresh()
+	g.save_state()
+	g.music.play("pick")
+	return ("Đã bán " if sell else "Đã nhận ")+label

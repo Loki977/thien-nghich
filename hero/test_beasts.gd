@@ -1,0 +1,108 @@
+extends SceneTree
+# Standalone preview. Test flag makes both loading and saving a no-op.
+var game
+var gallery=Node2D.new()
+var beasts=[]
+var index=0
+var sites=[]
+var elapsed=0.
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	if not OS.get_cmdline_user_args().has("test"):
+		quit(1)
+		return
+	seed(42)
+	game=load("res://village.tscn").instantiate()
+	root.add_child(game)
+	game.stage=6
+	for zone in [1,2,4,3]:
+		for i in game.ROSTERS[zone].size(): sites.append(Vector2i(zone,i))
+	visit()
+	root.window_input.connect(controls)
+	root.add_child(gallery)
+	gallery.z_index=50
+	gallery.draw.connect(cards)
+	for i in 17:
+		var a=game.Actor.new()
+		a.kind=i+4
+		a.position=Vector2(155+i%6*226,270+floori(i/6.)*216)
+		a.scale=Vector2.ONE*(1.72 if a.kind==6 else (1.94 if a.kind in [7,8,12,16,17,18,19,20] else 2.32))
+		gallery.add_child(a)
+		beasts.append(a)
+	root.title="Thiên Nghịch   •   Tab  –  Linh thú  /  Chơi thử     •     Page Down  –  Bãi kế tiếp"
+	show_cards(true)
+	while not game.exiting:
+		await process_frame
+		if not gallery.visible:continue
+		elapsed+=root.get_process_delta_time()
+		for a in beasts:
+			a.phase=elapsed+a.kind
+			a.wind=elapsed*8.
+			a.stride=.48
+			a.attack=pow(maxf(0.,sin(elapsed*2.+a.kind)),6.)
+			a.queue_redraw()
+
+func visit():
+	var site=sites[index]
+	game.stage=6 if site.x==1 else (8 if site.x==2 else 9)
+	game.change_zone(site.x)
+	var center=game.packs[site.y].center
+	for i in 24:
+		var at=center+Vector2.from_angle(i*TAU/24.)*223.
+		if game.z.valid(at):
+			game.p=at
+			break
+	game.hero.position=game.p
+	game.cam=game.camera_point()
+	game.scene.position=-game.cam
+	game.pet.enter_map()
+	game.hp=game.maxhp()
+	game.iframe=1.
+	game.warp=-1
+	game.warp_t=0.
+	game.title_t=0.
+	game.note_t=0.
+	game.panel=""
+	game.scene.refresh(0.)
+
+func show_cards(on):
+	gallery.visible=on
+	game.set_process(not on)
+	game.set_process_input(not on)
+	if on:game.mouse_attack=false
+
+func controls(event):
+	if game.exiting:return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_TAB:show_cards(not gallery.visible)
+			KEY_PAGEDOWN,KEY_PAGEUP:
+				index=posmod(index+(1 if event.keycode==KEY_PAGEDOWN else -1),sites.size())
+				visit()
+				show_cards(false)
+			KEY_ESCAPE:
+				if gallery.visible:game.close_game()
+	if gallery.visible and event is InputEventMouseButton and event.pressed and event.button_index==1:
+		var at=root.get_mouse_position()-Vector2(48,120)
+		var cell=Vector2i(floori(at.x/226.),floori(at.y/216.))
+		var i=cell.x+cell.y*6
+		if cell.x>=0 and cell.x<6 and i>=0 and i<17: game.music.play("beast"+str(i+4),-6.)
+
+func cards():
+	var font=game.ui.bold
+	gallery.draw_rect(Rect2(0,0,1440,810),Color("081522"))
+	gallery.draw_string(game.ui.serif,Vector2(52,75),"Linh thú đồ giám",0,-1,40,Color("ffe4a4"))
+	gallery.draw_string(font,Vector2(655,73),"Nhấp để nghe tiếng kêu     ·     Tab   Chơi thử     ·     PgUp / PgDn   Đổi bãi",0,-1,19,Color("a2efe5"))
+	for i in 17:
+		var pos=Vector2(48+i%6*226,120+floori(i/6.)*216)
+		var rect=Rect2(pos,Vector2(214,202))
+		gallery.draw_rect(rect,Color("132939"))
+		gallery.draw_rect(rect,Color("355260"),false,1.)
+		gallery.draw_string(font,pos+Vector2(13,24),"%02d"%(i+1),0,-1,15,Color("94aabb"))
+		gallery.draw_string(font,pos+Vector2(0,188),game.z.PEOPLE[i+4],HORIZONTAL_ALIGNMENT_CENTER,214,21,Color("ffdfac"))
+	gallery.draw_string(font,Vector2(1190,630),"Space   Ngự kiếm",0,-1,19,Color("a2efe5"))
+	gallery.draw_string(font,Vector2(1190,666),"Shift   Lướt né",0,-1,19,Color("a2efe5"))
+	gallery.draw_string(font,Vector2(1190,702),"J   Liên trảm",0,-1,19,Color("a2efe5"))

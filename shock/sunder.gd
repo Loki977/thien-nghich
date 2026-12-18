@@ -46,6 +46,7 @@ func begin(g,target):
 		return
 	var chosen=direction(g.p,target)
 	if chosen==Vector2.ZERO: return
+	if g.law.offend():return
 	g.aiming=null
 	origin=g.p
 	axis=chosen

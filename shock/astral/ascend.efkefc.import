@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://1oybqa62euau"
+path="res://.godot/imported/ascend.efkefc-c2e42a39ecf803e1e41fddf3e27a4bc1.res"
+
+[deps]
+
+source_file="res://shock/astral/ascend.efkefc"
+dest_files=["res://.godot/imported/ascend.efkefc-c2e42a39ecf803e1e41fddf3e27a4bc1.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

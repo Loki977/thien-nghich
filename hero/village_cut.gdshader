@@ -1,0 +1,31 @@
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D frame : hint_screen_texture, filter_linear, repeat_disable;
+uniform float age;
+void fragment(){
+	vec2 uv=SCREEN_UV;
+	vec2 p=uv-vec2(.5,.56);
+	float omen=smoothstep(.0,2.6,age)*(1.-smoothstep(3.8,4.95,age));
+	float restore=smoothstep(5.,6.9,age);
+	float impact=exp(-max(0.,age-2.84)*5.)*step(2.84,age);
+	float side=uv.y-.56+(uv.x-.5)*.20;
+	float split=smoothstep(2.83,3.49,age)*(1.-smoothstep(3.76,4.86,age));
+	vec2 q=uv-p*omen*.19-sign(side)*vec2(-.024,.055)*split;
+	q+=impact*.007*vec2(sin(age*134.),cos(age*83.));
+	vec3 scene=textureLod(frame,q,0.).rgb;
+	float gray=dot(scene,vec3(.299,.587,.114));
+	float shadow=smoothstep(.0,1.6,age)*(1.-restore);
+	float rim=smoothstep(.14,.62,length(p*vec2(1.35,1.)));
+	vec3 tint=vec3(.61,.36,.40)*gray*(1.-rim*.96);
+	tint+=vec3(.12,.0,.012)*rim*(.66+.34*sin(uv.y*18.+age*3.));
+	scene=mix(scene,tint,shadow);
+	scene*=1.-.96*smoothstep(3.75,4.9,age)*(1.-restore);
+	float edge=abs(side)-split*.055;
+	scene*=smoothstep(-.003,0.,edge);
+	float sweep=smoothstep(2.55+uv.x*.34,2.61+uv.x*.34,age)*(1.-smoothstep(3.34,4.66,age));
+	scene+=sweep*(vec3(1.56,.008,.012)*exp(-abs(edge)*65.)+vec3(1.,.83,.65)*exp(-abs(edge)*740.));
+	scene+=impact*vec3(.27,.01,.012);
+	float bars=.081*smoothstep(.0,.9,age)*(1.-smoothstep(5.75,6.9,age));
+	scene*=smoothstep(bars,bars+.002,min(uv.y,1.-uv.y));
+	COLOR=vec4(scene,1.);
+}

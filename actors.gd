@@ -8,6 +8,7 @@ var wind=0.0
 var rear=false
 var flash=0.0
 var fallen=0.0
+var attack=0.
 var shade=Color("152039")
 
 
@@ -33,10 +34,21 @@ func _draw():
 	disc(0,0,16,"15203645")
 	disc(0,0,11,"10152867")
 	draw_set_transform(Vector2(0,-fallen*12),fallen*1.57,Vector2(facing,1))
-	if k>=4:
-		if k==6: angel(t)
-		elif k==5: spirit(t)
-		else: fox(t)
+	if k in [21,22]:
+		human(0 if k==21 else 2,t)
+		if k==21:
+			poly([-12,-39,-5,-47,6,-47,12,-39],"16283c")
+			ln([-11,-40],[11,-40],"ffd072",2.)
+			ln([10,-24],[13,-9],"d49847",2.)
+			disc(10,-26,4,"ffdc72")
+			disc(10,-26,2,shade)
+		else:
+			for i in 5:disc(-9+sin(i*TAU/5.)*3.,-39+cos(i*TAU/5.)*3.,2.,"ffacc7")
+			disc(-9,-39,2,"ffd170")
+			poly([6,-19,9,-29,14,-29,19,-24,17,-20],"ffe49b")
+			ln([6,-19],[15,-27],"bd5e44")
+	elif k>=4:
+		yao(t,k)
 	else: human(k,t)
 	draw_set_transform(Vector2.ZERO)
 
@@ -122,56 +134,54 @@ func human(k,t):
 	ln([arm+2,-20],[arm-1,-15],mid,2)
 	disc(arm+3,-18,2,"ffca98")
 
-func fox(t):
-	var d=sin(wind)*6*stride
-	var y=sin(t*4)-abs(d)*0.6
-	for i in [-1,1]:
-		ln([9*i,-10],[10*i+i*d,-2],"382444",4)
-		ln([6*i,-10],[6*i-i*d,-3],"a84548",4)
-		ln([10*i+i*d,-2],[10*i+i*d+4,-2],"fbc891",2)
-	for j in range(2):
-		var m=sin(t*4+j)*4+10*j
-		poly([-8,-7,-23,-10,-31,-27+m,-21,-20+m,-9,-18],"8e3242")
-		poly([-9,-11,-21,-12,-29,-26+m,-15,-18+m],"ff8b39")
-		poly([-24,-16+m,-33,-30+m,-21,-22+m],"ffeab7")
-	disc(-4,-13+y,9,"ae3838")
-	ln([-8,-18+y],[10,-17+y],"f36427",7)
-	poly([0,-16+y,4,-32+y,12,-22+y,19,-29+y,18,-15+y,24,-12+y,12,-6+y],"6d2139")
-	poly([0,-16+y,5,-29+y,11,-20+y,18,-26+y,17,-14+y,23,-12+y,12,-7+y],"ff7429")
-	poly([2,-19+y,11,-13+y,22,-12+y,12,-6+y,5,-9+y],"ffe3b9")
-	ln([7,-18+y],[13,-15+y],"64142a",3)
-	disc(11,-16+y,1.25,"ffee6b")
-	disc(22,-12+y,1.5,shade)
+const ATLAS=preload("res://hero/yao.png")
+# Tight source bounds per creature. Baseline is the lowest paw.
+const BOXES=[
+	[0,12,273,253],[277,7,267,262],[546,0,292,271],[842,0,269,267],
+	[0,286,275,243],[285,276,255,256],[548,280,284,263],[838,289,284,236],
+	[0,545,259,268],[267,560,284,238],[556,549,280,243],[841,561,281,235],
+	[0,818,273,273],[275,829,272,253],[552,820,279,275],[836,825,286,260],[0,1097,266,305]]
+const SPANS=[43,36,61,48,49,40,38,47,46,49,50,52,49,42,51,37,42]
+static var triangles=PackedInt32Array()
 
-func spirit(t):
-	var y=-23+sin(4*t)*5
-	for i in [1,-1]:
-		var h=y+sin(t*9)*9
-		poly([i*4,y,i*25,h-11,i*20,h,i*11,y+3,i*21,h+3,i*11,y+9],"70ecf5")
-		ln([i*6,y],[i*24,h-11],"eeffff",2)
-	poly([0,y-21,-10,y-4,-7,y+5,0,y+14,8,y+6,10,y-5],"322249")
-	disc(0,y,9,"824ec8")
-	disc(0,y,6,"371c67")
-	disc(1,y,4,"ff9bce")
-	disc(2,y,2.5,"fff7bb")
-	ln([-8,y-6],[0,y-13],"ffc963",2)
-	ln([0,y-13],[8,y-6],"ffc963",2)
-
-func angel(t):
-	var y=sin(t*2)*3
-	for j in [1,-1]:
-		for i in range(7):
-			var h=y-60+i*7+sin(t*2+i*0.2)*6
-			poly([j*4,-22+y,j*(43-i*3),h,j*(32-i*2),h+12,j*9,-16+y],"644b7d")
-			poly([j*5,-22+y,j*(42-i*3),h,j*(32-i*2),h+9,j*9,-19+y],"febc79" if i%2==0 else "fef2ce")
-		poly([0,y-35,14*j,y-37,8*j,y-22,13*j,y-4,0,y-11],"30203d")
-		ln([j*8,y-27],[j*12,y-8],"df804c",2)
-		ln([j*4,y-33],[j*10,y-37],"ffce81",4)
-		ln([j*5,y-44],[j*10,y-53],"ffd682",2)
-	disc(0,y-40,8,"fab960")
-	poly([-7,y-42,0,y-39,7,y-42,5,y-34,0,y-30,-5,y-34],"301840")
-	ln([-4,y-39],[4,y-39],"ff5939",2)
-	poly([-3,-19+y,0,-1+y,3,-19+y,0,-25+y],"ffe981")
-	ln([0,-30+y],[0,-6+y],"ff7039",2)
-	ln([-7,-24+y],[7,-24+y],"ffdd83",3)
-	draw_arc(Vector2(0,-47+y),13,0,TAU,32,"ffeaa3",1.5)
+func yao(t,k):
+	if triangles.is_empty():
+		for y in 7:
+			for x in 10:
+				var n=y*11+x
+				triangles.append_array([n,n+1,n+11,n+1,n+12,n+11])
+	var box=BOXES[k-4]
+	var w=float(SPANS[k-4])
+	var h=w*box[3]/box[2]
+	var air=k in [5,6,9,10,16,17,18,19,20]
+	var wing=k in [6,9,16,17,19]
+	var flap=sin(t*(10. if k in [17,19] else 6.))
+	var breath=sin(t*3.2)
+	var points=PackedVector2Array()
+	var uv=PackedVector2Array()
+	for j in 8:
+		var v=j/7.
+		for i in 11:
+			var u=i*.1
+			var x=(u-.5)*w
+			var y=(v-1.)*h
+			var side=absf(u-.5)*2.
+			var top=1.-v
+			x+=attack*(6.+top*4.)
+			y+=top*(attack*3.-breath*.95)
+			if air:
+				y+=-7.+2.2*breath
+				var spread=side*side if k!=9 else pow(1.-u,2.)
+				if wing:
+					y+=spread*flap*6.
+					x+=spread*flap*signf(u-.5)*2.5
+				else:x+=sin(t*4.+v*4.)*v*2.
+			else:
+				var foot=smoothstep(.68,1.,v)*stride
+				var gait=wind+PI*float((i>=5)!=(i in [1,2,6,7]))
+				x+=sin(gait)*foot*2.6
+				y-=maxf(0.,cos(gait))*foot*3.+absf(sin(wind))*stride*top*2.
+				y+=sin(t*4.+u*5.)*maxf(0.,1.-3.*u)*top*3.
+			points.append(Vector2(x,y))
+			uv.append(Vector2(box[0]+u*box[2],box[1]+v*box[3])/ATLAS.get_size())
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),triangles,points,PackedColorArray([Color.WHITE]),uv,PackedInt32Array(),PackedFloat32Array(),ATLAS.get_rid())

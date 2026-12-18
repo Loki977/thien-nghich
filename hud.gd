@@ -6,19 +6,19 @@ const INK=Color("0b1923ef")
 const EDGE=Color("b79a65")
 const SKILLS=["Kiếm tâm","Vạn Kiếm","Hộ thể","Thiên cơ"]
 const QUEST=[
-	["Sao rơi đầu nguồn","Hỏi chuyện Tạ Vân ở sân đình"],
+	["Cơ duyên dưới suối","Gặp Tạ Vân trắc linh căn"],
 	["Lễ nhập môn","Mở túi gấm trong hành trang  ·  B"],
 	["Hạt giống cuối mùa","Tìm A Đào bên vườn thuốc"],
 	["Mầm xanh","Gieo một hạt vào luống đất  ·  E"],
 	["Linh thảo nở hoa","Đợi hoa nở rồi thu hoạch  ·  E"],
-	["Sắc đỏ bất thường","Mang Linh Thảo cho A Đào"],
+	["Lửa lò đầu tiên","Luyện thuốc cho A Đào"],
 	["Hồ ly nhiễm tà","Trừ tà cho Hỏa hồ"],
 	["Khai mở kiếm trận","Nhấn K học Vạn Kiếm  ·  phím 2"],
-	["Đôi cánh phương Tây","Gặp Lyra ở Trúc Hải"],
-	["Phá lời nguyền","Hạ Dực Vệ trên Thiên Đài"],
+	["Bụi sao trên cánh","Gặp Lyra ở Trúc Hải"],
+	["Mảnh sao đầu nguồn","Hạ Dực Vệ trên Thiên Đài"],
 	["Nước lại xuôi dòng","Về gặp Tạ Vân  ·  M để hồi thôn"],
 	["Vân Khê an bình","Tự do tu luyện và khám phá"]]
-const KEYCAPS=["J","Q","R","Space","H"]
+const KEYCAPS=["J","Q","R","Shift","H"]
 const ATTACKS=["Liên trảm","Kiếm khí","Vạn Kiếm","Lướt","Hồi Xuân"]
 const TINT=["65dfbd","66ceff","ffba54","aeb8ff","f59187"]
 var g
@@ -30,6 +30,8 @@ var faces=preload("res://faces.png")
 var buttons=[]
 var over=Vector2.ZERO
 var target=null
+var numbers=preload("res://shock/combat_numbers.gd").new()
+var practice=preload("res://hero/cultivation_panel.gd").new()
 var guide=Node2D.new()
 var guide_direction=Vector2.ZERO
 var guide_pick=null
@@ -41,18 +43,20 @@ func _ready():
 	guide.draw.connect(draw_guide)
 	guide.hide()
 	add_child(guide)
+	add_child(numbers)
+	practice.setup(self)
 	font.font_names=["Segoe UI","Arial"]
 	serif.font_names=["Palatino Linotype","Georgia"]
 	serif.font_weight=700
 	bold.font_names=["Segoe UI","Arial"]
 	bold.font_weight=650
 
-func tx(x,y,s,n=18,c=IVORY,align=0,f=null):
+func tx(x,y,s,n=18,c=IVORY,align=0,f=null,canvas=self):
 	if f==null: f=font
 	var width=f.get_string_size(str(s),0,-1,n).x
 	var at=Vector2(round(x-width*align*0.5),round(y))
-	draw_string_outline(f,at,str(s),0,-1,n,4,Color("09132197"))
-	draw_string(f,at,str(s),0,-1,n,c)
+	canvas.draw_string_outline(f,at,str(s),0,-1,n,4,Color("09132197"))
+	canvas.draw_string(f,at,str(s),0,-1,n,c)
 
 func world_text(node,a,s,c,n):
 	var size=bold.get_string_size(s,0,-1,n)
@@ -60,7 +64,7 @@ func world_text(node,a,s,c,n):
 	node.draw_string_outline(bold,at,s,0,-1,n,6,Color("181126",c.a))
 	node.draw_string(bold,at,s,0,-1,n,c)
 
-func box(x,y,w,h,alpha=0.93,edge=EDGE,fill=INK):
+func box(x,y,w,h,alpha=0.93,edge=EDGE,fill=INK,canvas=self):
 	var shape=StyleBoxFlat.new()
 	shape.bg_color=Color(fill,alpha)
 	shape.border_color=edge
@@ -68,7 +72,7 @@ func box(x,y,w,h,alpha=0.93,edge=EDGE,fill=INK):
 	shape.set_corner_radius_all(6)
 	shape.shadow_color=Color("090c1b56")
 	shape.shadow_size=5
-	draw_style_box(shape,Rect2(x,y,w,h))
+	canvas.draw_style_box(shape,Rect2(x,y,w,h))
 
 func diamond(x,y,r,c):
 	draw_colored_polygon([Vector2(x-r,y),Vector2(x,y-r),Vector2(x+r,y),Vector2(x,y+r)],c)
@@ -116,7 +120,11 @@ func press(a):
 	for b in buttons:
 		if not b[0].has_point(a): continue
 		var id=b[1]
+		if id.begins_with("tu_"):
+			if g.panel=="cultivation":g.cultivation.act(g,id.substr(3))
+			return true
 		match id:
+			"meditate":g.toggle_meditation()
 			"ok": g.accept()
 			"gift": g.open_gift()
 			"close": g.panel=""
@@ -223,7 +231,7 @@ func targeting():
 			tint=Color("ff9684")
 			hint="Ngoài tầm   ·   Di chuyển đến gần hơn"
 		elif guide_pick.enemy!=null and g.aiming==g.formation:
-			hint="Giữ V   ·   Nhấp trái đặt trận dưới chân "+g.z.PEOPLE[guide_pick.enemy.k]
+			hint="Giữ V   ·   Nhấp trái đặt trận dưới chân "+g.z.PEOPLE[guide_pick.enemy.species]
 		var at=g.scene.pin(guide_pick.point)-g.cam
 		for i in 4:
 			var dir=Vector2.from_angle(i*PI*.5)
@@ -249,18 +257,27 @@ func channel_bar():
 
 func _draw():
 	if not g or not g.z: return
+	pack.stop_preview()
+	numbers.visible=g.panel==""
+	practice.preview.visible=g.panel=="cultivation"
 	over=get_local_mouse_position()
 	buttons.clear()
+	if g.law.locked() or g.trial.active:
+		guide.hide()
+		numbers.hide()
+		return
 	if g.aiming==null or g.panel!="":
 		guide.hide()
 		guide_pick=null
 	if (g.clean_view or g.casting()) and g.panel=="":
+		draw_damage()
 		if g.aiming!=null: targeting()
 		if g.formation.busy() and g.formation.time<g.formation.WORD: channel_bar()
 		return
 	target=g.goal()
 	if g.panel=="":
 		labels()
+		draw_damage()
 		hud()
 		if g.aiming!=null: targeting()
 		if g.title_t>0 and g.z.id<3:
@@ -270,6 +287,7 @@ func _draw():
 			for i in [-1,1]:
 				draw_line(Vector2(720+22*i,117),Vector2(720+126*i,117),Color(GOLD,fade),1.6)
 			diamond(720,117,6,Color(GOLD,fade))
+	elif g.panel=="cultivation": practice.draw(self)
 	elif g.panel=="talk": talk()
 	elif g.panel in ["arts","tree"] or (g.panel=="bag" and g.stage!=1): pack.draw(self,g.panel in ["arts","tree"])
 	else: overlay()
@@ -279,6 +297,10 @@ func _draw():
 		tx(720,170,g.note,18,GOLD,1)
 	if g.warp_t>0:
 		draw_rect(Rect2(0,0,1440,810),Color(0.78,1,0.97,pow(max(0.0,1.0-abs(g.warp_t-0.49)*2.1),2)))
+
+func draw_damage():
+	numbers.game=g
+	numbers.queue_redraw()
 
 func labels():
 	var cam=g.cam
@@ -292,13 +314,15 @@ func labels():
 	for e in g.foes:
 		var a=g.scene.pin(e.p)-cam
 		if e.k==6:
-			box(520,21,400,61,0.85)
-			tx(720,48,"Dực Vệ  ·  "+("Hàn Tinh" if g.z.id==4 else "Thiên Đài"),21,GOLD,1,serif)
+			box(460,21,520,61,0.85)
+			tx(720,48,"Dực Vệ  ·  "+("Hàn Tinh" if g.z.id==4 else "Thiên Đài")+" · "+g.cultivation.data.realms[e.realm-1].name_vi+"   ·   C.%d   LC %d"%[e.level,e.rating],17,GOLD,1,serif)
 			bar(538,59,364,10,float(e.hp)/e.cap,"ed6051")
 		elif e.p.distance_to(g.p)<350 or e.hp<e.cap:
-			var y=a.y-68*g.scene.region.pixel_scale(e.p)
+			var y=a.y-96.*g.scene.region.pixel_scale(e.p)
 			bar(a.x-26,y,52,5,float(e.hp)/e.cap,"f56649")
-			tx(a.x,y-8,g.z.PEOPLE[e.k],15,IVORY,1,bold)
+			tx(a.x,y-8,g.z.PEOPLE[e.species]+"  C.%d"%e.level,14,IVORY,1,bold)
+			if (a-Vector2(0,33)).distance_to(over)<45:
+				tx(a.x,y-25,g.cultivation.data.realms[e.realm-1].name_vi+" · LC %d"%e.rating,13,Color("ffa179") if e.rating>g.gear.journey.total else GOLD,1,bold)
 	if target!=null and not (g.z.id==3 and g.stage==9):
 		var a=g.scene.pin(target)-cam
 		var off=not Rect2(48,153,1344,510).has_point(a) or (a.x>1090 and a.y<260)
@@ -319,7 +343,7 @@ func labels():
 			diamond(a.x,y,14,Color("764322"))
 			tx(a.x,y+8,"!" if g.stage!=10 else "?",22,IVORY,1,bold)
 	var prompt=g.near()
-	if prompt and g.aiming==null and not g.pet.locked():
+	if prompt and not g.hero.meditating and g.aiming==null and not g.pet.locked():
 		var pos=g.scene.pin(g.p)-cam
 		var w=bold.get_string_size(prompt[3],0,-1,16).x+67
 		var x=clamp(pos.x-w*0.5,10,1430-w)
@@ -358,7 +382,8 @@ func pet_hud():
 		box(x,top,w,30,.96,tint if lit else EDGE,Color("342436") if lit else INK)
 		tx(x+14,top+21,["Z","X","C"][i],15,GOLD,1,bold)
 		if cd>0.: label="%.1f s"%cd
-		tx(x+w*.5+9,top+20,label,14,tint if cd<=0. and not locked else EDGE,1,bold)
+		pack.canopy.paint(self,505+id if i<2 else 509,Vector2(x+34,top+15),23,mini(5,1+int((g.gear.kit.pet.level-1)/3)))
+		tx(x+w*.5+19,top+20,label,13,tint if cd<=0. and not locked else EDGE,1,bold)
 		if hot:
 			var detail="Đổi giữa dạng đánh xa và cận chiến"
 			if i<2: detail=["Nhổ liên tiếp 5 viên đạn nổ","Triệu hồi nguyệt thực, nổ diện rộng","Dậm vỡ đất dưới chân mục tiêu","Mất 50% máu tối đa của linh thú, choáng 5 giây"][id]
@@ -380,6 +405,14 @@ func hud():
 	tx(228,141,"Lực chiến   %d"%g.gear.journey.total,16,GOLD,1,bold)
 	if g.gear.potion_time>0: tx(226,175,g.gear.NAMES[g.gear.potion]+"  %d s"%ceili(g.gear.potion_time),16,JADE,1,bold)
 	if g.pet.owned(): pet_hud()
+	var practice_y=(263 if g.pet.owned() else 160)+(24 if g.gear.potion_time>0 else 0)
+	button(24,practice_y,173,"Tu luyện  [U]","cultivation",false,35)
+	button(202,practice_y,130,"Thu công [N]" if g.hero.meditating else "Thiền [N]","meditate",g.hero.meditating,35)
+	if g.hero.meditating:
+		box(521,565,398,45,.91,JADE)
+		tx(720,594,"Tĩnh tọa   ·   Hồi phục HP và MP" if g.initiation<2 else "Dẫn Khí Quyết   ·   %d / 5 giây"%g.cultivation.breath if g.initiation==2 else "Đang nhập định   ·   %d linh khí   ·   +%s / giây"%[g.cultivation.energy,g.cultivation.rate_label()],17,JADE,1,bold)
+	if g.flight_level:
+		tx(720,45,"Ngự kiếm   ·   "+("Bay thấp    [Space] Bay cao" if g.flight_level==1 else "Bay cao    [Space] Hạ kiếm"),19,JADE,1,bold)
 	box(1107,25,307,52,0.89)
 	diamond(1134,51,9,GOLD)
 	diamond(1134,51,5,INK)
@@ -389,7 +422,13 @@ func hud():
 	var lit=add(Rect2(1107,90,307,111),"guide")
 	box(1107,90,307,111,0.91 if lit else 0.82,GOLD if lit else EDGE)
 	draw_rect(Rect2(1108,104,3,80),GOLD)
-	var q=QUEST[g.stage]
+	var q=g.practice_goal()
+	if not q:
+		q=QUEST[g.stage]
+		if g.stage==0:
+			q=[["Cơ duyên dưới suối","Gặp Tạ Vân trắc linh căn"],["Năm vệt sáng mờ","Học công pháp từ Tạ Vân"],[],["Bước đầu nhập đạo","Trở về gặp Tạ Vân"]][g.initiation]
+		elif g.stage==5:q=["Một viên cứu người","Trao Hồi Xuân Đan cho A Đào" if g.initiation==5 else "Hái thêm Linh Thảo"]
+		elif g.stage==11:q=["Đạo cơ đã thành","Khám phá Phàm giới"]
 	tx(1127,116,"CHƯƠNG I    /    VÂN KHÊ",13,JADE,0,bold)
 	tx(1127,145,q[0],21,GOLD,0,serif)
 	tx(1127,172,q[1]+("   %d/4"%g.score if g.stage==6 else ""),16)
@@ -397,15 +436,20 @@ func hud():
 	if g.stage==4: bar(1127,184,261,5,g.farm.max()/g.GROW,JADE)
 	if g.z.id>=3:
 		tx(1397,229,"Đã phá trận" if g.dungeon_clear else "Phó bản  ·  Đợt %d"%g.wave,18,GOLD,2,bold)
-	if g.gear.slots.size()==4:
+	var tier=g.gear.tier
+	if tier==1:
+		box(495,652,450,39,.87,EDGE)
+		tx(720,678,"Đánh thường [J]    ·    "+g.gear.LESSONS[2],17,GOLD,1,bold)
+	if tier>=2 and g.gear.slots.size()==4:
 		for i in 4:
 			var id=g.gear.slots[i]
 			var x=369+i*178
+			if id<0:continue
 			var hot=add(Rect2(x,655,168,34),"art"+str(i))
 			box(x,655,168,34,0.91,GOLD if hot else EDGE)
 			var label=g.gear.art_name(id) if id>=18 else "Chưa gán"
 			if id>=18:
-				draw_texture_rect(pack.canopy.icon(g.gear.kit,pack.icons,id),Rect2(x+30,659,26,26),false)
+				pack.canopy.paint(self,id,Vector2(x+43,672),27,g.gear.kit.move_rank((id-100)/2,id%2) if id>=100 else g.gear.kit.rank(id))
 				if not g.gear.kit.available(id): label="Sai vũ khí"
 			if g.gear.timers[i]>0: label="%.1f giây"%g.gear.timers[i]
 			tx(x+19,678,str(i+1),16,GOLD,1,bold)
@@ -413,13 +457,15 @@ func hud():
 		button(924,723,144,"Võ học  [L]","arts")
 	var tooltip=""
 	for i in 2:
+		if tier<5+i:continue
 		var spell=g.sunder if i==0 else g.formation
 		var x=374+87*i
 		var hot=add(Rect2(x-39,697,78,89),"sunder" if i==0 else "formation")
 		var ready=spell.cooldown<=0. and g.qi>=spell.MANA
 		var center=Vector2(x,737)
-		if i==0: ultimate_icon(center,35.,hot or ready)
-		else: formation_icon(center,35.,hot or ready)
+		draw_circle(center,35.,INK)
+		draw_arc(center,35,0,TAU,52,GOLD if hot else EDGE,2.,true)
+		pack.canopy.paint(self,400+i,center,57,tier-4)
 		if g.aiming==spell: draw_arc(center,39.,0,TAU,60,JADE,2.,true)
 		if not ready:
 			draw_circle(center,33.,Color("061320d4"))
@@ -431,17 +477,19 @@ func hud():
 			var aim="Nhấn F, ngắm hướng rồi nhấp trái" if i==0 else "Giữ V và nhấp trái, thả V khi vẽ xong sao"
 			tooltip="%s    ·    %s    ·    %d linh lực    ·    Hồi %d giây"%[spell.TITLE,aim,spell.MANA,spell.RECHARGE]
 	for i in 5:
-		var x=548+i*86
+		if tier==1 and i!=0:continue
+		if i==2 and tier<4:continue
+		var x=720 if tier==1 else 548+i*86
 		var y=737
 		var center=Vector2(x,y)
 		var hover=add(Rect2(x-37,y-39,74,85),"cast"+str(i))
 		var c=Color(TINT[i])
-		if hover: tooltip=ATTACKS[i]+["   ·   Giữ J","   ·   16 linh lực","   ·   38 linh lực","   ·   Né đòn","   ·   +70 sinh lực"][i]
+		if hover: tooltip=ATTACKS[i]+["   ·   Giữ J","   ·   16 linh lực","   ·   38 linh lực","   ·   Né đòn","   ·   +%d sinh lực"%roundi(70*g.gear.treasury.boost("pills"))][i]
 		draw_circle(center,37,INK)
 		draw_arc(center,34,0,TAU,52,GOLD if hover else EDGE,2,true)
 		draw_circle(center,30,c.darkened(0.68))
 		draw_arc(center,29,0,TAU,52,c,1.35,true)
-		symbol(i,center,c)
+		pack.canopy.paint(self,500+i,center,48,maxi(1,g.tree[[0,0,1,2,2][i]]))
 		if g.cooldown[i]>0 or i==2 and g.tree[1]<1:
 			draw_circle(center,30,Color("060f1ecf"))
 			tx(x,y+6,"K" if i==2 and g.tree[1]==0 else "%.1f"%g.cooldown[i],17,IVORY,1,bold)
@@ -458,7 +506,7 @@ func hud():
 		diamond(x,741,23,INK)
 		tx(x,747,["B","K","Esc"][i],16,GOLD,1,bold)
 		tx(x,789,["Túi đồ","Kỹ năng","Tùy chọn"][i],16,IVORY,1,bold)
-		if (i==1 and g.points>0) or (i==0 and g.stage==1):
+		if (i==1 and g.points>0 and tier>=2) or (i==0 and g.stage==1):
 			draw_circle(at+Vector2(18,-16),6,"ff6956")
 	tx(32,710,"Chuột giữa   Xoay   ·   Cuộn   Zoom   ·   F4   Ẩn HUD",14,IVORY,0,bold)
 	box(18,724,314,68,0.7,Color("987a4f98"))
@@ -531,8 +579,34 @@ func symbol(i,a,c):
 
 func talk():
 	draw_rect(Rect2(0,0,1440,810),"05132149")
+	if g.action=="manual":
+		var t=Time.get_ticks_msec()*.001
+		var at=Vector2(720,236)
+		draw_circle(at,190,Color("061222ea"))
+		draw_arc(at,189,0,TAU,128,GOLD,2.,true)
+		draw_arc(at,180,0,TAU,128,EDGE,1.,true)
+		draw_arc(at,121,0,TAU,100,Color("7ee4d759"),1.,true)
+		var seal=PackedVector2Array()
+		for i in 6:
+			seal.append(at+Vector2.from_angle(-PI*.5+i*TAU*.4)*121.)
+		draw_polyline(seal,Color("ffe9b845"),1.6,true)
+		for i in 5:
+			var pos=at+Vector2.from_angle(-PI*.5+i*TAU*.2)*121.
+			var c=Color(["f5d892","81ddb1","81d6ff","ff9780","ddb483"][i])
+			draw_circle(pos,33.,Color("112233"))
+			for j in 6:
+				draw_circle(pos,30.-j*4.,Color(c,.045+.024*sin(t*2.+i)))
+			draw_arc(pos,33,0,TAU,40,c,1.6,true)
+			tx(pos.x,pos.y+6,["Kim","Mộc","Thủy","Hỏa","Thổ"][i],17,c,1,bold)
+		tx(720,228,"Tạp linh căn",22,GOLD,1,serif)
+		tx(720,258,"HẠ PHẨM",16,IVORY,1,bold)
+		tx(720,397,"ĐÁ TRẮC LINH",15,GOLD,1,bold)
 	box(141,511,1158,257,0.97)
-	portrait(g.talk_id,Vector2(284,638),101)
+	if g.talk_id==21:
+		draw_circle(Vector2(284,638),100,INK)
+		draw_arc(Vector2(284,638),101,0,TAU,64,GOLD,2.,true)
+		draw_texture_rect(pack.tiles.item(6,6),Rect2(208,562,152,152),false)
+	else:portrait(g.talk_id,Vector2(284,638),101)
 	tx(431,563,g.z.PEOPLE[g.talk_id],29,GOLD,0,serif)
 	var line=""
 	var y=604
@@ -562,10 +636,10 @@ func overlay():
 			if g.stage==1:
 				portrait(0,Vector2(720,304),97)
 				tx(720,459,"Túi gấm của Tạ Vân",31,GOLD,1,serif)
-				tx(720,506,"Kiếm, giáp, Huyền Nguyệt, 3 rương, 10 đá, hạt, đan và 50 xu",21,IVORY,1)
+				tx(720,506,"Thanh Vân Kiếm, pháp y, linh thú, Túi Càn Khôn, hạt giống, đan và 50 xu",21,IVORY,1)
 				button(539,571,362,"Mở lễ nhập môn    [E]","gift",true,55)
 		"pause":
-			var lines=["WASD / phím mũi tên    Di chuyển     ·     Chuột phải    Tìm đường","E    Tương tác, xác nhận     ·     G    Theo mục tiêu     ·     M    Bản đồ","Giữ J    Tự ngắm gần     ·     Chuột trái    Chém theo con trỏ","Q    Kiếm khí     ·     R    Vạn Kiếm     ·     Space    Lướt né đòn","H    Uống đan     ·     B    Túi đồ     ·     K    Cây kỹ năng","1 – 4   Võ học    ·    F + nhấp trái   Chém    ·    Giữ V + nhấp trái, thả khi khép sao","C   Hóa hình linh thú    ·    Z / X + nhấp trái   Ra lệnh    ·    Chuột phải   Hủy ngắm","F11   Toàn màn hình    ·    T   Âm thanh    ·    F2   Đổi góc    ·    Chuột giữa   Xoay"]
+			var lines=["WASD / phím mũi tên    Di chuyển     ·     Chuột phải    Tìm đường","E    Tương tác, xác nhận     ·     G    Theo mục tiêu     ·     M    Bản đồ","Giữ J    Tự ngắm gần     ·     Chuột trái    Chém theo con trỏ","Q    Kiếm khí     ·     R    Vạn Kiếm     ·     Shift    Lướt    ·    Space    Ngự kiếm từ Trúc Cơ","H    Uống đan     ·     B    Túi đồ     ·    P    Thủ kho    ·    O    Vạn Bảo Các     ·    K    Cây kỹ năng","1 – 4   Võ học    ·    F + nhấp trái   Chém    ·    Giữ V + nhấp trái, thả khi khép sao","C   Hóa hình linh thú    ·    Z / X + nhấp trái   Ra lệnh    ·    Chuột phải   Hủy ngắm","F11   Toàn màn hình    ·    T   Âm thanh    ·    F2   Đổi góc    ·    Chuột giữa   Xoay"]
 			for i in lines.size(): tx(720,202+i*41,lines[i],19,IVORY,1)
 			tx(720,549,"Tự lưu tiến độ. Khi mở lại, bạn trở về Vân Khê.",17,JADE,1)
 			button(348,576,222,"Tiếp tục","close",true)

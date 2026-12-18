@@ -3,6 +3,10 @@ render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 uniform int family;
 uniform sampler2D shade_map : filter_linear, repeat_disable;
 uniform vec3 hero;
+uniform vec3 rider;
+uniform vec2 travel;
+uniform vec3 gust;
+uniform float riding;
 uniform vec3 pulse_at;
 uniform vec3 pulse;
 uniform float clock;
@@ -38,9 +42,23 @@ void vertex(){
 		float strength=(family==2 ? UV.y : 1.);
 		vec3 displacement=vec3(b*wind,.14*b*sin(3.12*clock+wp.z),b*wind*.32)*strength;
 		if(family==2){
-			vec2 away=wp.xz-hero.xz;
-			displacement.xz+=normalize(away+vec2(.001))*strength*.38*(1.-smoothstep(.12,.95,length(away)));
-			displacement.y-=strength*.17*(1.-smoothstep(.08,.84,length(away)));
+			// All petals on a stem use its root so they stay attached.
+			vec2 root=UV2*.125;
+			vec2 delta=root-hero.xz;
+			float pace=clamp(length(travel),0.,1.);
+			vec2 dir=travel/max(.001,length(travel));
+			vec2 side=vec2(-dir.y,dir.x);
+			float behind=clamp(-dot(delta,dir),0.,3.8);
+			vec2 away=delta+dir*behind;
+			float thrust=(1.-smoothstep(.14,1.28+.7*riding,length(away)))*(1.-smoothstep(.1,3.8,behind));
+			vec2 part=mix(normalize(delta+vec2(.001)),side*tanh(dot(delta,side)*9.),pace);
+			vec2 surge=root-gust.xy;
+			float blade=gust.z*(1.-smoothstep(.12,2.65,length(surge)));
+			float force=thrust*(.49+.32*pace+.44*riding)+blade;
+			vec2 push=part*thrust*(.5+.38*pace+.47*riding)+normalize(surge+vec2(.001))*blade;
+			push+=side*sin(clock*19.+behind*2.5)*(.18*thrust*riding+.19*blade);
+			displacement.xz+=strength*push/max(1.,length(push));
+			displacement.y-=strength*.54*min(1.,force);
 		}
 		VERTEX+=(inverse(MODEL_MATRIX)*vec4(displacement,0.)).xyz;
 	}
@@ -85,6 +103,12 @@ void fault_line(vec2 point, inout vec3 base, inout vec3 glow){
 	glow=glow*(1.-amount)+fire*fade*(.45+.65*heat);
 }
 void fragment(){
+	// Dither only foreground branches over the rider, preserving depth elsewhere.
+	if((family==1 || family==5 || family==0) && VERTEX.z>rider.z+.1){
+		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
+		float fade=1.-smoothstep(.92,2.8,length(rel*vec2(1.,.74)));
+		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy/2.),1.))<fade*.88)discard;
+	}
 	if(pit.z>0. && wp.y<pit.w+1.95 && distance(wp.xz,pit.xy)<pit.z) discard;
 	float g=hash(floor(wp*18.));
 	float patches=hash(floor(wp*4.));

@@ -1,0 +1,823 @@
+{
+  "version": 1,
+  "cap": 54,
+  "minor": [
+    "Sơ kỳ",
+    "Trung kỳ",
+    "Hậu kỳ",
+    "Đỉnh phong",
+    "Viên mãn",
+    "Đại viên mãn"
+  ],
+  "realms": [
+    {
+      "id": 1,
+      "name_vi": "Phàm Nhân",
+      "name_zh": "凡人",
+      "world_tier": "Phàm giới",
+      "substage_count": 1,
+      "next_realm_id": 2
+    },
+    {
+      "id": 2,
+      "name_vi": "Luyện Thể",
+      "name_zh": "炼体",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 3
+    },
+    {
+      "id": 3,
+      "name_vi": "Hậu Thiên",
+      "name_zh": "后天",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 4
+    },
+    {
+      "id": 4,
+      "name_vi": "Tiên Thiên",
+      "name_zh": "先天",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 5
+    },
+    {
+      "id": 5,
+      "name_vi": "Luyện Khí",
+      "name_zh": "炼气",
+      "world_tier": "Phàm giới",
+      "substage_count": 13,
+      "next_realm_id": 6
+    },
+    {
+      "id": 6,
+      "name_vi": "Trúc Cơ",
+      "name_zh": "筑基",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 7
+    },
+    {
+      "id": 7,
+      "name_vi": "Kết Đan (Kim Đan)",
+      "name_zh": "结丹",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 8
+    },
+    {
+      "id": 8,
+      "name_vi": "Nguyên Anh",
+      "name_zh": "元婴",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 9
+    },
+    {
+      "id": 9,
+      "name_vi": "Hóa Thần",
+      "name_zh": "化神",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 10
+    },
+    {
+      "id": 10,
+      "name_vi": "Luyện Hư",
+      "name_zh": "炼虚",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 11
+    },
+    {
+      "id": 11,
+      "name_vi": "Hợp Thể",
+      "name_zh": "合体",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 12
+    },
+    {
+      "id": 12,
+      "name_vi": "Đại Thừa",
+      "name_zh": "大乘",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 13
+    },
+    {
+      "id": 13,
+      "name_vi": "Độ Kiếp",
+      "name_zh": "渡劫",
+      "world_tier": "Phàm giới",
+      "substage_count": 6,
+      "next_realm_id": 14
+    },
+    {
+      "id": 14,
+      "name_vi": "Nhân Tiên",
+      "name_zh": "人仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 15
+    },
+    {
+      "id": 15,
+      "name_vi": "Địa Tiên",
+      "name_zh": "地仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 16
+    },
+    {
+      "id": 16,
+      "name_vi": "Thiên Tiên",
+      "name_zh": "天仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 17
+    },
+    {
+      "id": 17,
+      "name_vi": "Chân Tiên",
+      "name_zh": "真仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 18
+    },
+    {
+      "id": 18,
+      "name_vi": "Huyền Tiên",
+      "name_zh": "玄仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 19
+    },
+    {
+      "id": 19,
+      "name_vi": "Kim Tiên",
+      "name_zh": "金仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 20
+    },
+    {
+      "id": 20,
+      "name_vi": "Thái Ất Kim Tiên",
+      "name_zh": "太乙金仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 21
+    },
+    {
+      "id": 21,
+      "name_vi": "Đại La Kim Tiên",
+      "name_zh": "大罗金仙",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 22
+    },
+    {
+      "id": 22,
+      "name_vi": "Tiên Vương",
+      "name_zh": "仙王",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 23
+    },
+    {
+      "id": 23,
+      "name_vi": "Chuẩn Tiên Đế",
+      "name_zh": "准仙帝",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 24
+    },
+    {
+      "id": 24,
+      "name_vi": "Tiên Đế",
+      "name_zh": "仙帝",
+      "world_tier": "Tiên giới",
+      "substage_count": 6,
+      "next_realm_id": 25
+    },
+    {
+      "id": 25,
+      "name_vi": "Bán Thần",
+      "name_zh": "半神",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 26
+    },
+    {
+      "id": 26,
+      "name_vi": "Hư Thần",
+      "name_zh": "虚神",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 27
+    },
+    {
+      "id": 27,
+      "name_vi": "Chân Thần",
+      "name_zh": "真神",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 28
+    },
+    {
+      "id": 28,
+      "name_vi": "Thiên Thần",
+      "name_zh": "天神",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 29
+    },
+    {
+      "id": 29,
+      "name_vi": "Thần Quân",
+      "name_zh": "神君",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 30
+    },
+    {
+      "id": 30,
+      "name_vi": "Thần Vương",
+      "name_zh": "神王",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 31
+    },
+    {
+      "id": 31,
+      "name_vi": "Thần Hoàng",
+      "name_zh": "神皇",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 32
+    },
+    {
+      "id": 32,
+      "name_vi": "Thần Tôn",
+      "name_zh": "神尊",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 33
+    },
+    {
+      "id": 33,
+      "name_vi": "Thần Đế",
+      "name_zh": "神帝",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 34
+    },
+    {
+      "id": 34,
+      "name_vi": "Tổ Thần",
+      "name_zh": "祖神",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 35
+    },
+    {
+      "id": 35,
+      "name_vi": "Sáng Thế Thần",
+      "name_zh": "创世神",
+      "world_tier": "Thần giới",
+      "substage_count": 6,
+      "next_realm_id": 36
+    },
+    {
+      "id": 36,
+      "name_vi": "Bán Thánh",
+      "name_zh": "半圣",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 37
+    },
+    {
+      "id": 37,
+      "name_vi": "Chuẩn Thánh",
+      "name_zh": "准圣",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 38
+    },
+    {
+      "id": 38,
+      "name_vi": "Thánh Nhân",
+      "name_zh": "圣人",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 39
+    },
+    {
+      "id": 39,
+      "name_vi": "Thánh Vương",
+      "name_zh": "圣王",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 40
+    },
+    {
+      "id": 40,
+      "name_vi": "Đại Thánh",
+      "name_zh": "大圣",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 41
+    },
+    {
+      "id": 41,
+      "name_vi": "Thánh Hoàng",
+      "name_zh": "圣皇",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 42
+    },
+    {
+      "id": 42,
+      "name_vi": "Thánh Tôn",
+      "name_zh": "圣尊",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 43
+    },
+    {
+      "id": 43,
+      "name_vi": "Thánh Đế",
+      "name_zh": "圣帝",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 44
+    },
+    {
+      "id": 44,
+      "name_vi": "Hỗn Nguyên Đại La Kim Tiên",
+      "name_zh": "混元大罗金仙",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 45
+    },
+    {
+      "id": 45,
+      "name_vi": "Hỗn Nguyên Vô Cực Kim Tiên",
+      "name_zh": "混元无极金仙",
+      "world_tier": "Thánh cảnh",
+      "substage_count": 6,
+      "next_realm_id": 46
+    },
+    {
+      "id": 46,
+      "name_vi": "Thiên Đạo Cảnh",
+      "name_zh": "天道境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 47
+    },
+    {
+      "id": 47,
+      "name_vi": "Hỗn Độn Cảnh",
+      "name_zh": "混沌境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 48
+    },
+    {
+      "id": 48,
+      "name_vi": "Đại Đạo Cảnh",
+      "name_zh": "大道境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 49
+    },
+    {
+      "id": 49,
+      "name_vi": "Bản Nguyên Cảnh",
+      "name_zh": "本源境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 50
+    },
+    {
+      "id": 50,
+      "name_vi": "Vĩnh Hằng Cảnh",
+      "name_zh": "永恒境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 51
+    },
+    {
+      "id": 51,
+      "name_vi": "Chúa Tể Cảnh",
+      "name_zh": "主宰境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 52
+    },
+    {
+      "id": 52,
+      "name_vi": "Siêu Thoát Cảnh",
+      "name_zh": "超脱境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 53
+    },
+    {
+      "id": 53,
+      "name_vi": "Vô Cực Cảnh",
+      "name_zh": "无极境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": 54
+    },
+    {
+      "id": 54,
+      "name_vi": "Vô Thượng Cảnh",
+      "name_zh": "无上境",
+      "world_tier": "Đại Đạo và Siêu Thoát",
+      "substage_count": 6,
+      "next_realm_id": null
+    }
+  ],
+  "balance": {
+    "free_seconds": 18000,
+    "paid_seconds": 3600,
+    "offline_seconds_per_qi": 60,
+    "meditation_per_second": 1,
+    "hp_per_second": 0.06,
+    "mp_per_second": 0.085,
+    "stone_every_kills": 3,
+    "pill_qi": 120,
+    "kill_qi": 10
+  },
+  "training": [
+    [
+      30,
+      0,
+      "Thiên đạo ảm đạm. Giữa ngàn người, mấy ai còn cảm được linh khí?"
+    ],
+    [
+      40,
+      6,
+      "Giữ hơi thở đều. Dẫn chân khí qua từng thớ cơ để rèn thân."
+    ],
+    [
+      70,
+      8,
+      "Gom khí huyết về đan điền. Một dòng nội lực bắt đầu lưu chuyển."
+    ],
+    [
+      100,
+      10,
+      "Ngũ hành tương sinh. Dẫn Khí Quyết giúp năm luồng khí hòa làm một."
+    ],
+    [
+      150,
+      15,
+      "Mười ba tầng Luyện Khí. Từng dòng linh khí lắng xuống thành đạo cơ."
+    ],
+    [
+      400,
+      48,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      555,
+      66,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      740,
+      88,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      955,
+      114,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      1200,
+      144,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      1475,
+      177,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      1780,
+      213,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      2115,
+      253,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      2480,
+      297,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      2875,
+      345,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      3300,
+      396,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      3755,
+      450,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      4240,
+      508,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      4755,
+      570,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      5300,
+      636,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      5875,
+      705,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      6480,
+      777,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      7115,
+      853,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      7780,
+      933,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      8475,
+      1017,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      9200,
+      1104,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      9955,
+      1194,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      10740,
+      1288,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      11555,
+      1386,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      12400,
+      1488,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      13275,
+      1593,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      14180,
+      1701,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      15115,
+      1813,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      16080,
+      1929,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      17075,
+      2049,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      18100,
+      2172,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      19155,
+      2298,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      20240,
+      2428,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      21355,
+      2562,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      22500,
+      2700,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      23675,
+      2841,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      24880,
+      2985,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      26115,
+      3133,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      27380,
+      3285,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      28675,
+      3441,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      30000,
+      3600,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      31355,
+      3762,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      32740,
+      3928,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      34155,
+      4098,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      35600,
+      4272,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      37075,
+      4449,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      38580,
+      4629,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      40115,
+      4813,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ],
+    [
+      41680,
+      5001,
+      "Luyện đủ sáu tiểu cảnh giới để dẫn thiên lôi tẩy tủy."
+    ]
+  ],
+  "recipes": [
+    {
+      "id": "gather",
+      "name": "Tụ Khí Đan",
+      "herbs": 1,
+      "cores": 2,
+      "ore": 0,
+      "info": "Dùng để nhận 120 linh khí."
+    },
+    {
+      "id": "foundation",
+      "name": "Trúc Cơ Đan",
+      "herbs": 3,
+      "cores": 8,
+      "ore": 2,
+      "info": "Cần một viên để lập đạo cơ."
+    },
+    {
+      "id": "spring",
+      "name": "Hồi Xuân Đan",
+      "herbs": 1,
+      "cores": 0,
+      "ore": 0,
+      "info": "Nhận 2 viên hồi máu, dùng phím H."
+    }
+  ],
+  "trials": [
+    [
+      6,
+      "Tam Cửu Thiên Kiếp",
+      3,
+      0
+    ],
+    [
+      7,
+      "Lục Cửu Thiên Kiếp",
+      6,
+      1
+    ],
+    [
+      8,
+      "Cửu Cửu Thiên Kiếp",
+      9,
+      2
+    ],
+    [
+      9,
+      "Tử Tiêu Thần Lôi",
+      5,
+      3
+    ],
+    [
+      12,
+      "Tâm Ma Kiếp",
+      6,
+      4
+    ],
+    [
+      14,
+      "Phi Thăng Kiếp",
+      9,
+      5
+    ],
+    [
+      15,
+      "Cửu Tiêu Thần Lôi",
+      7,
+      3
+    ],
+    [
+      25,
+      "Cửu Tiêu Thần Lôi",
+      9,
+      4
+    ],
+    [
+      36,
+      "Thành Thánh Kiếp",
+      9,
+      5
+    ],
+    [
+      46,
+      "Hỗn Độn Lôi Kiếp",
+      10,
+      6
+    ],
+    [
+      48,
+      "Đại Đạo Kiếp",
+      12,
+      6
+    ]
+  ]
+}

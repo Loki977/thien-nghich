@@ -12,6 +12,9 @@ func _ready():
 	rng.seed=819
 	for key in ["hit","cut","cast","blink","pick","break","ring","heal","bird"]:
 		banks[key]=synth(key,0.0,0.34 if key in ["hit","cut","break"] else 1.15)
+	for i in 17:
+		var freq=[418.,829.,100.,531.,113.,664.,997.,82.,451.,154.,74.,99.,742.,1270.,305.,1115.,892.][i]
+		banks["beast"+str(i+4)]=synth("wild",freq,.32+.043*(i%5))
 	banks["ascend"]=synth("ascend",0.,1.61)
 	for effect in ["chime","thunder","decree","judgment"]:
 		banks[effect]=synth(effect,0.,{"chime":.72,"thunder":1.44,"decree":1.23,"judgment":1.75}[effect])
@@ -34,6 +37,15 @@ func synth(key,hz,duration):
 		var v=0.0
 		noise=lerp(noise,rng.randf_range(-1,1),0.31)
 		match key:
+			"wild":
+				var pitch=TAU*hz*t*(1.14-.26*u)+sin(t*(29.+fmod(hz,31.)))*3.2
+				var breath=sin(PI*pow(u,.65))*(.68+.22*sin(u*14.))
+				if hz<200.:
+					v=(sin(pitch)+.7*sin(2.04*pitch)+noise*2.7+.32*sin(4.7*pitch))*breath
+				elif hz<600.:
+					v=(sin(pitch)+.43*sin(pitch*2.)+.48*noise)*breath
+				else:
+					v=(sin(pitch)+.26*sin(1.5*pitch))*breath*(.59+.34*cos(u*TAU*2.))
 			"bird":
 				var chirp=fmod(t,0.21)
 				v=sin(TAU*(1760+1750*chirp)*chirp+sin(57*t)*6)*sin(PI*chirp/0.21)*exp(-2.5*t)

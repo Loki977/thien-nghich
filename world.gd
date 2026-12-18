@@ -140,17 +140,14 @@ func _draw():
 				draw_line(Vector2(4,-8),end,"e6ac9b",1.4)
 			draw_circle(Vector2(8,-6),1.35,"35211d")
 		draw_set_transform(Vector2.ZERO)
-	for e in g.foes:
-		if e.wind>0:
-			var rim=PackedVector2Array()
-			var fill=PackedVector2Array()
-			for i in 49:
-				var delta=Vector2.from_angle(i*TAU/48)*e.radius
-				rim.append(pin(e.target+delta))
-				fill.append(pin(e.target+delta*(1.-e.wind/e.charge)))
-			draw_colored_polygon(Geometry2D.convex_hull(rim),"aa1c2f42")
-			draw_polyline(rim,"ff6337",2.,true)
-			if e.wind<e.charge-.01: draw_colored_polygon(Geometry2D.convex_hull(fill),"ff403373")
+	for pack in g.packs:
+		var d=g.p.distance_to(pack.center)
+		if pack.alert or d>pack.radius+185.:continue
+		var edge=PackedVector2Array()
+		for i in 57:edge.append(pin(pack.center+Vector2.from_angle(i*TAU/56.)*pack.radius))
+		var tint=Color("ffcd82")
+		tint.a=.55*(1.-smoothstep(48.,185.,absf(d-pack.radius)))
+		draw_polyline(edge,tint,1.85,true)
 	for pos in g.herbs:
 		var h=pin(pos)
 		if rect.has_point(h): lit(h-Vector2(0,24),39,"daff6588")
@@ -224,5 +221,6 @@ func wave_delta(f,u):
 func effect_origin(f):
 	if f.kind in ["slash","wave"]:
 		var up=Vector2(0,29 if f.kind=="slash" else 32)
-		return pin(f.p+up)-up*region.zoom
+		var lift=g.hero.ride*(1.-smoothstep(0.,.57,f.t/f.life) if f.kind=="wave" else 1.)
+		return camera.unproject_position(region.world_point(f.p+up,lift)/8.)+g.cam-up*region.zoom
 	return pin(f.p)
