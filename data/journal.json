@@ -1,0 +1,350 @@
+{
+  "chances": [100,85,75,67,59,51,45,39,33,28,23,19,15,11,7],
+  "stone_limit": 5,
+  "extra_chance": 0.12,
+  "stat_base": 1.065,
+  "stat_accel": 1.003,
+  "cp_base": 1.083,
+  "cp_accel": 1.005,
+  "cp_unit": 86,
+  "cp_quality": 0.10,
+  "cp_weight": [1,0.55,0.75,0.6,0.5,0.65,0.45,0.45,0.45],
+  "unlocks": [
+    [["atk",6],["def",9],["skill",24]],
+    [["skill",9],["mana",40],["skill",28]],
+    [["atk",5],["skill",14],["atk",22]],
+    [["pet_atk",5],["pet_hp",85],["pet_def",12]]
+  ],
+  "stone_rates": [
+    0.25,
+    0.45,
+    0.7,
+    0.2,
+    0.35,
+    1
+  ],
+  "stone_amount": [
+    1,
+    1,
+    2,
+    1,
+    1,
+    3
+  ],
+  "seed_rate": 0.1,
+  "prices": [
+    1.5,
+    16
+  ],
+  "first_clear": 2,
+  "band": 10,
+  "combo": {
+    "interval": 7,
+    "delay": 0.21,
+    "heal": 0.035,
+    "shield": 0.06
+  },
+  "entries": [
+    {
+      "metric": "slime",
+      "goal": 10,
+      "reward": {
+        "stones": 2,
+        "shards": 1,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "spider",
+      "goal": 20,
+      "reward": {
+        "stones": 4,
+        "shards": 2,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "cap",
+      "goal": 30,
+      "reward": {
+        "stones": 5,
+        "shards": 3,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "kills",
+      "goal": 150,
+      "reward": {
+        "stones": 8,
+        "shards": 4,
+        "seeds": 1,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "q2",
+      "goal": 1,
+      "reward": {
+        "stones": 1,
+        "shards": 1,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "q3",
+      "goal": 1,
+      "reward": {
+        "stones": 2,
+        "shards": 1,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "q6",
+      "goal": 1,
+      "reward": {
+        "stones": 6,
+        "shards": 3,
+        "seeds": 1,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "q7",
+      "goal": 1,
+      "reward": {
+        "stones": 12,
+        "shards": 6,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "set",
+      "goal": 5,
+      "reward": {
+        "stones": 10,
+        "shards": 5,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "boss",
+      "goal": 15,
+      "reward": {
+        "stones": 10,
+        "shards": 5,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "kills",
+      "goal": 1,
+      "reward": {
+        "stones": 1,
+        "shards": 1,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "kills",
+      "goal": 100,
+      "reward": {
+        "stones": 4,
+        "shards": 2,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "kills",
+      "goal": 500,
+      "reward": {
+        "stones": 10,
+        "shards": 5,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "kills",
+      "goal": 1000,
+      "reward": {
+        "stones": 18,
+        "shards": 9,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "boss",
+      "goal": 1,
+      "reward": {
+        "stones": 2,
+        "shards": 1,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "boss",
+      "goal": 10,
+      "reward": {
+        "stones": 6,
+        "shards": 3,
+        "seeds": 1,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "boss",
+      "goal": 50,
+      "reward": {
+        "stones": 15,
+        "shards": 8,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "opened",
+      "goal": 10,
+      "reward": {
+        "stones": 3,
+        "shards": 2,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "opened",
+      "goal": 100,
+      "reward": {
+        "stones": 10,
+        "shards": 5,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "forge",
+      "goal": 1,
+      "reward": {
+        "stones": 2,
+        "shards": 1,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "forge",
+      "goal": 25,
+      "reward": {
+        "stones": 8,
+        "shards": 4,
+        "seeds": 1,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "plus",
+      "goal": 5,
+      "reward": {
+        "stones": 5,
+        "shards": 3,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "plus",
+      "goal": 10,
+      "reward": {
+        "stones": 10,
+        "shards": 5,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "plus",
+      "goal": 15,
+      "reward": {
+        "stones": 20,
+        "shards": 10,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "level",
+      "goal": 10,
+      "reward": {
+        "stones": 3,
+        "shards": 2,
+        "seeds": 0,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "level",
+      "goal": 30,
+      "reward": {
+        "stones": 8,
+        "shards": 4,
+        "seeds": 1,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "level",
+      "goal": 50,
+      "reward": {
+        "stones": 15,
+        "shards": 8,
+        "seeds": 1,
+        "blood": 1
+      }
+    },
+    {
+      "metric": "pets",
+      "goal": 4,
+      "reward": {
+        "stones": 8,
+        "shards": 4,
+        "seeds": 1,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "stars",
+      "goal": 3,
+      "reward": {
+        "stones": 6,
+        "shards": 3,
+        "seeds": 1,
+        "blood": 0
+      }
+    },
+    {
+      "metric": "cleared",
+      "goal": 60,
+      "reward": {
+        "stones": 25,
+        "shards": 13,
+        "seeds": 1,
+        "blood": 1
+      }
+    }
+  ],
+  "side_count": 10
+}

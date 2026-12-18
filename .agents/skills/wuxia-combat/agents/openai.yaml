@@ -1,0 +1,4 @@
+interface:
+  display_name: "Thiên Nghịch · Chiến đấu"
+  short_description: "Lập trình chiến đấu theo ô, võ học và trạng thái"
+  default_prompt: "Dùng $wuxia-combat để kiểm thử chiêu kiếm xuyên hai mục tiêu trên bàn cờ."

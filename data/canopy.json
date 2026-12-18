@@ -1,0 +1,893 @@
+{
+  "arts": [
+    [
+      {
+        "name": "CANOPY_0",
+        "key": "art0",
+        "kind": "sweep",
+        "color": "ffd464",
+        "element": 6,
+        "damage": 1.65,
+        "radius": 1.6,
+        "hits": 1,
+        "mp": 11,
+        "cool": 4,
+        "cost": 60,
+        "value": 0.23,
+        "charge": [
+          0.355,
+          0.898,
+          1.4420000000000002
+        ]
+      },
+      {
+        "name": "CANOPY_1",
+        "key": "art1",
+        "kind": "cross",
+        "color": "ff5653",
+        "element": 0,
+        "damage": 2.12,
+        "radius": 1.25,
+        "hits": 2,
+        "mp": 14,
+        "cool": 5,
+        "cost": 85,
+        "value": 0.23,
+        "charge": [
+          0.37,
+          0.922,
+          1.478
+        ]
+      },
+      {
+        "name": "CANOPY_2",
+        "key": "art2",
+        "kind": "guard",
+        "color": "45f9ad",
+        "element": 1,
+        "damage": 1.1,
+        "radius": 1.65,
+        "hits": 1,
+        "mp": 17,
+        "cool": 9,
+        "cost": 85,
+        "value": 0.23,
+        "charge": [
+          0.385,
+          0.9460000000000001,
+          1.514
+        ]
+      },
+      {
+        "name": "CANOPY_3",
+        "key": "art3",
+        "kind": "spin",
+        "color": "70d5ff",
+        "element": 0,
+        "damage": 2.5,
+        "radius": 2.15,
+        "hits": 4,
+        "mp": 17,
+        "cool": 7,
+        "cost": 135,
+        "value": 0.23,
+        "charge": [
+          0.385,
+          0.9460000000000001,
+          1.514
+        ]
+      },
+      {
+        "name": "CANOPY_4",
+        "key": "art4",
+        "kind": "rift",
+        "color": "ff8831",
+        "element": 3,
+        "damage": 2.35,
+        "radius": 1.05,
+        "hits": 4,
+        "mp": 19,
+        "cool": 7,
+        "cost": 150,
+        "value": 0.23,
+        "charge": [
+          0.395,
+          0.9620000000000001,
+          1.538
+        ]
+      },
+      {
+        "name": "CANOPY_5",
+        "key": "art5",
+        "kind": "drain",
+        "color": "ff62a2",
+        "element": 5,
+        "damage": 2.22,
+        "radius": 1.5,
+        "hits": 2,
+        "mp": 17,
+        "cool": 8,
+        "cost": 165,
+        "value": 0.23,
+        "charge": [
+          0.385,
+          0.9460000000000001,
+          1.514
+        ]
+      },
+      {
+        "name": "CANOPY_6",
+        "key": "art6",
+        "kind": "echo",
+        "color": "96caff",
+        "element": 0,
+        "damage": 3.2,
+        "radius": 1.1,
+        "hits": 3,
+        "mp": 19,
+        "cool": 8,
+        "cost": 225,
+        "value": 0.23,
+        "charge": [
+          0.395,
+          0.9620000000000001,
+          1.538
+        ]
+      },
+      {
+        "name": "CANOPY_7",
+        "key": "art7",
+        "kind": "roar",
+        "color": "ffc03e",
+        "element": 6,
+        "damage": 2.1,
+        "radius": 2.6,
+        "hits": 1,
+        "mp": 22,
+        "cool": 11,
+        "cost": 240,
+        "value": 0.23,
+        "charge": [
+          0.41,
+          0.986,
+          1.574
+        ]
+      },
+      {
+        "name": "CANOPY_8",
+        "key": "art8",
+        "kind": "fall",
+        "color": "cf77ff",
+        "element": 5,
+        "damage": 3.95,
+        "radius": 1.95,
+        "hits": 5,
+        "mp": 26,
+        "cool": 12,
+        "cost": 380,
+        "value": 0.23,
+        "charge": [
+          0.43,
+          1.018,
+          1.622
+        ]
+      },
+      {
+        "name": "CANOPY_9",
+        "key": "art9",
+        "kind": "sun",
+        "color": "fff39e",
+        "element": 6,
+        "damage": 3.7,
+        "radius": 2.5,
+        "hits": 1,
+        "mp": 28,
+        "cool": 13,
+        "cost": 450,
+        "value": 0.23,
+        "charge": [
+          0.44,
+          1.034,
+          1.6460000000000001
+        ]
+      }
+    ],
+    [
+      {
+        "name": "CANOPY_10",
+        "key": "art0",
+        "kind": "comet",
+        "color": "52faff",
+        "element": 2,
+        "damage": 2.1,
+        "radius": 1.35,
+        "hits": 1,
+        "mp": 14,
+        "cool": 5,
+        "cost": 60,
+        "value": 0.23,
+        "charge": [
+          0.37,
+          0.922,
+          1.478
+        ]
+      },
+      {
+        "name": "CANOPY_11",
+        "key": "art1",
+        "kind": "vortex",
+        "color": "9167ff",
+        "element": 5,
+        "damage": 2.24,
+        "radius": 1.9,
+        "hits": 3,
+        "mp": 17,
+        "cool": 6,
+        "cost": 85,
+        "value": 0.23,
+        "charge": [
+          0.385,
+          0.9460000000000001,
+          1.514
+        ]
+      },
+      {
+        "name": "CANOPY_12",
+        "key": "art2",
+        "kind": "bloom",
+        "color": "6eff96",
+        "element": 1,
+        "damage": 1.4,
+        "radius": 1.6,
+        "hits": 1,
+        "mp": 21,
+        "cool": 11,
+        "cost": 85,
+        "value": 0.23,
+        "charge": [
+          0.40499999999999997,
+          0.9780000000000001,
+          1.562
+        ]
+      },
+      {
+        "name": "CANOPY_13",
+        "key": "art3",
+        "kind": "chain",
+        "color": "c976ff",
+        "element": 0,
+        "damage": 3.25,
+        "radius": 0.8,
+        "hits": 4,
+        "mp": 22,
+        "cool": 8,
+        "cost": 135,
+        "value": 0.23,
+        "charge": [
+          0.41,
+          0.986,
+          1.574
+        ]
+      },
+      {
+        "name": "CANOPY_14",
+        "key": "art4",
+        "kind": "phoenix",
+        "color": "ff8134",
+        "element": 3,
+        "damage": 2.7,
+        "radius": 2.1,
+        "hits": 2,
+        "mp": 21,
+        "cool": 8,
+        "cost": 150,
+        "value": 0.23,
+        "charge": [
+          0.40499999999999997,
+          0.9780000000000001,
+          1.562
+        ]
+      },
+      {
+        "name": "CANOPY_15",
+        "key": "art5",
+        "kind": "prison",
+        "color": "69caff",
+        "element": 2,
+        "damage": 2.25,
+        "radius": 1.9,
+        "hits": 1,
+        "mp": 22,
+        "cool": 10,
+        "cost": 165,
+        "value": 0.23,
+        "charge": [
+          0.41,
+          0.986,
+          1.574
+        ]
+      },
+      {
+        "name": "CANOPY_16",
+        "key": "art6",
+        "kind": "crystal",
+        "color": "ff99dc",
+        "element": 6,
+        "damage": 1.72,
+        "radius": 1.3,
+        "hits": 3,
+        "mp": 12,
+        "cool": 9,
+        "cost": 225,
+        "value": 0.23,
+        "charge": [
+          0.36,
+          0.906,
+          1.4540000000000002
+        ]
+      },
+      {
+        "name": "CANOPY_17",
+        "key": "art7",
+        "kind": "gravity",
+        "color": "ab7bff",
+        "element": 5,
+        "damage": 3.1,
+        "radius": 2.25,
+        "hits": 4,
+        "mp": 24,
+        "cool": 10,
+        "cost": 240,
+        "value": 0.23,
+        "charge": [
+          0.42,
+          1.002,
+          1.598
+        ]
+      },
+      {
+        "name": "CANOPY_18",
+        "key": "art8",
+        "kind": "stars",
+        "color": "ffd375",
+        "element": 0,
+        "damage": 4.3,
+        "radius": 2.1,
+        "hits": 6,
+        "mp": 30,
+        "cool": 14,
+        "cost": 380,
+        "value": 0.23,
+        "charge": [
+          0.44999999999999996,
+          1.05,
+          1.67
+        ]
+      },
+      {
+        "name": "CANOPY_19",
+        "key": "art9",
+        "kind": "eclipse",
+        "color": "fd84ee",
+        "element": 5,
+        "damage": 4.7,
+        "radius": 2.55,
+        "hits": 3,
+        "mp": 34,
+        "cool": 16,
+        "cost": 450,
+        "value": 0.23,
+        "charge": [
+          0.47,
+          1.082,
+          1.718
+        ]
+      }
+    ],
+    [
+      {
+        "name": "CANOPY_20",
+        "key": "art0",
+        "kind": "gust",
+        "color": "6bffde",
+        "element": 1,
+        "damage": 1.55,
+        "radius": 0.55,
+        "hits": 1,
+        "mp": 9,
+        "cool": 4,
+        "cost": 60,
+        "value": 0.23,
+        "charge": [
+          0.345,
+          0.8820000000000001,
+          1.4180000000000001
+        ]
+      },
+      {
+        "name": "CANOPY_21",
+        "key": "art1",
+        "kind": "thorn",
+        "color": "93ff49",
+        "element": 1,
+        "damage": 2.1,
+        "radius": 0.75,
+        "hits": 4,
+        "mp": 13,
+        "cool": 6,
+        "cost": 85,
+        "value": 0.23,
+        "charge": [
+          0.365,
+          0.914,
+          1.466
+        ]
+      },
+      {
+        "name": "CANOPY_22",
+        "key": "art2",
+        "kind": "falcon",
+        "color": "ffc849",
+        "element": 6,
+        "damage": 1.84,
+        "radius": 1.22,
+        "hits": 1,
+        "mp": 12,
+        "cool": 6,
+        "cost": 85,
+        "value": 0.23,
+        "charge": [
+          0.36,
+          0.906,
+          1.4540000000000002
+        ]
+      },
+      {
+        "name": "CANOPY_23",
+        "key": "art3",
+        "kind": "snare",
+        "color": "51caff",
+        "element": 0,
+        "damage": 1.75,
+        "radius": 1.46,
+        "hits": 2,
+        "mp": 16,
+        "cool": 8,
+        "cost": 135,
+        "value": 0.23,
+        "charge": [
+          0.38,
+          0.9380000000000001,
+          1.502
+        ]
+      },
+      {
+        "name": "CANOPY_24",
+        "key": "art4",
+        "kind": "cluster",
+        "color": "ff8732",
+        "element": 3,
+        "damage": 2.75,
+        "radius": 1.52,
+        "hits": 3,
+        "mp": 17,
+        "cool": 7,
+        "cost": 150,
+        "value": 0.23,
+        "charge": [
+          0.385,
+          0.9460000000000001,
+          1.514
+        ]
+      },
+      {
+        "name": "CANOPY_25",
+        "key": "art5",
+        "kind": "scope",
+        "color": "ffcd47",
+        "element": 0,
+        "damage": 2.63,
+        "radius": 0.5,
+        "hits": 1,
+        "mp": 15,
+        "cool": 7,
+        "cost": 165,
+        "value": 0.23,
+        "charge": [
+          0.375,
+          0.93,
+          1.49
+        ]
+      },
+      {
+        "name": "CANOPY_26",
+        "key": "art6",
+        "kind": "darts",
+        "color": "b984ff",
+        "element": 5,
+        "damage": 3.18,
+        "radius": 0.72,
+        "hits": 3,
+        "mp": 17,
+        "cool": 8,
+        "cost": 225,
+        "value": 0.23,
+        "charge": [
+          0.385,
+          0.9460000000000001,
+          1.514
+        ]
+      },
+      {
+        "name": "CANOPY_27",
+        "key": "art7",
+        "kind": "wind",
+        "color": "64ffb0",
+        "element": 1,
+        "damage": 2.38,
+        "radius": 2.15,
+        "hits": 4,
+        "mp": 19,
+        "cool": 9,
+        "cost": 240,
+        "value": 0.23,
+        "charge": [
+          0.395,
+          0.9620000000000001,
+          1.538
+        ]
+      },
+      {
+        "name": "CANOPY_28",
+        "key": "art8",
+        "kind": "rockets",
+        "color": "ff5353",
+        "element": 3,
+        "damage": 4.1,
+        "radius": 1.52,
+        "hits": 5,
+        "mp": 23,
+        "cool": 12,
+        "cost": 380,
+        "value": 0.23,
+        "charge": [
+          0.415,
+          0.994,
+          1.586
+        ]
+      },
+      {
+        "name": "CANOPY_29",
+        "key": "art9",
+        "kind": "dragon",
+        "color": "89eeff",
+        "element": 2,
+        "damage": 3.8,
+        "radius": 2.08,
+        "hits": 1,
+        "mp": 24,
+        "cool": 12,
+        "cost": 450,
+        "value": 0.23,
+        "charge": [
+          0.42,
+          1.002,
+          1.598
+        ]
+      }
+    ]
+  ],
+  "extra": [
+    {
+      "key": "coin",
+      "name": "TW_COIN",
+      "cost": 45,
+      "value": 0.08
+    },
+    {
+      "key": "luck",
+      "name": "TW_LUCK",
+      "cost": 140,
+      "value": 0.035
+    },
+    {
+      "key": "speed",
+      "name": "TREE_AGILITY",
+      "cost": 50,
+      "value": 0.19
+    },
+    {
+      "key": "tempo",
+      "name": "TW_TEMPO",
+      "cost": 95,
+      "value": 0.06
+    },
+    {
+      "key": "cast",
+      "name": "TW_CAST",
+      "cost": 95,
+      "value": 0.08
+    },
+    {
+      "key": "cdr",
+      "name": "TW_CDR",
+      "cost": 175,
+      "value": 0.05
+    }
+  ],
+  "radius_step": 0.115,
+  "delay_step": 0.06,
+  "mastery_step": 0.08,
+  "cast_speed_cap": 0.45,
+  "cdr_cap": 0.52,
+  "tempo_cap": 0.75,
+  "reach": [
+    0.24,
+    0.35,
+    0.4
+  ],
+  "duration": 0.35,
+  "tick": 0.145,
+  "flight": 0.32,
+  "control": 0.78,
+  "healing": 0.09,
+  "mana": 0.19,
+  "drain": 0.12,
+  "execute": 0.42,
+  "expert": [
+    26,
+    27
+  ],
+  "boss_push": 0.1,
+  "path": {
+    "story_time": 5.5,
+    "slots": [5, 10, 15, 20], "skills": [5, 10, 15, 20],
+    "arts_level": [9, 10, 9, 15, 16, 15, 22, 22, 32, 32, 12, 18, 12],
+    "mastery_level": [5, 11], "archery_level": 5,
+    "stats": 2, "tree": 3, "forge": 4, "temper": 6, "medals": 3, "practice": 8,
+    "shop": [1, 2, 3, 8, 50, 12],
+    "journey": [[1,"BAG"],[2,"STATS"],[3,"CLASS_TREE"],[4,"FORGE"],[5,"SLOT1"],[6,"TEMPER"],[8,"SHOP3"],[10,"SLOT2"],[11,"WEAPON_TREE"],[12,"SHOP5"],[15,"SLOT3"],[20,"PATH_FOUR"],[22,"PATH_ART3"],[24,"PATH_PACK"],[32,"PATH_ART4"],[40,"PATH_TRIAL"],[50,"SHOP4"]]
+  },
+  "pendant": 2,
+  "auto_clear": 1,
+  "heal_at": 0.52,
+  "mana_at": 0.35,
+  "pace": 0.82,
+  "drop": [
+    0.012,
+    0.018,
+    0.025,
+    0.032,
+    0.038,
+    0.045,
+    0.05,
+    0.055
+  ],
+  "drop_limit": 0.16,
+  "early": [
+    1,
+    5
+  ],
+  "early_weights": [
+    [
+      100,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      87,
+      13,
+      0,
+      0,
+      0
+    ]
+  ],
+  "extra_drop": [
+    0.1,
+    0.12,
+    0.14,
+    0.04,
+    0.075
+  ],
+  "pet_bonus": [
+    0.1,
+    0.1,
+    0.1,
+    0.1
+  ],
+  "milestones": [
+    [
+      5,
+      1
+    ],
+    [
+      12,
+      9
+    ],
+    [
+      24,
+      19
+    ],
+    [
+      40,
+      32
+    ]
+  ],
+  "stances": [
+    [
+      {
+        "key": "armor",
+        "name": "STANCE_0",
+        "value": 0.25,
+        "step": 0.07,
+        "icon": 6,
+        "cost": 120
+      },
+      {
+        "key": "leech",
+        "name": "STANCE_1",
+        "value": 0.045,
+        "step": 0.01,
+        "icon": 4,
+        "cost": 120
+      },
+      {
+        "key": "power",
+        "name": "STANCE_2",
+        "value": 0.13,
+        "step": 0.035,
+        "icon": 16,
+        "cost": 120
+      }
+    ],
+    [
+      {
+        "key": "focus",
+        "name": "STANCE_3",
+        "value": 0.19,
+        "step": 0.045,
+        "icon": 45,
+        "cost": 120
+      },
+      {
+        "key": "flow",
+        "name": "STANCE_4",
+        "value": 0.32,
+        "step": 0.08,
+        "icon": 30,
+        "cost": 120
+      },
+      {
+        "key": "ritual",
+        "name": "STANCE_5",
+        "value": 0.22,
+        "step": 0.05,
+        "icon": 46,
+        "cost": 120
+      }
+    ],
+    [
+      {
+        "key": "rapid",
+        "name": "STANCE_6",
+        "value": 0.15,
+        "step": 0.04,
+        "icon": 48,
+        "cost": 120
+      },
+      {
+        "key": "aim",
+        "name": "STANCE_7",
+        "value": 0.08,
+        "step": 0.02,
+        "icon": 2,
+        "cost": 120
+      },
+      {
+        "key": "stride",
+        "name": "STANCE_8",
+        "value": 0.18,
+        "step": 0.04,
+        "icon": 8,
+        "cost": 120
+      }
+    ]
+  ],
+  "requires": {
+    "skill1": [
+      "skill0"
+    ],
+    "skill2": [
+      "skill1"
+    ],
+    "skill3": [
+      "skill2"
+    ],
+    "chest": [
+      "coin"
+    ],
+    "quality": [
+      "chest"
+    ],
+    "crit": [
+      "coin"
+    ],
+    "luck": [
+      "quality",
+      "crit"
+    ],
+    "hp_regen": [
+      "hp"
+    ],
+    "mp_regen": [
+      "mana"
+    ],
+    "lifesteal": [
+      "hp_regen",
+      "mp_regen"
+    ],
+    "tempo": [
+      "speed"
+    ],
+    "cast": [
+      "speed"
+    ],
+    "cdr": [
+      "cast",
+      "tempo"
+    ],
+    "art0": [
+      "skill1"
+    ],
+    "art1": [
+      "skill3"
+    ],
+    "art2": [
+      "skill1"
+    ],
+    "art3": [
+      "art0"
+    ],
+    "art4": [
+      "art1"
+    ],
+    "art5": [
+      "art2"
+    ],
+    "art6": [
+      "art3"
+    ],
+    "art7": [
+      "art5"
+    ],
+    "art8": [
+      "art6",
+      "@0"
+    ],
+    "art9": [
+      "art7",
+      "@2"
+    ],
+    "@0": [
+      "art0"
+    ],
+    "@1": [
+      "art4"
+    ],
+    "@2": [
+      "art2"
+    ]
+  },
+  "coin_cap": 0.6,
+  "quality_gain": 0.05,
+  "apprentice": [
+    0.4,
+    0.59,
+    0.78,
+    0.9
+  ],
+  "evade_lead": 0.46,
+  "cast_threat": 0.82
+}

@@ -1,0 +1,104 @@
+extends RefCounted
+
+const EMPTY = {"pin":-1,"claimed":0,"stones":0,"seeds":0,"slime":0,"cap":0,"spider":0,"boss":0,"kills":0,"forge":0,"plus":0,"peak":1}
+var state := EMPTY.duplicate()
+var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/journal.json"))
+
+func chance(level: int,n: int) -> float:
+	if level<0 or level>=cfg.chances.size() or n<1 or n>cfg.stone_limit:
+		return 0.
+	var rate: float = cfg.chances[level]
+	return snappedf(100.-(100.-rate)*pow(1.-cfg.extra_chance,n-1),.1)
+
+func multiplier(lv: int) -> float:
+	return growth(lv,cfg.stat_base,cfg.stat_accel)
+
+func growth(lv: int,base: float,accel: float) -> float:
+	return pow(base,lv)*pow(accel,lv*(lv-1)*.5)
+
+func rating(k) -> int:
+	var total := 0.
+	for i in k.boost.size():
+		var lv: int = k.boost[i]
+		var weight: float = cfg.cp_unit*cfg.cp_weight[i]*(1.+maxi(0,k.gear[i]-1)*cfg.cp_quality)
+		total += weight*(growth(lv,cfg.cp_base,cfg.cp_accel)-1.)
+	return roundi(total)
+
+func lines(k,item: Vector2i) -> Array:
+	var slot: int = k.slot_for(item.x)
+	var owner: int = k.weapon_class(item.x) if slot==0 else -1
+	var branch: int = 3 if slot>=6 else (owner if owner>=0 and item.x!=36 else k.class_id)
+	return cfg.unlocks[branch].slice(0,item.y/10000)
+
+func eligible(k,item: Vector2i) -> bool:
+	return item.x>=0 and item.x!=6 and not k.potion(item.x) and item.y>0 and item.y/2000<cfg.chances.size()
+
+# -1 invalid, 0 attempted, 1 upgraded. Only split a stack with room for the result.
+func enhance(k,item: Vector2i,slot: int,n: int) -> int:
+	var odds := chance(item.y/2000,n)
+	if not k.access("temper") or not eligible(k,item) or odds<=0 or state.stones<n:
+		return -1
+	var next := item+Vector2i(0,2000)
+	var lower := item-Vector2i(0,2000) if item.y>=2000 else item
+	if slot==-1:
+		if not k.count(item) or (k.count(item)>1 and (not k.fits(next) or not k.fits(lower))):
+			return -1
+	elif slot<0 or slot>=k.gear.size() or k.worn(slot)!=item:
+		return -1
+	state.stones -= n
+	var success: bool = k.loot.enhance(odds)
+	if not success:
+		next = lower
+	k.clear_forge()
+	if slot==-1:
+		k.take(item)
+		k.add(next)
+	else:
+		k.set_worn(slot,next)
+	state.plus = maxi(state.plus,next.y/2000)
+	return int(success)
+
+func progress(g,id: int) -> int:
+	var key: String = cfg.entries[id].metric
+	var k = g.kit
+	match key:
+		"opened": return k.opened
+		"level": return maxi(state.peak,g.pathway.level)
+		"cleared": return g.pathway.cleared
+		"pets": return k.pet.count
+		"stars": return k.pet.grades.max() if k.pet.count else 0
+	if state.has(key):
+		return state[key]
+	var total := 0
+	for i in k.gear.size()+k.bag.size():
+		var worn: bool = i<k.gear.size()
+		var item: Vector2i = k.worn(i) if worn else k.bag[i-k.gear.size()]
+		if not item.y or k.potion(item.x) or item.x==6:
+			continue
+		if (key=="set" and item.y/2000>=5) or key=="q%d"%(item.y%10):
+			total += 1 if worn else k.count(item)
+	return total
+
+func claimed(id: int) -> bool:
+	return (state.claimed & (1<<id))!=0
+
+func claim(g,id: int) -> bool:
+	if (id>=cfg.side_count and not g.kit.access("medals")) or id<0 or id>=cfg.entries.size() or claimed(id) or progress(g,id)<cfg.entries[id].goal:
+		return false
+	var r: Dictionary = cfg.entries[id].reward
+	state.claimed |= 1<<id
+	if state.pin==id:
+		state.pin = -1
+	state.stones += int(r.stones)
+	state.seeds += int(r.seeds)
+	g.kit.blood += int(r.blood)
+	g.kit.shards += int(r.shards)
+	g.sound.play_note("loot")
+	return true
+
+func ready_count(g,start: int,end: int) -> int:
+	var count := 0
+	for i in range(start,end):
+		if not claimed(i) and progress(g,i)>=cfg.entries[i].goal:
+			count += 1
+	return count

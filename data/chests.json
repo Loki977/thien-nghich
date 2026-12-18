@@ -1,0 +1,78 @@
+{
+  "chests": [
+    {
+      "id": "wood",
+      "name": "Rương Gỗ",
+      "source": "cuối màn thường (100%) + rơi từ quái",
+      "items": [
+        1,
+        0.15
+      ],
+      "mats": [
+        2,
+        4
+      ],
+      "rarity_weights": [
+        62,
+        28,
+        8.5,
+        1.4,
+        0.1
+      ]
+    },
+    {
+      "id": "silver",
+      "name": "Rương Bạc",
+      "source": "cuối màn mini-boss (100%)",
+      "items": [
+        2,
+        0.25
+      ],
+      "mats": [
+        3,
+        6
+      ],
+      "rarity_weights": [
+        35,
+        40,
+        19,
+        5.5,
+        0.5
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "Rương Vàng",
+      "source": "cuối màn boss (100%)",
+      "items": [
+        2,
+        0.3
+      ],
+      "mats": [
+        5,
+        9
+      ],
+      "rarity_weights": [
+        10,
+        35,
+        38,
+        15,
+        2.0
+      ],
+      "tinh_phach_chance": 0.15,
+      "boss_core": 1
+    }
+  ],
+  "pity": {
+    "purple_soft_start_rolls": 40,
+    "purple_soft_step_weight": 0.3,
+    "gold_hard_rolls": 50,
+    "tinh_phach_hard_boss_chests": 14
+  },
+  "luck_rules": "Luck/Cây Tinh Tú nhân trọng số Lam/Tím/Vàng tối đa +40%, rồi chuẩn hóa lại; KHÔNG áp cho Tinh Phách quá +20% tương đối (15% -> 18%).",
+  "mob_chest_rules": {
+    "chance_per_run_expected": 0.45,
+    "cap_bonus_from_tree": 0.6,
+    "note": "chỉ rơi Rương Gỗ; tối đa 3 rương mob/lượt"
+  }
+}

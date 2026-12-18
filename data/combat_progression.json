@@ -1,0 +1,940 @@
+{
+  "classes": [
+    {
+      "name": "PLAYER",
+      "tint": "ffffff",
+      "starter": 0,
+      "atk": 1.0,
+      "skill": 1.0,
+      "pace": 1.0,
+      "recovery": 1.0,
+      "mana": 1.0,
+      "weapons": [
+        0,
+        7
+      ],
+      "skills": [],
+      "tree": [
+        [
+          {
+            "name": "BLADE1",
+            "key": "skill0",
+            "value": 0.13,
+            "cost": 45
+          },
+          {
+            "name": "BLADE2",
+            "key": "skill1",
+            "value": 0.13,
+            "cost": 90
+          },
+          {
+            "name": "BLADE3",
+            "key": "skill2",
+            "value": 0.13,
+            "cost": 145
+          },
+          {
+            "name": "BLADE4",
+            "key": "skill3",
+            "value": 0.13,
+            "cost": 215
+          }
+        ],
+        [
+          {
+            "name": "TREE_VIGOR",
+            "key": "hp",
+            "value": 22,
+            "cost": 45
+          },
+          {
+            "name": "TREE_FLOW",
+            "key": "hp_regen",
+            "value": 0.3,
+            "cost": 90
+          },
+          {
+            "name": "TREE_CRIT",
+            "key": "crit",
+            "value": 0.03,
+            "cost": 145
+          },
+          {
+            "name": "TREE_DRAIN",
+            "key": "lifesteal",
+            "value": 0.022,
+            "cost": 215
+          }
+        ],
+        [
+          {
+            "name": "TREE_MANA",
+            "key": "mana",
+            "value": 8,
+            "cost": 45
+          },
+          {
+            "name": "TREE_FOCUS",
+            "key": "mp_regen",
+            "value": 0.33,
+            "cost": 90
+          },
+          {
+            "name": "TREE_CHEST",
+            "key": "chest",
+            "value": 0.018,
+            "cost": 145
+          },
+          {
+            "name": "TREE_LUCK",
+            "key": "quality",
+            "value": 0.9,
+            "cost": 215
+          }
+        ]
+      ]
+    },
+    {
+      "name": "CLASS_MAGE",
+      "tint": "ae82ff",
+      "starter": 26,
+      "atk": 1.04,
+      "skill": 1.28,
+      "pace": 0.95,
+      "recovery": 1.0,
+      "mana": 1.25,
+      "weapons": [
+        26,
+        27,
+        28
+      ],
+      "skills": [
+        {
+          "name": "SPELL_FLAME",
+          "icon": 52,
+          "damage": 1.65,
+          "range": 7,
+          "cool": 4,
+          "radius": 1.1,
+          "count": 1,
+          "charge": [
+            0.36,
+            0.86,
+            1.5
+          ],
+          "element": 3
+        },
+        {
+          "name": "SPELL_FROST",
+          "icon": 53,
+          "damage": 1.43,
+          "range": 7.5,
+          "cool": 5,
+          "radius": 1.35,
+          "count": 1,
+          "charge": [
+            0.4,
+            0.94,
+            1.65
+          ],
+          "element": 2
+        },
+        {
+          "name": "SPELL_STORM",
+          "icon": 54,
+          "damage": 1.85,
+          "range": 8,
+          "cool": 6,
+          "radius": 1.25,
+          "count": 1,
+          "charge": [
+            0.5,
+            1.08,
+            1.8
+          ],
+          "element": 0
+        },
+        {
+          "name": "SPELL_GATE",
+          "icon": 55,
+          "damage": 2.1,
+          "range": 7.5,
+          "cool": 8,
+          "radius": 1.5,
+          "count": 2,
+          "charge": [
+            0.65,
+            1.3,
+            2.05
+          ],
+          "element": 5
+        }
+      ],
+      "tree": [
+        [
+          {
+            "name": "SPELL_FLAME",
+            "key": "skill0",
+            "value": 0.13,
+            "cost": 45
+          },
+          {
+            "name": "SPELL_FROST",
+            "key": "skill1",
+            "value": 0.13,
+            "cost": 90
+          },
+          {
+            "name": "SPELL_STORM",
+            "key": "skill2",
+            "value": 0.13,
+            "cost": 145
+          },
+          {
+            "name": "SPELL_GATE",
+            "key": "skill3",
+            "value": 0.13,
+            "cost": 215
+          }
+        ],
+        [
+          {
+            "name": "TREE_MANA",
+            "key": "mana",
+            "value": 14,
+            "cost": 45
+          },
+          {
+            "name": "TREE_FOCUS",
+            "key": "mp_regen",
+            "value": 0.43,
+            "cost": 90
+          },
+          {
+            "name": "TREE_CRIT",
+            "key": "crit",
+            "value": 0.035,
+            "cost": 145
+          },
+          {
+            "name": "TREE_DRAIN",
+            "key": "lifesteal",
+            "value": 0.016,
+            "cost": 215
+          }
+        ],
+        [
+          {
+            "name": "TREE_VIGOR",
+            "key": "hp",
+            "value": 14,
+            "cost": 45
+          },
+          {
+            "name": "TREE_FLOW",
+            "key": "hp_regen",
+            "value": 0.27,
+            "cost": 90
+          },
+          {
+            "name": "TREE_CHEST",
+            "key": "chest",
+            "value": 0.018,
+            "cost": 145
+          },
+          {
+            "name": "TREE_LUCK",
+            "key": "quality",
+            "value": 0.9,
+            "cost": 215
+          }
+        ]
+      ]
+    },
+    {
+      "name": "CLASS_RANGER",
+      "tint": "74dcff",
+      "starter": 29,
+      "atk": 0.91,
+      "skill": 0.82,
+      "pace": 1.2,
+      "recovery": 0.72,
+      "mana": 0.9,
+      "weapons": [
+        29,
+        30,
+        31,
+        32
+      ],
+      "skills": [
+        {
+          "name": "SHOT_ICE",
+          "icon": 53,
+          "damage": 1.86,
+          "range": 12,
+          "cool": 2.5,
+          "radius": 0.55,
+          "count": 1,
+          "charge": [],
+          "element": 2,
+          "speed": 21,
+          "tint": "70e5ff",
+          "bind": 1.18
+        },
+        {
+          "name": "SHOT_RAIN",
+          "icon": 48,
+          "damage": 0.54,
+          "range": 12,
+          "cool": 4,
+          "radius": 1.92,
+          "count": 13,
+          "charge": [],
+          "element": -1,
+          "speed": 13,
+          "tint": "ffdf87",
+          "height": 6.8,
+          "interval": 0.039
+        },
+        {
+          "name": "SHOT_STORM",
+          "icon": 51,
+          "damage": 0.74,
+          "range": 12,
+          "cool": 5.5,
+          "radius": 1.08,
+          "count": 7,
+          "charge": [],
+          "element": 3,
+          "speed": 18,
+          "tint": "ff8b41",
+          "height": 7.4,
+          "interval": 0.073,
+          "spread": 1.93,
+          "flight": 0.77
+        },
+        {
+          "name": "SHOT_DARTS",
+          "icon": 50,
+          "damage": 1.52,
+          "range": 10,
+          "cool": 3.8,
+          "radius": 0.4,
+          "count": 1,
+          "charge": [],
+          "element": 1,
+          "speed": 24,
+          "tint": "ed8cff",
+          "refund": 4
+        }
+      ],
+      "tree": [
+        [
+          {
+            "name": "SHOT_ICE",
+            "key": "skill0",
+            "value": 0.13,
+            "cost": 45,
+            "min_level": 1,
+            "max_level": 5
+          },
+          {
+            "name": "SHOT_RAIN",
+            "key": "skill1",
+            "value": 0.13,
+            "cost": 90,
+            "min_level": 1,
+            "max_level": 5
+          },
+          {
+            "name": "SHOT_STORM",
+            "key": "skill2",
+            "value": 0.13,
+            "cost": 145,
+            "min_level": 1,
+            "max_level": 5
+          },
+          {
+            "name": "SHOT_DARTS",
+            "key": "skill3",
+            "value": 0.13,
+            "cost": 215,
+            "min_level": 1,
+            "max_level": 5
+          }
+        ],
+        [
+          {
+            "name": "TREE_AGILITY",
+            "key": "speed",
+            "value": 0.13,
+            "cost": 45
+          },
+          {
+            "name": "TREE_CRIT",
+            "key": "crit",
+            "value": 0.04,
+            "cost": 90
+          },
+          {
+            "name": "TREE_FLOW",
+            "key": "hp_regen",
+            "value": 0.22,
+            "cost": 145
+          },
+          {
+            "name": "TREE_DRAIN",
+            "key": "lifesteal",
+            "value": 0.017,
+            "cost": 215
+          }
+        ],
+        [
+          {
+            "name": "TREE_MANA",
+            "key": "mana",
+            "value": 8,
+            "cost": 45
+          },
+          {
+            "name": "TREE_FOCUS",
+            "key": "mp_regen",
+            "value": 0.28,
+            "cost": 90
+          },
+          {
+            "name": "TREE_CHEST",
+            "key": "chest",
+            "value": 0.018,
+            "cost": 145
+          },
+          {
+            "name": "TREE_LUCK",
+            "key": "quality",
+            "value": 0.9,
+            "cost": 215
+          }
+        ]
+      ]
+    }
+  ],
+  "max_rank": 3,
+  "wake_radius": 3.2,
+  "dawn_time": 6.0,
+  "max_chest": 0.95,
+  "max_crit": 0.7,
+  "max_lifesteal": 0.2,
+  "crit_multiplier": 1.55,
+  "gear": {
+    "hp": 4,
+    "mana": 3,
+    "hp_regen": 0.07,
+    "mp_regen": 0.1,
+    "vitality_pct": 0.012,
+    "mana_pct": 0.012,
+    "lifesteal": 0.012
+  },
+  "mage_tiers": [
+    {
+      "power": 1.0,
+      "area": 1.0,
+      "extra": 0,
+      "cost": 1.0
+    },
+    {
+      "power": 1.48,
+      "area": 1.35,
+      "extra": 1,
+      "cost": 1.3
+    },
+    {
+      "power": 2.08,
+      "area": 1.8,
+      "extra": 2,
+      "cost": 1.65
+    }
+  ],
+  "ranged_basic": {
+    "damage": [
+      0.88,
+      0.95,
+      0.72
+    ],
+    "interval": [
+      0.25,
+      0.37,
+      0.19
+    ],
+    "speed": [
+      25,
+      19,
+      30
+    ],
+    "range": [
+      11,
+      13,
+      9
+    ]
+  },
+  "status": [
+    {
+      "name": "STATUS_BLEED",
+      "type": "dot",
+      "time": 2.8,
+      "strength": 0.1
+    },
+    {
+      "name": "STATUS_POISON",
+      "type": "dot",
+      "time": 4,
+      "strength": 0.11
+    },
+    {
+      "name": "STATUS_FROST",
+      "type": "slow",
+      "time": 2.5,
+      "strength": 0.42
+    },
+    {
+      "name": "STATUS_BURN",
+      "type": "dot",
+      "time": 3,
+      "strength": 0.16
+    },
+    {
+      "name": "STATUS_STAGGER",
+      "type": "stun",
+      "time": 0.55,
+      "strength": 1
+    },
+    {
+      "name": "STATUS_WEB",
+      "type": "stun",
+      "time": 0.85,
+      "strength": 1
+    },
+    {
+      "name": "STATUS_DAZE",
+      "type": "slow",
+      "time": 1.9,
+      "strength": 0.26
+    }
+  ],
+  "dot_interval": 0.65,
+  "mage_basic": {
+    "damage": 1.08,
+    "interval": 0.44,
+    "speed": 17,
+    "range": 7
+  },
+  "stage_two": {
+    "sun": "bfa8f5",
+    "gate": "f46ad8",
+    "ambient": "c999fa",
+    "foe_elements": [
+      1,
+      2,
+      5
+    ]
+  },
+  "cannon": {
+    "range": 10,
+    "interval": 0.88,
+    "damage": 1.72,
+    "radius": 1.85,
+    "flight": 0.68,
+    "height": 1.34
+  },
+  "mastery": {
+    "0": [
+      {
+        "name": "MOVE_0_0",
+        "kind": "wave",
+        "icon": 25,
+        "damage": 2.25,
+        "range": 8.0,
+        "radius": 0.0,
+        "element": 0,
+        "count": 1,
+        "stun": 0.0,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5
+      },
+      {
+        "name": "MOVE_0_1",
+        "kind": "nova",
+        "icon": 28,
+        "damage": 3.65,
+        "range": 3.8,
+        "radius": 3.8,
+        "element": 6,
+        "count": 1,
+        "stun": 0.0,
+        "mark": 4,
+        "price": 160,
+        "cost": 26,
+        "cool": 9
+      }
+    ],
+    "7": [
+      {
+        "name": "MOVE_7_0",
+        "kind": "impact",
+        "icon": 26,
+        "damage": 2.35,
+        "range": 3.0,
+        "radius": 2.5,
+        "element": 4,
+        "count": 1,
+        "stun": 1.0,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5
+      },
+      {
+        "name": "MOVE_7_1",
+        "kind": "fire",
+        "icon": 52,
+        "damage": 3.8,
+        "range": 4.4,
+        "radius": 4.4,
+        "element": 3,
+        "count": 3,
+        "stun": 0.0,
+        "mark": 0,
+        "price": 160,
+        "cost": 26,
+        "cool": 9
+      }
+    ],
+    "26": [
+      {
+        "name": "MOVE_26_0",
+        "kind": "fire",
+        "icon": 52,
+        "damage": 2.15,
+        "range": 9.0,
+        "radius": 2.4,
+        "element": 3,
+        "count": 3,
+        "stun": 0.0,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5,
+        "charge": [
+          0.28,
+          0.75,
+          1.38
+        ]
+      },
+      {
+        "name": "MOVE_26_1",
+        "kind": "bolt",
+        "icon": 54,
+        "damage": 3.2,
+        "range": 10.0,
+        "radius": 3.0,
+        "element": 0,
+        "count": 3,
+        "stun": 0.8,
+        "mark": 0,
+        "price": 160,
+        "cost": 26,
+        "cool": 9,
+        "charge": [
+          0.46,
+          1.13,
+          1.95
+        ]
+      }
+    ],
+    "27": [
+      {
+        "name": "MOVE_27_0",
+        "kind": "ice",
+        "icon": 53,
+        "damage": 1.8,
+        "range": 8.0,
+        "radius": 2.8,
+        "element": 2,
+        "count": 2,
+        "stun": 1.4,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5,
+        "charge": [
+          0.28,
+          0.75,
+          1.38
+        ]
+      },
+      {
+        "name": "MOVE_27_1",
+        "kind": "nova",
+        "icon": 55,
+        "damage": 3.1,
+        "range": 10.0,
+        "radius": 3.6,
+        "element": 5,
+        "count": 2,
+        "stun": 0.0,
+        "mark": 5,
+        "price": 160,
+        "cost": 26,
+        "cool": 9,
+        "charge": [
+          0.46,
+          1.13,
+          1.95
+        ]
+      }
+    ],
+    "28": [
+      {
+        "name": "MOVE_28_0",
+        "kind": "nova",
+        "icon": 29,
+        "damage": 1.55,
+        "range": 3.0,
+        "radius": 3.0,
+        "element": 6,
+        "count": 1,
+        "stun": 0.0,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5,
+        "charge": [
+          0.28,
+          0.75,
+          1.38
+        ],
+        "heal": 0.13
+      },
+      {
+        "name": "MOVE_28_1",
+        "kind": "bolt",
+        "icon": 54,
+        "damage": 3.3,
+        "range": 8.0,
+        "radius": 2.6,
+        "element": 6,
+        "count": 3,
+        "stun": 1.25,
+        "mark": 0,
+        "price": 160,
+        "cost": 26,
+        "cool": 9,
+        "charge": [
+          0.46,
+          1.13,
+          1.95
+        ]
+      }
+    ],
+    "29": [
+      {
+        "name": "MOVE_29_0",
+        "kind": "arrow",
+        "icon": 48,
+        "damage": 0.85,
+        "range": 13.0,
+        "radius": 0.0,
+        "element": 0,
+        "count": 3,
+        "stun": 0.0,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5,
+        "speed": 24
+      },
+      {
+        "name": "MOVE_29_1",
+        "kind": "rain",
+        "icon": 52,
+        "damage": 1.2,
+        "range": 14.0,
+        "radius": 2.1,
+        "element": 3,
+        "count": 5,
+        "stun": 0.0,
+        "mark": 0,
+        "price": 160,
+        "cost": 26,
+        "cool": 9,
+        "speed": 24
+      }
+    ],
+    "30": [
+      {
+        "name": "MOVE_30_0",
+        "kind": "spear",
+        "icon": 49,
+        "damage": 2.4,
+        "range": 14.0,
+        "radius": 0.0,
+        "element": 2,
+        "count": 1,
+        "stun": 1.1,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5,
+        "speed": 24
+      },
+      {
+        "name": "MOVE_30_1",
+        "kind": "spear",
+        "icon": 54,
+        "damage": 1.8,
+        "range": 15.0,
+        "radius": 0.0,
+        "element": 0,
+        "count": 2,
+        "stun": 0.0,
+        "mark": 4,
+        "price": 160,
+        "cost": 26,
+        "cool": 9,
+        "speed": 24
+      }
+    ],
+    "31": [
+      {
+        "name": "MOVE_31_0",
+        "kind": "dart",
+        "icon": 50,
+        "damage": 0.8,
+        "range": 9.0,
+        "radius": 0.0,
+        "element": 1,
+        "count": 3,
+        "stun": 0.0,
+        "mark": 4,
+        "price": 75,
+        "cost": 16,
+        "cool": 5,
+        "speed": 24
+      },
+      {
+        "name": "MOVE_31_1",
+        "kind": "dart",
+        "icon": 55,
+        "damage": 0.8,
+        "range": 10.0,
+        "radius": 0.0,
+        "element": 5,
+        "count": 5,
+        "stun": 0.8,
+        "mark": 0,
+        "price": 160,
+        "cost": 26,
+        "cool": 9,
+        "speed": 24
+      }
+    ],
+    "32": [
+      {
+        "name": "MOVE_32_0",
+        "kind": "bomb",
+        "icon": 51,
+        "damage": 1.35,
+        "range": 11.0,
+        "radius": 1.5,
+        "element": 3,
+        "count": 3,
+        "stun": 0.0,
+        "mark": 0,
+        "price": 75,
+        "cost": 16,
+        "cool": 5
+      },
+      {
+        "name": "MOVE_32_1",
+        "kind": "bomb",
+        "icon": 26,
+        "damage": 4.2,
+        "range": 12.0,
+        "radius": 3.6,
+        "element": 4,
+        "count": 1,
+        "stun": 1.4,
+        "mark": 0,
+        "price": 160,
+        "cost": 26,
+        "cool": 9
+      }
+    ]
+  },
+  "mastery_gain": 0.2,
+  "spell_motion": {
+    "fire": 0.53,
+    "ice": 0.67,
+    "bolt": 0.2,
+    "nova": 0.54,
+    "arc": 1.72,
+    "fall": 5.4
+  },
+  "control": {
+    "freeze": [
+      0.72,
+      1.04,
+      1.4
+    ],
+    "shock": [
+      0.36,
+      0.56,
+      0.84
+    ],
+    "slow_duration": 1.6,
+    "slow": 0.46,
+    "boss_slow": 0.22,
+    "boss_factor": 0.32,
+    "boss_limit": 0.42,
+    "boss_resist": 3.6
+  },
+  "archery": {
+    "pierce": {
+      "cost": [
+        90,
+        175
+      ],
+      "extra": [
+        0,
+        1,
+        2
+      ],
+      "base": 0.9,
+      "retain": 0.65
+    },
+    "fan": {
+      "cost": [
+        110,
+        200
+      ],
+      "arrows": [
+        1,
+        3,
+        5
+      ],
+      "share": [
+        1,
+        0.47,
+        0.32
+      ],
+      "spread": 0.125
+    },
+    "volley_share": 0.68
+  },
+  "shot_lifetime": 4.0,
+  "upgrade_factor": 1.15,
+  "gear_growth": 0.034,
+  "evolution": {"rounds": [1, 2, 3, 3], "share": [1, 0.66, 0.51, 0.56], "interval": 0.115, "spread": 0.075, "gain": [1, 1.06, 1.13, 1.21], "splash": [0, 0.95, 1.4, 1.95], "burst": [0, 0.32, 0.47, 0.65], "dragon": [1, 1.09, 1.21, 1.36], "skewer": [0, 0.25, 0.43, 0.62]}
+}

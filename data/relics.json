@@ -1,0 +1,117 @@
+{
+  "four_from": 5,
+  "hidden_from": 6,
+  "step": 10,
+  "max_level": 99,
+  "growth": 0.105,
+  "late": 0.026,
+  "band": 0.1,
+  "extra_line": 5,
+  "skin_level": 50,
+  "prices": [
+    80000,
+    125000,
+    180000,
+    32000
+  ],
+  "boss": {
+    "weights": [
+      24,
+      36,
+      25,
+      10,
+      4,
+      1
+    ],
+    "rolls": 2,
+    "blood": 0.021,
+    "star": 0.075,
+    "ember": 0.12,
+    "shards": 5,
+    "coins": 3
+  },
+  "evo": {
+    "gain": [
+      1,
+      1.09,
+      1.2,
+      1.32
+    ],
+    "radius": [
+      0,
+      1.1,
+      1.55,
+      2.1
+    ],
+    "heal": [
+      0,
+      0.008,
+      0.014,
+      0.02
+    ],
+    "stun": [
+      0,
+      0.22,
+      0.35,
+      0.5
+    ],
+    "splash": [
+      0,
+      0.28,
+      0.42,
+      0.58
+    ],
+    "reach": [
+      0,
+      0.12,
+      0.23,
+      0.36
+    ],
+    "colors": [
+      "79edff",
+      "ff7739",
+      "c580ff",
+      "72eaff",
+      "ffdc77"
+    ]
+  },
+  "secret": [
+    {
+      "key": "atk",
+      "value": 1.5
+    },
+    {
+      "key": "mana_pct",
+      "value": 0.025
+    },
+    {
+      "key": "vitality_pct",
+      "value": 0.025
+    },
+    {
+      "key": "def",
+      "value": 1.5
+    },
+    {
+      "key": "hp_regen",
+      "value": 0.25
+    },
+    {
+      "key": "lifesteal",
+      "value": 0.004
+    },
+    {
+      "key": "pet_atk",
+      "value": 1.5
+    },
+    {
+      "key": "pet_hp",
+      "value": 12
+    },
+    {
+      "key": "pet_def",
+      "value": 1.5
+    }
+  ],
+  "exit_gap": 2.6
+}

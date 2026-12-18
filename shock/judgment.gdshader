@@ -1,0 +1,38 @@
+shader_type canvas_item;
+render_mode unshaded, blend_mix;
+uniform sampler2D field : repeat_enable;
+uniform float seconds;
+uniform vec2 start;
+uniform vec2 finish;
+uniform float power;
+uniform float width_px;
+void fragment(){
+	vec2 p=UV*vec2(1440.,810.);
+	float t=seconds;
+	vec2 delta=finish-start;
+	float h=max(1.,delta.y);
+	float y=clamp((p.y-start.y)/h,0.,1.);
+	float d=p.x-mix(start.x,finish.x,y);
+	float w=width_px*(.94+.08*y+.022*sin(51.*t)+.18*exp(-y*16.)+.13*exp((y-1.)*20.));
+	float x=abs(d)/max(w,1.);
+	float edge=length(vec2(x,max(0.,max(start.y-p.y,p.y-finish.y)) / max(1.,w*.34)));
+	float streak=texture(field,vec2(d*.009,(p.y-t*1836.)*.00031)).r;
+	float filament=pow(.5+.5*sin(d*.35+streak*9.+t*5.),7.);
+	float core=1.-smoothstep(.18,.70,edge);
+	vec3 light=mix(vec3(.08,.36,.96),vec3(.31,.92,1.),streak);
+	light=mix(light,vec3(1.,.83,.45),1.-smoothstep(.50,.83,edge));
+	light+=core*vec3(.41,.23,.58)*(.83+.26*streak);
+	light+=vec3(.58,.36,.08)*exp(-abs(edge-.59)*24.);
+	light+=vec3(.77,.76,1.)*exp(-abs(edge-.95)*27.);
+	light+=mix(vec3(.48,.94,1.),vec3(.95,.82,.53),streak)*filament*.66;
+	light+=vec3(.14,.19,.24)*exp(-abs(edge-.81)*6.);
+	float strand=abs(x-.80-.055*sin(y*14.-t*16.+sign(d)*1.3));
+	light+=vec3(.88,.72,.39)*exp(-strand*69.)*(1.-smoothstep(1.,1.2,edge));
+	float ring=length((p-finish)/vec2(w*1.16,w*.39));
+	light+=vec3(1.,.82,.36)*exp(-abs(ring-1.)*11.);
+	light+=vec3(1.,.88,.53)*exp(-ring*1.48);
+	float aura=.42*exp(-abs(edge-.99)*2.56);
+	float coverage=max(1.-smoothstep(.95,1.08,edge),aura);
+	coverage=max(coverage,exp(-abs(ring-1.)*9.));
+	COLOR=vec4(light,power*coverage);
+}

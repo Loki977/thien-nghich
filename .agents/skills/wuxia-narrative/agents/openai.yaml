@@ -1,0 +1,4 @@
+interface:
+  display_name: "Thiên Nghịch · Cốt truyện"
+  short_description: "Viết hội thoại và kiểm tra nhánh nhiệm vụ kiếm hiệp"
+  default_prompt: "Dùng $wuxia-narrative để thiết kế nhiệm vụ có hai lựa chọn và kiểm tra khi tải lại."

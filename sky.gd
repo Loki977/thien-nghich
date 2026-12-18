@@ -1,0 +1,149 @@
+extends Node2D
+var g
+var w
+var t=0.0
+func glow(at,r,c):
+	draw_texture_rect(w.glow,Rect2(at-Vector2.ONE*r,Vector2.ONE*r*2),false,c)
+
+func crane(at,j):
+	var k=0.72+j*0.09
+	draw_set_transform(at,0,Vector2(k,k))
+	var flap=sin(t*3.7+j)*29
+	for i in [-1,1]:
+		var tip=Vector2(-13,flap+6*i)
+		var joint=Vector2(4,flap*0.65+3*i)
+		for f in 7:
+			var root=joint.lerp(tip,f/7.0)
+			draw_line(root,root+Vector2(-7-f*0.9,flap*0.25),"293047" if f>3 else "e6dfe4",4)
+		draw_line(Vector2.ZERO,joint,"fffaec",7)
+		draw_line(joint,tip,"fffaec",6)
+	draw_line(Vector2(-34,6),Vector2(-8,1),"252338",1.4)
+	draw_line(Vector2(-30,8),Vector2(-8,2),"352a45",1)
+	draw_line(Vector2(-14,0),Vector2(6,0),"fffae9",6)
+	draw_line(Vector2(5,0),Vector2(18,-3),"fcf7ee",3)
+	draw_line(Vector2(16,-3),Vector2(24,-6),"222137",3)
+	draw_line(Vector2(24,-6),Vector2(33,-6),"ad6f48",1.5)
+	draw_circle(Vector2(23,-7),2,"d4412e")
+	draw_set_transform(Vector2.ZERO)
+
+func sword(at,angle,k,c):
+	draw_set_transform(at,angle,Vector2(k,k))
+	draw_colored_polygon([Vector2(-9,-28),Vector2(-6,42),Vector2(0,68),Vector2(6,42),Vector2(9,-28)],c)
+	draw_colored_polygon([Vector2(-5,-26),Vector2(0,63),Vector2(5,-26)],"fffde8")
+	draw_line(Vector2(0,-54),Vector2(0,-20),c,5)
+	for i in [1,-1]:
+		draw_line(Vector2(i*20,-37),Vector2(0,-27),c,5)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw():
+	if not g: return
+	t=g.clock
+	var id=g.z.id
+	var cam=g.cam
+	var z=g.z
+	var player=w.pin(g.p)
+	for q in w.region.lamps:
+		var pt=w.camera.unproject_position(q/8.)
+		if Rect2(-50,-50,1540,910).has_point(pt): glow(pt+cam,(66+sin(q.x+t*3)*8)*w.region.zoom,"ff8e267a")
+	if id<3:
+		for j in 5:
+			var at=Vector2(fmod(t*102+454+260*id,2440)-300-abs(j-2)*73,127+(j-2)*46+sin(t*0.76+j)*14)
+			crane(cam+at-cam*0.12,j)
+		for i in 8:
+			var at=cam+Vector2(1620-fmod(i*38+t*141,2070),244+sin(i)*37+sin(t*1.8+i)*14)
+			for j in [-1,1]:
+				draw_line(at,at+Vector2(8*j,sin(i+t*9)*6),"243448c4",2.0)
+	for i in 92:
+		var u=fmod(i*0.618+t*(0.048+0.004*(i%8)),1.0)
+		var pos=cam+Vector2(fposmod(i*113.7+t*42+sin(i+t)*23-cam.x*0.39,1520)-39,fposmod(u*904-cam.y*0.32,904)-43)
+		var alpha=0.48+0.38*sin(t*3+i)
+		if i%3==1:
+			glow(pos,18,Color("ffffaa",alpha))
+			draw_circle(pos,1.6,Color("ffffe3",alpha))
+		else:
+			var c=["ffb1c5","ffda5c","d8f94a","ff604b","98cfff"][id]
+			var dir=Vector2.from_angle(sin(t*2+i)*1.3)
+			draw_line(pos-dir*(2+i%3),pos+dir*3,Color(c,0.82),1.8+abs(cos(i+t*4))*2,true)
+	if g.dash>0: glow(player-Vector2(0,40),92,"8bfffcc5")
+	for f in g.fx:
+		var u=f.t/f.life
+		var fade=1.0-u
+		var c=Color(f.color,fade)
+		var a=w.effect_origin(f)
+		var r=f.r*w.view_scale()
+		var aim=w.screen_vector(f.v) if f.kind in ["slash","wave","streak"] else f.v
+		match f.kind:
+			"spark":
+				var end=a+f.v*u*(1.33-u*0.5)-Vector2(0,52*sin(u*PI))
+				draw_line(end,end-f.v*0.052*fade,c,r*fade+0.6,true)
+				if r>2.8: glow(end,16,c)
+			"stone":
+				var mid=a+f.v*u-Vector2(0,84*sin(PI*u))
+				draw_rect(Rect2(mid-Vector2.ONE*r*fade,Vector2.ONE*r*2*fade),"24516b")
+				draw_line(mid,mid+Vector2(r,r*0.5)*fade,c,3)
+			"ring":
+				draw_set_transform(a,0,Vector2(1,0.62))
+				draw_arc(Vector2.ZERO,r*sqrt(u),0,TAU,64,c,8*fade+0.25,true)
+				draw_arc(Vector2.ZERO,r*u,0,TAU,64,Color("fffbd3",fade),2,true)
+				draw_set_transform(Vector2.ZERO)
+			"streak":
+				var b=a-Vector2(0,34)
+				glow(b,63,c)
+				for j in 5:
+					draw_line(b+Vector2(0,j*9-18),b-aim*r*(0.75+j*0.15),c,2.8)
+			"slash","wave":
+				var wave=f.kind=="wave"
+				if wave:
+					var front=a+w.wave_delta(f,u)
+					for i in range(-2,3):
+						var side_offset=aim.normalized().orthogonal()*i*34.0
+						var dest=front+side_offset-aim*abs(i)*27
+						draw_line(a+side_offset*0.17,dest,Color(c,fade*0.21),18.0)
+						draw_line(a+side_offset*0.17,dest,Color(c,fade*0.9),3.2)
+						if u<0.71: sword(dest,aim.angle()-PI/2,0.63,Color("92fff6"))
+				var angle=aim.angle()
+				var rad=110 if wave else r*(0.63+0.37*sin(PI*u))
+				if wave: a+=w.wave_delta(f,u)
+				var arc=1.01 if wave else (PI if f.txt=="0" else 1.92)
+				var head=arc if wave else -arc+2*arc*min(1.0,u*1.8)
+				var side=-1 if f.txt=="2" else 1
+				var prev=a
+				var last=a
+				for j in 47:
+					var h=j/46.0
+					var vec=Vector2.from_angle(angle+side*lerp(-arc,head,h))
+					var p1=a+vec*rad*Vector2(1,0.83)
+					var thickness=sin(h*PI)*(24 if wave else 33)*fade
+					var p2=p1-vec*thickness
+					if j>0:
+						draw_line(prev,p1,Color(f.color,0.29*fade),thickness+19,true)
+						draw_line(prev,p1,Color("faffed",min(1.0,2.3*fade)),3.8,true)
+						draw_line(last,p2,c,thickness*0.8+1)
+						if j%4==0: glow(p1,47,c)
+					prev=p1
+					last=p2
+			"flare":
+				draw_rect(Rect2(cam,Vector2(1440,810)),Color(c,fade*0.38))
+			"pillar":
+				glow(a,r*2.75,c)
+				for j in 11:
+					var d=Vector2((j-5)*r*0.19*fade,0)
+					draw_line(a+d,a+d-Vector2(0,525+115*sin(j)),Color(c,fade*(0.83 if j==5 else 0.25)),r*0.17+1)
+				draw_line(a,a-Vector2(0,710),Color("fffce1",fade),r*0.16*fade+1)
+			"array":
+				for j in 16:
+					var angle=t*1.6+j*TAU/16
+					var from=a+Vector2.from_angle(angle)*Vector2(283,141)*w.view_scale()
+					var to=a+Vector2.from_angle(angle+TAU*7/16)*Vector2(283,141)*w.view_scale()
+					draw_line(from,to,Color(c,fade*0.6),1.2,true)
+					glow(from,36,c)
+					draw_line(from,from-Vector2(0,180*fade),Color(c,fade*0.42),2)
+				for i in 9:
+					var fall=clamp((f.t-0.17-0.063*i)*5,0,1)
+					var base=w.pin(f.p+Vector2.from_angle(i*TAU/8)*Vector2(204,130)) if i!=8 else a
+					var pos=base-Vector2(0,64+328*(1-fall))
+					if fall<1:
+						glow(pos,113,"ffbe45b0")
+						sword(pos,0,1 if i!=8 else 2.2,"ffe280")
+			"text":
+				g.ui.world_text(self,a+f.v*u,f.txt,c,21)

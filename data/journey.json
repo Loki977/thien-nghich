@@ -1,0 +1,133 @@
+{
+  "village": {"homes":[-1.75,2.4,6.75],"exit":10.6,"mirror":-4.3,"talk":1.8,"reward":2,"water":0.10},
+  "block": {"drain":12,"hit":7,"pace":0.42,"tap":0.23},
+  "level": {
+    "points": 3,
+    "cost": 100,
+    "exponent": 1.6,
+    "target": 1.2,
+    "kills": [15,80],
+    "pace_adjust": [10,30,45,0.09],
+    "milestone": 5,
+    "hp": 12,
+    "atk": 2,
+    "def": 0.33,
+    "loss": 1,
+    "side_xp": 0.06,
+    "book": 1
+  },
+  "attributes": {
+    "strength": 2,
+    "vitality": 15,
+    "armor": 1,
+    "crit": 0.0015,
+    "intellect": 2.5,
+    "haste": 0.32,
+    "pace": 1.8,
+    "soft": 24,
+    "weights": [
+      0.25,
+      3,
+      2,
+      5,
+      12,
+      1.5,
+      0.12,
+      0.18
+    ]
+  },
+  "economy": {
+    "coin": 5, "growth": 1.10, "boss": 10,
+    "penalties": [[10,0.1],[5,0.5]],
+    "reset": 6, "material": 1.25,
+    "potion": [0.30,0.36,0.43,0.50],
+    "gear": [16,10,14], "daily": 3
+  },
+  "rating": {
+    "mana": 0.3, "stamina": 0.35, "regen": 7, "drain": 1.5,
+    "active": 0.37, "mastery": 0.023, "archery": 0.018,
+    "pet_def": 2, "pet_skill": 27, "pet_level_cap": 100,
+    "pet_hp": 4.5, "pet_atk": 1.1, "pet_star": 0.12,
+    "recommended": [420,62,1.12,1.3]
+  },
+  "combat": {
+    "reach": [0.10,0.35,0.40], "falloff": 0.2,
+    "melee": 0.07, "ranged": 0.33, "dash": 0.25,
+    "windup": 0.6, "dash_time": 0.24, "dash_variants": [1,3,5],
+    "boss_melee": 0.12, "boss_sweep": 0.50, "retreat": 0.36, "pursuit": 0.91,
+    "armor_limit": 0.75, "melee_padding": 0.24, "spawn_distance": 3.2, "protection": 0.65,
+    "recovery": 0.14, "stuck": 4, "flasks": 6, "cooldown": 5,
+    "defense_scale": 1.0, "min_damage": 0.2
+  },
+  "encounters": {
+    "columns": ["stage","hp","boss_hp","damage","power"],
+    "curve": [[1,0.86,0.78,0.68,370],[4,0.92,0.82,0.72,560],[6,1,1,1.05,765],[10,1,1.12,1.52,1050],[20,1.06,1.25,2.55,1590],[30,1.12,1.45,3.45,2350],[39,1.18,1.7,4.4,3050],[40,1.18,1.75,4.55,3180],[41,1.19,1.82,5.2,3520],[50,1.25,2,6.25,4390],[60,1.32,2.25,7.4,5500]],
+    "aim": 0.24, "lead_cap": 0.85, "tactics_from": 6, "kite": 0.47,
+    "boss_distance": 0.24, "pressure": 0.82, "advanced": 35, "predict": 0.26, "turn_limit": 0.7, "volley_speed": 5.2, "volley_power": 1.7,
+    "final_time": 78, "final_hits": 8
+  },
+  "hunt": {
+    "scale": 0.066,
+    "hit": 0.037,
+    "chief": 0.2,
+    "final": 0.55,
+    "time": 95,
+    "min_time": 40,
+    "hits": 12,
+    "min_hits": 4,
+    "extra": 0.5,
+    "targets": [1,2,3,2,3,1],
+    "mirror": -5.13,
+    "save_radius": 5.48,
+    "rest": 0.25
+  },
+  "rewards": [
+    1,
+    4,
+    3,
+    2,
+    0,
+    8,
+    9,
+    5,
+    10,
+    7
+  ],
+  "boss": {
+    "opening": 1.25,
+    "enrage_after": 35, "ramp": 0.025, "cap": 2.5,
+    "last_hp": 1.38,
+    "last_cycle": [5,3,4,2,1,0],
+    "rage_recovery": 0.56,
+    "recovery": 1.45,
+    "rage": 0.48,
+    "delay": [
+      1.05,
+      1.2,
+      1.35,
+      1.5,
+      1.12,
+      1.55
+    ],
+    "power": [
+      1,
+      1.18,
+      1.25,
+      1.35,
+      1,
+      1.45
+    ],
+    "radius": [
+      0.78,
+      0.72,
+      0.68,
+      1.05,
+      0.62,
+      0.76
+    ],
+    "jump": 0.82,
+    "pulse": 0.38,
+    "spacing": 2.65,
+    "interval": 0.66
+  }
+}

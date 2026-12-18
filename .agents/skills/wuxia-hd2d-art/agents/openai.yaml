@@ -1,0 +1,4 @@
+interface:
+  display_name: "Thiên Nghịch · Mỹ thuật HD-2D"
+  short_description: "Dựng cảnh 3D với nhân vật pixel và hiệu ứng võ học"
+  default_prompt: "Dùng $wuxia-hd2d-art để dựng cảnh làng ven sông và kiểm tra độ nét khi di chuyển."

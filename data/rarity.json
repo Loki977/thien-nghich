@@ -1,0 +1,70 @@
+{
+  "tiers": [
+    {
+      "id": 0,
+      "key": "white",
+      "name": "Trắng",
+      "color": "#f2f2f2",
+      "stat_mult": 1.0,
+      "affixes": 0,
+      "sell_mult": 0.1
+    },
+    {
+      "id": 1,
+      "key": "green",
+      "name": "Xanh",
+      "color": "#4ade80",
+      "stat_mult": 1.25,
+      "affixes": 1,
+      "sell_mult": 0.22
+    },
+    {
+      "id": 2,
+      "key": "blue",
+      "name": "Lam",
+      "color": "#3b82f6",
+      "stat_mult": 1.6,
+      "affixes": 2,
+      "sell_mult": 0.5
+    },
+    {
+      "id": 3,
+      "key": "purple",
+      "name": "Tím",
+      "color": "#a855f7",
+      "stat_mult": 2.1,
+      "affixes": 3,
+      "sell_mult": 1.4
+    },
+    {
+      "id": 4,
+      "key": "orange",
+      "name": "Cam",
+      "color": "#ff8731",
+      "stat_mult": 2.45,
+      "affixes": 4,
+      "sell_mult": 2.5
+    },
+    {
+      "id": 5,
+      "key": "gold",
+      "name": "Vàng",
+      "color": "#fbbf24",
+      "stat_mult": 2.8,
+      "affixes": 4,
+      "sell_mult": 4.0
+    },
+    {
+      "id": 6,
+      "key": "red",
+      "name": "Đỏ (Tinh Phách)",
+      "color": "#ef4444",
+      "stat_mult": 3.8,
+      "affixes": 4,
+      "signature_affix": 1,
+      "sell_mult": 10.0,
+      "obtain": "Hợp thành 4 trang bị vàng"
+    }
+  ],
+  "item_power_formula": "M0: xem relics.json, quy đổi chỉ số thực trong Journey.build"
+}

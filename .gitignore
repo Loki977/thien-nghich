@@ -1,0 +1,6 @@
+.godot/
+*.tmp
+
+# Original Unity package and vendor downloads. Game textures live in shock/.
+/Electricity & Shock Stylized VFX Starter Kit - Unity/
+*.unitypackage

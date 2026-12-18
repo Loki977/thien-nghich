@@ -1,0 +1,117 @@
+{
+  "slots": {
+    "count": 4,
+    "start_unlocked": 0,
+    "milestones_file": "canopy.json"
+  },
+  "skill_gates": [
+    {
+      "level": 1,
+      "stars": 1
+    },
+    {
+      "level": 10,
+      "stars": 1
+    },
+    {
+      "level": 1,
+      "stars": 3
+    }
+  ],
+  "starter_choices": [
+    "wolf_moon"
+  ],
+  "pets": [
+    {
+      "id": "wolf_moon",
+      "name": "Nguyệt Lang",
+      "family": "Tấn công",
+      "skills": [
+        "Nguyệt Trảo",
+        "Cắn Dấu Săn",
+        "Tru Trăng",
+        "Lao Nguyệt"
+      ]
+    },
+    {
+      "id": "sprite_bloom",
+      "name": "Tinh Linh",
+      "family": "Hỗ trợ",
+      "skills": [
+        "Suối Sao",
+        "Phấn Hoa"
+      ]
+    },
+    {
+      "id": "fox_ember",
+      "name": "Hỏa Linh",
+      "family": "Tấn công (DOT)",
+      "skills": [
+        "Hỏa Vũ",
+        "Tàn Lửa"
+      ]
+    },
+    {
+      "id": "turtle_jade",
+      "name": "Rùa Ngọc",
+      "family": "Phòng thủ",
+      "skills": [
+        "Khiên Ngọc",
+        "Mai Ngọc"
+      ]
+    },
+    {
+      "id": "owl_star",
+      "name": "Cú Tinh Tú",
+      "family": "Thu thập/Vận may",
+      "skills": [
+        "Mắt Tinh Tú (+Luck nhỏ, báo trước đòn boss)",
+        "Dò Phòng Bí Mật (tăng tỉ lệ phòng ẩn)",
+        "Lời Sao — ★3: reroll 1 lần/ngày phần thưởng rương"
+      ]
+    },
+    {
+      "id": "bunny_cloud",
+      "name": "Thỏ Mây",
+      "family": "Thu thập",
+      "skills": [
+        "Nam Châm Xu (+xu rơi)",
+        "Bước Mây (+tốc chạy)",
+        "Mưa Xu — ★3: boss rơi thêm xu"
+      ]
+    },
+    {
+      "id": "drake_mist",
+      "name": "Rồng Sương Con",
+      "family": "Phép nguyên tố",
+      "skills": [
+        "Hơi Thở Sương (làm chậm)",
+        "Sấm Nhỏ",
+        "Bão Sương — ★3: AoE theo nguyên tố Pháp Sư/Thánh quang"
+      ]
+    },
+    {
+      "id": "slime_prism",
+      "name": "Slime Cầu Vồng",
+      "family": "Hỗ trợ ngẫu nhiên",
+      "skills": [
+        "Nhảy Lăn (buff ngẫu nhiên)",
+        "Phân Tách (phân thân 1 nhịp)",
+        "Sắc Cầu Vồng — ★3: kích hoạt cả 3 buff"
+      ]
+    },
+    {
+      "id": "phoenix_chick",
+      "name": "Phượng Hoàng Non",
+      "family": "Hồi sinh",
+      "skills": [
+        "Lông Lửa (hồi nhỏ)",
+        "Tro Tàn (hồi sinh 1 lần/lượt)",
+        "Tái Sinh Bình Minh — ★3: hồi sinh + hồi 50% HP + nổ lửa"
+      ],
+      "obtain": "trứng Chương 5+"
+    }
+  ],
+  "egg_sources": "Trứng rơi từ Rương Bạc/Vàng (rất hiếm, ~3%/rương Bạc, ~8%/rương Vàng) + mua bằng Xu ở Thương Nhân Lang Thang",
+  "pet_rarity": "dùng cùng 5 màu; ★ tăng bằng Mảnh Pet trùng"
+}

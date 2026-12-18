@@ -1,0 +1,4 @@
+interface:
+  display_name: "Thiên Nghịch · Thế giới giang hồ"
+  short_description: "Thiết kế vùng, đường đi, môn phái và lịch NPC"
+  default_prompt: "Dùng $wuxia-world-building để kiểm tra lối vào và đường về của một bí cảnh."

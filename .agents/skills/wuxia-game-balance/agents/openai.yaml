@@ -1,0 +1,4 @@
+interface:
+  display_name: "Thiên Nghịch · Cân bằng game"
+  short_description: "Đo sức mạnh võ học, tiến độ và kinh tế trong game"
+  default_prompt: "Dùng $wuxia-game-balance để so sánh hai chiêu cùng cấp theo sát thương và nội lực."
