@@ -12,6 +12,7 @@ var pants_grade=0
 var spirit_weapon=-1
 var elevation=0.
 var lift=0.
+var mounted=false
 var ride=0.
 var meditating=false
 var enhancement=0

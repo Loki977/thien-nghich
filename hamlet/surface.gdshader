@@ -38,7 +38,7 @@ void vertex(){
 	}
 	if(family==1 || family==2 || family==5){
 		float b=family==1?.23:(family==5?.045:.09);
-		float wind=sin(clock*1.87+wp.x*.52+wp.z*.43)+.46*sin(clock*3.4+wp.z*.81+wp.x*.77);
+		float wind=sin(clock*1.53+wp.x*.41+wp.z*.34)+.39*sin(clock*2.96+wp.z*.71+wp.x*.57);
 		float strength=(family==2 ? UV.y : 1.);
 		vec3 displacement=vec3(b*wind,.14*b*sin(3.12*clock+wp.z),b*wind*.32)*strength;
 		if(family==2){
@@ -51,7 +51,9 @@ void vertex(){
 			float behind=clamp(-dot(delta,dir),0.,3.8);
 			vec2 away=delta+dir*behind;
 			float thrust=(1.-smoothstep(.14,1.28+.7*riding,length(away)))*(1.-smoothstep(.1,3.8,behind));
-			vec2 part=mix(normalize(delta+vec2(.001)),side*tanh(dot(delta,side)*9.),pace);
+			// A bounded curve keeps distant stems finite on GL Compatibility.
+			float lateral=2.*smoothstep(-.20,.20,dot(delta,side))-1.;
+			vec2 part=mix(normalize(delta+vec2(.001)),side*lateral,pace);
 			vec2 surge=root-gust.xy;
 			float blade=gust.z*(1.-smoothstep(.12,2.65,length(surge)));
 			float force=thrust*(.49+.32*pace+.44*riding)+blade;
@@ -102,6 +104,15 @@ void fault_line(vec2 point, inout vec3 base, inout vec3 glow){
 	fire+=vec3(.2,.78,.86)*exp(-age*3.8)*(rim+dust*.57+lava);
 	glow=glow*(1.-amount)+fire*fade*(.45+.65*heat);
 }
+// Continuous brush texture in world space keeps the path still when the camera moves.
+float brush(vec2 p){
+	vec2 cell=floor(p);
+	vec2 t=fract(p);
+	t=t*t*(3.-2.*t);
+	return mix(mix(hash(vec3(cell,3.)),hash(vec3(cell+vec2(1.,0.),3.)),t.x),
+	           mix(hash(vec3(cell+vec2(0.,1.),3.)),hash(vec3(cell+vec2(1.),3.)),t.x),t.y);
+}
+
 void fragment(){
 	// Dither only foreground branches over the rider, preserving depth elsewhere.
 	if((family==1 || family==5 || family==0) && VERTEX.z>rider.z+.1){
@@ -115,11 +126,31 @@ void fragment(){
 	vec3 base=paint*(.91+g*.072+patches*.068);
 	if(family==1 || family==5){
 		float fleck=hash(floor(wp*8.));
-		base=paint*(.76+.21*g+.15*patches+.09*fleck);
+		float mottling=brush(wp.xz*3.1+wp.y*2.);
+		base=paint*(.77+.077*g+.10*patches+.06*fleck+.26*mottling);
 		if(paint.r>paint.g*1.25 && paint.r>.44){
 			float bloom=smoothstep(.69,.98,fleck+.13*g);
-			base=mix(base,vec3(1.,.78,.66),bloom*.4);
+			base=mix(base,vec3(1.,.78,.66),bloom*.16);
 		}
+	}
+	if(family==8){
+		vec2 p=wp.xz;
+		float broad=brush(p*.19);
+		float medium=brush(p*.89+1.52*broad);
+		float fine=brush(p*vec2(4.1,7.3)+medium*.81);
+		float shade=broad*.53+medium*.31+fine*.16;
+		float clearing=smoothstep(.24,.81,shade);
+		vec3 grass=mix(paint*vec3(.68,.78,.88),paint*vec3(1.16,1.13,1.04),clearing);
+		grass+=vec3(.059,.049,.022)*smoothstep(.62,.79,medium*.62+fine*.38);
+		grass*=.93+fine*.09+g*.05;
+		float edge=UV.x-6.55+UV.y*2.6+(medium-.5)*2.9+(fine-.5)*1.3;
+		float track=1.-smoothstep(-1.2,.93,edge);
+		float verge=1.-smoothstep(.28,2.14,abs(edge+.3));
+		vec3 soil=mix(vec3(.63,.394,.277),vec3(.92,.73,.50),.18+.34*broad+.25*medium+.13*fine+.10*g);
+		soil*=1.-.10*verge;
+		base=mix(grass*(1.-.12*verge),soil,track);
+		float cloud=brush(p*.072+vec2(clock*.034,clock*.022));
+		base*=mix(vec3(.79,.87,.95),vec3(1.02,1.,.96),smoothstep(.22,.64,cloud));
 	}
 	if(family==3){
 		float grain=hash(floor(wp*vec3(5.,16.,5.)));
@@ -133,23 +164,26 @@ void fragment(){
 	if(family==6) mist=max(mist,.14);
 	if(family!=4 && family!=6){
 		float ao=texture(shade_map,wp.xz*shade_scale).r;
-		float visibility=mix(ao,1.,smoothstep(.3,3.7,wp.y));
+		float visibility=family==8 ? mix(ao,1.,.12) : mix(ao,1.,smoothstep(.3,3.7,wp.y));
 		base*=mix(vec3(.38,.48,.72),vec3(1.),visibility);
 	}
+	float luminance=dot(base,vec3(.22,.68,.10));
+	base=mix(base,vec3(luminance),.105);
+	base=mix(base,vec3(.31,.45,.50),.045);
 	ALBEDO=base*(1.-mist);
-	EMISSION=ALBEDO*vec3(.45,.50,.59);
+	EMISSION=ALBEDO*vec3(.49,.54,.61);
 	if(family==1 || family==2 || family==5) EMISSION+=ALBEDO*.095;
 	if(family==4) EMISSION=paint*1.34;
 	if(family==7) EMISSION=paint*.82;
 	EMISSION+=mix(haze,vec3(.98,.88,.74),smoothstep(4.,31.,wp.y))*mist;
 	vec3 diff=wp-pulse_at;
 	EMISSION+=pulse*exp(-dot(diff,diff)*.036);
-	if(fault_time>=0. && (family==3 || family==0) && wp.y<4.6){
+	if(fault_time>=0. && (family==3 || family==0 || family==8) && wp.y<4.6){
 		fault_line(wp.xz,ALBEDO,EMISSION);
 	}
 }
 void light(){
 	float a=max(.0,dot(NORMAL,LIGHT));
 	float soft=(family==1 || family==2 || family==5) ? .29+.65*a : .07+.93*a;
-	DIFFUSE_LIGHT+=ALBEDO*soft*ATTENUATION*vec3(.76,.669,.506);
+	DIFFUSE_LIGHT+=ALBEDO*soft*ATTENUATION*vec3(.70,.635,.53);
 }

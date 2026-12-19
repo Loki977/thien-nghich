@@ -10,6 +10,32 @@ func run():
 	var g=load("res://village.tscn").instantiate()
 	root.add_child(g)
 	g.initiation=5
+	if OS.get_cmdline_user_args().has("estate"):
+		g.stage=11
+		g.lv=15
+		g.sp_level=15
+		g.points=14
+		g.coins=450
+		g.cultivation.realm=6
+		g.cultivation.played=43200.
+		g.gear.starter()
+		g.gear.treasury.change(g,"meat",2)
+		g.estate.state.wood=[18,15,12]
+		g.estate.state.bag={"2":2,"1":2}
+		g.estate.state.survey=3
+		g.discovered.fill(true)
+		g.hp=g.maxhp()
+		g.qi=g.maxqi()
+		g.change_zone(5)
+		g.p=g.z.xy(302,188)
+		g.hero.position=g.p
+		g.cam=g.camera_point()
+		g.scene.position=-g.cam
+		g.pet.enter_map()
+		g.scene.refresh(.01)
+		root.title="Thiên Nghịch · Thử Gia viên và lập tông · Không ghi bản lưu"
+		g.say("Bản thử Trúc Cơ   ·   I quản lý trang viên   ·   F3 hành trình   ·   Y cưỡi Bạch Lộc")
+		return
 	g.stage=10
 	var c=g.cultivation
 	c.restore({"stones":4,"cores":20},7*3600)

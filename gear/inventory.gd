@@ -35,7 +35,7 @@ var grabbed=Vector2i(-1,0)
 var previews=[]
 var resource_pick=-1
 var resource_rows=[]
-const SUPPLIES=["coins","pills","flowers","seeds","ore","forge","shards","blood","marks","stones","cores","gather","foundation","fur","dew","bone","soul","feather","ice"]
+const SUPPLIES=["coins","pills","flowers","seeds","ore","forge","shards","blood","marks","stones","cores","gather","foundation","fur","dew","bone","soul","feather","ice","meat"]
 const SUPPLY_NAMES=["Xu","Hồi Xuân Đan","Linh Thảo","Hạt Linh Thảo","Quặng Sao","Đá cường hóa","Tinh Phách Thú","Chân Linh Huyết","Ấn phá trận","Linh Thạch","Yêu Đan","Tụ Khí Đan","Trúc Cơ Đan"]
 const INFO=["Mua hàng, mở kho và nâng bậc.","Dùng phím H để hồi sinh lực.","Nguyên liệu luyện đan.","Gieo trên luống đất ở Vân Khê.","Luyện đan hoặc nâng cấp trang bị.","Dùng tại lò cường hóa.","Nuôi dưỡng linh thú.","Thức tỉnh trang bị cao cấp.","Số phó bản đã vượt.","Nhận tu luyện offline vượt 5 giờ.","Luyện Tụ Khí Đan, Trúc Cơ Đan.","Dùng ở Hành công để tăng linh khí.","Dùng khi độ kiếp Trúc Cơ."]
 var hovered=Vector2i(-1,0)
@@ -89,7 +89,7 @@ func tile(it,r,cmd,marked=false,count=1):
 	if k.potion(id):grade=[1,2,3,5][rank-1]
 	if it.y:tiles.aura(view,r,tint,grade)
 	var size=r.size.x*.82
-	view.draw_texture_rect(tiles.item(id,rank),Rect2(r.get_center()-Vector2.ONE*size*.5,Vector2.ONE*size),false,Color(1,1,1,1 if it.y else .2))
+	if it.y:view.draw_texture_rect(tiles.item(id,rank),Rect2(r.get_center()-Vector2.ONE*size*.5,Vector2.ONE*size),false)
 	if it.y and r.size.x>=55 and id!=6 and not k.potion(id):
 		var label="+%d"%plus if plus else "C.%d"%k.level_of(it.y)
 		tx(r.end.x-6,r.end.y-6,label,14,tint.lightened(.64),2)
@@ -97,7 +97,7 @@ func tile(it,r,cmd,marked=false,count=1):
 	if marked or r.has_point(mouse):
 		view.draw_rect(r.grow(2),GOLD,false,2)
 		if r.has_point(mouse):
-			tip=[title(it)]
+			tip=[title(it) if it.y else "Ô trang bị trống"]
 			if it.y and id!=6 and not k.potion(id):
 				if k.worn(k.slot_for(id))==it:
 					tip.append("Đang mặc   ·   Cấp %d   ·   %d xu"%[k.level_of(it.y),k.sale_price(it)])
@@ -114,9 +114,9 @@ func tile(it,r,cmd,marked=false,count=1):
 				if rank==6:tip.append("Thiên phẩm sau tối đa %d rương"%(8-pr.treasury.pity))
 				if rank<4: tip.append("Bảo đảm Tiên phẩm  %d / %d"%[k.loot.pity,k.loot.limits.gold_hard_rolls])
 			if k.potion(id):
-				var amount=roundi(100*(0.2+(rank-1)*0.15))
+				var amount=30 if id==12 else roundi(100*(0.2+(rank-1)*0.15))
 				var effect="Hồi %d%% %s"%[amount,"HP" if id==11 else "MP"] if id<=12 else "Tăng %s %d%% trong 40 giây"%[("kháng "+elements[id-13]) if id<=19 else ["công","tốc độ","thủ"][id-20],amount]
-				tip.append(effect)
+				tip.append(effect+(" · Hồi chung %d giây"%pr.MP_DELAY if id==12 else ""))
 				tip.append("Dùng ở Trang bị" if tab==7 else "Chọn để sử dụng")
 
 func stop_preview():
@@ -400,7 +400,9 @@ func resource_count(key):
 func supplies():
 	var t=pr.treasury
 	if t.order.size()!=SUPPLIES.size():t.order=SUPPLIES.duplicate()
-	resource_rows=t.order
+	var previous=resource_rows[resource_pick] if resource_pick>=0 and resource_pick<resource_rows.size() else ""
+	resource_rows=t.order.filter(func(key):return resource_count(key)>0)
+	resource_pick=resource_rows.find(previous)
 	frame(Rect2(625,113,581,551),Color("0b202d"),BORDER)
 	tx(650,158,"Túi vật tư",22,GOLD,0)
 	tx(1185,156,"Kéo thả để sắp xếp",15,DIM,2)
@@ -413,16 +415,15 @@ func supplies():
 		var index=SUPPLIES.find(key)
 		var name=SUPPLY_NAMES[index] if index<13 else t.data.materials[key][0]
 		var desc=INFO[index] if index<13 else t.data.materials[key][1]
-		var refineable=key in ["pills","gather","flowers","ore","cores"] or index>=13
+		var refineable=key in ["pills","gather","flowers","ore","cores"] or (index>=13 and key!="meat")
 		if key=="pills":desc="Hồi %d sinh lực."%roundi(70*t.boost(key))
 		if key=="gather":desc="Dùng ở Hành công để tăng %d linh khí."%roundi(120*t.boost(key))
 		if refineable:name+="  ·  Cấp %d"%t.grade(key)
 		var grade=[1,2,2,1,3,3,3,4,4,3,2,3,4][index] if index<13 else int(t.data.materials[key][2])
 		var tint=Color(k.tiers[grade-1].color)
 		targets.append([r,"mat"+str(i)])
-		if n:tiles.aura(view,r,tint,grade)
+		tiles.aura(view,r,tint,grade)
 		tiles.resource_icon(view,r.get_center()-Vector2(0,4),key,58)
-		if not n:view.draw_rect(r.grow(-3),Color("07131bc4"))
 		if refineable:tx(r.position.x+5,r.position.y+15,"C.%d"%t.grade(key),12,GOLD,0)
 		tx(r.end.x-6,r.end.y-6,str(n),14,IVORY,2)
 		if r.has_point(mouse) or resource_pick==i:view.draw_rect(r,GOLD,false,2.)
@@ -434,11 +435,16 @@ func supplies():
 				if key not in ["pills","gather"]:tx(915,583,"Tinh luyện giảm lượng tiêu hao khi chế tạo hoặc đổi đồ.",14,TEAL)
 				btn(701,601,434,40,"Tinh luyện   ·   3 món + %d xu"%(80*t.grade(key)) if t.grade(key)<5 else "Tinh luyện tối đa","polish",true,t.grade(key)<5)
 	if resource_pick<0:tx(915,546,"Chọn một vật tư để xem công dụng",16,DIM)
-	if resource_pick<0 or resource_rows[resource_pick] not in ["pills","gather","flowers","ore","cores"]+t.data.materials.keys():
+	if resource_pick>=0 and resource_rows[resource_pick]=="meat":
+		btn(682,590,466,44,"Nướng thịt   ·   Hồi 20% HP","roast")
+	elif resource_pick<0 or resource_rows[resource_pick] not in ["pills","gather","flowers","ore","cores"]+t.data.materials.keys():
 		btn(651,589,242,48,"Dùng Hồi Xuân Đan","heal")
 		btn(912,589,246,48,"Đổi 1 quặng lấy 1 đá","refine")
 
 func elevate_button():
+	if selected.x==12:
+		tx(333,642,"Hồi 30%% MP · Chờ %.1f giây"%pr.mp_wait,16,GOLD)
+		return
 	if k.potion(selected.x):
 		btn(160,616,346,38,"Hợp 3 bình thành bậc %d"%(selected.y+1) if selected.y<4 else "Đan dược tối đa","mix",true,selected.y<4)
 		return
@@ -528,6 +534,11 @@ func pointer(at,down):
 	if src.begins_with("mat") and cmd.begins_with("mat"):
 		var a=int(src.substr(3))
 		var b=int(cmd.substr(3))
+		var order=pr.treasury.order
+		var source=order.find(resource_rows[a])
+		var dest=order.find(resource_rows[b])
+		order[source]=resource_rows[b]
+		order[dest]=resource_rows[a]
 		var temp=resource_rows[a]
 		resource_rows[a]=resource_rows[b]
 		resource_rows[b]=temp
@@ -594,10 +605,18 @@ func press(at):
 	return true
 
 func run(cmd):
+	if cmd=="roast":
+		if pr.treasury.count(g,"meat")>0 and g.hp<g.maxhp():
+			pr.treasury.change(g,"meat",-1)
+			g.hp=minf(g.maxhp(),g.hp+roundi(g.maxhp()*.2))
+			g.save_state()
+			report("Thịt nướng · Hồi 20% HP")
+		else:report("Đã hồi đầy.")
+		return
 	if cmd=="polish" and resource_pick>=0:
 		report(pr.treasury.refine(g,resource_rows[resource_pick]))
 		return
-	if cmd=="mix" and k.potion(selected.x) and selected.y<4:
+	if cmd=="mix" and selected.x!=12 and k.potion(selected.x) and selected.y<4:
 		var next=Vector2i(selected.x,selected.y+1)
 		if k.count(selected)>3 and not k.fits(next):report("Cần thêm một ô trống.")
 		elif k.take(selected,3):
@@ -645,6 +664,9 @@ func run(cmd):
 		return
 	if cmd.begins_with("skill"):
 		current=int(cmd.substr(5))
+		return
+	if cmd=="learn_sp":
+		pr.study(current)
 		return
 	if (cmd in ["study","stance"] or cmd.begins_with("bind")) and current>=400:return
 	if (cmd in ["study","stance"] or cmd.begins_with("bind")) and current>=0 and not pr.permitted(current):

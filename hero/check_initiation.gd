@@ -15,6 +15,12 @@ func run():
 	var g=load("res://village.tscn").instantiate()
 	root.add_child(g)
 	g.set_process(false)
+	check(g.maxqi()==100,"starting MP")
+	check(not g.access_zone(5),"estate locked")
+	check(not g.z.path(g.p,g.z.gates[1].p).is_empty(),"village route")
+	g.configure("nature-")
+	check(g.settings.nature==60,"volume")
+	g.configure("nature+")
 	var c=g.cultivation
 	var law=g.law
 	for i in [1,2,3]:g.cast(i)
@@ -33,6 +39,11 @@ func run():
 	g.interact()
 	check(g.action=="test_root","start")
 	g.accept()
+	check(g.root_remaining>0. and g.action=="root_wait","root animation")
+	var day=c.root_day
+	g.accept()
+	check(g.action=="root_wait" and c.root_day==day and not c.can_roll(),"cannot skip or roll twice")
+	g.tick_root_roll(g.ROOT_REVEAL_TIME)
 	check(g.initiation==1 and g.action=="manual","test root")
 	g.menu("")
 	g.interact()
@@ -63,11 +74,68 @@ func run():
 	var after=c.energy
 	g.accept()
 	check(g.stage==6 and c.energy==after and g.flowers==0,"delivery once")
+	var pr=g.gear
+	check(pr.cost(1,2)==28 and pr.fee(18)==8 and pr.fee(400)==64,"MP table")
+	var level=g.lv
+	g.lv=15
+	g.change_zone(2)
+	check(g.z.id==0 and not pr.can_study(20),"story gate")
+	g.lv=level
 	g.change_zone(1)
+	g.points=0
+	var herbs=g.flowers
+	var original=g.save_path
+	g.save_path="user://check_story_%s.json"%Time.get_ticks_usec()
+	g.test=false
+	g.save_state()
+	g.stage=0
+	g.flowers=0
+	g.load_state()
+	g.test=true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
+	g.save_path=original
+	check(g.stage==6 and g.flowers==herbs,"reload story")
+	var potion=Vector2i(12,1)
+	var cap=pr.stats.mana
+	pr.stats.mana=100
+	g.qi=44
+	pr.drink(potion)
+	pr.drink(potion)
+	check(g.qi==74,"30 percent and lock")
+	pr.tick(8.)
+	g.qi=95
+	pr.drink(potion)
+	check(g.qi==100,"cap")
+	pr.stats.mana=cap
+	g.qi=7
+	pr.cast(0)
+	check(g.qi==7 and pr.timers[0]==0,"one MP short")
+	g.qi=8
+	pr.cast(0)
+	pr.cast(0)
+	check(g.qi==0 and pr.timers[0]>0,"cast once")
+	g.qi=g.maxqi()
+	var animal=g.scene.fauna[0]
+	g.p=animal.p-Vector2(20,0)
+	g.scene.hunt(Vector2.RIGHT,135,false)
+	check(pr.treasury.count(g,"meat")>=1,"hunting")
+	check(g.flowers==herbs,"once")
 	check(not law.offend(),"outside village")
 	for e in g.foes.duplicate():
 		if e.species==4 and g.stage==6:g.defeat(e)
 	check(g.stage==8,"foxes")
+	g.hero.swing=0.
+	g.toggle_mount()
+	check(g.mounted,"riding")
+	g.title_t=0
+	g.note_t=0
+	g.fx.clear()
+	g.hitstop=0
+	g.hero.position=g.p
+	g.cam=g.camera_point()
+	g._process(.04)
+	await process_frame
+	await process_frame
 	g.change_zone(2)
 	g.converse(3)
 	check(g.action=="practice","gate")
@@ -77,10 +145,66 @@ func run():
 	g.accept()
 	check(g.gear.tier==4 and g.tree[1]>0 and g.stage==9 and c.realm==4,"seal")
 	for i in 6:c.act(g,"advance")
+	check(c.realm==4 and c.missing_time()!="","early qi blocked")
+	c.played=7200.
+	for i in 6:c.act(g,"advance")
 	g.change_height()
 	check(c.realm==5 and g.flight_level==0 and g.gear.tier==5,"qi")
-	g.change_zone(3)
-	for e in g.foes.duplicate():g.defeat(e)
+	check(not g.boss_unlocked(2),"charter gate")
+	for n in 3:
+		if n==1:g.change_zone(1)
+		g.p=g.goal()
+		check(g.z.valid(g.p) and not g.z.path(g.z.spawn,g.p).is_empty(),"survey path %d"%n)
+		g.interact()
+		check(g.estate.state.survey==n+1,"survey %d"%n)
+	check(g.boss_unlocked(2),"charter")
+	g.menu("journal")
+	g.ui.queue_redraw()
+	await process_frame
+	await process_frame
+	g.menu("")
+	var old_stage=g.stage
+	g.stage=10
+	var old_lv=g.lv
+	g.lv=15
+	g.points=6
+	g.menu("arts")
+	for id in [19,400,401]:
+		g.ui.pack.current=id
+		g.ui.queue_redraw()
+		await process_frame
+		await process_frame
+	g.menu("")
+	pr.study(24)
+	pr.study(19)
+	pr.study(19)
+	pr.study(400)
+	check(pr.permitted(19) and pr.permitted(400) and g.points==0,"skill points once")
+	g.qi=100
+	var slot=pr.slots.find(24)
+	check(slot>=0,"bound primary")
+	if slot>=0:
+		for i in 3:
+			pr.timers[slot]=0.
+			pr.cast(slot)
+		check(g.qi==16,"3 x 28 MP")
+		for i in 2:
+			pr.timers[0]=0.
+			pr.cast(0)
+		check(g.qi==0,"2 x 8 MP")
+	g.qi=100
+	g.begin_aim(g.sunder)
+	check(g.aiming==g.sunder,"aim started")
+	g.cancel_aim()
+	check(g.qi==100,"cancel free")
+	g.stage=old_stage
+	g.lv=old_lv
+	g.change_zone(2)
+	check(not g.access_zone(3) and g.z.gates.size()==1,"no arena")
+	var wing=g.nearest_enemy(INF,6)
+	check(wing and g.goal()==wing.p and not g.z.path(g.p,wing.p).is_empty(),"Dực Vệ outdoors")
+	g.defeat(wing)
+	check(g.boss_clear and g.foes.size()>0 and g.goal()==g.chest_pos,"reward with live mobs")
 	check(g.stage==10 and g.ore>=2 and c.cores>=8,"star")
 	g.change_zone(1)
 	for herb in g.herbs.duplicate().slice(0,3):
@@ -90,6 +214,7 @@ func run():
 	check(c.foundation==1,"pill")
 	g.change_zone(0)
 	g.p=g.z.xy(319,206)
+	c.played=43200.
 	c.meditate(g,360.)
 	for i in 12:c.act(g,"advance")
 	g.qi=g.maxqi()
@@ -102,6 +227,7 @@ func run():
 	g.interact()
 	g.accept()
 	check(g.stage==11,"ending")
+	await check_estate(g)
 	g.lv=4
 	g.gear.refresh()
 	g.face=g.p.direction_to(g.z.npcs[0][1])
@@ -134,3 +260,125 @@ func run():
 	check(not law.locked() and g.hp==g.maxhp(),"free")
 	print("Initiation failures = ",failures)
 	quit(1 if failures else 0)
+
+
+func check_estate(g):
+	g.change_zone(5)
+	var a=g.estate
+	var s=a.state
+	var c=g.cultivation
+	check(g.z.id==5 and not g.mounted and g.foes.is_empty(),"safe estate")
+	for i in 34:
+		var pt=a.point(g,i)
+		check(g.z.valid(pt) and not g.z.path(g.p,pt).is_empty(),"home path %d"%i)
+	a.tick(g,3599.99-s.time)
+	check(s.day==0,"not a day")
+	a.tick(g,.02)
+	check(s.day==1,"hour rollover")
+	s.day=0
+	g.p=a.point(g,0)
+	g.interact()
+	a.crop=1
+	g.interact()
+	check(s.fields.get("0",[]).size()==2,"hoe and seed")
+	g._process(.04)
+	await process_frame
+	await process_frame
+	g.p=g.z.xy(302,188)
+	g.cam=g.camera_point()
+	g.title_t=0
+	g.note_t=0
+	g.hero.position=g.p
+	g._process(.03)
+	g.p=a.point(g,18)
+	g.interact()
+	var played=c.played
+	for i in 4:a.command(g,"sleep")
+	check(s.day==4 and c.played==played,"sleep skips calendar only")
+	g.menu("")
+	g.p=a.point(g,0)
+	g.interact()
+	check(a.stock(1)==2,"peaches")
+	for i in 12:
+		g.p=a.point(g,i+22)
+		g.interact()
+	check(s.wood==[12,12,12],"building supplies")
+	a.open(g,1)
+	a.command(g,"build_1")
+	a.command(g,"brew")
+	check(s.jar==7 and a.stock(1)==0,"wine")
+	a.command(g,"build_3")
+	check(s.sect,"founded")
+	for i in 24:a.advance_day()
+	check(a.season()==1 and s.wine==1,"new season")
+	s.bag["2"]=2
+	g.gear.treasury.change(g,"meat",2)
+	for i in 3:a.command(g,"recruit")
+	check(s.crew==3,"recruit")
+	var before=g.coins
+	s.bag["0"]=4
+	a.command(g,"sell_0")
+	a.command(g,"stone_0")
+	check(g.coins==before+8 and a.stock(0)==0,"sell and exchange")
+	a.command(g,"build_0")
+	check(s.house==1,"insufficient costs")
+	s.wood=[8,8,8]
+	a.command(g,"build_0")
+	a.command(g,"build_2")
+	check(s.house==2 and s.decor==1,"upgrade and decorate")
+	g.menu("journal")
+	g.gear.treasury.change(g,"meat",6)
+	var reward=g.coins
+	a.deliver(g,0)
+	a.deliver(g,0)
+	check(g.coins==reward+42 and s.merit==1,"one order per cycle")
+	g.menu("estate")
+	for i in 4:
+		a.command(g,"tab_"+str(i))
+		g.ui.queue_redraw()
+		await process_frame
+		await process_frame
+	g.menu("")
+	g._process(.04)
+	for mode in ["map","pause","bag"]:
+		g.menu(mode)
+		g.ui.pack.tab=6
+		for i in 3:
+			g.settings_tab=i
+			g.ui.queue_redraw()
+			await process_frame
+			await process_frame
+	g.menu("")
+	var copy=load("res://hero/estate.gd").new()
+	copy.restore(JSON.parse_string(JSON.stringify(a.record())))
+	check(copy.state.crew==3 and copy.state.day==28 and copy.state.sect,"estate save")
+	for i in 3:
+		for n in 28:copy.advance_day()
+		check(copy.season()==(i+2)%4 and copy.crop/4==copy.season(),"seasonal seeds")
+	g.hero.realm=54
+	g.scene.region.set_view(0.)
+	await process_frame
+	await process_frame
+	g.change_zone(2)
+	var enemy=g.nearest_enemy(INF,6)
+	g.p=enemy.p+Vector2(90,0)
+	for n in 3:
+		enemy.rage=n+1
+		enemy.target=g.p
+		g.charge_storm(enemy)
+		check(enemy.sites.size()==[6,6,11][n],"storm patterns")
+		g._process(.04)
+		await process_frame
+		await process_frame
+		g.iframe=2.
+		g.foe_hit(enemy)
+	g.defeat(enemy)
+	check(g.foes.filter(func(e):return e.has("title")).size()==3 and not g.boss_clear and a.raid,"rivals")
+	g._process(.04)
+	await process_frame
+	await process_frame
+	for other in g.foes.duplicate():
+		if other.has("title"):g.defeat(other)
+	check(s.veins==1 and g.boss_clear,"vein")
+	g.change_zone(0)
+	g.p=g.z.xy(319,206)

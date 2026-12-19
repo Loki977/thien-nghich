@@ -155,8 +155,12 @@ func hairpin():
 func head():
 	hairpin()
 	# Hair silhouette and a loose strand above the temple.
-	poly(INK,[-21,-2,-20,-11,-14,-18,-5,-22,5,-22,15,-18,21,-11,23,-4,21,5,24,11,19,10,19,16,13,12,8,16,0,18,-13,18,-20,15,-18,11,-23,14,-20,5])
-	orb(HAIR,0,-2,20.)
+	if back:
+		poly(INK,[-21,-2,-20,-11,-14,-18,-5,-22,5,-22,15,-18,21,-11,23,-4,21,5,24,11,19,10,19,16,13,12,8,16,0,18,-13,18,-20,15,-18,11,-23,14,-20,5])
+		orb(HAIR,0,-2,20.)
+	else:
+		poly(INK,[-21,-2,-20,-11,-14,-18,-5,-22,5,-22,15,-18,21,-11,24,-2,16,-5,1,16,-13,18,-20,15,-18,11,-23,14,-20,5])
+		poly(HAIR,[-19,-2,-18,-10,-13,-17,-5,-20,5,-20,14,-16,19,-10,21,-5,13,-7,0,15,-16,14])
 	poly(LILAC,[-19,-4,-16,-12,-10,-17,-4,-19,8,-19,13,-15,6,-16,0,-14,-9,-11,-14,-5])
 	poly(Color("373857"),[-19,0,-17,-6,-10,-12,0,-15,-5,-11,-13,-6,-16,2])
 	line(GLINT,1.6,[-17,-9,-13,-14,-9,-15])
@@ -170,38 +174,50 @@ func head():
 		line(RED,2.6,[-18,-4,-13,-6,0,-6,15,-9])
 		line(GOLD,1.,[-16,-5,-13,-7,-4,-7,17,-10])
 		return
-	var shift=roundi(4*yaw)
-	poly(INK,[-16,-6,-2,-15,16,-10,19,0,17,11,7,21,4,22,-9,15,-16,7])
-	poly(SKIN,[-15,-4,0,-12,15,-8,18,1,16,10,6,20,-7,15,-14,8])
-	poly(PEACH,[-12,0,2,-10,13,-6,17,1,15,10,6,19,-4,14,-10,9])
-	poly(Color("ffebd6"),[-7,1,1,-8,12,-5,16,1,14,10,7,18,-2,13])
-	orb(INK,-15,6,4.)
-	orb(SKIN,-15,6,3.)
-	orb(PEACH,-16,5,2.)
-	orb(GOLD,-16,11,1.7)
-	line(GOLD,1.,[-16,11,-16,19])
-	orb(CYAN,-16,19,1.55)
-	var blink=meditation_preview or model.meditating or fposmod(t+.12,3.81)<.097
-	eye(-7+shift,2,-1,blink)
-	eye(8+shift,2,1,blink)
-	line(SKIN,1.1,[shift+2,6,shift+4,10,shift+2,10])
-	line(Color("9c4948"),1.32,[shift-2,14,shift+1,14,shift+4,13.4])
-	pix(Color("f3a48c"),shift+1,15,2,1)
-	# Parted bangs framing the brows; silhouettes keep the eyes legible at 1x.
-	poly(INK,[-19,3,-17,-8,-11,-14,1,-17,10,-15,18,-12,22,-2,18,2,12,-2,7,-7,3,-2,-3,1,0,-5,-6,-2,-11,1,-13,8,-11,15,-16,11,-17,4])
-	poly(HAIR,[-19,2,-15,-10,-9,-14,3,-16,12,-14,17,-10,20,-3,14,-4,7,-11,4,-7,-1,-3,2,-9,-8,-4,-12,-1,-14,6,-13,11,-16,6])
-	poly(LILAC,[-17,-5,-10,-12,-4,-13,4,-13,-1,-10,-4,-9,-11,-7,-15,0])
-	poly(Color("3c3f62"),[7,-14,13,-12,18,-7,14,-8,15,-6,11,-8])
-	line(GLINT,1.4,[-13,-8,-10,-10,-7,-10])
-	line(GLINT,1.2,[13,-11,16,-8])
-	line(INK,1.55,[6,-12,5,-7,2,-4,0,2])
-	line(LILAC,1.,[4,-12,3,-8,0,-5])
-	line(INK,1.7,[17,-3,18,6,15,14])
-	line(INK,1.6,[-13,0,-11,7,-10,14,-7,19])
-	line(INK,2.2,[-13,1,-14,12,-10,25,-11+sin(t*2.8)*2.,34])
-	line(LILAC,1.,[-14,0,-13,11,-11,19])
-	star(GOLD,-14,0,2)
-	star(SUN,-14,0,1.)
+	profile()
+
+func profile():
+	# The temple opens slightly on a diagonal. The nose breaks the silhouette.
+	var turn := smoothstep(.42,.96,absf(model.direction.x))
+	var temple := lerpf(-6.,1.,turn)
+	var nose := lerpf(19.,23.,turn)
+	var chin := lerpf(8.,13.,turn)
+	var iris := lerpf(10.,14.,turn)
+	poly(INK,[temple-5,-6,10,-14,19,-8,19,1,nose,8,19,9,18,15,chin+2,21,chin-2,21,temple-4,12])
+	poly(SKIN,[temple-4,-4,10,-12,18,-7,18,2,nose-1,7,18,8,17,15,chin+1,19,chin-2,19,temple-3,11])
+	poly(PEACH,[temple,0,10,-10,17,-6,17,2,nose-2,7,17,8,16,14,chin,18,temple+1,11])
+	poly(Color("ffebd6"),[temple+4,3,14,-6,17,1,16,9,15,14,chin,17,temple+5,10])
+	line(SKIN,1.,[nose-5,8,nose-2,8])
+	line(Color("9c4948"),1.25,[13,13,16,12,18,12])
+	pix(Color("f3a48c"),15,14,2,1)
+	# The pupil sits against the forward edge of the visible eye.
+	poly(INK,[iris-9,-5,iris-4,-4,iris+2,-1,iris-3,-1,iris-7,-3])
+	if fposmod(t+.12,3.81)<.097:
+		line(INK,1.6,[iris-7,1,iris-3,3,iris+2,3])
+	else:
+		poly(Color("fff9ed"),[iris-7,1,iris+2,2,iris+1,5,iris-4,5])
+		orb(INK,iris,3,2.65)
+		orb(Color("126379"),iris,3.4,1.87)
+		pix(INK,iris,2,1.5,2)
+		pix(ICE,iris-1,4,1.6,1)
+		poly(INK,[iris-9,-1,iris-5,0,iris+2,1,iris+2,2.6,iris-5,2])
+		pix(Color.WHITE,iris-1,2,1,1)
+	# Swept fringe and a long lock behind the ear.
+	poly(HAIR,[-19,-6,-7,-15,9,-17,18,-12,23,-3,17,-6,11,-10,13,-5,6,-8,temple+3,1,temple,12,temple-5,16,-14,11])
+	poly(LILAC,[-14,-6,-5,-13,7,-15,14,-11,5,-12,-4,-9,temple-3,-1])
+	line(GLINT,1.3,[-12,-7,-6,-11,0,-12])
+	line(INK,1.5,[9,-12,7,-7,temple+4,-1,temple+3,8,temple+5,15])
+	line(LILAC,1.3,[5,-10,temple,-4,temple+1,5])
+	var ear := temple-3.
+	orb(INK,ear,6,4.)
+	orb(SKIN,ear,6,3.)
+	orb(PEACH,ear-1,5,1.9)
+	line(GOLD,1.,[ear,9,ear-1,18])
+	orb(GOLD,ear,10,1.7)
+	orb(CYAN,ear-1,18,1.65)
+	line(INK,2.2,[ear-6,1,ear-5,13,ear-9,25,ear-10+sin(t*2.8)*2.,34])
+	line(LILAC,1.,[ear-7,2,ear-6,12,ear-8,19])
+	star(GOLD,ear-5,0,2)
 
 
 func ribbon(origin_pt,length,height,amp,col,edge,width,lag):
@@ -709,13 +725,16 @@ func _draw():
 		return
 	if not model: return
 	pose()
+	if model.mounted and not portrait:
+		draw_mount()
+		return
 	if model.lift>.1: flying_blade()
 	elif model.elevation<1.:
 		draw_set_transform(Vector2(0,1),0,Vector2(1,.24))
 		orb(Color("10172c49"),0,0,24)
 		orb(Color("10162364"),0,0,16)
-	if model.realm>=7:celestial(false)
-	mantle()
+	if not separate_ring or model.realm>=7:celestial(false)
+	mantle(false)
 	if axial:
 		draw_axial()
 		if model.realm>=8:celestial(true)
@@ -729,9 +748,7 @@ func _draw():
 		ponytail()
 	var rear_wrist=Vector2(-13.-step*7.-drive*6.,22.+step*3.-cast*18.)
 	sleeve(Vector2(-8,0),rear_wrist,false)
-	frame(pivot,tilt)
-	ribbon(Vector2(-9,13),22.+flow*14.,11.-flow*12.,4.,RED,CORAL,5.4,1.)
-	ribbon(Vector2(-8,14),18.+flow*12.,18.-flow*9.,5.,JADE,CYAN,4.,2.)
+	if not back: belt_ribbons()
 	var sword_point=pivot+wrist.rotated(tilt)
 	if back:
 		sleeve(Vector2(7,1),wrist,true)
@@ -742,6 +759,8 @@ func _draw():
 	skirt()
 	jacket()
 	if back:
+		belt_ribbons()
+		mantle(true)
 		frame(pivot,tilt)
 		shoulder_guard(-1)
 	if model.weapon>=0 and model.weapon!=7 and back: scabbard()
@@ -955,6 +974,7 @@ func draw_axial():
 	collar()
 	robe_frame()
 	axial_coat()
+	if back: mantle(true)
 	if back and model.weapon>=0 and model.weapon!=7:
 		frame(pivot+Vector2(-3,20),-.87+tilt-.025*sway)
 		poly(INK,[-32,-3,32,-3,32,3,-32,3,-34,0])
@@ -1025,21 +1045,34 @@ func shoulder_guard(side):
 		star(SUN,side*12,0,2.5)
 	if coat>=6:star(c.lightened(.55),side*w,tip,2.6+.6*sin(t*3.))
 
-func mantle():
-	frame(pivot,tilt*.44)
+func belt_ribbons():
+	frame(pivot,tilt)
+	var root_pt := Vector2(-7,13) if back else Vector2(-9,13)
+	var length: float=22.+flow*14.
+	if back:
+		length=lerpf(length,10.+flow*7.,smoothstep(.35,.96,-model.direction.y))
+	ribbon(root_pt,length,11.-flow*12.,4.,RED,CORAL,5.4,1.)
+	ribbon(root_pt+Vector2(1,1),length*.82,18.-flow*9.,5.,JADE,CYAN,4.,2.)
+	if back: orb(facing_trim,root_pt.x,root_pt.y,2.1)
+
+func mantle(on_back: bool):
+	frame(pivot,tilt)
+	var spread := 1. if axial else 0.
+	if back and not axial: spread=smoothstep(.32,.97,-model.direction.y)
 	for s in [-1,1]:
 		var near_side=axial or s==-1
+		# Seen from the rear, the near panel lies over the shoulder blade.
+		if on_back!=(back and near_side): continue
 		var wave=t*3.16+s*1.28
 		var wind=model.silk[3]
 		var trail=wind.x*mirror
 		var flare=wind.y+drive*.48
-		var bias=0. if axial else -15.
+		var bias=lerpf(-15.,0.,spread)
 		var root_pt=Vector2(s*9.,-3.)
-		var x=s*(23.+3.*sin(wave)+flare*8.)+bias+trail*21.
-		var y=58.-flare*15.+s*2.4*sin(wave-.7)
-		if not axial:
-			x=-36.+s*10.+trail*25.-rush*18.+3.*sin(wave)
-			y-=s*4.
+		var side_x=-36.+s*10.+trail*25.-rush*18.+3.*sin(wave)
+		var axial_x=s*(23.+3.*sin(wave)+flare*8.)+trail*21.
+		var x=lerpf(side_x,axial_x,spread)
+		var y=58.-flare*15.+s*(2.4*sin(wave-.7)-4.*(1.-spread))
 		var end=Vector2(x,y)
 		var c1=Vector2(s*16.+bias*.6+model.silk[0].x*mirror*8.,7.)
 		var c2=Vector2(x*.84+sin(wave+1.)*5.,35.+cos(wave)*5.-flare*3.)
@@ -1087,16 +1120,16 @@ func mantle():
 		line(facing_trim,1.,[x,y,x+sin(wave)*2.,y+4.])
 		orb(ICE,x+sin(wave)*2.,y+4.,1.5)
 		if axial or s<0:
-			sash(s,wave,root_pt)
+			sash(s,wave,root_pt,spread)
 	frame(Vector2.ZERO)
 
-func sash(s,wave,start):
+func sash(s,wave,start,view_spread: float):
 	var spine=PackedVector2Array()
 	var edge=PackedVector2Array()
 	for i in 21:
 		var u=i*.05
 		var chain=model.silk[mini(3,i/6)].lerp(model.silk[mini(3,i/6+1)],(i%6)/6.)
-		var spread=s*(37.+chain.y*13.) if axial else -54.-rush*12.
+		var spread=lerpf(-54.-rush*12.,s*(37.+chain.y*13.),view_spread)
 		var x=spread+chain.x*mirror*21.
 		var y=43.-chain.y*27.-drive*8.
 		var pos=start+Vector2(x*u,y*u+u*(sin(wave*1.55-7.*u)*8.+cos(wave-u*5.)*3.))
@@ -1113,35 +1146,49 @@ func celestial(foreground):
 	draw_set_transform(Vector2.ZERO)
 	var high=model.realm>=9
 	if not foreground and not separate_ring and model.lift<1. and model.elevation<1.:
-		var color=Color("ffca59") if not high else Color("9af8ff")
-		var center=Vector2(0,1)
-		var circle_scale=.73 if portrait else 1.
-		draw_set_transform(center,0.,Vector2(1.,1. if ring_only else .335)*circle_scale)
-		if ring_only:
-			draw_circle(Vector2.ZERO,72.,Color("30173644"))
-			draw_arc(Vector2.ZERO,62.,0,TAU,96,Color("21163c6c"),17.)
-		for radius in [45.,54.,71.]:
-			draw_arc(Vector2.ZERO,radius,0,TAU,84,Color(color,.16),5.)
-			draw_arc(Vector2.ZERO,radius,0,TAU,84,Color(color,.88),1.6)
+		var rank=model.realm
+		var color=Color.from_hsv(fposmod(.41+.381966*rank,1.),.53,.99)
+		if rank<=9:color=Color(["c6e6d6","7aefac","4de6d2","76bfff","b497ff","ffc962","ff8d76","ef83ce","74f8ff"][rank-1])
+		var level=1.-exp(-rank*.175)
+		var light=color.lerp(SUN,.38)
+		var opacity=.32+.66*level
+		draw_set_transform(Vector2(0,1),0.,Vector2(1.,1. if ring_only else .335)*(.73 if portrait else 1.))
+		draw_circle(Vector2.ZERO,72.,Color("201e40",.12+.22*level))
+		for j in (1+int(rank>=3)+int(rank>=6)+int(rank>=12)):
+			var r=[70.,52.,64.,39.][j]
+			draw_arc(Vector2.ZERO,r,0,TAU,96,Color(color,.16*opacity),6.,true)
+			draw_arc(Vector2.ZERO,r,0,TAU,96,Color(color,opacity),1.+level,true)
+		var count=2+mini(6,rank/3)
+		for i in count:
+			var points=PackedVector2Array()
+			for j in 40:
+				var u=j/39.
+				points.append(Vector2.from_angle(t*.56+i*TAU/count+u*3.9)*(8.+u*(55. if rank<3 else 41.)))
+			draw_polyline(points,Color(color,.21*opacity),5.,true)
+			draw_polyline(points,Color(color,.82*opacity),1.3,true)
+			draw_circle(points[-1],1.8,Color(light,opacity))
 		for i in 8:
-			var ang=t*.53+i*TAU/8.
-			var a=Vector2.from_angle(ang)
+			var angle=-t*.27+i*TAU/8.
+			var a=Vector2.from_angle(angle)
 			var b=a.orthogonal()
-			var pt=a*62.
-			# Eight three-line seals, each with a different pattern of broken bars.
-			for j in 3:
-				var q=pt+a*(j-1)*4.
-				if (i>>j)&1:
-					draw_line(q-b*9,q+b*9,SUN,2.15)
-				else:
-					for sign_dir in [-1.,1.]:draw_line(q+b*3*sign_dir,q+b*9*sign_dir,color,2.15)
-			draw_arc(Vector2.ZERO,76.,ang-.24,ang+.24,12,color,2.)
-			var p=Vector2.from_angle(-t*.68+i*PI/4.)*44.
-			draw_line(p,p.rotated(PI*.75),Color(color,.52),1.55)
+			if rank>=4:
+				for j in 3:
+					var q=a*(55.+j*3.5)
+					if (i>>j)&1:draw_line(q-b*8,q+b*8,Color(light,opacity),1.9,true)
+					else:
+						for dir in [-1.,1.]:draw_line(q+b*2*dir,q+b*8*dir,Color(color,opacity),1.9,true)
+			if rank>=6:
+				draw_colored_polygon([a*80.,a*72.+b*4.,a*66.,a*72.-b*4.],Color(light,opacity))
+				draw_arc(Vector2.ZERO,75.,angle+.09,angle+.69,16,Color(color,opacity),1.3,true)
+			if rank>=8:
+				var p=Vector2.from_angle(t*.39+i*PI/4.)*41.
+				draw_line(p,p.rotated(PI*.75),Color(light,.55),1.3,true)
+			if rank>=2:draw_circle(a*70.,1.8+level,Color(light,opacity))
+		if rank>=10:
+			for i in (rank+10):
+				var a=Vector2.from_angle(t*.12+i*TAU/(rank+10))
+				draw_line(a*26.,a.rotated(.12)*35.,Color(light,.64),1.2,true)
 		draw_set_transform(Vector2.ZERO)
-		for i in 8:
-			var p=Vector2.from_angle(t*.53+i*TAU/8.)*Vector2(76,76. if ring_only else 25.)*circle_scale
-			star(color,p.x,p.y,2.+sin(t*3.+i))
 	if ring_only or model.realm<8:return
 	for i in (10 if high else 7):
 		var a=t*(.83+i*.088)+i*2.4+.42*sin(t*.92+i)
@@ -1156,3 +1203,60 @@ func celestial(foreground):
 		orb(Color(glow,.34),x,y,r*1.46)
 		star(glow,x,y,r)
 		pix(Color.WHITE,roundf(x)-1,roundf(y)-1,2,2)
+
+
+func draw_mount():
+	var gait=model.stride
+	var cycle=model.cycle
+	var bob=absf(sin(cycle))*gait*4.+sin(t*2.6)*.8
+	frame(Vector2.ZERO)
+	draw_set_transform(Vector2(0,-2),0,Vector2(1,.18))
+	orb(Color("18233665"),0,0,43)
+	frame(Vector2.ZERO)
+	for i in 4:
+		var s=1 if i%2 else -1
+		var ph=cycle+PI*float(i in [1,2])
+		var hip=Vector2(s*21,-39.-bob)
+		var hoof=Vector2(s*23.+sin(ph)*gait*15.,-3.-maxf(0.,cos(ph))*gait*14.)
+		var knee=hip.lerp(hoof,.55)+Vector2(-s*5.,0)
+		var fur=Color("a4c1bc") if i<2 else Color("fbebce")
+		draw_line(hip,knee,fur,7.,true)
+		draw_line(knee,hoof,fur,4.,true)
+		draw_circle(hoof,3,INK)
+		draw_circle(knee,3,SUN)
+	frame(Vector2(0,-bob))
+	line(Color("d2eee1"),7,[-24,-46,-34,-49,-43,-42+sin(t*5.)*4])
+	poly(Color("f5e3bf"),[-31,-45,-23,-56,19,-56,29,-43,21,-32,-10,-29,-27,-34])
+	poly(Color("aad8d1"),[-28,-43,-15,-35,22,-39,19,-32,-13,-29,-27,-34])
+	for j in 5:orb(Color.WHITE,-24+j*4,-46+(j%2)*3,1.5)
+	poly(DEEP,[-17,-56,15,-56,14,-34,1,-28,-14,-36])
+	line(GOLD,2,[-17,-52,-13,-37,1,-30,13,-36])
+	pivot=Vector2(0,-85.-bob)
+	tilt=.09*gait
+	step=0.
+	back=false
+	axial=false
+	face_frame(pivot+Vector2(0,-22.))
+	ponytail()
+	collar()
+	frame(Vector2.ZERO)
+	line(INK,8,[-4,-57,9,-49,5,-32])
+	line(GOLD,2,[1,-34,9,-34])
+	jacket()
+	face_frame(pivot+Vector2(0,-22.))
+	head()
+	frame(Vector2(0,-bob))
+	poly(Color("fff2d4"),[13,-50,28,-76,40,-73,32,-51,27,-37,18,-36])
+	for s in [-1,1]:
+		var x=34+s*5
+		line(GOLD,2.3,[x,-73,x-7,-86,x-6,-99,x-3,-102])
+		line(SUN,1.4,[x-6,-89,x-13,-93,x-14,-99])
+	poly(Color("fff4d8"),[25,-72,20,-82,31,-78,40,-79,55,-67,51,-62,31,-65])
+	orb(INK,39,-72,2.2)
+	orb(INK,53,-66,2.4)
+	line(RED,2,[29,-67,36,-60,45,-63])
+	orb(SUN,35,-59,3)
+	line(GOLD,1.4,[41,-66,23,-60,11,-66])
+	frame(pivot,tilt)
+	sleeve(Vector2(6,1),Vector2(13,20),true)
+	draw_set_transform(Vector2.ZERO)

@@ -26,17 +26,56 @@ func _init():
 
 # The two requirements are cumulative. Training ahead cannot bypass the story.
 const LESSONS=["","","Luyện Thể · Mở túi gấm","Hậu Thiên · Cứu mẹ A Đào","Tiên Thiên · Trừ tà Hỏa hồ","Luyện Khí · Nhận ấn Lyra","Trúc Cơ"]
-const GIFTS=["","","Kiếm khí [Q], lướt [Shift], Nguyệt Trảm","Địa Liệt và Hộ Phong","Vạn Kiếm [R] và Ảnh Kiếm","Khai Thiên Trảm [F]","Huyền Kiếm Sát Trận [V] và ngự kiếm [Space]"]
+const GIFTS=["","","Kiếm khí [Q], lướt [Shift], Nguyệt Trảm","Hậu Thiên · L học chiêu chủ lực","Vạn Kiếm [R]","Luyện Khí · L xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · L xem Kiếm Trận"]
 const TIERS=[2,3,4,5,2,2,3,4,2,3,3,4,2,3,3,4,4,5,2,3,3,4,3,4,4,5,5,6,3,4,5]
 const SPECIAL={100:2,101:4,114:3,115:5,300:2,301:4,302:3,303:5}
 var dormant={}
 var tier=1
 
+const BASE=[8,18,24,32]
+const FACTOR=[100,125,155,200]
+const LEVEL=[1,3,6,10,15]
+const PRICE=[0,1,2,2,3]
+const STORY=[0,6,8,9,10]
+const LESSON=["Túi gấm","Cứu A Đào","Trừ Hỏa hồ","Gặp Lyra","Hạ Dực Vệ"]
+# ID -> loại MP, bậc tính từ 0, mốc học
+const BOOK={
+	18:[0,0,0],19:[1,0,1],20:[1,1,2],21:[2,1,2],22:[1,0,1],
+	23:[2,2,3],24:[1,2,3],25:[1,1,2],26:[2,2,3],27:[2,2,3],
+	100:[1,0,1],101:[2,2,3],114:[1,1,2],115:[2,2,3],
+	400:[3,3,4],401:[3,3,4]}
+var learned={}
+const MP_DELAY=8.
+var mp_wait=0.
+
+static func cost(kind,grade):
+	return roundi(BASE[kind]*FACTOR[grade]/100.)
+
+static func fee(id):
+	return cost(BOOK[id][0],BOOK[id][1])
+
+func can_study(id):
+	if not BOOK.has(id) or permitted(id):return false
+	var step=BOOK[id][2]
+	return tier>=requirement(id) and g.stage>=STORY[step] and g.lv>=LEVEL[step] and g.points>=PRICE[step]
+
+func study(id):
+	if not can_study(id):return
+	g.points-=PRICE[BOOK[id][2]]
+	learned[str(id)]=true
+	open_arts()
+	if id<400 and not slots.has(id) and slots.has(-1):
+		slots[slots.find(-1)]=id
+		refresh()
+	g.music.play("pick")
+	g.save_state()
+
 func requirement(id):
+	if id>=400:return id-395
 	return SPECIAL[id] if id>=100 else TIERS[id]
 
 func permitted(id):
-	return tier>=requirement(id)
+	return tier>=requirement(id) and (not BOOK.has(id) or id==18 or learned.has(str(id)))
 
 func sync_rank(row,i,id):
 	var key=str(id)
@@ -96,8 +135,6 @@ func calculate_stats():
 	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
 	journey.total+=bonus
 	journey.rating[2]+=bonus
-	for i in journey.rating.size():journey.rating[i]*=10
-	journey.total*=10
 	return values
 
 # Use the combat calculation for the prospective loadout without changing HP or MP.
@@ -121,7 +158,7 @@ func serialize():
 		var item=kit.worn(i)
 		worn.append([item.x,item.y])
 	for item in kit.bag: bag.append([item.x,item.y,kit.count(item)])
-	return {"treasury":treasury.record(),"dormant":dormant,"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
+	return {"learned":learned,"mp_wait":mp_wait,"treasury":treasury.record(),"dormant":dormant,"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
 
 func restore(d):
 	if d.is_empty():
@@ -153,6 +190,14 @@ func restore(d):
 	slots=d.slots.map(ints)
 	stance=int(d.stance)
 	journey.pending=d.pending
+	learned=d.get("learned",{})
+	mp_wait=float(d.get("mp_wait",0))
+	if not d.has("learned"):
+		for id in BOOK:
+			if id>=400:
+				if g.stage>=9 and g.cultivation.realm>=requirement(id):learned[str(id)]=true
+			elif (kit.rank(id) if id<100 else kit.move_rank((id-100)/2,id%2))>0:
+				learned[str(id)]=true
 	open_arts()
 
 func collect():
@@ -163,11 +208,14 @@ func reward(e):
 	treasury.hunt(g,e)
 
 func drink(item):
+	if item.x==12 and mp_wait>0:return "Thuốc MP còn %.1f giây"%mp_wait
 	var amount=0.2+0.15*(item.y-1)
 	if item.x==11 and g.hp>=g.maxhp() or item.x==12 and g.qi>=g.maxqi(): return "Đã hồi đầy."
 	if not kit.take(item): return "Đã dùng hết."
 	if item.x==11: g.hp=min(g.maxhp(),g.hp+amount*g.maxhp())
-	elif item.x==12: g.qi=min(g.maxqi(),g.qi+amount*g.maxqi())
+	elif item.x==12:
+		g.qi=min(g.maxqi(),g.qi+roundi(.30*g.maxqi()))
+		mp_wait=MP_DELAY
 	else:
 		potion=item.x
 		strength=amount
@@ -175,6 +223,7 @@ func drink(item):
 	return NAMES[item.x]+(" · 40 giây" if item.x>12 else "")
 
 func tick(dt):
+	mp_wait=maxf(0.,mp_wait-dt)
 	for i in 4: timers[i]=max(0,timers[i]-dt)
 	guard=max(0,guard-dt)
 	potion_time=max(0,potion_time-dt)
@@ -196,11 +245,11 @@ func spell(id):
 	var a=entry.duplicate()
 	if move:
 		a.color={100:"71edff",101:"ffdb70",114:"ff954d",115:"ff5031"}[id]
-		a.mp=entry.cost
 		a.hits=int(entry.count)
 		a.value=kit.progression.mastery_gain
 		if id==100: a.radius=1.3
 	else: a.hits=int(entry.hits)+int(rank>=3)
+	a.mp=fee(id)
 	a.radius*=84*(1+(kit.canopy.mastery_step if move else kit.canopy.radius_step)*steps)
 	a.damage*=1+a.value*steps
 	a.cool*=1-stats.haste
@@ -234,6 +283,7 @@ func cast(slot):
 	var radius=a.radius
 	var hits=a.hits
 	var damage=stats.skill*a.damage
+	g.mounted=false
 	timers[slot]=a.cool
 	g.qi-=a.mp
 	g.face=aim

@@ -10,6 +10,7 @@ func demo():
 	g.stage=10
 	g.initiation=5
 	var c=g.cultivation
+	c.played=43200.
 	c.realm=5
 	c.step=13
 	c.foundation=1

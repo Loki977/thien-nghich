@@ -18,6 +18,7 @@ func boost(key):
 func refine(g,key):
 	var level=grade(key)
 	if level>=5:return "Đã đạt cấp tinh luyện tối đa."
+	if key=="meat":return "Thịt thú dùng nướng và chiêu mộ."
 	if key not in ["pills","gather","flowers","ore","cores"] and key not in data.materials:return "Không thể tinh luyện."
 	var cost=80*level
 	if g.coins<cost or count(g,key)<3:return "Cần 3 vật phẩm và %d xu."%cost
@@ -31,6 +32,10 @@ func refine(g,key):
 
 func required(key,amount):
 	return maxi(1,roundi(amount/boost(key))) if amount>0 else 0
+
+func _init():
+	data.materials["ice"][1]="Sơn Quy và Huyền Quy ở đông bắc Đồng Kim Diệp"
+	data.materials["meat"]=["Thịt thú","Nướng hồi sinh lực hoặc giao cho đồng môn ở Gia viên.",1]
 
 var materials={}
 var claimed=[]
@@ -111,12 +116,12 @@ func quest(g,to):
 	g.show_text(g.p-Vector2(0,86)," + ".join(names),"ffe686")
 
 func clear_dungeon(g):
-	var key="dungeon_"+str(g.z.id)
+	var key="dungeon_3" if g.z.id==2 else "dungeon_4"
 	var source=g.z.NAMES[g.z.id]
 	log_entry(source,"Quặng Sao ×3  ·  70 xu")
 	if key in claimed:return
 	claimed.append(key)
-	var id=4 if g.z.id==3 else 9
+	var id=4 if g.z.id==2 else 9
 	var gift=grant(g,Vector2i(id,g.gear.kit.pack(4,g.lv)),"Lần đầu phá trận")
 	g.show_text(g.p-Vector2(0,125),"Thưởng lần đầu   ·   "+gift,"ddaaff")
 
@@ -125,7 +130,7 @@ func hunt(g,e):
 	var rng=k.loot.rng
 	var source=g.z.PEOPLE[e.species]
 	if e.k==6:
-		var key="ice" if g.z.id==4 else "feather"
+		var key="ice" if e.species==g.Zones.TWIN else "feather"
 		change(g,key,1)
 		change(g,"soul",1)
 		log_entry(g.z.NAMES[g.z.id],data.materials[key][0]+" + Tinh Phách")
@@ -134,7 +139,7 @@ func hunt(g,e):
 		g.effect("loot",e.p,1.5,"ffe179")
 		return
 	var key="fur"
-	if g.z.id==4 or e.species in [15,18,19,20]:key="bone"
+	if e.species in [15,18,19,20]:key="bone"
 	elif g.z.id==2 or e.species in [5,9,10,12,16,17]:key="dew"
 	var labels=[]
 	var color="94eccb"

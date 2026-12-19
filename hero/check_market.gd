@@ -116,14 +116,20 @@ func run():
 		k.set_worn(dest,original)
 		pr.refresh()
 	g.coins=100000
+	g.lv=15
+	g.points=14
 	h.run("page0")
 	for i in 4:
 		var id=[100,101,114,115][i]
 		check(id in h.canopy.PAGES[0],"merged skill")
 		h.run("skill"+str(id))
+		var before_sp=g.points
+		h.run("learn_sp")
+		check(g.points==before_sp-pr.PRICE[pr.BOOK[id][2]],"learn with SP")
+		var mp_price=pr.spell(id).mp
 		h.run("bind"+str(i))
 		h.run("study")
-		check(h.canopy.level(h,id)==2,"upgraded move")
+		check(h.canopy.level(h,id)==2 and pr.spell(id).mp==mp_price,"upgraded move at fixed MP")
 	var serialized=JSON.parse_string(JSON.stringify(pr.serialize()))
 	pr.restore(serialized)
 	check(pr.slots==[100,101,114,115],"bindings after load")

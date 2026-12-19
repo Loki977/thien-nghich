@@ -3,7 +3,9 @@ extends "res://hamlet/architecture.gd"
 const petal_sets=[
 	["9f5156","c86072","ec8894","f6a7af","ffceb7"],
 	["153e42","1d6053","38784e","79a446","b6c949"],
-	["79321f","bf5526","e78221","ffbc32","ffe87a"]]
+	["79321f","bf5526","e78221","ffbc32","ffe87a"],
+	["433255","744d92","9468ad","cfa1e8","f4d7ff"],
+	["173f47","235f55","368361","73b662","bee888"]]
 
 func stone(x,z,s):
 	var p=L.point(x,z,-.3)
@@ -12,10 +14,23 @@ func stone(x,z,s):
 	instance(1,Transform3D(b.scaled_local(Vector3(s,s*.81,s*.8)),p),c,3)
 	orb(p+Vector3(-s*.22,s*.61,0),Vector3(s*.76,s*.28,s*.56),vary("799446",.12),3)
 
+var broad_crowns:=false
+
 func crown(p,s,kind,dense):
 	var palette=petal_sets[kind]
 	var size=Vector3(s,s*(.61 if kind==0 else .39),s*.88)
+	if not dense and broad_crowns:size*=Vector3(1.07,1.54,1.07)
 	orb(p,size,palette[1],1)
+	if broad_crowns:
+		# Layer sunlit outer foliage above the cool underside.
+		for j in 7:
+			var angle=j*2.4+p.z
+			var lift=.23+.59*sin(j*.85+p.x*.22)
+			var v=Vector3(cos(angle)*.78,lift,sin(angle)*.78)
+			var tone=clampi(roundi(1.64+1.53*lift-.52*v.x),0,4)
+			orb(p+v*size*.89,size*(.4+.13*cos(j+p.z)),palette[tone],1)
+			var tip=p+v*size*1.23+Vector3.UP*size.y*.16
+			orb(tip,size*.21,palette[mini(tone+1,4)],5)
 	for i in (11 if dense else 3):
 		var u=Vector3.ZERO
 		var a=rng.randf_range(-PI,PI)
@@ -82,6 +97,81 @@ func bamboo(x,z,size,y_override=null):
 				bar(c,c+d,1.4,vary("8fbd39",.29),5,.56)
 	origin=Transform3D.IDENTITY
 
+# Each patch is culled independently. UV2 anchors all vertices of a flower
+# to the same point for the wind, sword sweep and mount displacement.
+var blades:=PackedVector3Array()
+var blade_colors:=PackedColorArray()
+var bends:=PackedVector2Array()
+var feet:=PackedVector2Array()
+
+func leaf(a:Vector3,b:Vector3,c:Vector3,low:Color,high:Color,root:Vector2,tip:bool=false):
+	blades.append(a)
+	blades.append(b)
+	blades.append(c)
+	blade_colors.append(low)
+	blade_colors.append(high)
+	blade_colors.append(low)
+	bends.append(Vector2.DOWN if tip else Vector2.ZERO)
+	bends.append(Vector2.DOWN)
+	bends.append(Vector2.DOWN if tip else Vector2.ZERO)
+	for i in 3:feet.append(root)
+
+func bouquet(q:Vector2,kind:int,base:Vector3,factor:float=1.):
+	var colors=["fff7d7","ff7ca7","be97fc","ffe368","92dcff","fb765e"]
+	var petal=Color(colors[kind])
+	var scale_flower=rng.randf_range(.68,1.15)*factor
+	for i in 6:
+		var angle=i*2.4+q.x*.43
+		var d=Vector3(cos(angle),0,sin(angle))
+		var a=base+d*sqrt(i)*2.7*scale_flower
+		var root=Vector2(a.x,a.z)
+		var side=Vector3(-d.z,0,d.x)
+		var high=a+(d*2.+Vector3.UP*(rng.randf_range(5.,11.)+int(kind==2)*3.))*scale_flower
+		leaf(a-Vector3.RIGHT*.45,high,a+Vector3.RIGHT*.45,Color("215144"),Color("a8c557"),root)
+		leaf(a-side*1.68,a+(d*5.2+Vector3.UP*5.)*scale_flower,a+side*1.68,Color("265740"),Color("87b856"),root)
+		if kind==2:
+			for j in 3:
+				var bud=high+Vector3.UP*(j-1)*2.26*scale_flower
+				var width=(2.55-.52*j)*scale_flower
+				leaf(bud-Vector3.RIGHT*width,bud+Vector3.UP*3.,bud+Vector3.RIGHT*width,petal.darkened(.37-j*.11),petal.lightened(.27),root,true)
+		else:
+			var r=rng.randf_range(1.38,2.21)*scale_flower
+			for j in 5:
+				var v=Vector3(cos(j*TAU/5.+angle),-sin(j*TAU/5.+angle)*.55,sin(j*TAU/5.+angle)*.74)
+				var width=Vector3(-v.z,-v.x*.55,v.x*.74)*r*.63
+				var edge=high+(v+Vector3.UP*.26)*r
+				leaf(edge-width,high,edge+width,petal,Color("ffba46"),root,true)
+
+func finish_patch():
+	if blades.is_empty():return
+	var arr=[]
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX]=blades
+	arr[Mesh.ARRAY_COLOR]=blade_colors
+	arr[Mesh.ARRAY_TEX_UV2]=feet
+	arr[Mesh.ARRAY_TEX_UV]=bends
+	var patch=MeshInstance3D.new()
+	patch.mesh=ArrayMesh.new()
+	patch.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	patch.name="Wildflowers"
+	patch.material_override=materials[2]
+	patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.extra_cull_margin=1.4
+	add_child(patch)
+	blades.clear()
+	blade_colors.clear()
+	bends.clear()
+	feet.clear()
+
+func village_beds():
+	var saved_state=rng.state
+	for row in [[232,168,1],[387,164,2],[218,246,0],[403,245,1],[478,261,4],[135,259,3],[491,197,2],[199,191,0],[266,250,2],[363,250,1],[347,294,4],[287,293,0]]:
+		for i in 14:
+			var q=Vector2(row[0]+rng.randf_range(-17.,17.),row[1]+rng.randf_range(-6.,6.))
+			if not road(q.x,q.y):bouquet(q,row[2],L.point(q.x,q.y),.72)
+	finish_patch()
+	rng.state=saved_state
+
 func lawn():
 	var points=PackedVector3Array()
 	var roots=PackedVector2Array()
@@ -98,7 +188,7 @@ func lawn():
 		var flowers=rng.randf()<.28
 		var c=["9dc13b","689d36","a3bf46","75ab48"][i%4]
 		var fl=["ffe381","fff4df","ec819b","bba1ff"][i%4]
-		var len=rng.randf_range(3.2,8.6)
+		var len=rng.randf_range(2.6,6.4)
 		var base=Vector3(x,h+.18,z/D)
 		for j in 6:
 			var a=base+Vector3(rng.randf_range(-3.4,3.4),0,rng.randf_range(-3,3))
@@ -160,7 +250,7 @@ func terrain():
 			var a=soil(x,z)
 			pos.append(a)
 			var noise=sin(x*.141+sin(z*.27))*cos(z*.068)+sin((x-z)*.053)*.6
-			var color=Color("719945").lerp(Color("aeba4d"),.48+.26*noise)
+			var color=Color("48845a").lerp(Color("adbf58"),.48+.26*noise)
 			if road(x,z):color=Color("c99c68")
 			if a.y< -6:color=Color("5b9681")
 			if z<22:color=Color("65815b")
@@ -180,6 +270,7 @@ func terrain():
 	ground.material_override=materials[3]
 	add_child(ground)
 	water(Vector3(320,-6,320),Vector2(1060,1260))
+	village_beds()
 	lawn()
 
 func court():

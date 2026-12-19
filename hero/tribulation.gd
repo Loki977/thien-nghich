@@ -66,6 +66,7 @@ func begin():
 		sky.material.set_shader_parameter("mist",noise_texture)
 		veil.material.set_shader_parameter("mist",noise_texture)
 	active=true
+	g.mounted=false
 	g.ui.queue_redraw()
 	failed=false
 	strain=0.

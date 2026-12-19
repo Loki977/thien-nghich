@@ -64,6 +64,7 @@ func run():
 	c.act(g,"use")
 	check(c.gather==0 and c.energy==151,"consume")
 	var bonus={"hp":0,"mana":0,"atk":0,"skill":0,"def":0}
+	c.played=43199.
 	c.energy=10000
 	for i in 31:c.act(g,"advance")
 	c.act(g,"advance")
@@ -74,6 +75,9 @@ func run():
 	c.act(g,"foundation")
 	g.qi=g.maxqi()
 	g.hp=g.maxhp()
+	c.act(g,"advance")
+	check(not g.trial.active and c.foundation==1,"12 hour gate")
+	c.played=43200.
 	c.act(g,"advance")
 	check(g.trial.active,"trial launched")
 	c.act(g,"advance")

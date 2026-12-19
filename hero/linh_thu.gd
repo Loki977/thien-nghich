@@ -228,7 +228,7 @@ func choose_foe():
 	return best
 
 func home():
-	var r=180. if dragon else 115.
+	var r=180. if dragon else (148. if g.mounted else 115.)
 	var a=phase*.61+.27*sin(phase*1.53)
 	var x=cos(a)
 	var offset=Vector2(x*r,(-.05+.48*sin(phase*1.74)-1.43*(1.-smoothstep(.09,.86,absf(x))))*r)

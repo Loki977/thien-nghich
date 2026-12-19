@@ -1,7 +1,7 @@
 extends RefCounted
 # One clock for the hero, five landings, four seals, storm and damage.
 const TITLE="Huyền Kiếm Sát Trận"
-const MANA=45
+var MANA=preload("res://gear/progress.gd").fee(401)
 const RECHARGE=21.
 const RADIUS=231.
 const REACH=630.
@@ -93,6 +93,7 @@ func resolve(g,cursor):
 		if e.hp<=0: continue
 		var scale_px=r.pixel_scale(e.p)
 		var half=Vector2(50.,62.) if e.k==6 else Vector2(28.,35.)
+		if e.has("body_radius"):half=Vector2(107.,84.) if e.species==g.Zones.MOUNTAIN else Vector2(134.,104.)
 		var feet=g.scene.pin(e.p)-g.cam
 		var center=feet-Vector2(0.,half.y*.84)*scale_px
 		var distance=((cursor-center)/(half*scale_px+Vector2(4.,5.))).length_squared()

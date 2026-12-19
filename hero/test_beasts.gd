@@ -17,10 +17,20 @@ func run():
 	seed(42)
 	game=load("res://village.tscn").instantiate()
 	root.add_child(game)
-	game.stage=6
-	for zone in [1,2,4,3]:
-		for i in game.ROSTERS[zone].size(): sites.append(Vector2i(zone,i))
-	visit()
+	game.stage=9
+	game.lv=9
+	game.estate.state.survey=3
+	game.cultivation.realm=7
+	game.gear.starter()
+	for slot in 6:
+		game.gear.kit.set_worn(slot,Vector2i(slot,game.gear.kit.pack(3,game.lv)))
+	for zone in [1,2]:
+		var area=game.Zones.new()
+		area.setup(zone)
+		for i in area.camps.size():sites.append(Vector2i(zone,i))
+	sites.append_array([Vector2i(2,-1),Vector2i(1,-1)])
+	var field=OS.get_cmdline_user_args().has("field")
+	visit(field)
 	root.window_input.connect(controls)
 	root.add_child(gallery)
 	gallery.z_index=50
@@ -32,8 +42,8 @@ func run():
 		a.scale=Vector2.ONE*(1.72 if a.kind==6 else (1.94 if a.kind in [7,8,12,16,17,18,19,20] else 2.32))
 		gallery.add_child(a)
 		beasts.append(a)
-	root.title="Thiên Nghịch   •   Tab  –  Linh thú  /  Chơi thử     •     Page Down  –  Bãi kế tiếp"
-	show_cards(true)
+	root.title="Thiên Nghịch   •   Tab  –  Linh thú     •     F6  –  Dực Vệ     •     F7  –  Sơn Quy Cự Thú"
+	show_cards(not field)
 	while not game.exiting:
 		await process_frame
 		if not gallery.visible:continue
@@ -45,21 +55,30 @@ func run():
 			a.attack=pow(maxf(0.,sin(elapsed*2.+a.kind)),6.)
 			a.queue_redraw()
 
-func visit():
+func visit(field=false):
 	var site=sites[index]
-	game.stage=6 if site.x==1 else (8 if site.x==2 else 9)
+	game.stage=9
+	game.gear.open_arts()
 	game.change_zone(site.x)
 	var center=game.packs[site.y].center
-	for i in 24:
-		var at=center+Vector2.from_angle(i*TAU/24.)*223.
-		if game.z.valid(at):
-			game.p=at
-			break
+	if field:
+		game.p=game.z.xy(87,178)
+	elif site.y==-1:
+		game.p=center+Vector2(-114,254)
+	else:
+		for i in 24:
+			var at=center+Vector2.from_angle(i*TAU/24.)*223.
+			if game.z.valid(at):
+				game.p=at
+				break
 	game.hero.position=game.p
 	game.cam=game.camera_point()
 	game.scene.position=-game.cam
 	game.pet.enter_map()
 	game.hp=game.maxhp()
+	game.qi=game.maxqi()
+	game.pills=12
+	game.cooldown.fill(0.)
 	game.iframe=1.
 	game.warp=-1
 	game.warp_t=0.
@@ -78,6 +97,10 @@ func controls(event):
 	if game.exiting:return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_F6,KEY_F7:
+				index=sites.size()-(2 if event.keycode==KEY_F6 else 1)
+				visit()
+				show_cards(false)
 			KEY_TAB:show_cards(not gallery.visible)
 			KEY_PAGEDOWN,KEY_PAGEUP:
 				index=posmod(index+(1 if event.keycode==KEY_PAGEDOWN else -1),sites.size())
@@ -103,6 +126,8 @@ func cards():
 		gallery.draw_rect(rect,Color("355260"),false,1.)
 		gallery.draw_string(font,pos+Vector2(13,24),"%02d"%(i+1),0,-1,15,Color("94aabb"))
 		gallery.draw_string(font,pos+Vector2(0,188),game.z.PEOPLE[i+4],HORIZONTAL_ALIGNMENT_CENTER,214,21,Color("ffdfac"))
-	gallery.draw_string(font,Vector2(1190,630),"Space   Ngự kiếm",0,-1,19,Color("a2efe5"))
+	gallery.draw_string(font,Vector2(1190,585),"F6   Dực Vệ",0,-1,18,Color("ffdfac"))
+	gallery.draw_string(font,Vector2(1190,616),"F7   Sơn Quy Cự Thú",0,-1,18,Color("ffdfac"))
+	gallery.draw_string(font,Vector2(1190,643),"Space   Ngự kiếm",0,-1,19,Color("a2efe5"))
 	gallery.draw_string(font,Vector2(1190,666),"Shift   Lướt né",0,-1,19,Color("a2efe5"))
 	gallery.draw_string(font,Vector2(1190,702),"J   Liên trảm",0,-1,19,Color("a2efe5"))

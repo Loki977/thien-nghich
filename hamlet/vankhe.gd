@@ -7,12 +7,12 @@ var player=[]
 var seal_ring=[]
 var companion=[]
 var patches=[]
-var yaw=.14
-var target_yaw=.14
+var yaw=0.
+var target_yaw=0.
 var zoom=1.04
 var target_zoom=1.04
-var pitch_sine=.535
-var target_pitch=.535
+var pitch_sine=.61
+var target_pitch=.61
 var depth=65.
 var wheel
 var active=false
@@ -322,7 +322,7 @@ func set_view(dt):
 	var rot=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-asin(lerpf(pitch_sine,.645,ritual)))
 	cam.basis=rot
 	cam.projection=Camera3D.PROJECTION_PERSPECTIVE
-	cam.fov=26.
+	cam.fov=22.
 	var wide=g.sunder.frame_weight()
 	var framing=lerpf(zoom,minf(zoom,.80),wide)
 	framing=lerpf(framing,.89,ritual)
@@ -356,7 +356,7 @@ func set_view(dt):
 	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation+g.hero.ride)+rot.z*.98
 	player[0].modulate=g.hero.modulate
 	player[1].queue_redraw()
-	var grounded=g.hero.realm>=7 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
+	var grounded=g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
 	seal_ring[0].visible=grounded
 	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if grounded else SubViewport.UPDATE_DISABLED
 	if grounded:
@@ -364,6 +364,9 @@ func set_view(dt):
 		var along=Vector3(32.,surface(pos.x+16.,pos.z)-surface(pos.x-16.,pos.z),0.)
 		var across=Vector3(0.,surface(pos.x,pos.z-16.)-surface(pos.x,pos.z+16.),-32.)
 		seal_ring[0].transform=Transform3D(Basis(along,across,along.cross(across)).orthonormalized(),pos)
+		var rank=g.hero.realm
+		var size=.46+.48*(1.-exp(-rank*.19))+.009*rank
+		seal_ring[0].scale=Vector3.ONE*size
 		seal_ring[1].queue_redraw()
 	var pet_on=not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
@@ -382,13 +385,14 @@ func set_view(dt):
 	# pose once per frame, keeping hit tint, facing and scale per billboard.
 	var poses={}
 	for src in g.actors.get_children():
-		if src==g.hero or src.is_queued_for_deletion(): continue
+		if src==g.hero or src.is_queued_for_deletion() or src.kind>=g.Zones.MOUNTAIN: continue
 		var feet=actor_point(src.position,.64)
 		if cam.is_position_behind(feet/8.) or not Rect2(-145,-125,1730,1170).has_point(cam.unproject_position(feet/8.)): continue
 		if used==actors.size(): make_puppet(src.kind)
 		var pair=actors[used]
 		used+=1
 		var a2=pair[1]
+		var was_visible: bool=pair[0].visible
 		pair[0].visible=true
 		pair[0].position=feet+rot.z*1.12
 		pair[0].scale=Vector3(src.scale.x,src.scale.y,1.)/1.68
@@ -397,9 +401,7 @@ func set_view(dt):
 		pair[0].flip_h=enemy and src.facing<0
 		var texture=pair[2].get_texture()
 		if enemy:
-			# Ground beasts share a pose only at the same stride and windup.
-			var step=roundi(sin(src.wind)*6.*src.stride) if src.kind in [4,7,8,11,12,13,14,15] else 0
-			var key=Vector3i(src.kind,step,roundi(src.attack*5.))
+			var key: Vector4i=src.beast_pose_key()
 			if poses.has(key):
 				pair[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 				pair[0].texture=poses[key]
@@ -407,10 +409,10 @@ func set_view(dt):
 			poses[key]=texture
 		# Stagger idle sprite refreshes, keeping movement and attack poses
 		# at full frame rate. Always refresh after a viewport was reused.
-		var stable=pair[0].visible and pair[0].texture==texture and a2.kind==src.kind
+		var stable=was_visible and pair[0].texture==texture and a2.kind==src.kind
 		pair[0].texture=texture
 		var stagger=used*.47
-		if stable and enemy and src.attack==0. and a2.attack==0. and src.stride<.55 and a2.phase>0. and floori(a2.phase*42.+stagger)==floori(src.phase*42.+stagger):
+		if stable and enemy and src.attack==0. and a2.attack==0. and src.stride<.07 and a2.phase>0. and floori(a2.phase*42.+stagger)==floori(src.phase*42.+stagger):
 			pair[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 			continue
 		pair[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS

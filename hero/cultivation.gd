@@ -5,6 +5,19 @@ var cfg=data.balance
 var realm=1
 var step=1
 var energy=0
+var played=0.
+
+# Accumulated foreground play, never the accelerated farm calendar.
+func next_hours():
+	if realm==4:return [0.,.4,.8,1.2,1.6,2.][step-1]
+	if realm==5:return 2.+10.*step/13.
+	return 0.
+
+func missing_time():
+	var minutes=ceili((next_hours()*3600.-played)/60.)
+	if minutes<=0:return ""
+	return "Lịch luyện còn %d giờ %02d phút · Săn thú, làm vườn hoặc tu hành"%[minutes/60,minutes%60]
+
 var stones=0
 var cores=0
 var gather=0
@@ -20,33 +33,84 @@ var tab=0
 var page=0
 var notice=""
 var notice_time=0.
-const FIELDS=["realm","step","energy","stones","cores","gather","foundation","kills","reserve","seconds"]
+var root_grade=0
+var root_element=0
+var root_day=""
+const ROOT_NAMES=["Hạ phẩm","Trung phẩm","Thượng phẩm","Cực phẩm","Thiên phẩm"]
+const ROOT_ELEMENTS=["Kim","Mộc","Thủy","Hỏa","Thổ"]
+const ROOT_COLORS=["e5cba2","81e7bb","83d8ff","c3a4ff","ffcf64"]
+const ROOT_CHANCES=[550,300,120,27,3] # out of 1000
+const ROOT_STATS=[0,4,8,14,22]
+const ROOT_SPEED=[0,10,22,38,60]
+const FIELDS=["realm","step","energy","stones","cores","gather","foundation","kills","reserve"]
 
 func serialize():
 	var result={}
 	for field in FIELDS:result[field]=get(field)
+	result.played=played
 	result.fraction=fraction
 	result.breath=breath
+	result.seconds=seconds
+	result.root_grade=root_grade
+	result.root_element=root_element
+	result.root_day=root_day
 	return result
 
 func restore(record,offline):
 	for field in FIELDS:set(field,maxi(0,int(record.get(field,1 if field in ["realm","step"] else 0))))
 	realm=clampi(realm,1,int(data.cap))
 	step=clampi(step,1,limit())
+	played=maxf(0.,float(record.get("played",7200. if realm>=5 else 0.)))
 	fraction=clampf(float(record.get("fraction",0.)),0.,.999999)
 	breath=clampf(float(record.get("breath",0)),0.,5.)
+	seconds=maxf(0.,float(record.get("seconds",0)))
+	root_grade=clampi(int(record.get("root_grade",0)),0,ROOT_NAMES.size()-1)
+	root_element=clampi(int(record.get("root_element",0)),0,ROOT_ELEMENTS.size()-1)
+	root_day=str(record.get("root_day",""))
 	last_offline=maxi(0,int(offline))
 	var free=mini(last_offline,int(cfg.free_seconds))
 	# Carry incomplete minutes forward. Only the free slice is settled on login.
 	last_free=credit_time(free)
 	reserve+=last_offline-free
 
+func offline_qi(span):
+	return int(snappedf(seconds+span*root_rate(),.01)/int(cfg.offline_seconds_per_qi))
+
 func credit_time(span):
-	seconds+=span
-	var amount=int(seconds/int(cfg.offline_seconds_per_qi))
-	seconds%=int(cfg.offline_seconds_per_qi)
+	var amount=offline_qi(span)
+	seconds=snappedf(seconds+span*root_rate(),.01)-amount*int(cfg.offline_seconds_per_qi)
 	energy+=amount
 	return amount
+
+func root_rate():
+	return 1.+ROOT_SPEED[root_grade]*.01
+
+func can_roll():
+	return root_day<Time.get_date_string_from_system()
+
+func grade_from_draw(draw):
+	for grade in ROOT_CHANCES.size():
+		if draw<ROOT_CHANCES[grade]:return grade
+		draw-=ROOT_CHANCES[grade]
+	return ROOT_NAMES.size()-1
+
+func roll_root():
+	var day=Time.get_date_string_from_system()
+	if root_day>=day:return {}
+	var grade=grade_from_draw(randi_range(0,999))
+	var element=randi_range(0,ROOT_ELEMENTS.size()-1)
+	var improved=grade>root_grade
+	root_day=day
+	if improved:
+		root_grade=grade
+		root_element=element
+	return {"grade":grade,"element":element,"improved":improved}
+
+func root_label(grade,element):
+	return "Tạp linh căn" if grade==0 else ROOT_ELEMENTS[element]+" linh căn"
+
+func active_root():
+	return root_label(root_grade,root_element)+"  ·  "+ROOT_NAMES[root_grade]
 
 func limit():
 	return int(data.realms[realm-1].substage_count)
@@ -77,7 +141,7 @@ func trial_spec():
 	return spec
 
 func eligible(g):
-	return requires_trial() and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=10))
+	return missing_time()=="" and requires_trial() and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=10))
 
 func ascend(g):
 	if realm==5 and step==limit():foundation-=1
@@ -89,6 +153,7 @@ func ascend(g):
 	var old_tier=g.gear.tier
 	g.gear.open_arts()
 	g.burst(g.p,27,"80fbe6",172.)
+	if realm==5 and step==1:g.say("Mở Gia viên Thanh Vân · Nhấn I")
 	report("Lĩnh ngộ   ·   "+g.gear.GIFTS[g.gear.tier] if g.gear.tier>old_tier else "Đột phá thành công   ·   "+title())
 
 func cost():
@@ -107,9 +172,12 @@ func apply_stats(stats):
 	stats.atk+=int(n/2)
 	stats.skill+=n
 	stats.def+=int(n/3)
+	var multiplier=1.+ROOT_STATS[root_grade]*.01
+	for key in ["hp","mana","atk","skill","def"]:
+		stats[key]*=multiplier
 
 func rate():
-	return cfg.meditation_per_second
+	return cfg.meditation_per_second*root_rate()
 
 func rate_label():
 	return str(snappedf(rate(),.01)).replace(".",",")
@@ -163,7 +231,7 @@ func act(g,cmd):
 		return
 	match cmd:
 		"claim":
-			if reserve<=0 or reserve+seconds<int(cfg.offline_seconds_per_qi):return
+			if reserve<=0 or offline_qi(mini(reserve,int(cfg.paid_seconds)))<1:return
 			if stones<1:
 				report("Chưa đủ Linh Thạch. Hạ 3 quái để nhận 1 viên.")
 				return
@@ -177,7 +245,10 @@ func act(g,cmd):
 				report("Gặp Tạ Vân trắc linh căn, học Dẫn Khí Quyết rồi thiền đủ 5 giây.")
 				return
 			if realm==5 and step==limit() and g.stage<10:
-				report("Hãy thu hồi mảnh sao trên Thiên Đài trước khi lập đạo cơ.")
+				report("Hãy thu hồi mảnh sao ở Trúc Hải trước khi lập đạo cơ.")
+				return
+			if missing_time()!="":
+				report(missing_time())
 				return
 			if energy<cost():
 				report("Còn thiếu %d linh khí. Ngồi thiền hoặc săn quái để tích lũy."%(cost()-energy))

@@ -1,8 +1,13 @@
 extends RefCounted
 const Village=preload("res://hamlet/layout.gd")
-const NAMES=["Thôn Vân Khê","Đồng Kim Diệp","Trúc Hải","Thiên Đài","Hàn Tinh Động"]
-const SC=[Village.S,7.0,4.7,2.38,2.44]
-const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ","Nguyệt Hồ","Lôi Lang","Vân Miêu","Liên Tinh","Hỏa Nha Trư","Ngọc Giác Lộc","Ảnh Báo","Thạch Giáp Quy","Bạch Hổ","Chu Tước","Dạ Bức","Thủy Long","Kim Điệp","Băng Linh","Lục An · Thủ kho","Tô Cẩm · Vạn Bảo Các"]
+const NAMES=["Thôn Vân Khê","Đồng Kim Diệp","Trúc Hải","Thiên Đài","Hàn Tinh Động","Gia viên Thanh Vân"]
+const SC=[Village.S,8.6,7.3,2.38,2.44,6.6]
+const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ","Nguyệt Hồ","Lôi Lang","Vân Miêu","Liên Tinh","Hỏa Nha Trư","Ngọc Giác Lộc","Ảnh Báo","Thạch Giáp Quy","Bạch Hổ","Chu Tước","Dạ Bức","Thủy Long","Kim Điệp","Băng Linh","Lục An · Thủ kho","Tô Cẩm · Vạn Bảo Các","Sơn Quy Cự Thú","Huyền Quy Hai Đầu"]
+const MOUNTAIN=23
+const TWIN=24
+# Slots 3 and 4 stay reserved for legacy saves and first-kill rewards.
+const BOSS_SITES={1:Vector2(538,91),2:Vector2(459,291)}
+var cache_pos=Vector2.ZERO
 var id=0
 var s=1.0
 var bounds=Vector2.ZERO
@@ -19,6 +24,9 @@ var camps=[]
 var spawn=Vector2.ZERO
 var grid=AStarGrid2D.new()
 const STEP=20.0
+
+func default_zoom():
+	return .79 if id in [1,2] else (1.04 if id==0 else .86)
 
 func xy(x,y):
 	return Vector2(x,y)*s
@@ -38,6 +46,7 @@ func setup(zone,origin=-1):
 		0:
 			border([33,139,91,107,111,77,189,55,264,64,310,51,349,65,437,78,508,95,525,178,518,208,574,209,610,205,615,239,580,239,516,240,500,285,382,326,324,341,324,367,304,367,304,341,280,336,189,302,136,277,70,274,35,254])
 			gate(598,224,1)
+			gate(314,326,5)
 			npcs=[[1,xy(307,181)],[2,xy(137,216)],[21,xy(248,207)],[22,xy(387,207)]]
 			spawn=xy(319,206)
 			for j in range(2):
@@ -49,36 +58,38 @@ func setup(zone,origin=-1):
 			blocks=[[64,150,29,19],[94,69,18,10],[199,224,43,29],[56,236,41,25],[170,286,16,15],[125,293,9,8],[140,108,9,8],[466,128,37,22],[525,322,34,22],[529,215,26,19],[448,270,36,12],[475,263,9,8],[358,224,31,17]]
 			gate(48,187,0)
 			gate(592,184,2)
-			gate(549,50,4)
+			cache_pos=xy(83,57)
+			blocks.append_array([[88,212,6,5],[166,167,6,5],[202,77,8,6],[225,254,6,5],[398,179,8,6],[503,52,7,5],[584,122,8,6],[431,334,8,6],[497,236,7,5],[569,300,8,6],[112,273,6,4]])
 			spawn=xy(61,187)
-			camps=[[131,136,4,4],[150,262,4,4],[219,108,4,2],[439,105,5,3],[443,223,5,4],[557,271,4,4],[88,315,5,3]]
+			camps=[[131,136,4,4],[150,262,4,4],[219,108,4,2],[439,105,5,3],[443,223,5,4],[557,271,4,4],[88,315,5,3],[406,163,4,3,[14,7,18]],[493,317,5,3,[20,19,14]],[197,307,4,3,[7,18,14]]]
 			herbs=[xy(78,90),xy(184,166),xy(214,296),xy(64,295),xy(486,78),xy(510,183),xy(395,288),xy(554,341)]
 			for v in [[110,118],[209,136],[136,243],[177,301],[383,133],[500,160],[581,238],[409,210]]:
 				rocks.append(xy(v[0],v[1]))
 		2:
-			border([37,362,95,296,84,231,54,207,138,177,186,122,269,117,328,78,383,94,432,101,485,139,532,145,577,186,548,258,482,288,450,332,312,374,277,352,198,313,129,327,65,377])
+			border([30,366,62,305,44,251,29,205,127,183,169,110,247,71,325,62,397,72,462,95,530,118,597,148,613,224,594,301,564,372,462,380,394,367,312,382,208,373,154,364,124,341,65,377])
 			blocks=[[123,252,17,12],[173,191,14,9],[237,278,20,13],[229,196,13,12],[304,247,16,12],[368,189,14,9],[410,245,18,12],[455,212,11,9],[487,251,13,9],[195,265,10,8],[158,299,9,7],[315,141,11,8]]
 			gate(85,333,1)
-			gate(526,164,3)
+			cache_pos=xy(561,217)
+			blocks.append_array([[70,280,6,5],[119,348,8,5],[98,221,6,5],[200,134,9,6],[267,116,7,5],[377,123,8,6],[420,182,7,5],[538,182,7,5],[559,284,9,6],[509,343,8,6],[415,328,7,5],[238,348,6,5],[292,297,7,5],[152,245,6,4]])
 			npcs=[[3,xy(479,171)]]
 			spawn=xy(115,314)
-			camps=[[175,233,5,4],[285,163,4,4],[363,271,5,4],[315,321,4,3]]
-			herbs=[xy(210,150),xy(376,131),xy(443,275),xy(325,346)]
-			rocks=[xy(150,263),xy(325,203),xy(307,212),xy(425,208)]
-		3,4:
-			border([92,189,162,145,481,145,554,189,581,279,499,333,355,366,236,365,106,319,66,257])
-			gate(320,335,2 if id==3 else 1)
-			spawn=xy(320,281)
-			camps=[[320,195,6,1]] if id==3 else [[231,215,5,3],[405,212,4,3]]
-			rocks=[xy(215,283),xy(436,282),xy(256,170),xy(399,175)]
+			camps=[[175,233,5,4],[285,163,4,4],[363,271,5,4],[315,321,4,3],[208,310,4,3,[13,12,11]],[367,143,5,3,[9,17,10]],[549,253,4,4,[8,15,16,11]]]
+			herbs=[xy(210,150),xy(376,131),xy(443,275),xy(325,346),xy(501,318),xy(236,335)]
+			rocks=[xy(150,263),xy(325,203),xy(307,212),xy(425,208),xy(532,288),xy(451,331)]
+		5:
+			border([60,176,147,172,152,87,560,86,576,337,342,369,80,345])
+			spawn=xy(320,283)
+			gate(320,343,0)
+			blocks=[[320,111,44,19],[351,250,6,4]]
 	if origin>=0 and zone<3:
 		for g in gates:
 			if g.dest==origin:
 				spawn=g.p+g.p.direction_to(bounds*0.5)*74
 	# Match the smaller rocky root clusters, including the navigation grid.
-	for block in blocks:
-		block[2]=minf(block[2],11.)
-		block[3]=minf(block[3],9.)
+	if id<3:
+		for block in blocks:
+			block[2]=minf(block[2],11.)
+			block[3]=minf(block[3],9.)
 	grid.region=Rect2i(0,0,ceili(bounds.x/STEP),ceili(bounds.y/STEP))
 	grid.cell_size=Vector2.ONE*STEP
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -104,6 +115,7 @@ func crossing(x,n):
 func valid(p,clearance=0.):
 	if not Geometry2D.is_point_in_polygon(p,outline): return false
 	if id==0: return not Village.blocked(p/s,clearance,ruins)
+	if id==2 and ((p/s-Vector2(95,124))*Vector2(.8,1.)).length()<54.+clearance:return false
 	if id==1:
 		var a=p/s
 		if a.x>241 and a.x<370:

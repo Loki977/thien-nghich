@@ -2,7 +2,7 @@ extends RefCounted
 # One cast clock coordinates the airborne pose, the phantom blade, damage,
 # destruction and the ten-second scar. Distances are planar, before foreshortening.
 const TITLE="Khai Thiên Trảm"
-const MANA=30
+var MANA=preload("res://gear/progress.gd").fee(400)
 const RECHARGE=12.
 const REACH=824.
 const WIDTH=103.

@@ -81,7 +81,7 @@ func _draw():
 			var at=cam+Vector2(1620-fmod(i*38+t*141,2070),244+sin(i)*37+sin(t*1.8+i)*14)
 			for j in [-1,1]:
 				draw_line(at,at+Vector2(8*j,sin(i+t*9)*6),"243448c4",2.0)
-	for i in 92:
+	for i in [22,54,92][int(g.settings.detail)]:
 		var u=fmod(i*0.618+t*(0.048+0.004*(i%8)),1.0)
 		var pos=cam+Vector2(fposmod(i*113.7+t*42+sin(i+t)*23-cam.x*0.39,1520)-39,fposmod(u*904-cam.y*0.32,904)-43)
 		var alpha=0.48+0.38*sin(t*3+i)
@@ -89,7 +89,7 @@ func _draw():
 			glow(pos,18,Color("ffffaa",alpha))
 			draw_circle(pos,1.6,Color("ffffe3",alpha))
 		else:
-			var c=["ffb1c5","ffda5c","d8f94a","ff604b","98cfff"][id]
+			var c=["ffb1c5","ffda5c","d8f94a","ff604b","98cfff",["ffb7cd","98eec2","f3b452","f3fcff"][g.estate.season()]][id]
 			var dir=Vector2.from_angle(sin(t*2+i)*1.3)
 			draw_line(pos-dir*(2+i%3),pos+dir*3,Color(c,0.82),1.8+abs(cos(i+t*4))*2,true)
 	if g.dash>0: glow(player-Vector2(0,40),92,"8bfffcc5")

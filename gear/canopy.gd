@@ -120,7 +120,7 @@ func card(h,id,i,time):
 	var selected=h.current==id
 	var hot=rect.has_point(h.mouse)
 	var tier=need(h,id)
-	var learned=h.pr.tier>=tier
+	var learned=h.pr.permitted(id)
 	var tone=Color(["c9a784","76dac9","87b8ec","c699e4","f3ab70","f2d58b"][tier-1])
 	var shape=outline(pos,93,122)
 	var accent=GOLD if selected else (tone if hot else Color(tone,.48 if learned else .22))
@@ -145,7 +145,7 @@ func card(h,id,i,time):
 		if id>=400:info=["F","V"][id-400]
 		elif n>=0:info="Ô %d"%(n+1)
 		elif h.pr.stance==id:info="Đang vận"
-		else:info="Bậc %d"%level(h,id)
+		else:info="Cấp %d"%level(h,id)
 	var at=pos+Vector2(46,103)
 	v.draw_colored_polygon([at+Vector2(-35,0),at+Vector2(-27,-8),at+Vector2(27,-8),at+Vector2(35,0),at+Vector2(27,8),at+Vector2(-27,8)],Color(tone,.22 if learned else .08))
 	h.tx(at.x,at.y+4,info,12,tone if learned else MIST)
@@ -157,7 +157,7 @@ func draw(h):
 	background(v)
 	v.tx(64,79,"Võ học",34,GOLD,0,v.serif)
 	h.tx(212,74,"Vân Trì     /     "+h.g.cultivation.title(),17,PAPER,0)
-	h.tx(1038,74,"%d xu     ·     %d điểm tâm pháp"%[h.g.coins,h.g.points],16,GOLD,2)
+	h.tx(1038,74,"%d xu     ·     %d Điểm kỹ năng"%[h.g.coins,h.g.points],16,GOLD,2)
 	h.btn(1060,46,96,40,"Túi đồ","bag")
 	h.btn(1165,46,61,40,"×","close")
 	v.draw_line(Vector2(55,96),Vector2(1225,96),Color("ae986754"))
@@ -183,7 +183,7 @@ func details(h):
 	var k=h.k
 	var pr=h.pr
 	var tier=need(h,id)
-	var known=pr.tier>=tier
+	var known=pr.permitted(id)
 	var ult=id>=400
 	var talent=id in range(300,304)
 	var active=id in range(18,28) or id in pr.WEAPON_NAMES
@@ -193,7 +193,7 @@ func details(h):
 	var maxlv=1 if ult else (3 if talent else (int(k.progression.max_rank) if id>=100 else k.rank_limit(0,id)))
 	v.draw_rect(Rect2(732,133,3,67),GOLD)
 	v.tx(751,162,name_of(h,id),30,PAPER,0,v.serif)
-	h.tx(752,194,"%s    ·    Bậc %d / %d"%[category,lv,maxlv],17,JADE,0)
+	h.tx(752,194,"%s    ·    Cấp %d / %d"%[category,lv,maxlv],17,JADE,0)
 	glyph(h,id,Vector2(1140,161),86,true)
 	for y in [228,395]:
 		v.draw_line(Vector2(733,y),Vector2(1216,y),Color("cbb78460"))
@@ -207,7 +207,7 @@ func details(h):
 	elif active:
 		var a=pr.spell(id)
 		lines=[(WEAPONS[id] if id>=100 else NOTES[id-18])+".","Mỗi đòn gây %d%% sát thương thuật   ·   %d đòn"%[roundi(a.damage*100),a.hits],"%d linh lực     ·     Hồi %.1f giây"%[a.mp,a.cool]]
-	elif talent:lines=[TALENTS[id-300]+".","Dùng điểm tâm pháp nhận được khi lên cấp."]
+	elif talent:lines=[TALENTS[id-300]+".","Dùng Điểm kỹ năng nhận được khi lên cấp."]
 	elif stance:
 		var a=k.node(id)
 		lines=[["Tăng phòng thủ","Tăng hút máu","Tăng công kích"][id-28]+" %.1f%%"%((a.value+a.step*maxi(0,lv-1))*100),"Chỉ vận một tư thế tại mỗi thời điểm."]
@@ -217,7 +217,16 @@ func details(h):
 		var unit="%" if frac else ""
 		lines=["Mỗi bậc tăng %.2f"%bonus+unit+"   ·   Hiện tại +%.2f"%(bonus*lv)+unit,"Hiệu lực thường trực sau khi lĩnh ngộ."]
 	for i in lines.size():h.tx(735,297+i*33,lines[i],17,PAPER,0)
-	h.tx(735,433,"Lĩnh ngộ",19,GOLD,0)
+	if pr.BOOK.has(id):
+		var row=pr.BOOK[id]
+		var step=row[2]
+		h.tx(735,433,"Bậc %s   ·   %d MP   ·   Cấp %d   ·   %s"%[["I","II","III","IV"][row[1]],pr.fee(id),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
+		if not known:
+			h.tx(735,468,pr.LESSONS[tier],16,JADE if pr.tier>=tier else MIST,0)
+			var ready_sp=pr.can_study(id)
+			h.btn(732,490,275,46,"Học   ·   %d Điểm kỹ năng"%pr.PRICE[step],"learn_sp",ready_sp,ready_sp)
+			return
+	else:h.tx(735,433,"Lĩnh ngộ",19,GOLD,0)
 	h.tx(735,468,pr.LESSONS[tier],17,JADE if known else Color("e5b48a"),0)
 	if ult:
 		h.tx(735,518,"Đã lĩnh ngộ" if known else "Tự học khi đủ điều kiện",18,PAPER,0)
@@ -225,7 +234,7 @@ func details(h):
 	var price=1 if talent else (k.move_price((id-100)/2,id%2) if id>=100 else k.upgrade_price(id))
 	var money=h.g.points if talent else h.g.coins
 	var ready=opened(h,id) and lv<maxlv and money>=price
-	var label="Nâng bậc   ·   %d "%price+("điểm" if talent else "xu")
+	var label="Nâng cấp   ·   %d "%price+("điểm" if talent else "xu")
 	if not known:label="Tự học khi đủ điều kiện"
 	elif lv>=maxlv:label="Đã đạt tối đa"
 	elif money<price:label="Còn thiếu %d "%(price-money)+("điểm" if talent else "xu")

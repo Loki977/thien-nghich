@@ -3,7 +3,17 @@ extends Node
 var banks = {}
 var elapsed = 0.0
 var beat = 0
-var muted = false
+var mix={}
+var muted = false:
+	set(value):
+		muted=value
+		if value:
+			for node in get_children():
+				if node is AudioStreamPlayer:node.queue_free()
+
+func gain(bus):
+	return linear_to_db(maxf(.0001,float(mix.get(bus,100))*.01))
+
 var area = 0
 var melody = [0,-1,2,4,7,-1,9,-1,12,9,7,-1,4,-1,2,-1,4,7,9,14,12,-1,9,-1,7,4,2,-1,0,-1,-1,-1]
 var rng = RandomNumberGenerator.new()
@@ -20,7 +30,14 @@ func _ready():
 		banks[effect]=synth(effect,0.,{"chime":.72,"thunder":1.44,"decree":1.23,"judgment":1.75}[effect])
 	banks["rupture"]=synth("rupture",0.,1.77)
 	banks["pressure"]=synth("pressure",0.,.74)
+	banks["goat"]=synth("bleat",304.,.68)
+	banks["hare"]=synth("wild",1060.,.22)
+	banks["deer"]=synth("wild",355.,.82)
 	banks["roar"]=synth("roar",0.,1.47)
+	var guardian_sounds={"quy_growl":1.94,"quy_roar":1.38,"quy_stone":.64,"quy_slam":1.69,"quy_step":.61,
+			"quy_crumble":1.88,"quy_gather":1.73,"quy_charge":1.54,"quy_fire":1.62}
+	for cue in guardian_sounds:
+		banks[cue]=synth(cue,0.,guardian_sounds[cue])
 	for i in [-12,-8,-5,-3,0,2,4,7,9,12,14]:
 		banks[i]=synth("lute",261.63*pow(2.0,i/12.0),2.0)
 
@@ -37,6 +54,43 @@ func synth(key,hz,duration):
 		var v=0.0
 		noise=lerp(noise,rng.randf_range(-1,1),0.31)
 		match key:
+			"quy_growl","quy_roar":
+				var howl=key=="quy_roar"
+				var hz0=86. if howl else 59.
+				var phase=TAU*hz0*(t-.16*t*u)+sin(18.*t)*2.7+sin(47.*t)*.63
+				var glottis=pow(.5+.5*sin(phase),3.)
+				var throat=sin(phase)+.46*sin(phase*2.04)+.29*sin(phase*4.17)
+				var rasp=glottis*(noise*1.7+.42*sin(phase*7.35))
+				v=(throat*.54+rasp)*(.76+.24*cos(t*32.))
+				if howl:v+=sin(phase*.56)*.48+noise*.57
+				else:v*=smoothstep(0.,.17,t)
+			"quy_step":
+				var phase=TAU*47.*t+9.*(1.-exp(-42.*t))
+				v=(sin(phase)+.6*sin(phase*1.97))*exp(-7.*t)
+				v+=noise*(1.9*exp(-22.*t)+.69*exp(-9.*absf(t-.13)))
+			"quy_stone","quy_slam":
+				var heavy=key=="quy_slam"
+				var low=39. if heavy else 89.
+				var impact=TAU*low*t+17.*(1.-exp(-42.*t))
+				v=(sin(impact)+.41*sin(impact*1.48))*exp(-3.7*u)
+				v+=noise*(1.17*exp(-2.*u)+1.55*exp(-31.*t))
+				v+=sin(1709.*t+4.*sin(t*123.))*.24*exp(-13.*t)
+			"quy_crumble","quy_gather":
+				var time=t if key=="quy_crumble" else duration-t
+				var crack=fposmod(time+.003*sin(137.*time),.076)
+				v=(noise*1.6+sin(563.*time+sin(time*33.)*7.)*.62)*exp(-36.*crack)
+				v+=sin(271.*time+sin(time*22.)*3.)*.65*exp(-1.3*time)
+				if key=="quy_gather":
+					v+=.46*sin(TAU*(87.*t+189.*t*t))+.36*sin(4196.*t)*u
+					v*=u*3.
+			"quy_charge":
+				var pitch=TAU*(149.*t+122.*t*t+24.*t*t*t)
+				v=(.48*sin(pitch)+.25*sin(1.501*pitch)+.43*noise)*u*3.6
+			"quy_fire":
+				var beam=TAU*(138.*t-22.*t*t)+1.9*sin(37.*t)
+				v=(.46*sin(beam)+.23*sin(beam*2.02)+.21*sin(beam*4.12)+noise*1.04)*(.91+.17*sin(48.*t))
+				v+=.59*sin(312.*t+16.*(1.-exp(-39.*t)))*exp(-3.*t)
+				v*=1.+u*.94
 			"wild":
 				var pitch=TAU*hz*t*(1.14-.26*u)+sin(t*(29.+fmod(hz,31.)))*3.2
 				var breath=sin(PI*pow(u,.65))*(.68+.22*sin(u*14.))
@@ -46,6 +100,9 @@ func synth(key,hz,duration):
 					v=(sin(pitch)+.43*sin(pitch*2.)+.48*noise)*breath
 				else:
 					v=(sin(pitch)+.26*sin(1.5*pitch))*breath*(.59+.34*cos(u*TAU*2.))
+			"bleat":
+				var pitch=TAU*hz*(t+.028*sin(t*6.))+.8*sin(69.*t)
+				v=(sin(pitch)+.6*sin(2.*pitch)+.22*sin(pitch*3.))*sin(PI*u)*(.62+.32*sin(61.*t))
 			"bird":
 				var chirp=fmod(t,0.21)
 				v=sin(TAU*(1760+1750*chirp)*chirp+sin(57*t)*6)*sin(PI*chirp/0.21)*exp(-2.5*t)
@@ -106,7 +163,8 @@ func play(key,db=-6.0,speed=1.0):
 	var player=AudioStreamPlayer.new()
 	add_child(player)
 	player.stream=banks[key]
-	player.volume_db=db
+	var bus="music" if key is int else ("nature" if key in ["bird","hare","deer","goat"] or str(key).begins_with("beast") else "effects")
+	player.volume_db=db+gain(bus)
 	player.pitch_scale=speed
 	player.finished.connect(player.queue_free)
 	player.play()

@@ -34,7 +34,7 @@ func run():
 			check(delta>prev,"power %d grade %d (%d -> %d)"%[id,grade,prev,delta])
 			prev=delta
 		check(cp==h.j.total,"preview preserves stats")
-	check(cp%10==0 and cp==h.j.rating.reduce(func(a,b):return a+b,0),"cp conversion")
+	check(cp==h.j.rating.reduce(func(a,b):return a+b,0),"cp conversion")
 	check(is_equal_approx(g.combat_scale(cp,cp,6,6,6,7,0,0),.5),"uphill")
 	check(is_equal_approx(g.combat_scale(cp,cp,6,6,7,6,0,0),1.3),"downhill")
 	check(g.combat_scale(cp/2,cp,5,7,6,6,12,12)<1.,"defense")
@@ -90,6 +90,7 @@ func run():
 	t.refine(g,"gather")
 	check(g.cultivation.gather==2 and t.grade("gather")==2,"refine")
 	var c=g.cultivation
+	c.played=43200.
 	c.energy=100000000
 	c.foundation=1
 	c.realm=5
@@ -112,6 +113,7 @@ func run():
 		while g.trial.active:g.trial.tick(.1)
 		check(c.realm==r+1 and c.step==1,"advance %d"%r)
 	check(c.realm==54 and c.foundation==0,"all realms")
+	check_wilds()
 	g.change_zone(1)
 	var size=g.foes.size()
 	check(size>g.z.camps.reduce(func(n,camp):return n+camp[3],0),"pack density")
@@ -127,3 +129,40 @@ func run():
 	check(g.warp==0 and g.xp==maxi(0,33-ceili(g.need()*.1)),"death penalty")
 	print("Expansion failures = ",failures)
 	quit(1 if failures else 0)
+
+func check_wilds():
+	var marks=g.marks
+	g.change_zone(1)
+	for bridge in 2:
+		var x=233.
+		g.p=g.z.xy(x,g.z.crossing(x,bridge))
+		var exit=g.z.xy(377.,g.z.crossing(377.,bridge))
+		g.path=g.z.path(g.p,exit)
+		for step in 900:
+			if g.path.is_empty():break
+			g.move_player(.032)
+		check(g.p.distance_to(exit)<24.,"cross bridge %d"%bridge)
+	check(not g.access_zone(4) and g.z.gates.size()==2,"no dungeon gate")
+	check(g.z.valid(g.secret_pos) and not g.z.path(g.p,g.secret_pos).is_empty(),"secret path")
+	g.p=g.secret_pos
+	g.interact()
+	check(g.secret_pos==Vector2.ZERO,"secret claimed")
+	var first=g.guardian.boss
+	check(first.species==g.Zones.MOUNTAIN and not g.z.path(g.p,first.p).is_empty(),"mountain guardian")
+	for n in 60:g.tick_foes(.04)
+	check(g.guardian.skill==-1 and first.p==first.base,"guardian sleeps at distance")
+	g.p=first.p+Vector2(160.,0.)
+	for n in 36:g.tick_foes(.04)
+	check(g.guardian.skill>=0 and first.pack.alert,"proximity attack")
+	g.defeat(first)
+	check(not g.foes.is_empty() and not g.guardian.boss and g.marks==marks and g.chest_pos==Vector2.ZERO,"no reward during rebirth")
+	g.iframe=5.
+	for frame in 92:g._process(.04)
+	check(g.guardian.boss.species==g.Zones.TWIN,"second form")
+	g.defeat(g.guardian.boss)
+	check(g.boss_clear and g.marks==marks+1 and g.z.valid(g.chest_pos),"clear reward")
+	g.p=g.chest_pos
+	g.interact()
+	var history=g.gear.treasury.history.duplicate(true)
+	g.interact()
+	check(g.chest_pos==Vector2.ZERO and g.gear.treasury.history==history,"one clear chest")

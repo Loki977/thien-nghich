@@ -80,27 +80,29 @@ func draw(h):
 	h.bar(361,629,184,6,g.qi/g.maxqi(),"53c8ed")
 	h.button(150,650,398,"[N]   Thu công" if g.hero.meditating else "[N]   Ngồi thiền tại chỗ","meditate",true,43)
 	h.tx(349,715,"Chưa học Dẫn Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(),15,MUTED,1)
-	for i in 3:
-		h.button(605+i*240,132,229,["Hành công","Đan phòng","Tiên lộ"][i],"tu_tab"+str(i),c.tab==i,43)
+	for i in 4:
+		h.button(605+i*179,132,172,["Hành công","Đan phòng","Tiên lộ","Linh căn"][i],"tu_tab"+str(i),c.tab==i,43)
 	match c.tab:
 		0: training(h,c)
 		1: alchemy(h,c)
 		2: realms(h,c)
+		3: spirit_root(h,c)
 	h.tx(957,710,c.notice if c.notice_time>0. else "U   Đóng khung     ·     N   Ngồi thiền hoặc thu công",16,GOLD if c.notice_time>0. else MUTED,1,h.bold)
 
 func training(h,c):
 	h.box(605,193,709,257,.95,LINE,Color("102b34"))
 	h.tx(629,228,c.title(),18 if c.title().length()>24 else 24,GOLD,0,h.serif)
-	h.tx(1288,226,"Hạ phẩm" if c.title().length()>24 else "Ngũ hành tạp linh căn   ·   Hạ phẩm" if h.g.initiation>0 else "Chưa trắc linh căn",16,JADE,2)
+	h.tx(1288,226,c.ROOT_NAMES[c.root_grade] if h.g.initiation>0 else "Chưa trắc linh căn",16,JADE,2)
 	var threshold=c.requires_trial()
 	var hint="Lập đạo cơ cần 1 Trúc Cơ Đan. Đang có %d viên."%c.foundation if threshold and c.realm==5 else c.data.training[c.realm-1][2]
 	if h.g.initiation<2:hint="Đến sân đình gặp Tạ Vân để trắc linh căn và học Dẫn Khí Quyết."
 	elif h.g.initiation==2:hint="Dẫn Khí Quyết   ·   Ngồi thiền %d / 5 giây"%c.breath
 	elif h.g.stage==5:hint="Luyện Hồi Xuân Đan rồi mang một viên về cho A Đào."
-	elif threshold and c.realm==5 and h.g.stage<10:hint="Thu hồi mảnh sao trên Thiên Đài để lập đạo cơ."
+	elif threshold and c.realm==5 and h.g.stage<10:hint="Thu hồi mảnh sao ở Trúc Hải để lập đạo cơ."
 	elif threshold and (c.realm>5 or c.foundation>0):
 		hint="%s   ·   %d đợt   ·   Đầy MP, HP trên %d%%"%[c.trial_spec()[1],c.trial_spec()[2],ceili(h.g.trial.burden(c)*100)]
 		if h.g.hp<=h.g.maxhp()*h.g.trial.burden(c):hint="Nguy hiểm! Hãy hồi HP trước khi độ kiếp để tránh thất bại."
+	if c.missing_time()!="":hint=c.missing_time()
 	h.tx(630,266,hint,17,PAPER)
 	h.tx(630,306,"Linh khí",17,MUTED,0,h.bold)
 	var total=str(c.energy) if c.maximum() else "%d / %d"%[c.energy,c.cost()]
@@ -119,17 +121,47 @@ func training(h,c):
 			h.button(952,385,336,label if label.length()<32 else "Độ kiếp", "tu_advance",c.energy>=c.cost())
 	h.box(605,467,709,211,.95,LINE,Color("0e222e"))
 	h.tx(630,504,"Tu luyện offline",23,GOLD,0,h.serif)
-	h.tx(1288,503,"1 linh khí / phút",16,JADE,2,h.bold)
+	h.tx(1288,503,str(snappedf(c.root_rate(),.01)).replace(".",",")+" linh khí / phút",16,JADE,2,h.bold)
 	h.tx(630,540,"Lần nghỉ vừa rồi   %s     ·     Đã cộng miễn phí  +%d linh khí"%[duration(c.last_offline),c.last_free],17,PAPER)
 	h.tx(630,570,"Miễn phí 5 giờ mỗi lần nghỉ. Phần dư được giữ lại cho đến khi nhận.",16,MUTED)
 	h.tx(630,610,"Thời gian còn lưu    "+duration(c.reserve),17,PAPER)
 	var span=mini(c.reserve,int(c.cfg.paid_seconds))
-	var amount=int((span+c.seconds)/int(c.cfg.offline_seconds_per_qi))
+	var amount=c.offline_qi(span)
 	if amount>0:
 		h.button(978,589,310,"Nhận %d khí   ·   1 Linh Thạch"%amount,"tu_claim",true,40)
 	else:
 		h.tx(1288,610,"Chưa đủ 1 phút để nhận",16,MUTED,2)
 	h.tx(630,653,"1 Linh Thạch cho tối đa 1 giờ. Hạ 3 quái được 1 viên.",16,MUTED)
+
+func spirit_root(h,c):
+	var g=h.g
+	var ready=c.can_roll()
+	var tint=Color(c.ROOT_COLORS[c.root_grade]) if g.initiation>0 else MUTED
+	h.box(605,193,709,128,.97,LINE,Color("102b34"))
+	h.tx(629,227,c.active_root() if g.initiation>0 else "Chưa trắc linh căn",24,tint,0,h.serif)
+	h.tx(1290,225,"Hôm nay   %d / 1 lượt miễn phí"%int(ready),16,JADE if ready else MUTED,2,h.bold)
+	h.tx(629,264,"HP, MP, Công, Thuật, Thủ   +%d%%"%c.ROOT_STATS[c.root_grade],17,PAPER)
+	h.tx(629,295,"Tốc độ tu luyện tại chỗ và offline   +%d%%"%c.ROOT_SPEED[c.root_grade],17,PAPER)
+	h.box(605,330,709,240,.97,LINE,Color("0e222e"))
+	h.tx(629,363,"Phẩm cấp",16,MUTED,0,h.bold)
+	h.tx(940,363,"Tỷ lệ",16,MUTED,2,h.bold)
+	h.tx(1120,363,"Chỉ số",16,MUTED,2,h.bold)
+	h.tx(1290,363,"Tốc độ tu luyện",16,MUTED,2,h.bold)
+	for i in c.ROOT_NAMES.size():
+		var y=397+i*34.
+		h.draw_line(Vector2(629,y-22),Vector2(1290,y-22),Color("294951"),1.)
+		var grade_tint=Color(c.ROOT_COLORS[i])
+		h.diamond(637,y-6,4,grade_tint)
+		h.tx(651,y,c.ROOT_NAMES[i],17,grade_tint,0,h.bold)
+		h.tx(940,y,str(c.ROOT_CHANCES[i]/10.).replace(".",",")+"%",17,PAPER,2)
+		h.tx(1120,y,"+%d%%"%c.ROOT_STATS[i],17,PAPER,2)
+		h.tx(1290,y,"+%d%%"%c.ROOT_SPEED[i],17,PAPER,2)
+	h.tx(629,599,"Mỗi ngày có 1 lượt miễn phí, làm mới lúc 00:00 theo giờ trên máy.",17,JADE)
+	h.tx(629,626,"Gặp Tạ Vân ở sân đình Vân Khê. Chỉ phẩm cấp cao hơn được áp dụng.",17,PAPER)
+	if ready:
+		h.button(629,640,273,"Đến gặp Tạ Vân","root_keeper",true,42)
+	else:
+		h.tx(629,666,"Đã dùng lượt hôm nay. Lượt mới không cộng dồn.",16,MUTED)
 
 func duration(sec):
 	return "%d giờ %02d phút"%[sec/3600,(sec%3600)/60]

@@ -28,6 +28,7 @@ func disc(x,y,r,c):
 	draw_circle(Vector2(x,y),r,Color(c))
 
 func _draw():
+	if kind>=23:return # The vault has its own articulated boss billboard.
 	var t=phase
 	var k=kind
 	draw_set_transform(Vector2(0,1),0,Vector2(1,0.28))
@@ -142,46 +143,188 @@ const BOXES=[
 	[0,545,259,268],[267,560,284,238],[556,549,280,243],[841,561,281,235],
 	[0,818,273,273],[275,829,272,253],[552,820,279,275],[836,825,286,260],[0,1097,266,305]]
 const SPANS=[43,36,61,48,49,40,38,47,46,49,50,52,49,42,51,37,42]
+const GRID=Vector2i(20,18)
+const AIRBORNE=[5,6,9,10,16,17,18,19,20]
+# Landmarks are normalized within BOXES. List the paws in gait order, the
+# wings from hinge to tip, and the elemental sources on the painted creature.
+const PAWS={
+	4:[Vector2(.25,.93),Vector2(.54,.90),Vector2(.73,.98),Vector2(.90,.93)],
+	6:[Vector2(.41,.97),Vector2(.81,.91)],
+	7:[Vector2(.38,.94),Vector2(.59,.94),Vector2(.80,.96),Vector2(.95,.88)],
+	8:[Vector2(.15,.92),Vector2(.36,.87),Vector2(.69,.97),Vector2(.89,.91)],
+	9:[Vector2(.30,.91),Vector2(.47,.89),Vector2(.83,.97),Vector2(.95,.87)],
+	11:[Vector2(.10,.94),Vector2(.38,.91),Vector2(.61,.97),Vector2(.89,.93)],
+	12:[Vector2(.20,.94),Vector2(.38,.90),Vector2(.60,.97),Vector2(.86,.93)],
+	13:[Vector2(.14,.93),Vector2(.39,.91),Vector2(.62,.98),Vector2(.91,.92)],
+	14:[Vector2(.19,.94),Vector2(.45,.91),Vector2(.58,.96),Vector2(.86,.93)],
+	15:[Vector2(.14,.93),Vector2(.39,.89),Vector2(.60,.97),Vector2(.91,.92)],
+	16:[Vector2(.73,.66),Vector2(.87,.70)],
+	17:[Vector2(.42,.74),Vector2(.67,.73)],
+}
+const WINGS={
+	6:[Vector4(.39,.40,.05,.71),Vector4(.75,.28,.97,.64)],
+	9:[Vector4(.44,.58,.04,.17),Vector4(.66,.47,.77,.10)],
+	16:[Vector4(.52,.49,.04,.14),Vector4(.77,.46,.96,.10)],
+	17:[Vector4(.45,.49,.10,.22),Vector4(.73,.44,.95,.30)],
+	19:[Vector4(.48,.47,.05,.09),Vector4(.55,.46,.93,.08)],
+}
+const AURAS={
+	4:[&"fire",Vector2(.23,.48),Vector2(.39,.34),Vector2(.47,.17)],
+	5:[&"spirit",Vector2(.17,.69),Vector2(.30,.83)],
+	7:[&"spirit",Vector2(.30,.31),Vector2(.21,.58)],
+	8:[&"lightning",Vector2(.17,.70),Vector2(.29,.30),Vector2(.58,.24)],
+	10:[&"pollen",Vector2(.29,.59),Vector2(.49,.34),Vector2(.77,.59)],
+	11:[&"fire",Vector2(.22,.40),Vector2(.43,.27),Vector2(.64,.32)],
+	12:[&"pollen",Vector2(.21,.50),Vector2(.53,.44)],
+	13:[&"spirit",Vector2(.22,.29),Vector2(.39,.52),Vector2(.54,.42)],
+	14:[&"water",Vector2(.26,.55),Vector2(.38,.51)],
+	15:[&"pollen",Vector2(.35,.30),Vector2(.66,.24)],
+	16:[&"fire",Vector2(.22,.44),Vector2(.43,.60),Vector2(.86,.35)],
+	18:[&"water",Vector2(.23,.64),Vector2(.42,.81),Vector2(.61,.31)],
+	19:[&"pollen",Vector2(.24,.37),Vector2(.77,.36)],
+	20:[&"ice",Vector2(.21,.26),Vector2(.51,.18),Vector2(.76,.41)],
+}
+const AURA_COLORS={
+	&"fire":Color("ff711d"),
+	&"spirit":Color("d58bff"),
+	&"lightning":Color("4bdbff"),
+	&"pollen":Color("ffe394"),
+	&"water":Color("5adfff"),
+	&"ice":Color("c5edff"),
+}
 static var triangles=PackedInt32Array()
+static var beast_rigs: Dictionary={}
 
-func yao(t,k):
+func beast_rig(k: int) -> Array:
 	if triangles.is_empty():
-		for y in 7:
-			for x in 10:
-				var n=y*11+x
-				triangles.append_array([n,n+1,n+11,n+1,n+12,n+11])
+		for y in GRID.y:
+			for x in GRID.x:
+				var n=y*(GRID.x+1)+x
+				var below=n+GRID.x+1
+				triangles.append_array([n,n+1,below,n+1,below+1,below])
 	var box=BOXES[k-4]
-	var w=float(SPANS[k-4])
-	var h=w*box[3]/box[2]
-	var air=k in [5,6,9,10,16,17,18,19,20]
-	var wing=k in [6,9,16,17,19]
-	var flap=sin(t*(10. if k in [17,19] else 6.))
-	var breath=sin(t*3.2)
-	var points=PackedVector2Array()
-	var uv=PackedVector2Array()
-	for j in 8:
-		var v=j/7.
-		for i in 11:
-			var u=i*.1
-			var x=(u-.5)*w
-			var y=(v-1.)*h
-			var side=absf(u-.5)*2.
-			var top=1.-v
-			x+=attack*(6.+top*4.)
-			y+=top*(attack*3.-breath*.95)
-			if air:
-				y+=-7.+2.2*breath
-				var spread=side*side if k!=9 else pow(1.-u,2.)
-				if wing:
-					y+=spread*flap*6.
-					x+=spread*flap*signf(u-.5)*2.5
-				else:x+=sin(t*4.+v*4.)*v*2.
-			else:
-				var foot=smoothstep(.68,1.,v)*stride
-				var gait=wind+PI*float((i>=5)!=(i in [1,2,6,7]))
-				x+=sin(gait)*foot*2.6
-				y-=maxf(0.,cos(gait))*foot*3.+absf(sin(wind))*stride*top*2.
-				y+=sin(t*4.+u*5.)*maxf(0.,1.-3.*u)*top*3.
-			points.append(Vector2(x,y))
-			uv.append(Vector2(box[0]+u*box[2],box[1]+v*box[3])/ATLAS.get_size())
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),triangles,points,PackedColorArray([Color.WHITE]),uv,PackedInt32Array(),PackedFloat32Array(),ATLAS.get_rid())
+	var span := Vector2(SPANS[k-4],SPANS[k-4]*float(box[3])/box[2])
+	var paws: Array=PAWS.get(k,[])
+	var wings: Array=WINGS.get(k,[])
+	var aura: Array=AURAS.get(k,[])
+	var rest := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var weights := PackedVector4Array()
+	for j in GRID.y+1:
+		for i in GRID.x+1:
+			var at := Vector2(float(i)/GRID.x,float(j)/GRID.y)
+			var leg := 0.
+			for n in paws.size():
+				var paw: Vector2=paws[n]
+				var horizontal := 1.-smoothstep(.045,.16,absf(at.x-paw.x))
+				var vertical := smoothstep(paw.y-.25,paw.y,at.y)
+				var weight := horizontal*vertical
+				if weight>absf(leg): leg=weight if n%3==0 else -weight
+			var near_wing := 0.
+			var far_wing := 0.
+			if k==19:
+				# Both lobes rotate around the body of the butterfly.
+				near_wing=smoothstep(.02,.40,wings[0].x-at.x)
+				far_wing=smoothstep(.02,.40,at.x-wings[1].x)
+			elif not wings.is_empty():
+				near_wing=wing_weight(at,wings[0])
+				far_wing=wing_weight(at,wings[1])
+			var elemental := 0.
+			for n in range(1,aura.size()):
+				elemental=maxf(elemental,1.-smoothstep(.07,.22,at.distance_to(aura[n])))
+			weights.append(Vector4(leg,near_wing,far_wing,elemental))
+			rest.append((at-Vector2(.5,1.))*span)
+			uv.append((Vector2(box[0],box[1])+at*Vector2(box[2],box[3]))/ATLAS.get_size())
+	return [span,rest,uv,weights]
+
+func wing_weight(at: Vector2, wing: Vector4) -> float:
+	var hinge := Vector2(wing.x,wing.y)
+	var axis := Vector2(wing.z,wing.w)-hinge
+	var along := (at-hinge).dot(axis)/axis.length_squared()
+	var perpendicular := at.distance_to(hinge+axis*along)
+	return smoothstep(.04,.82,along)*(1.-smoothstep(.14,.34,perpendicular))
+
+func beast_pose_key() -> Vector4i:
+	var pace := roundi(stride*8.) if PAWS.has(kind) else 0
+	var gait := floori(fposmod(wind,TAU)*16./TAU) if pace>0 else 0
+	return Vector4i(kind,pace,gait,roundi(attack*8.))
+
+func yao(t: float,k: int) -> void:
+	if not beast_rigs.has(k): beast_rigs[k]=beast_rig(k)
+	var rig: Array=beast_rigs[k]
+	var span: Vector2=rig[0]
+	var rest: PackedVector2Array=rig[1]
+	var weights: PackedVector4Array=rig[3]
+	var wings: Array=WINGS.get(k,[])
+	var aura: Array=AURAS.get(k,[])
+	var air := k in AIRBORNE
+	var breath := sin(t*3.2)
+	var cadence := 11. if k in [17,19] else 6.7
+	var flap := sin(t*cadence)
+	var hinges := PackedVector2Array()
+	for wing in wings:
+		hinges.append((Vector2(wing.x,wing.y)-Vector2(.5,1.))*span)
+	var gait: float=wind if not air else t*cadence*.5
+	var pace: float=stride if not air else maxf(.29,stride*.7)
+	var step_a := Vector2(sin(gait)*4.,-maxf(0.,cos(gait))*4.6)*pace
+	var step_b := Vector2(-sin(gait)*4.,-maxf(0.,-cos(gait))*4.6)*pace
+	var points := PackedVector2Array()
+	points.resize(rest.size())
+	for i in rest.size():
+		var base := rest[i]
+		var wt := weights[i]
+		var top := -base.y/span.y
+		var pos := base+Vector2(attack*(6.+top*4.),top*(attack*3.-breath*.95))
+		pos+=(step_a if wt.x>0. else step_b)*absf(wt.x)
+		if air:
+			pos.y+=-7.+2.2*breath
+			if wings.is_empty(): pos.x+=sin(t*4.+top*4.)*(1.-top)*1.6
+		else:
+			pos.y-=absf(sin(wind))*stride*top*2.
+			pos.y+=sin(t*4.+base.x*.16)*maxf(0.,-.5-base.x*3./span.x)*top*2.8
+		if wt.y>0.: pos+=flap_wing(base-hinges[0],flap,-1.)*wt.y
+		if wt.z>0.: pos+=flap_wing(base-hinges[1],flap,1.)*wt.z
+		if wt.w>0.:
+			var drift := t*7.4+base.x*.38-base.y*.24
+			var flame := 1. if aura[0]==&"fire" else .52
+			pos+=Vector2(sin(drift)*1.42,cos(drift*1.37)*1.15)*wt.w*flame
+		points[i]=pos
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),triangles,points,PackedColorArray([Color.WHITE]),rig[2],PackedInt32Array(),PackedFloat32Array(),ATLAS.get_rid())
+	if not aura.is_empty(): draw_beast_aura(t,aura,points)
+
+func flap_wing(offset: Vector2, flap: float, side: float) -> Vector2:
+	return (offset*Vector2(1.+flap*.13,1.-flap*.14)).rotated(side*flap*.17)-offset
+
+func draw_beast_aura(t: float,aura: Array,points: PackedVector2Array) -> void:
+	var element: StringName=aura[0]
+	var tint: Color=AURA_COLORS[element]
+	for n in range(1,aura.size()):
+		var cell: Vector2=aura[n]*Vector2(GRID)
+		var x := floori(cell.x)
+		var y := floori(cell.y)
+		var i := y*(GRID.x+1)+x
+		var a := points[i].lerp(points[i+1],cell.x-x)
+		var b := points[i+GRID.x+1].lerp(points[i+GRID.x+2],cell.x-x)
+		var origin := a.lerp(b,cell.y-y)
+		var beat := t+n*.381
+		var flicker := .73+.27*sin(beat*17.)
+		match element:
+			&"fire":
+				var tip := origin+Vector2(1.6*sin(beat*12.),-3.1-2.4*flicker)
+				draw_colored_polygon([origin+Vector2(-1.9,1.),tip+Vector2(-1.,-.6),tip,origin+Vector2(2.,0.)],Color(tint,.52*flicker))
+				draw_line(origin,tip,Color(Color("fff79c"),.83*flicker),.82,true)
+			&"lightning":
+				var tip := origin+Vector2(2.7*sin(beat*21.),-4.9)
+				var bend := origin.lerp(tip,.6)+Vector2(-1.8,0.)
+				draw_polyline([origin,bend,bend+Vector2(2.1,0.),tip],Color(tint,.75*flicker),1.,true)
+			&"water":
+				var travel := fposmod(beat*2.6,1.)
+				var tip := origin+Vector2(sin(travel*3.)*1.6,travel*5.)
+				draw_line(tip,tip-Vector2(.35,1.7),Color(tint,sin(travel*PI)*.72),.9,true)
+			&"ice":
+				draw_line(origin-Vector2(1.6,0.),origin+Vector2(1.6,0.),Color(tint,.78*flicker),.72,true)
+				draw_line(origin-Vector2(0.,2.4),origin+Vector2(0.,2.4),Color(tint,.78*flicker),.72,true)
+		if element!=&"water" and element!=&"lightning":
+			var rise := fposmod(beat*(1.5 if element==&"fire" else .82),1.)
+			var at := origin+Vector2(sin(beat*5.)*rise*2.9,-rise*7.)
+			draw_circle(at,.54+.39*flicker,Color(tint,sin(rise*PI)*.78),true,-1.,true)

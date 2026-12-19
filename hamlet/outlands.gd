@@ -8,6 +8,35 @@ var autumn=false
 var mask
 var routes=[]
 var arcs=[]
+var road_cells={}
+
+# Bin the curve segments once. Terrain vertices and plants use the same road edge.
+func road_distance(q:Vector2)->float:
+	var best:=400.
+	for segment in road_cells.get(Vector2i((q/32.).floor()),[]):
+		best=minf(best,q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q,segment[0],segment[1])))
+	return sqrt(best)
+
+func add_route(route):
+	var path:=PackedVector2Array()
+	for p in route:path.append(Vector2(p[0],p[1]))
+	for i in range(path.size()-1):
+		var a:=path[i]
+		var b:=path[i+1]
+		var start:=a
+		for j in range(1,7):
+			var end:=a.cubic_interpolate(b,path[maxi(0,i-1)],path[mini(path.size()-1,i+2)],j/6.)
+			var arc=[start,end]
+			arcs.append(arc)
+			var lo:=Vector2i(((start.min(end)-Vector2.ONE*16.)/32.).floor())
+			var hi:=Vector2i(((start.max(end)+Vector2.ONE*16.)/32.).floor())
+			for x in range(lo.x,hi.x+1):
+				for y in range(lo.y,hi.y+1):
+					var cell:=Vector2i(x,y)
+					if not road_cells.has(cell):road_cells[cell]=[]
+					road_cells[cell].append(arc)
+			start=end
+
 var river_y=-6.
 
 
@@ -21,10 +50,8 @@ func create(scene):
 	mask=Image.create(960,600,false,Image.FORMAT_R8)
 	mask.fill(Color.WHITE)
 	rng.seed=41371+zone.id
-	if zone.id<3:
-		nature()
-	else:
-		arena()
+	if zone.id==5:estate_ground()
+	else:nature()
 	var shade=ImageTexture.create_from_image(mask)
 	for m in materials:
 		m.set_shader_parameter("shade_scale",Vector2(.0125,.0116)/unit)
@@ -33,9 +60,6 @@ func create(scene):
 	finish_faces()
 	batches()
 	set_active(true)
-
-func arena():
-	pass
 
 func surface(x,z):
 	return walk_height(x/unit,z/unit)
@@ -54,16 +78,17 @@ func bridge_lift(x):
 	return sin(PI*t)*14.+.7
 
 func walk_height(x,z):
+	if zone.id==5:return 0.
 	if autumn:
 		if x>239 and x<372:
 			for i in 2:
 				if abs(z-zone.crossing(x,i))<11.4+i:
 					return river_y if w.z.ruins.has(Vector2i(305,88 if i==0 else 299)) else bridge_lift(x)
-		var undulations=sin(.038*x+.021*z)*4.2+cos(.052*z-.018*x)*2.8
-		var shelves=18.*(1.-smoothstep(85.,158.,z))+11.*smoothstep(235.,318.,z)
+		var undulations=sin(.038*x+.021*z)*1.6+cos(.052*z-.018*x)*1.2
+		var shelves=8.*(1.-smoothstep(85.,158.,z))+6.*smoothstep(235.,318.,z)
 		return (undulations+6.+shelves)*smoothstep(0.,91.,abs(x-305.)-72.)
-	var h=sin(.041*x)*cos(.034*z)*3.+2.5*sin(.042*z+.022*x)
-	h+=28.*(1.-smoothstep(144.,255.,z))+6.*smoothstep(240.,420.,x)
+	var h=sin(.041*x)*cos(.034*z)*1.35+1.25*sin(.042*z+.022*x)
+	h+=14.*(1.-smoothstep(144.,255.,z))+6.*smoothstep(240.,420.,x)
 	return h
 
 func water_margin(x,z):
@@ -77,11 +102,12 @@ func terrain_height(x,z):
 		y=0.
 	var bank=water_margin(x,z)
 	var edge=minf(minf(x-11.,628.-x),minf(z-25.,382.-z))
-	if not autumn: edge=minf(edge,minf(z-90.+.001*(x-361.)*(x-361.),560.-x))
+	if zone.id==2: edge=minf(edge,minf(z-55.+.001*(x-361.)*(x-361.),620.-x))
 	y+=smoothstep(0.,75.,-edge)*(48.+27.*sin(.044*x+.076*z))
 	return lerpf(river_y-15.,y,smoothstep(-12.,.5,bank))
 
 func nature():
+	broad_crowns=true
 	if autumn:
 		routes=[
 			[[18,186],[72,186],[108,166],[144,136],[194,122],[242,108]],
@@ -90,22 +116,21 @@ func nature():
 			[[368,108],[394,112],[419,103],[461,95],[503,94],[549,50],[579,32]],
 			[[370,311],[408,300],[444,307],[492,283],[557,271],[590,271]],
 			[[404,292],[402,246],[440,214],[481,193],[526,179],[615,184]],
+			[[144,136],[118,107],[121,77],[154,53]],
+			[[443,307],[483,330],[540,346],[576,315]],
 			[[551,273],[574,229],[571,187],[539,136],[512,99]]]
 	else:
 		routes=[
-			[[49,362],[85,333],[115,314],[129,274],[156,245],[182,227],[211,226],[248,205],[269,176],[294,162],[347,155],[391,159],[427,179],[479,171],[506,160],[540,166]],
+			[[49,362],[85,333],[115,314],[129,274],[156,245],[182,227],[211,226],[248,205],[269,176],[294,162],[347,155],[391,159],[427,179],[479,171],[506,160],[546,150],[578,177],[580,227],[546,254],[520,267]],
 			[[179,229],[222,247],[263,262],[285,276],[342,274],[386,266],[431,239],[455,228],[488,180]],
-			[[285,276],[298,305],[319,321],[340,359]]]
-	for route in routes:
-		for i in range(1,route.size()):
-			var a=Vector2(route[i-1][0],route[i-1][1])
-			var b=Vector2(route[i][0],route[i][1])
-			arcs.append([a,b])
+			[[285,276],[298,305],[319,321],[340,359]],
+			[[269,176],[239,145],[254,102],[313,91],[366,107],[391,159]],
+			[[179,229],[144,223],[101,248],[76,300],[85,333]],
+			[[319,321],[361,335],[413,336],[472,325],[501,309],[520,267],[506,220],[488,180]]]
+	for route in routes:add_route(route)
 	ground_mesh()
 	water(Vector3(319*unit,river_y,204*unit/D),Vector2(1100*unit,1290*unit))
 	ridges()
-	for route in arcs:
-		trail(route[0],route[1])
 	if autumn:
 		for n in 2: river_bridge(n)
 		cascade(309,52,117,98)
@@ -123,6 +148,59 @@ func nature():
 		gateway(q.x,q.y,gate.dest)
 	riverbank()
 	foliage()
+	if autumn:
+		for spec in [[448,270,1.25,-.17],[475,263,.87,.22],[525,322,.96,-.09],[431,334,.69,.25]]:
+			sword_relic(spec)
+	else:
+		moon_gate(126,282)
+		moon_gate(259,191)
+
+# A pair of open moon gates marks the path through the bamboo.
+func moon_gate(x:float,z:float):
+	begin_site(x,z,43.,7.,0.,unit)
+	space(x,z)
+	for i in 42:
+		var angle=lerpf(-.88,PI+.88,i/42.)
+		var next=lerpf(-.88,PI+.88,(i+1.)/42.)
+		var a=Vector3(cos(angle),sin(angle),0)
+		var b=Vector3(cos(next),sin(next),0)
+		var hub=Vector3.UP*28.
+		bar(hub+a*36.,hub+b*36.,7.8,vary("7f9e92",.09),3,7.8)
+		bar(hub+a*39.,hub+b*39.,2.7,"294753",0,9.4)
+		bar(hub+a*32.5,hub+b*32.5,1.65,"c9a266",0,8.2)
+		if i%4==0:orb(hub+a*36.+Vector3.BACK*4.2,Vector3.ONE*1.04,"83ffe5",4)
+	for side in [-1,1]:
+		for layer in 3:box(side*26.,layer*2.,0,19.-layer*2.,2.3,16.-layer*2.,"4b6464")
+		lantern(side*26.,42.,5.,2.7)
+		for i in 9:
+			var p=Vector3(side*(31.+rng.randf_range(-6.,5.)),rng.randf_range(4.,22.),5.)
+			orb(p,Vector3(5.,3.,4.),vary("509454"),1)
+			orb(p+Vector3(0,2.,3.),Vector3.ONE*1.55,"fbd2ed",5)
+	box(0,68,0,27,3,13,WOOD)
+	roof(44,22,69,6.5,1)
+	origin=Transform3D.IDENTITY
+	end_site()
+
+func sword_relic(spec:Array):
+	var x=spec[0]
+	var z=spec[1]
+	begin_site(x,z,15.,10.,0.,unit)
+	space(x,z,-4.)
+	origin.basis=Basis(Vector3.BACK,spec[3]).scaled(Vector3.ONE*spec[2])
+	box(0,43,0,14,90,5,"526567",0,3)
+	for s in [-1,1]:
+		box(6.4*s,43,0,2.2,89,5.4,"b8c8b6")
+		bar(Vector3(0,88,0),Vector3(23*s,94,0),5.5,"725442")
+		post(Vector3(21*s,92,0),Vector3(24*s,101,0),3.2,GOLD,0,true)
+	box(0,54,2.7,1.25,61,.54,"c7fbe2",0,4)
+	post(Vector3.UP*87.,Vector3.UP*116.,3.5,DARK)
+	for y in [86,91,97,102,107,113,116]:box(0,y,0,8,1.36,8,GOLD)
+	orb(Vector3(0,89,3),Vector3(5.,7.,3.),"8affe4",4)
+	for i in 13:
+		var p=Vector3(7.*cos(i),i*2.+3.,sin(i)*4.)
+		orb(p,Vector3(4.,3.,4.),vary("729444"),1)
+	origin=Transform3D.IDENTITY
+	end_site()
 
 func ground_mesh():
 	var arr=[]
@@ -131,6 +209,7 @@ func ground_mesh():
 	var cols=PackedColorArray()
 	var normals=PackedVector3Array()
 	var indices=PackedInt32Array()
+	var road_uv=PackedVector2Array()
 	var nx=267
 	var other=Color("b8a250" if autumn else "678648")
 	var base=Color("657f48" if autumn else "276953")
@@ -144,7 +223,19 @@ func ground_mesh():
 			var c=base.lerp(other,pattern)
 			if water_margin(x,z)<1.: c=Color("807368" if autumn else "427674")
 			if y>48: c=Color("526956")
-			cols.append(vary(c,.048))
+			if zone.id!=5:
+				var q=Vector2(x,z)
+				var band=sin(x*.044+z*.017)*.14+cos(z*.071-x*.031)*.12
+				if autumn:
+					var gold=smoothstep(.2,.78,z/400.+band+.1*sin(x*.03))
+					c=Color("468454").lerp(Color("abbb55"),pattern).lerp(Color("e6b957"),gold*.79)
+					c=c.lerp(Color("549e92"),1.-smoothstep(27.,92.,q.distance_to(zone.BOSS_SITES[1])))
+				else:
+					c=Color("246558").lerp(Color("97c760"),pattern+band)
+					c=c.lerp(Color("6198af"),1.-smoothstep(32.,108.,q.distance_to(zone.BOSS_SITES[2])))
+				if water_margin(x,z)<1.:c=Color("567e6a")
+				road_uv.append(Vector2(road_distance(q),band))
+			cols.append(vary(c,.023))
 			var n=j*nx+i
 			if i and j:
 				indices.append_array([n-nx-1,n-nx,n,n,n-1,n-nx-1])
@@ -156,10 +247,16 @@ func ground_mesh():
 	arr[Mesh.ARRAY_NORMAL]=normals
 	arr[Mesh.ARRAY_COLOR]=cols
 	arr[Mesh.ARRAY_INDEX]=indices
+	if road_uv.size():arr[Mesh.ARRAY_TEX_UV]=road_uv
 	var soil_mesh=MeshInstance3D.new()
 	soil_mesh.mesh=ArrayMesh.new()
 	soil_mesh.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
-	soil_mesh.material_override=materials[3]
+	if zone.id!=5:
+		var meadow=materials[3].duplicate()
+		meadow.set_shader_parameter("family",8)
+		materials.append(meadow)
+		soil_mesh.material_override=meadow
+	else:soil_mesh.material_override=materials[3]
 	soil_mesh.name="RiverValley"
 	add_child(soil_mesh)
 
@@ -205,7 +302,7 @@ func river_bridge(n):
 		var side=Vector3(sin(angle),0,cos(angle))
 		var span=(21. if n==0 else 23.)*unit/D
 		var raised=Vector3.UP
-		var length=5.36/max(.6,cos(angle))
+		var length=2.94*unit/max(.6,cos(angle))
 		block(middle-raised*.83,Vector3(length,1.7,span+4),vary("935137" if n==0 else "ac7650",.11),angle)
 		for s in [-1,1]:
 			var q=middle+side*span*.47*s
@@ -245,9 +342,9 @@ func ridges():
 	for i in 110:
 		var side=i%4
 		var x=rng.randf_range(-130,775)
-		var z=rng.randf_range(-140,22 if autumn else 77)
+		var z=rng.randf_range(-140,4 if autumn else 39)
 		if side<2:
-			x=rng.randf_range(-123,-14) if side==0 else rng.randf_range(653 if autumn else 610,766)
+			x=rng.randf_range(-123,-14) if side==0 else rng.randf_range(653 if autumn else 645,766)
 			z=rng.randf_range(-40,480)
 		var height=rng.randf_range(28,113)+maxf(-z,0.)*.53
 		if z>241.: height*=.45
@@ -275,7 +372,7 @@ func ridges():
 				var r=Vector3(9.,6.,8.)*s*unit
 				orb(c,r,vary("605b52" if autumn else "42595a",.14),3)
 				orb(c+Vector3(r.x,.1,r.z*.44),r*.57,vary("938671" if autumn else "5d7667"),3)
-			elif j%3==0: tree(f.x*unit,f.y*unit,s*.96,2 if autumn else 1,false,c.y)
+			elif j%3==0: tree(f.x*unit,f.y*unit,s*1.23,[1,0,2,3,1,4][(i+j)%6],false,c.y)
 			elif autumn: pine(c,s,0)
 			else: bamboo(f.x*unit,f.y*unit,s*1.5,c.y)
 
@@ -307,12 +404,43 @@ func outcrop(b):
 		var at=a+Vector3(cos(theta)*r*.65,stone.y*.43,sin(theta)*r*.6)
 		orb(at,stone,vary(dark,.16),3)
 		orb(at+Vector3.UP*stone.y*.71,stone*Vector3(.77,.35,.83),vary("939231" if autumn else "497444",.16),3)
-	if autumn:
-		tree(x*unit,z*unit,clampf(r*.065,.78,1.25),2,true,a.y+2.)
+	if autumn and Vector2i(x,z) in [Vector2i(448,270),Vector2i(475,263),Vector2i(525,322),Vector2i(431,334)]:return
+	var index=zone.blocks.find(b)
+	var size=rng.randf_range(.86,1.29)
+	var types=[1,2,4,0,1,3,0,4,2,1,0,2,1,3,4,2,0] if autumn else [0,1,3,1,0,4,3,1,4,3,0,3,1,4]
+	var kind=types[index%types.size()]
+	if not autumn and index%4==1:
+		for i in range(-1,2):
+			bamboo(x*unit+i*r*.34,z*unit+sin(i*4)*4.,rng.randf_range(.81,1.28),a.y+2.)
 	else:
-		for i in range(-2,3):
-			bamboo(x*unit+i*r*.35,z*unit+sin(i*4)*4.,rng.randf_range(.85,1.55),a.y+2.)
-		if x>290 and x<325: tree(x*unit,z*unit,1.12,0,true,a.y+2.)
+		tree(x*unit,z*unit,size,kind,false,a.y+2.)
+	var radius=18.*size
+	paint_shadow(mask,x+radius*.66,z+radius*.32,radius*1.4,radius*.86,.59)
+	for n in 7:
+		var theta=n*2.4
+		paint_shadow(mask,x+radius*(.62+cos(theta)),z+radius*(.32+.51*sin(theta)),radius*.58,radius*.39,.28)
+	for i in 4:
+		var q=Vector2(x+cos(i*2.4)*rng.randf_range(7.,16.),z+sin(i*2.4)*rng.randf_range(5.,11.))
+		if road_distance(q)>8. and water_margin(q.x,q.y)>1.:
+			shrub(q,rng.randf_range(.54,1.05),(kind+i)%5)
+
+func shrub(q:Vector2,size:float,tone:int):
+	if road_distance(q)<10. or water_margin(q.x,q.y)<1.:return
+	var root=pt(q.x,q.y,-.5)
+	var foliage_colors=["385d55","4f884d","86ab53","abc96c"]
+	var bud=["ff7ca1","fcebb4","f5974e","c9a1fc","9feaff"][tone]
+	paint_shadow(mask,q.x+1.,q.y+1.,10.*size,6.*size,.56)
+	for i in 9:
+		var d=Vector3(cos(2.4*i),0,sin(2.4*i))
+		var mid=root+(d*sqrt(i)*3.9+Vector3.UP*(10.-i*.87))*size
+		var radius=Vector3(7.1,6.,6.5)*size*rng.randf_range(.77,1.2)
+		orb(mid,radius,foliage_colors[0 if i>5 else 1],1)
+		orb(mid+Vector3.UP*radius.y*.57,radius*.81,foliage_colors[2 if i<4 else 1],1)
+		for j in 5:
+			var v=Vector3(cos(j*2.4+i),rng.randf_range(.44,1.36),sin(j*2.4+i))
+			var pos=mid+v*radius*.89
+			if j%2 and tone!=1:orb(pos,Vector3(1.6,1.5,1.6)*size,vary(bud,.15),5)
+			else:instance(5,Transform3D(Basis(Vector3.UP,j+i).scaled(Vector3(5.,3.,5.)*size),pos),foliage_colors[2+j%2],5)
 
 func riverbank():
 	for i in 232:
@@ -354,9 +482,9 @@ func cascade(x,z,height,width):
 			orb(p+Vector3.UP*h,Vector3(16,6,18),vary("62864b"),1)
 			if i%2: pine(p+Vector3.UP*h,.76,1)
 	for i in 7:
-		var q=a+Vector3((i-3)*width*.142,0,sin(i)*4.)
-		var h=height*(1.-.054*abs(i-3))+.65*sin(i)
-		var r=width*rng.randf_range(.123,.192)
+		var q=a+Vector3((i-3)*width*.142,0,13.+sin(i)*3.)
+		var h=height*(1.-.021*abs(i-3))+.65*sin(i)
+		var r=width*rng.randf_range(.158,.231)
 		water(q+Vector3.UP*(h*.49),Vector2(r,h*1.04),true)
 		orb(q+Vector3.UP*h,Vector3(r*.71,3.4,6.8),"bdf5f8",5)
 		if i%3==0:
@@ -364,7 +492,7 @@ func cascade(x,z,height,width):
 			orb(q+Vector3(0,h*.44,9),Vector3(7.,3.,7.),"559054",3)
 			water(q+Vector3(2,h*.22,18.),Vector2(10.,h*.46),true)
 	for i in 90:
-		var p=a+Vector3(rng.randf_range(-width*.5,width*.5),rng.randf_range(.4,3.),rng.randf_range(0,21))
+		var p=a+Vector3(rng.randf_range(-width*.5,width*.5),rng.randf_range(.4,3.),rng.randf_range(11,29))
 		orb(p,Vector3(1.2,1.,1.54)*rng.randf_range(1.4,4.9),vary("bef9fa",.17),5)
 		orb(p+Vector3(0,6,i%4),Vector3.ONE*.58,"d2ffff",4)
 
@@ -407,61 +535,53 @@ func hermitage():
 
 
 func foliage():
-	var points=PackedVector3Array()
-	var roots=PackedVector2Array()
-	var cols=PackedColorArray()
-	var coords=PackedVector2Array()
-	var meadow=["dfb949","cf782a","e7c959","bab23c","bd9331"] if autumn else ["629b35","359950","799f45","a4bd49","42834a"]
-	var flowers=["fff6c4","f47b40","ffee88","ed9a54"] if autumn else ["fff0bc","ffa9b3","82edff","ba90ea"]
-	var count=11200 if autumn else 6000
-	for i in count:
-		var x=rng.randf_range(5.,633.)
-		var z=rng.randf_range(18.,377.)
-		if water_margin(x,z)<.5: continue
-		if autumn and x>236 and x<375 and (abs(z-zone.crossing(x,0))<14 or abs(z-zone.crossing(x,1))<15): continue
-		var q=Vector2(x,z)
-		if not autumn and not Geometry2D.is_point_in_polygon(q*zone.s,zone.outline): continue
-		var clear=true
-		for arc in arcs:
-			if Geometry2D.get_closest_point_to_segment(q,arc[0],arc[1]).distance_squared_to(q)<71:
-				clear=false
-				break
-		if not clear:
-			if i%2==0: block(pt(x,z,.62),Vector3(1.56,.23,.63),flowers[i%3],rng.randf()*TAU,5)
-			continue
-		var length=rng.randf_range(4.4,10.8)
-		var seed_color=Color(meadow[i%5])
-		var cluster=pt(x,z,-.12)
-		for j in 8:
-			var a=cluster+Vector3(rng.randf_range(-5.,5.),0,rng.randf_range(-5.,5.))
-			var root=Vector2(a.x,a.z)
-			var b=a+Vector3((j-3.)*.66,length*rng.randf_range(.57,1.18),rng.randf_range(-2.,2.))
-			var dir=Vector3(.69,0,.48)
-			points.append_array([a-dir,b,a+dir])
-			cols.append_array([seed_color.darkened(.5),seed_color.lightened(.26),seed_color])
-			coords.append_array([Vector2.ZERO,Vector2.DOWN,Vector2.ZERO])
-			roots.append_array([root,root,root])
-			if i%6==0 and j==3:
-				for r in 4:
-					var side=Vector3(cos(r*1.57),sin(r*1.57),0)*1.8
-					var tip=Vector3(side.y,-side.x,0)*.63
-					points.append_array([b,b+side+tip,b+side-tip])
-					cols.append_array([Color("ffc14a"),Color(flowers[i/6%4]),Color(flowers[i/6%4])])
-					coords.append_array([Vector2.DOWN,Vector2.DOWN,Vector2.DOWN])
-					roots.append_array([root,root,root])
-	var arr=[]
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX]=points
-	arr[Mesh.ARRAY_COLOR]=cols
-	arr[Mesh.ARRAY_TEX_UV2]=roots
-	arr[Mesh.ARRAY_TEX_UV]=coords
-	var meadow_mesh=MeshInstance3D.new()
-	meadow_mesh.mesh=ArrayMesh.new()
-	meadow_mesh.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
-	meadow_mesh.name="ReedsAndWildflowers"
-	meadow_mesh.material_override=materials[2]
-	meadow_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(meadow_mesh)
+	var banks=[]
+	for b in zone.blocks:banks.append(Vector2(b[0],b[1]))
+	# Follow the paths in loose groups, with irregular breaks between hedges.
+	for i in range(1,arcs.size(),4):
+		var arc=arcs[i]
+		var normal=(arc[1]-arc[0]).normalized().orthogonal()
+		var q=arc[0]+normal*rng.randf_range(15.,30.)*(1. if i%8==1 else -1.)
+		if road_distance(q)<12. or not zone.valid(q*zone.s) or water_margin(q.x,q.y)<2.:continue
+		if autumn and absf(q.x-305.)<70.:continue
+		if q.distance_to(zone.BOSS_SITES[zone.id])<34.:continue
+		banks.append(q)
+		for j in rng.randi_range(1,3):
+			shrub(q+normal*j*4.,rng.randf_range(.46,1.13),i%5)
+	var beds={}
+	for i in range(banks.size()+275):
+		var q=banks[i] if i<banks.size() else Vector2(rng.randf_range(26.,610.),rng.randf_range(31.,369.))
+		var tone=rng.randi_range(0,5)
+		if q.distance_to(zone.BOSS_SITES[zone.id])<80.:tone=[0,2,4][i%3]
+		for j in rng.randi_range(3,8):
+			var p=q+Vector2.from_angle(j*2.4)*Vector2(1.,.62)*rng.randf_range(5.,18.)
+			if road_distance(p)<7. or water_margin(p.x,p.y)<1.:continue
+			if p.distance_to(zone.BOSS_SITES[zone.id])<32. or (i>=banks.size() and j>3):continue
+			if not Geometry2D.is_point_in_polygon(p*zone.s,zone.outline):continue
+			if autumn and absf(p.x-305.)<68. and (p.y<122. or p.y>264.):continue
+			var cell=Vector2i((p/80.).floor())
+			if not beds.has(cell):beds[cell]=[]
+			beds[cell].append([p,tone])
+	for row in 5:
+		for column in 8:
+			var cell=Vector2i(column,row)
+			for i in 335:
+				var q=(Vector2(cell)+Vector2(rng.randf(),rng.randf()))*80.
+				if road_distance(q)<7. or water_margin(q.x,q.y)<1.:continue
+				if not Geometry2D.is_point_in_polygon(q*zone.s,zone.outline):continue
+				if autumn and absf(q.x-305.)<68. and (q.y<122. or q.y>264.):continue
+				var lush=.5+.25*sin(q.x*.14+q.y*.11)+.24*cos(q.y*.27-q.x*.027)
+				var gold=autumn and q.y>210.+sin(q.x*.057)*36.
+				var tone=Color("ac9a44" if gold else "448450").lerp(Color("ffdf78" if gold else "9dc964"),lush)
+				var base=pt(q.x,q.y,-.35)
+				for j in 6:
+					var angle=j*2.4+q.x
+					var a=base+Vector3(cos(angle)*5.,0,sin(angle)*5.)
+					var peak=a+Vector3(cos(angle)*2.65,rng.randf_range(2.,4.)*(lush+.44),sin(angle)*1.7)
+					var side=Vector3(.86,0,sin(angle)*.68)
+					leaf(a-side,peak,a+side,tone.darkened(.29),tone.lightened(.14),Vector2(a.x,a.z))
+			for bed in beds.get(cell,[]):bouquet(bed[0],bed[1],pt(bed[0].x,bed[0].y,-.21))
+			finish_patch()
 
 func map(h,rect):
 	h.draw_rect(rect,Color("273f4a"))
@@ -470,15 +590,154 @@ func map(h,rect):
 	for pair in arcs:
 		h.draw_line(rect.position+pair[0]*f,rect.position+pair[1]*f,"dbbc83",9.,true)
 	if autumn:
-		for i in range(0,400,3):
+		for i in range(2,398,3):
 			var a=Vector2(zone.channel(i),i)
 			h.draw_line(rect.position+(a-Vector2(zone.width_at(i),0))*f,rect.position+(a+Vector2(zone.width_at(i),0))*f,"30819b",4.)
 		for n in 2:
 			for x in range(239,372,3):
 				h.draw_line(rect.position+Vector2(x,zone.crossing(x,n))*f,rect.position+Vector2(x+3,zone.crossing(x+3,n))*f,"edce99",13.)
-	else: h.draw_circle(rect.position+Vector2(95,124)*f,55,"30819b")
+	elif zone.id==2:
+		h.draw_set_transform(rect.position+Vector2(95,124)*f,0,Vector2(66.,53.)*f)
+		h.draw_circle(Vector2.ZERO,1.,"30819b")
+		h.draw_set_transform(Vector2.ZERO)
 	for b in zone.blocks:
 		var p=rect.position+Vector2(b[0],b[1])*f
 		h.draw_set_transform(p,0,Vector2(b[2],b[3])*f)
 		h.draw_circle(Vector2.ZERO,1.,"62412b" if autumn else "143b34")
 		h.draw_set_transform(Vector2.ZERO)
+	if zone.id==5:w.g.estate.map_marks(h,rect)
+
+var farm_layer
+var farm_lights=0
+
+func estate_ground():
+	ground_mesh()
+	water(Vector3(319*unit,river_y,204*unit/D),Vector2(1100*unit,1290*unit))
+	arcs=[[Vector2(320,139),Vector2(320,343)],[Vector2(135,267),Vector2(491,267)],[Vector2(321,181),Vector2(487,181)],[Vector2(438,181),Vector2(438,267)]]
+	for a in arcs:trail(a[0],a[1])
+	for i in 42:
+		var x=4.+i*15.
+		var y=41.+12.*sin(i*1.6)
+		pine(pt(x,y),rng.randf_range(.72,1.3),1)
+		if i%5==0:
+			var b=pt(x,y-40.)
+			orb(b,Vector3(115.,rng.randf_range(80.,198.),104.),"638783",6)
+	for i in 17:
+		for x in [36,588]:
+			pine(pt(x+rng.randf_range(-12,12),62+i*18),rng.randf_range(.7,1.25),1)
+	pagoda(440*unit,36*unit,50,5,1.1,unit)
+	cascade(93,114,105,94)
+	gateway(320,343,0)
+	for i in 54:
+		var q=Vector2(122.+i*7.3,285.+4.*sin(i*1.32))
+		if absf(q.x-320.)>22.:bouquet(q,[0,1,2,4][int(i/6)%4],pt(q.x,q.y),.83)
+	finish_patch()
+	for i in 18:
+		var q=w.g.estate.plot(i)
+		space(q.x,q.y)
+		box(0,.15,0,23*unit,.8,34*unit,"957343")
+		for side in [-1,1]:
+			box(side*11*unit,.76,0,1.4,1.5,34*unit,WOOD)
+			box(0,.76,side*17*unit,23*unit,1.6,1.3,WOOD)
+	for q in [[156,180],[151,247],[391,261],[396,181],[467,254],[256,136]]:
+		tree(q[0]*unit,q[1]*unit,.8,0,false,0.)
+	for s in [1,-1]:
+		space(320+37*s,126)
+		fence(Vector3(-14,0,0),Vector3(17,0,0),5,RED,9)
+	space(351,250)
+	box(0,7,0,38,14,14,WOOD)
+	for x in [-16,16]:post(Vector3(x,0,0),Vector3(x,28,0),1.3,RED)
+	roof(46,25,26,7,1)
+	for i in 8:orb(Vector3(-14+i*4,16,0),Vector3(3,3,3),vary("ff9e68"),2)
+	origin=Transform3D.IDENTITY
+	farm_lights=lamps.size()
+	w.g.estate.dirty=true
+
+func refresh_farm():
+	if zone.id!=5:return
+	if farm_layer:
+		farm_layer.visible=false
+		farm_layer.queue_free()
+	lamps.resize(farm_lights)
+	begin_site(320,200,1,1)
+	var a=w.g.estate
+	var st=a.state
+	rng.seed=219
+	var tint=["f8b5c6","74bc83","eba154","ddedff"][a.season()]
+	for i in 17:
+		var x=165+i*22
+		if abs(x-320)<45:continue
+		var q=pt(x,156+sin(i)*6)
+		for j in 13:
+			var at=q+Vector3(rng.randf_range(-20,20),0,rng.randf_range(-10,10))
+			var tip=at+Vector3(rng.randf_range(-1.8,1.8),rng.randf_range(3.,8.),0)
+			bar(at,tip,.65,"639456")
+			orb(tip,Vector3(1.9,1.34,1.9),vary(tint,.14),2)
+	for i in 23:
+		var base=pt(95+i*20,85+sin(i*.93)*14)
+		post(base,base+Vector3.UP*48,4.2,"604137",1,true)
+		for k in 6:
+			var tip=base+Vector3(cos(2.4*k)*22,35+k*4,sin(2.4*k)*22)
+			bar(base+Vector3.UP*25,tip,2.5,"604137")
+			orb(tip,Vector3(24,15,22),vary(tint,.095),2)
+	for i in a.NODES.size():
+		if st.taken.has(str(i+22)):continue
+		var q=a.NODES[i]
+		var base=pt(q[0],q[1])
+		match q[2]:
+			0:pine(base,.93,1)
+			1:
+				for k in 5:orb(base+Vector3(k*5.-10.,3.,sin(k*3.)*9.),Vector3(11,7.+k,10),vary("8793a4"),3)
+			2:
+				for k in 23:
+					var s=base+Vector3(sin(k)*14.,0.,cos(k)*12.)
+					bar(s,s+Vector3(sin(k*2.)*7.,12.+k%8,4.),1.,vary("e1b85d"))
+	for i in 18:
+		if not st.fields.has(str(i)):continue
+		var q=a.plot(i)
+		space(q.x,q.y)
+		var f=st.fields[str(i)]
+		for j in 4:box((j-1.5)*9,1.2,0,6.,1.6,54.,"593d28")
+		if f.is_empty():continue
+		var kind=int(f[0])%4
+		var ready=f[1]<=st.day
+		for j in 9:
+			var base=Vector3((j%3-1)*11.,1.5,(j/3-1)*17.)
+			var top=base+Vector3.UP*(16. if ready else 6.)
+			bar(base,top,1.2,"53844d")
+			for s in [-1,1]:orb(base.lerp(top,.5)+Vector3(s*3.,0,0),Vector3(4,1.8,3),vary("82b847"),2)
+			if ready:orb(top,Vector3(4.,5.,4.),["ffe599","ff7154","ffaacf","acecac"][kind],2)
+	space(320,111)
+	var width=87+st.house*21
+	box(0,2,0,width,5,62,STONE)
+	box(0,23,-3,width-8,40,49,"e0c491")
+	for s in [-1,1]:
+		for j in 3:
+			box(s*(12+j*15),24,22,12,24,3,BLUE)
+			for k in 3:box(s*(9+j*15+k*3),24,24,1,24,1,WOOD)
+		post(Vector3(s*(width*.5-6),3,26),Vector3(s*(width*.5-6),47,26),2.7,RED)
+		lantern(s*29,36,32,3.3)
+	box(0,19,24,19,34,4,WOOD)
+	roof(width+25,88,45,21,1)
+	if st.house>1:roof(width-7,73,63,17,0)
+	if st.house==3:roof(width-36,62,76,16,3)
+	if st.cellar:
+		space(464,201)
+		box(0,7,0,47,14,33,STONE)
+		for x in [-18,18]:
+			post(Vector3(x,0,0),Vector3(x,32,0),2,WOOD)
+			orb(Vector3(x,8,24),Vector3(8,11,8),"804731")
+		roof(62,63,30,14,2)
+	for i in st.decor:
+		space(320+(-14 if i%2 else 14),161+i/2*35)
+		post(Vector3.ZERO,Vector3.UP*33,1.6,WOOD)
+		lantern(0,32,0,4.)
+	if st.sect:
+		space(381,132)
+		for x in [-23,23]:post(Vector3(x,0,0),Vector3(x,52,0),3,RED)
+		roof(79,37,49,16,3)
+		box(0,39,0,36,15,4,BLUE)
+		for x in [-9,0,9]:box(x,39,3,5,7,2,GOLD)
+	origin=Transform3D.IDENTITY
+	end_site()
+	farm_layer=structures.pop_back().root
