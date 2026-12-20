@@ -5,6 +5,7 @@ var gallery=Node2D.new()
 var beasts=[]
 var index=0
 var sites=[]
+var camps=[]
 var elapsed=0.
 
 func _initialize():
@@ -18,16 +19,20 @@ func run():
 	game=load("res://village.tscn").instantiate()
 	root.add_child(game)
 	game.stage=9
+	game.initiation=5
 	game.lv=9
 	game.estate.state.survey=3
 	game.cultivation.realm=7
 	game.gear.starter()
 	for slot in 6:
 		game.gear.kit.set_worn(slot,Vector2i(slot,game.gear.kit.pack(3,game.lv)))
+	game.gear.refresh()
 	for zone in [1,2]:
 		var area=game.Zones.new()
 		area.setup(zone)
-		for i in area.camps.size():sites.append(Vector2i(zone,i))
+		for i in area.camps.size():
+			sites.append(Vector2i(zone,i))
+			camps.append(area.camps[i])
 	sites.append_array([Vector2i(2,-1),Vector2i(1,-1)])
 	var field=OS.get_cmdline_user_args().has("field")
 	visit(field)
@@ -50,9 +55,9 @@ func run():
 		elapsed+=root.get_process_delta_time()
 		for a in beasts:
 			a.phase=elapsed+a.kind
-			a.wind=elapsed*8.
-			a.stride=.48
 			a.attack=pow(maxf(0.,sin(elapsed*2.+a.kind)),6.)
+			var dt=root.get_process_delta_time()
+			a.move_beast(dt,Vector2.RIGHT*dt*96.,a.attack>.55)
 			a.queue_redraw()
 
 func visit(field=false):
@@ -101,6 +106,13 @@ func controls(event):
 				index=sites.size()-(2 if event.keycode==KEY_F6 else 1)
 				visit()
 				show_cards(false)
+			KEY_F8:
+				# Preview a guaranteed elite using the same spawn path as a cleared camp.
+				if sites[index].y<0:index=0
+				var history=game.camp_history(sites[index].x,camps[index])
+				history.elite=true
+				visit()
+				show_cards(false)
 			KEY_TAB:show_cards(not gallery.visible)
 			KEY_PAGEDOWN,KEY_PAGEUP:
 				index=posmod(index+(1 if event.keycode==KEY_PAGEDOWN else -1),sites.size())
@@ -128,6 +140,7 @@ func cards():
 		gallery.draw_string(font,pos+Vector2(0,188),game.z.PEOPLE[i+4],HORIZONTAL_ALIGNMENT_CENTER,214,21,Color("ffdfac"))
 	gallery.draw_string(font,Vector2(1190,585),"F6   Dực Vệ",0,-1,18,Color("ffdfac"))
 	gallery.draw_string(font,Vector2(1190,616),"F7   Sơn Quy Cự Thú",0,-1,18,Color("ffdfac"))
-	gallery.draw_string(font,Vector2(1190,643),"Space   Ngự kiếm",0,-1,19,Color("a2efe5"))
-	gallery.draw_string(font,Vector2(1190,666),"Shift   Lướt né",0,-1,19,Color("a2efe5"))
+	gallery.draw_string(font,Vector2(1190,646),"F8   Tinh Anh",0,-1,18,Color("ffdfac"))
+	gallery.draw_string(font,Vector2(1190,675),"Space   Ngự kiếm",0,-1,19,Color("a2efe5"))
 	gallery.draw_string(font,Vector2(1190,702),"J   Liên trảm",0,-1,19,Color("a2efe5"))
+	gallery.draw_string(font,Vector2(1190,729),"Shift   Lướt né",0,-1,19,Color("a2efe5"))

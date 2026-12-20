@@ -1,0 +1,364 @@
+{
+  "game.gd": [
+    [
+      "\tif event is InputEventMouseMotion and panel==\"\" and event.button_mask&MOUSE_BUTTON_MASK_MIDDLE:",
+      "",
+      "\tif panel==\"bag\" and stage!=1 and event is InputEventMouseButton"
+    ],
+    [
+      "\tif key==KEY_F2:",
+      "\tif key==KEY_F2 and panel in [\"\",\"pause\"]:\n\t\tscene.custom_zoom=false\n\t\tscene.region.target_zoom=z.default_zoom()\n\t\treturn\n",
+      "\tif panel==\"talk\":"
+    ],
+    [
+      "\t\t\tscene.custom_angle=false\n\t\t\tscene.custom_zoom=false\n\t\t\tscene.region.target_yaw=0.\n\t\t\tscene.region.target_pitch=.61",
+      "\t\t\tscene.custom_zoom=false"
+    ],
+    [
+      "scene.position=-cam.round()+Vector2.from_angle(clock*432)*shake",
+      "scene.position=-cam"
+    ],
+    [
+      "Rect2(chest-Vector2(33,54),Vector2(66,64)).has_point(at)",
+      "Rect2(-33,-54,66,64).has_point((at-chest)/scene.region.pixel_scale(chest_pos))"
+    ],
+    [
+      ".distance_to(at)<55.:",
+      ".distance_to(at)<55.*scene.region.pixel_scale(secret_pos):"
+    ],
+    [
+      "Rect2(-51,-121,102,131).has_point(at-base)",
+      "Rect2(-51,-121,102,131).has_point((at-base)/scene.region.pixel_scale(gate.p))"
+    ],
+    [
+      "axis=Vector2(axis.x,axis.y/scene.region.pitch_sine).rotated(-scene.region.yaw)",
+      "axis.y/=scene.region.pitch_sine"
+    ]
+  ],
+  "world.gd": [
+    [
+      "var custom_angle := false\n",
+      ""
+    ],
+    [
+      "\t\tif custom_angle:",
+      "",
+      "\taviary.populate(self)"
+    ],
+    [
+      "Vector2(v.x,v.y/d).rotated(region.yaw)*Vector2(1,region.pitch_sine)",
+      "Vector2(v.x,v.y*region.pitch_sine/d)"
+    ],
+    [
+      "region.world_point(f.p+up,lift)/8.)+g.cam-up*region.zoom",
+      "region.actor_point(f.p+up,lift)/8.)+g.cam-up*region.pixel_scale(f.p+up)"
+    ],
+    [
+      "circle(pin(f.p),f.r*view_scale()",
+      "circle(pin(f.p),f.r*region.pixel_scale(f.p)"
+    ],
+    [
+      "\tcamera.near=.24",
+      "\tcamera.basis=preload(\"res://hamlet/vankhe.gd\").VIEW\n\tcamera.near=.24"
+    ],
+    [
+      "lit(b.p,100,Color(c,0.54))",
+      "var gate_scale=region.pixel_scale(gate.p)\n\t\tlit(b.p,100*gate_scale,Color(c,0.54))"
+    ],
+    [
+      "circle(b.p,59+sin(t*3)*2,c,t)",
+      "circle(b.p,(59+sin(t*3)*2)*gate_scale,c,t)"
+    ],
+    [
+      "-v*118+sin(j*2.7)*13)",
+      "-v*118+sin(j*2.7)*13)*gate_scale"
+    ],
+    [
+      "at-Vector2(0,15),Color(c",
+      "at-Vector2(0,15)*gate_scale,Color(c"
+    ],
+    [
+      "b.p-Vector2(0,64),0,Vector2(0.69,1)",
+      "b.p-Vector2(0,64)*gate_scale,0,Vector2(0.69,1)*gate_scale"
+    ],
+    [
+      "if rect.has_point(h): lit(h-Vector2(0,24),39,",
+      "if rect.has_point(h): lit(h-Vector2(0,24)*region.pixel_scale(pos),39*region.pixel_scale(pos),"
+    ],
+    [
+      "lit(h-Vector2(0,35),49,",
+      "lit(h-Vector2(0,35)*region.pixel_scale(z.plots[i]),49*region.pixel_scale(z.plots[i]),"
+    ],
+    [
+      "lit(r-Vector2(0,27),45,",
+      "lit(r-Vector2(0,27)*region.pixel_scale(rock),45*region.pixel_scale(rock),"
+    ],
+    [
+      "lit(pin(f.p),381,",
+      "lit(pin(f.p),381*region.pixel_scale(f.p),"
+    ],
+    [
+      "var a=pin(f.p)+dir*f.r*0.4",
+      "var a=pin(f.p+dir*f.r*0.4)"
+    ],
+    [
+      "var b=a+dir.rotated(0.52)*f.r*0.27",
+      "var b=pin(f.p+(dir*.4+dir.rotated(.52)*.27)*f.r)"
+    ],
+    [
+      "draw_line(b,pin(f.p)+dir*f.r,",
+      "draw_line(b,pin(f.p+dir*f.r),"
+    ]
+  ],
+  "hud.gd": [
+    [
+      "Chuột giữa   Xoay   ·   Cuộn   Zoom   ·   F4   Ẩn HUD",
+      "Cuộn  Thu phóng   ·   F2  Đặt lại   ·   F4  Ẩn HUD"
+    ],
+    [
+      "Góc nhìn địa hình",
+      "Thu phóng địa hình"
+    ],
+    [
+      "Căn lại chính diện",
+      "Đặt lại  [F2]"
+    ],
+    [
+      "62*g.scene.region.zoom",
+      "62*g.scene.region.pixel_scale(spot)"
+    ],
+    [
+      "at.y-129,g.z.NAMES",
+      "at.y-129*g.scene.region.pixel_scale(b.p),g.z.NAMES"
+    ],
+    [
+      "var y=a.y-h+sin(g.clock*4)*4",
+      "var y=a.y-h*g.scene.region.pixel_scale(target)+sin(g.clock*4)*4"
+    ],
+    [
+      "func tx(x,y,s,n=18,c=IVORY,align=0,f=null,canvas=self):",
+      "var ink=preload(\"res://tools/CanhSac/hud_ink.gd\").new()\nfunc tx(x,y,s,n=18,c=IVORY,align=0,f=null,canvas=self):\n\tink.caption(canvas,font if f==null else f,x,y,s,n,c,align)\n\n",
+      "func world_text("
+    ],
+    [
+      "\tvar shape=StyleBoxFlat.new()",
+      "\tink.panel(canvas,Rect2(x,y,w,h),alpha,edge,fill)\n\n",
+      "func diamond("
+    ],
+    [
+      "at.y-129*g.scene.region.pixel_scale(b.p)",
+      "at.y-172*g.scene.region.pixel_scale(b.p)-9."
+    ],
+    [
+      "if gate.p==target: h=173",
+      "if gate.p==target: h=222"
+    ],
+    [
+      "var pack=preload(\"res://gear/inventory.gd\").new()",
+      "var pack"
+    ],
+    [
+      "var numbers=preload(\"res://shock/combat_numbers.gd\").new()",
+      "var numbers"
+    ],
+    [
+      "var practice=preload(\"res://hero/cultivation_panel.gd\").new()",
+      "var practice"
+    ],
+    [
+      "var guide=Node2D.new()",
+      "var guide"
+    ],
+    [
+      "func _ready():",
+      "var layers\nvar group=-1\n\nfunc _init(source=null,index=-1):\n\tgroup=index\n\tif source!=null:\n\t\tfont=source.font\n\t\tserif=source.serif\n\t\tbold=source.bold\n\t\tpack=source.pack\n\t\tink=source.ink\n\t\treturn\n\tpack=preload(\"res://gear/inventory.gd\").new()\n\tnumbers=preload(\"res://shock/combat_numbers.gd\").new()\n\tpractice=preload(\"res://hero/cultivation_panel.gd\").new()\n\tguide=Node2D.new()\n\tlayers=preload(\"res://tools/CanhSac/hud_layers.gd\").new()\n\nfunc _ready():\n\tif group>=0:return"
+    ],
+    [
+      "bold.font_weight=650",
+      "bold.font_weight=650\n\tlayers.setup(self)"
+    ],
+    [
+      "for b in buttons:",
+      "for b in layers.hitboxes(buttons):"
+    ],
+    [
+      "\tpack.stop_preview()\n\tnumbers.visible=g.panel==\"\"",
+      "\tif group>=0:\n\t\tif not visible or g.panel!=\"\":return\n\t\tbuttons.clear()\n\t\tover=get_local_mouse_position()\n\t\tmatch group:\n\t\t\t0:status_strip()\n\t\t\t1:map_strip()\n\t\t\t2:skill_strip()\n\t\treturn\n\tpack.stop_preview()\n\tnumbers.visible=g.panel==\"\""
+    ],
+    [
+      "\tbuttons.clear()\n\tif g.law.locked() or g.trial.active:",
+      "\tbuttons.clear()\n\tvar playing=g.panel==\"\" and not (g.law.locked() or g.trial.active or g.clean_view or g.casting())\n\tif playing:\n\t\ttarget=g.goal()\n\t\tupdate_ui_scale()\n\tlayers.update(self,playing)\n\tif g.law.locked() or g.trial.active:"
+    ],
+    [
+      "\ttarget=g.goal()\n\tif g.panel==\"\":",
+      "\tif g.panel!=\"\":target=g.goal()\n\tif g.panel==\"\":"
+    ],
+    [
+      "\t\tdraw_damage()\n\t\thud()\n",
+      "\t\tdraw_damage()\n"
+    ],
+    [
+      "\thud_at(Vector2.ZERO,ui_scale)\n\tbox(64,32",
+      "\nfunc status_strip():\n\thud_at(Vector2.ZERO,ui_scale)\n\tbox(64,32"
+    ],
+    [
+      "\tcompass.paint(self)",
+      "\nfunc map_strip():\n\tcompass.paint(self)"
+    ],
+    [
+      "\thud_at(Vector2(720,810)*(1.-ui_scale),ui_scale)",
+      "\thud_at()\n\nfunc skill_strip():\n\thud_at(Vector2(720,810)*(1.-ui_scale),ui_scale)"
+    ],
+    [
+      "if not e.a.visible:continue\n\t\tvar a=g.scene.pin(e.p)-cam",
+      "if not g.scene.region.actor_screens.has(e.a):continue\n\t\tvar a=g.scene.region.actor_screens[e.a]"
+    ],
+    [
+      "var distance=(a-Vector2(0,33)).distance_squared_to(over)",
+      "var distance=(a-Vector2(0,33)*g.scene.region.pixel_scale(e.p)).distance_squared_to(over)"
+    ],
+    [
+      "func hud():",
+      "func update_ui_scale():"
+    ],
+    [
+      "var occupied=[Rect2(g.boutique.anchor(g)-Vector2(68,48),Vector2(136,56))]",
+      ""
+    ],
+    [
+      "\tfor n in g.z.npcs:\n\t\tvar at=g.scene.pin(n[1])-cam",
+      "\tvar occupied=[Rect2(g.boutique.anchor(g)-Vector2(68,48),Vector2(136,56))]\n\tfor n in g.z.npcs:\n\t\tvar at=g.scene.pin(n[1])-cam\n\t\tif not Rect2(-100,0,1640,1010).has_point(at):continue\n\t\tvar name=g.z.PEOPLE[n[0]]\n\t\tvar width=bold.get_string_size(name,0,-1,19).x+8.\n\t\tvar y=at.y-88*g.scene.region.pixel_scale(n[1])\n\t\tvar bounds=Rect2(at.x-width*.5,y-21.,width,28.)\n\t\tfor i in occupied.size():\n\t\t\tvar old=bounds.position.y\n\t\t\tfor other in occupied:\n\t\t\t\tif bounds.intersects(other):bounds.position.y=other.position.y-bounds.size.y\n\t\t\tif old==bounds.position.y:break\n\t\toccupied.append(bounds)\n\t\ttx(at.x,bounds.position.y+21.,name,19,IVORY,1,bold)\n",
+      "\tfor b in g.z.gates:"
+    ],
+    [
+      "tx(brew.x,brew.y-39,",
+      "tx(brew.x,brew.y-39*g.scene.region.pixel_scale(g.z.xy(193,224)),"
+    ]
+  ],
+  "sky.gd": [
+    [
+      "*w.region.zoom",
+      "*w.region.scale_at(q/8.)"
+    ],
+    [
+      "var r=f.r*w.view_scale()",
+      "var magnify=w.region.pixel_scale(f.p)\n\t\tvar r=f.r*magnify"
+    ],
+    [
+      "var b=a-Vector2(0,34)",
+      "var b=a-Vector2(0,34)*magnify"
+    ],
+    [
+      "Vector2(283,141)*w.view_scale()",
+      "Vector2(283,141)*magnify"
+    ],
+    [
+      "*i*34.0",
+      "*i*34.0*magnify"
+    ],
+    [
+      "-aim*abs(i)*27",
+      "-aim*abs(i)*27*magnify"
+    ],
+    [
+      "var rad=110 if wave",
+      "var rad=110*magnify if wave"
+    ],
+    [
+      "(24 if wave else 33)*fade",
+      "(24 if wave else 33)*fade*magnify"
+    ],
+    [
+      "0.63,Color(\"92fff6\")",
+      "0.63*magnify,Color(\"92fff6\")"
+    ],
+    [
+      "Vector2(0,525+115*sin(j))",
+      "Vector2(0,525+115*sin(j))*magnify"
+    ],
+    [
+      "a-Vector2(0,710)",
+      "a-Vector2(0,710)*magnify"
+    ]
+  ],
+  "shock/quy_fx.gd": [
+    [
+      "zoom=w.region.zoom",
+      "zoom=w.region.lens_zoom"
+    ]
+  ],
+  "shock/electric.gd": [
+    [
+      "if a.distance_to(g.p)>1240:continue",
+      "if not Rect2(g.cam-Vector2(150,100),Vector2(1740,1180)).has_point(a):continue\n\t\tvar gate_scale=g.scene.region.pixel_scale(gate.p)"
+    ],
+    [
+      "sheet(FACE,a,Vector2(138,72)",
+      "sheet(FACE,a,Vector2(138,72)*gate_scale"
+    ],
+    [
+      "a-Vector2(0,68),Vector2(119,124)",
+      "a-Vector2(0,68)*gate_scale,Vector2(119,124)*gate_scale"
+    ],
+    [
+      "\tif g.gear.guard>0:",
+      "\tvar hero_scale=g.scene.region.pixel_scale(g.p)\n\tvar hero_screen=g.scene.camera.unproject_position(g.scene.region.player[0].global_position)+g.cam\n\tif g.gear.guard>0:"
+    ],
+    [
+      "g.scene.pin(g.p)-Vector2(0,37),Vector2(180,173)",
+      "hero_screen-Vector2(0,37)*hero_scale,Vector2(180,173)*hero_scale"
+    ],
+    [
+      "g.scene.pin(g.p)+Vector2(h.facing*15,-37)",
+      "hero_screen+Vector2(h.facing*15,-37)*hero_scale"
+    ],
+    [
+      "Vector2(31,112),c",
+      "Vector2(31,112)*hero_scale,c"
+    ],
+    [
+      "var r=f.r*g.scene.view_scale()",
+      "var magnify=g.scene.region.pixel_scale(f.p)\n\t\tvar r=f.r*magnify"
+    ],
+    [
+      "a-Vector2(0,22),Vector2(2.9",
+      "a-Vector2(0,22)*magnify,Vector2(2.9"
+    ],
+    [
+      "var size=550 if f.kind==\"bolt\" else 132",
+      "var size=(550. if f.kind==\"bolt\" else 132.)*magnify"
+    ],
+    [
+      "size=roundi(550.*g.scene.view_scale()*1.45)",
+      "size*=1.45"
+    ],
+    [
+      "maxf(174.,r*1.6) if f.kind==\"bolt\" else 66",
+      "maxf(174.*magnify,r*1.6) if f.kind==\"bolt\" else 66.*magnify"
+    ],
+    [
+      "a-Vector2(0,146),Vector2(146,292)",
+      "a-Vector2(0,146)*magnify,Vector2(146,292)*magnify"
+    ],
+    [
+      "Vector2(aim.length()*1.16,105)",
+      "Vector2(aim.length()*1.16,105*magnify)"
+    ],
+    [
+      "Vector2(aim.length(),66)",
+      "Vector2(aim.length(),66*magnify)"
+    ],
+    [
+      "Vector2.ONE*102,c",
+      "Vector2.ONE*102*magnify,c"
+    ],
+    [
+      "Vector2(d.length()+77,174)",
+      "Vector2(d.length()+77*magnify,174*magnify)"
+    ],
+    [
+      "Vector2.ONE*224,c",
+      "Vector2.ONE*224*magnify,c"
+    ]
+  ]
+}

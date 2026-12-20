@@ -1,0 +1,50 @@
+1.0|Đêm thú triều|Tạ Vân|Đêm qua thú rừng tràn qua bờ suối. Viên Cổ Ngọc con đeo đã chắn một móng vuốt. Đặt tay lên đá trắc linh căn đi.|init:1
+1.1|Tụ khí nhập môn|Tạ Vân|Ngũ hành lẫn tạp vẫn dẫn khí được. Đếm năm nhịp thở rồi thử khai mạch.|init:2 init:3 realm:2
+1.2|Túi gấm bên suối|Tạ Vân|Có người khắc hai chữ Mặc Lão lên nút túi. Ông ấy dặn ta chờ người nghe được tiếng suối trong đá.|stage:1
+1.3|Hành trang đầu tiên|Mặc Lão|Đừng sợ. Chỉ con nghe được tiếng ta trong ngọc. Mở túi lấy kiếm rồi đi tìm A Đào.|stage:2
+1.4|Khai hoang linh điền|A Đào|Mẹ ta nhường thuốc cho đám trẻ. Giúp ta gieo lại một luống sau nhà, may còn kịp cứu bà.|stage:3 stage:4
+1.5|Đan hỏa sơ thành|A Đào|Đợi cánh hoa ngả màu ngọc rồi hái. Giữ lửa thật nhỏ, đừng để cháy mất phần nhụy.|stage:5 init:5
+1.6|Vết máu trên lá|A Đào|Đây là thuốc của mẹ sao? Ta nhặt được sợi lông hồ ly dính bụi đỏ. Dấu chân nó dẫn ra đồng.|stage:6
+1.7|Thử kiếm Kim Diệp|Tạ Vân|Hãy ra khỏi cổng rồi mới rút kiếm. Đừng để đàn hồ ly quay lại vườn thuốc.|fox:2
+1.8|Thú triều tan|A Đào|Hai con nữa còn lẩn trong cỏ. Bạch Lộc nhớ đường vào Trúc Hải, ta gửi nó theo ngươi.|stage:8
+1.9|Phá cảnh đầu tiên|Mặc Lão|Bụi máu đang hút linh khí. Khi bước vào Tiên Thiên con sẽ nhìn ra sợi dây buộc nó vào cánh Dực Vệ.|realm:4
+2.1|Khảo hạch nhập tông|Lyra|Thanh Vân Tông đã mất sơn môn. Muốn nối lại hương hỏa, hãy nhận ấn và tìm khế ước năm xưa.|stage:9
+2.2|Bia đá ngoại môn|Lyra|Bia đá phía nam rừng giữ tên từng người mất tích. Tên họ đều bị khoét đúng một chữ.|survey:1
+2.3|Tàn trận thử tâm|Lyra|Đem nét khắc ấy đối chiếu với tàn trận Kim Diệp. Kẻ phá trận từng là người trong tông.|survey:2
+2.4|Chọn đạo|Mặc Lão|Kiếm, pháp, thể, phù đều có thể cứu người. Chọn một đường làm căn cơ. Sau khi xác nhận sẽ không đổi được.|dao
+2.5|Tàn quyển bí pháp|Tạ Vân|Cọc ranh bờ tây giấu trang cuối của khế ước. Áp Cổ Ngọc lên đó, con sẽ đọc được chữ chìm.|survey:3
+2.6|Ngự thú sơ thức|Mặc Lão|Huyền Nguyệt đã nhận ra mùi máu của chủ cũ. Dẫn khí đến Luyện Khí để mở đường tới Thanh Vân Trang.|realm:5
+2.7|Huyết ảnh hiện hình|Lyra|Ấn của Huyết Ma Giáo ở dưới cánh Dực Vệ. Phá ấn trước khi nó hút cạn mạch trúc.|stage:10
+2.8|Dược hỏa lập cơ|A Đào|Ba phần thảo, tám Yêu Đan và hai Quặng Sao. Luyện một viên Trúc Cơ Đan trước khi đón lôi.|layer:13 foundation
+3.1|Trúc Cơ kiếp|Tạ Vân|Vượt lôi kiếp rồi trở lại sân đình. Ta sẽ trao Đạo Ấn cho con thay những người không trở về.|realm:6 stage:11
+3.2|Động phủ của ta|A Đào|Dựng lại nhà cửa cũng cần có người trồng thuốc. Gieo một vụ ở trang viên rồi lập sơn môn.|harvest sect
+3.3|Kiếm linh nhận chủ|Mặc Lão|Bóng kiếm trên lá trúc chỉ về nơi cất phong thư. Ngự kiếm vào Trúc Hải rồi hạ xuống tìm Lyra.|fly:2 talk:3
+3.4|Linh lộc nhập cương|Lyra|Bạch Lộc không chịu đến gần đàn sói. Cưỡi nó về đồng, xuống thú rồi dọn đường.|ride:1 kill8:4
+3.5|Ngộ đạo lần hai|Tạ Vân|Lưỡi kiếm có hai mặt. Con hãy thử đưa khí ra ngoài mũi kiếm rồi trở về nói ta nghe.|skill:3 talk:1
+3.6|Phù trận nhập môn|A Đào|Ta cần nhựa cây và linh khí để vá trận phù giữ cổng. Hãy luyện Tụ Khí Đan rồi đưa ta xem.|herb:2 brew:1 talk:2
+3.7|Bí cảnh Thanh Vân|Lyra|Lối vào bí cảnh nằm sau rương bí mật của Trúc Hải. Dấu tay trên khóa còn nóng.|cache:2 kill17:5
+3.8|Huyết Ma sứ giả|Lyra|Hắc Nham đã bán khế ước cho giáo chúng. Mời hai đồng môn rồi giành lại linh mạch từ tay chúng.|crew raid
+3.9|Kết Đan chi lộ|Mặc Lão|Sứ giả giấu Huyết Ấn dưới mai Sơn Quy. Đợi nó hiện nguyên hình rồi phá cả hai đầu.|boss:24 talk:1
+4.1|Kết Đan đại kiếp|Tạ Vân|Huyết Ấn đã tách khỏi ngọc. Mượn thiên lôi nung nó thành đan, rồi tĩnh tâm nghe tiếng vọng.|realm:7 sit:8
+4.2|Thư người thân truyền|Lyra|Bảy trạm gác cùng im tiếng. Mang tin này về cho Tạ Vân trước khi thư bị chặn.|talk:3 talk:1
+4.3|Đan thuật cứu người|A Đào|Có ba người sống sót dưới chân núi. Ta cần ba mẻ Hồi Xuân Đan để giữ mạng họ.|herb:3 heal:3 talk:2
+4.4|Ngộ đạo lần ba|Mặc Lão|Mỗi vệt kiếm quét qua làn sương sẽ hé lộ một nét của huyết phù.|skill:5 kill5:6
+4.5|Thanh Vân bị vây|Tạ Vân|Một toán quân vượt sông trong đêm. Dẹp hỏa điểu rồi chặn kẻ cầm cờ ở bờ tây.|kill16:6 duel:1|Huyết Kỳ Sứ|13
+4.6|Thú hồn thức tỉnh|Lyra|Huyền Nguyệt còn nhớ tiếng hiệu lệnh của chúng. Hãy cho nó hóa hình và đối mặt nỗi sợ cũ.|dragon kill15:5
+4.7|Thiên Kiêu Đài|Mặc Lão|Trong gương đá hiện lên một kẻ biết hết nhược điểm của con. Hãy đối mặt với nó một mình.|sit:5 duel:2|Đạo Tâm Ảnh|9
+4.8|Nguyên Anh chi lộ|Tạ Vân|Con đã thấy bóng mình, giờ hãy tìm phần hồn nó đánh mất ở rừng trúc.|kill20:5 brew:2 talk:1
+5.1|Nguyên Anh xuất khiếu|Mặc Lão|Khi anh linh rời thể, ba tiếng chuông sẽ vọng ra từ ba mảnh ngọc lưu lạc.|realm:8 sit:10
+5.2|Anh xuất du|Lyra|Theo gió vượt sông Kim Diệp. Ta đã đánh dấu cửa động trên nắp rương cổ.|fly:1 cache:1
+5.3|Ngọc băng nguyên|Mặc Lão|Sau lớp băng là một bàn tay vẫn nắm chặt mảnh ngọc thứ nhất. Phá lời nguyền cho người giữ ngọc.|kill20:6 duel:1|Băng Phách Vệ|20
+5.4|Bản mệnh thần thông|Tạ Vân|Đưa mảnh ngọc vào kiếm khí. Nếu ánh sáng không tắt, con có thể đi tìm mảnh thứ hai.|skill:6 talk:1
+5.5|Ngọc Hỏa Diệm Sơn|Lyra|Chu Tước tha mảnh ngọc về tổ. Kẻ canh lửa chỉ hiện ra khi đàn chim tản đi.|kill16:7 duel:1|Viêm Sơn Chủ|16
+5.6|Chính ma đại chiến|Tạ Vân|Giáo chúng đang chặn đường về thôn. Con phá vòng vây, ta đưa dân qua cầu.|kill11:5 duel:2|Hộ Pháp Huyết Y|15
+5.7|Ngọc hải vực|Lyra|Mảnh cuối chìm trong mắt nước Trúc Hải. Thủy Long đã giữ nó suốt trăm năm.|kill18:6 duel:2|Hải Nhãn Giao|18
+5.8|Hóa Thần chi lộ|A Đào|Cả ba mảnh đều khớp với Cổ Ngọc. Vì sao bên trong lại có giọng một người đang khóc?|brew:3 talk:2 sit:10
+6.1|Hóa Thần kiếp|Mặc Lão|Con hãy gọi sấm xuống. Lần này ta không thể đỡ thay con nữa.|realm:9 talk:1
+6.2|Ngộ đạo tắc|Tạ Vân|Đạo tâm con đã đủ sức nghe chuyện cũ. Hãy ngồi yên cho đến khi Cổ Ngọc mở mắt.|skill:5 sit:12
+6.3|Chân tướng|Mặc Lão|Ta là tàn hồn Thanh Vân Tổ Sư. Trăm năm trước chính ta dùng thân mình khóa Cổ Thần. Giờ chỉ còn mảnh ngọc này.|talk:1 talk:3
+6.4|Lĩnh vực|Lyra|Hãy dùng kiếm khí ép huyết vụ vào một điểm. Phá trận nhãn để mở lối xuống cổ địa.|skill:8 duel:2|Huyết Trận Linh|10
+6.5|Huyết Ma cổ địa|Tạ Vân|Giáo chủ đã hiến cả môn đồ để mở cửa. Con phải ngăn hắn trước hồi chuông cuối.|kill5:8 duel:1|Huyết Ma Giáo Chủ|8
+6.6|Quyết chiến Cổ Thần|Mặc Lão|Thứ con nhìn thấy chỉ là hóa thân. Phá nó rồi đánh vào chân thân ngay khi phong ấn vỡ.|duel:2 duel:2|Huyết Ma Cổ Thần|18
+6.7|Một lời từ biệt|Mặc Lão|Phong ấn sẽ lấy hết hồn lực của ta. Hấp thu nó, con phải sống cùng tâm ma. Dù chọn gì, hãy nhớ đường về nhà.|end

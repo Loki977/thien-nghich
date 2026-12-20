@@ -1,0 +1,54 @@
+extends RefCounted
+
+# Keep the three screen-space groups in their own retained CanvasItems.
+# Labels, aiming, damage numbers and panels remain on the original canvas.
+var strips=[]
+var previous_zone
+var previous_size=Vector2i.ZERO
+var previous_hp=0.
+var previous_aim
+var cursor=0
+
+func setup(ui):
+	for group in 3:
+		var strip=ui.get_script().new(ui,group)
+		strip.hide()
+		strips.append(strip)
+		ui.add_child(strip)
+
+func update(ui,show):
+	var g=ui.g
+	if not show:
+		for strip in strips:strip.hide()
+		return
+	var size=ui.get_window().size
+	var all=not strips[0].visible or previous_zone!=g.z or size!=previous_size
+	previous_zone=g.z
+	previous_size=size
+	# Rotate work at high frame rates. React immediately to damage, aiming
+	# and pointer transitions instead of delaying interactive feedback.
+	for i in strips.size():
+		var strip=strips[i]
+		var refresh=all or i==cursor or ui.get_process_delta_time()>.023
+		if i==0 and int(previous_hp)!=int(g.hp):refresh=true
+		if i==2 and previous_aim!=g.aiming:refresh=true
+		if not refresh and strip.over!=ui.over:
+			for button in strip.buttons:
+				if button[0].has_point(strip.over)!=button[0].has_point(ui.over):
+					refresh=true
+					break
+		if refresh:
+			strip.g=g
+			strip.ui_scale=ui.ui_scale
+			strip.target=ui.target
+			strip.show()
+			strip.queue_redraw()
+	previous_hp=g.hp
+	previous_aim=g.aiming
+	cursor=(cursor+1)%strips.size()
+
+func hitboxes(buttons):
+	if strips.is_empty() or not strips[0].visible:return buttons
+	var active=buttons.duplicate()
+	for strip in strips:active.append_array(strip.buttons)
+	return active

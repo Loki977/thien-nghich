@@ -96,6 +96,33 @@ func bar(x,y,w,h,f,c):
 	draw_rect(Rect2(x,y,w*clamp(f,0,1),h),c)
 	draw_rect(Rect2(x,y,w*clamp(f,0,1),h*0.27),"ffffff45")
 
+# Keep one trailing segment per entity. HP itself always updates immediately.
+var health_trails={}
+var expire_trails=0.
+func health_bar(owner_id,x,y,w,h,f,c):
+	var ratio=clampf(f,0.,1.)
+	var t=g.clock
+	if t>=expire_trails:
+		expire_trails=t+4.
+		for old in health_trails.keys():
+			if t-health_trails[old].seen>2.:health_trails.erase(old)
+	var id=owner_id.get_instance_id()
+	var r=health_trails.get(id,{"hp":ratio,"edge":ratio,"start":t,"seen":t})
+	var edge=lerpf(r.edge,r.hp,smoothstep(.34,.81,t-r.start))
+	if ratio<r.hp:
+		r.edge=edge
+		r.start=t
+	if ratio>r.hp and ratio>=edge:r.edge=ratio
+	r.hp=ratio
+	r.seen=t
+	health_trails[id]=r
+	bar(x,y,w,h,ratio,c)
+	if edge>ratio:
+		var flash=.55+.45*cos((t-r.start)*TAU*6.)
+		var pale=Color(c).lerp(Color("fff3d9"),.48+.42*flash)
+		draw_rect(Rect2(x+w*ratio,y,w*(edge-ratio),h),pale)
+		draw_rect(Rect2(x+w*edge-1.,y,1.,h),Color.WHITE)
+
 func add(rect,id):
 	buttons.append([rect,id])
 	return rect.has_point(over)
@@ -121,6 +148,9 @@ func press(a):
 	for b in buttons:
 		if not b[0].has_point(a): continue
 		var id=b[1]
+		if id.begins_with("story"):
+			g.story.command(g,id.substr(5))
+			return true
 		if id.begins_with("commission"):
 			g.estate.deliver(g,int(id.right(1)))
 			return true
@@ -309,7 +339,7 @@ func _draw():
 			for i in [-1,1]:
 				draw_line(Vector2(720+22*i,117),Vector2(720+126*i,117),Color(GOLD,fade),1.6)
 			diamond(720,117,6,Color(GOLD,fade))
-	elif g.panel=="journal":g.estate.journal_panel(self)
+	elif g.panel=="journal":g.story.draw(self)
 	elif g.panel=="estate":g.estate.draw(self)
 	elif g.panel=="cultivation": practice.draw(self)
 	elif g.panel=="talk": talk()
@@ -353,7 +383,7 @@ func boss_bar(e):
 	var size=15
 	while size>11 and bold.get_string_size(info,0,-1,size).x>space:size-=1
 	tx(989,44,info,size,IVORY,2,bold)
-	bar(450,54,540,17,fraction,life)
+	health_bar(e.a,450,54,540,17,fraction,life)
 	for i in range(1,10):draw_rect(Rect2(450+54*i,54,1,17),Color("210c25a8"))
 	tx(720,68,"%d / %d    ·    %d%%"%[e.hp,e.cap,ceili(fraction*100.)],14,Color.WHITE,1,bold)
 	if e.wind>0. and e.has("sites"):
@@ -393,28 +423,52 @@ func labels():
 		var at=g.scene.pin(spot)-cam
 		tx(at.x,at.y-62*g.scene.region.zoom,"Rương thủ lĩnh" if spot==g.chest_pos else "Rương bí mật",17,GOLD,1,bold)
 	var occupied=[]
+	var hovered_foe=null
+	var closest=45.*45.
+	var visible_foes=[]
 	for e in g.foes:
-		var a=g.scene.pin(e.p)-cam
 		if e.k==6:
 			if boss_visible(e):boss_bar(e)
-		elif Rect2(-70,0,1580,1000).has_point(a):
-			var label=e.get("title",g.z.PEOPLE[e.species])+"  Lv.%d"%e.level
-			var width=bold.get_string_size(label,0,-1,14).x+8.
-			var y=a.y-96.*g.scene.region.pixel_scale(e.p)
-			var bounds=Rect2(a.x-width*.5,y-24.,width,32.)
-			for i in occupied.size():
-				var old_y=bounds.position.y
-				for other in occupied:
-					if other.intersects(bounds):bounds.position.y=other.position.y-bounds.size.y
-				if old_y==bounds.position.y:break
-			occupied.append(bounds)
-			if bounds.position.y<y-24.:
-				draw_line(Vector2(a.x,y),Vector2(a.x,bounds.position.y+30.),Color("ffeec18a"),1.)
-				y=bounds.position.y+24.
-			bar(a.x-26,y,52,5,float(e.hp)/e.cap,"f56649")
-			tx(a.x,y-8,label,14,IVORY,1,bold)
-			if (a-Vector2(0,33)).distance_to(over)<45:
-				tx(a.x,y-25,g.cultivation.data.realms[e.realm-1].name_vi+" · LC %d"%e.rating,13,Color("ffa179") if e.rating>g.gear.journey.total else GOLD,1,bold)
+			continue
+		if not e.a.visible:continue
+		var a=g.scene.pin(e.p)-cam
+		if not Rect2(-70,0,1580,1000).has_point(a):continue
+		var distance=(a-Vector2(0,33)).distance_squared_to(over)
+		if distance<closest:
+			hovered_foe=e
+			closest=distance
+		# Reserve the elite's space first, even if it spawned last.
+		if e.elite:visible_foes.push_front([e,a])
+		else:visible_foes.append([e,a])
+	for row in visible_foes:
+		var e=row[0]
+		var a=row[1]
+		var hover=is_same(e,hovered_foe)
+		var show_name=hover or e.elite or e.has("title") or not e.pack.alert
+		var label=e.get("title",g.z.PEOPLE[e.species])+"  Lv.%d"%e.level if show_name else ""
+		if e.elite:label="Tinh Anh · "+label
+		var width=bold.get_string_size(label,0,-1,14).x+8. if show_name else 56.
+		var y=a.y-(126. if e.elite else 96.)*g.scene.region.pixel_scale(e.p)
+		var lift=43. if hover else (24. if show_name else 3.)
+		var bounds=Rect2(a.x-width*.5,y-lift,width,lift+9.)
+		for i in occupied.size():
+			var old_y=bounds.position.y
+			for other in occupied:
+				if other.intersects(bounds):bounds.position.y=other.position.y-bounds.size.y
+			if old_y==bounds.position.y:break
+		occupied.append(bounds)
+		if bounds.position.y<y-lift:
+			draw_line(Vector2(a.x,y),Vector2(a.x,bounds.end.y-3.),Color("ffeec18a"),1.)
+			y=bounds.position.y+lift
+		if e.elite:
+			draw_rect(Rect2(a.x-44,y-2,88,11),Color("e7b15d"))
+			health_bar(e.a,a.x-42,y,84,7,float(e.hp)/e.cap,"a044e4")
+			for side in [-1.,1.]:diamond(a.x+side*46,y+3,5,GOLD)
+		else:
+			health_bar(e.a,a.x-26,y,52,5,float(e.hp)/e.cap,"f56649")
+		if show_name:tx(a.x,y-8,label,14,GOLD if e.elite else IVORY,1,bold)
+		if hover:
+			tx(a.x,y-25,g.cultivation.data.realms[e.realm-1].name_vi+" · LC %d"%e.rating,13,Color("ffa179") if e.rating>g.gear.journey.total else GOLD,1,bold)
 	if target!=null:
 		var a=g.scene.pin(target)-cam
 		var off=not Rect2(48,153,1344,510).has_point(a) or (a.x>1090 and a.y<260)
@@ -460,7 +514,7 @@ func pet_hud():
 	if locked: status=("Choáng" if spirit.stun>0. else "Hồi sức")+"  %.1f s"%maxf(spirit.down,spirit.stun)
 	elif spirit.mode==&"change": status="Đang hóa hình"
 	tx(91,y+22,status,16,tint,0,bold)
-	bar(92,y+31,123,12,spirit.health,"ad3c4b" if spirit.dragon else "8847bb")
+	health_bar(spirit,92,y+31,123,12,spirit.health,"ad3c4b" if spirit.dragon else "8847bb")
 	tx(154,y+42,"%d / %d"%[ceili(spirit.hp()),ceili(spirit.max_hp())],12,IVORY,1,bold)
 	for i in 3:
 		var id=i+int(spirit.dragon)*2
@@ -488,13 +542,19 @@ func hud():
 	portrait(0,Vector2(76,73),48)
 	tx(137,57,"Vân Trì",22,IVORY,0,serif)
 	tx(318,55,"Cấp %d"%g.lv,16,GOLD,2,bold)
-	bar(131,65,188,15,g.hp/g.maxhp(),"cf4544")
+	health_bar(g.hero,131,65,188,15,g.hp/g.maxhp(),"cf4544")
 	bar(131,85,188,13,g.qi/g.maxqi(),"279fa8")
 	bar(131,104,188,4,float(g.xp)/g.need(),GOLD)
 	tx(225,78,"%d / %d"%[g.hp,g.maxhp()],13,IVORY,1,bold)
 	tx(225,97,"%d / %d"%[g.qi,g.maxqi()],13,IVORY,1,bold)
 	box(124,119,209,31,0.84)
-	tx(228,141,"Lực chiến   %d"%g.gear.journey.total,16,GOLD,1,bold)
+	var cp=g.gear.journey.total
+	var power_label=str(cp)
+	if cp>=1000000000000000:power_label="%.2f triệu tỷ"%(cp/1.0e15)
+	elif cp>=1000000000000:power_label="%.2f nghìn tỷ"%(cp/1.0e12)
+	elif cp>=1000000000:power_label="%.2f tỷ"%(cp/1.0e9)
+	elif cp>=10000000:power_label="%.2f triệu"%(cp/1.0e6)
+	tx(228,141,"Lực chiến   "+power_label,13 if cp>=10000000 else 16,GOLD,1,bold)
 	if g.gear.potion_time>0: tx(226,175,g.gear.NAMES[g.gear.potion]+"  %d s"%ceili(g.gear.potion_time),16,JADE,1,bold)
 	if g.pet.owned(): pet_hud()
 	var practice_y=(263 if g.pet.owned() else 160)+(24 if g.gear.potion_time>0 else 0)
@@ -531,9 +591,23 @@ func hud():
 	elif g.estate.raid and not g.boss_clear:q=["Tranh linh mạch","Đẩy lui Hắc Nham ở Trúc Hải"]
 	var heading="I   /   TÁN TU VÂN KHÊ" if g.stage<6 else ("II   /   DẤU LINH MẠCH" if g.stage<9 else ("III   /   ĐẠO CƠ" if g.stage<11 else "IV   /   DỰNG SƠN MÔN"))
 	if g.z.id==5:heading=g.estate.calendar()
+	if g.story.pos<g.story.rows.size() and not g.story.active(g) and g.z.id!=5:
+		heading="CHÍNH TUYẾN   /   "+g.story.rows[g.story.pos].id
+	if g.story.challenge:
+		heading="HẬU CHIẾN   /   "+g.story.ENDS[g.story.ending]
+		q=[g.story.opponent(),"G · Đến Trúc Hải"]
+	elif g.story.active(g):
+		var story=g.story
+		var row=story.rows[story.pos]
+		heading="CHÍNH TUYẾN   /   "+row.id
+		var hint=story.text_for(g,row.steps[story.step])
+		if story.count>0:hint+="   (%d)"%int(story.count)
+		q=[row.title,hint]
+	elif g.story.ending>=0:
+		heading=g.story.ENDS[g.story.ending]
 	tx(1127,116,heading,13,JADE,0,bold)
-	tx(1127,145,q[0],21,GOLD,0,serif)
-	tx(1127,172,q[1]+("   %d/4"%g.score if g.stage==6 and g.z.id<3 else ""),16)
+	tx(1127,145,q[0],17 if q[0].length()>21 else 21,GOLD,0,serif)
+	tx(1127,172,q[1]+("   %d/4"%g.score if g.stage==6 and g.z.id<3 else ""),14 if q[1].length()>28 else 16)
 	tx(1397,116,"G",15,GOLD,2,bold)
 	if g.stage==4 and g.z.id<3: bar(1127,184,261,5,g.farm.max()/g.GROW,JADE)
 	var tier=g.gear.tier
@@ -837,7 +911,7 @@ func system_panel():
 			button(980,y,52,"+","cfg_"+key+"+")
 		button(566,495,308,"Bật lại âm thanh" if g.music.muted else "Tắt toàn bộ âm thanh","cfg_mute",g.music.muted)
 	else:
-		var help=["WASD   Di chuyển","G   Theo nhiệm vụ","E   Tương tác","M   Bản đồ và dịch chuyển","Y   Cưỡi / xuống Bạch Lộc","I   Gia viên","J   Chém   ·   Q / R   Kiếm pháp","1–4   Chiêu thức   ·   L   Võ học","F / V   Tuyệt kỹ   ·   Shift   Lướt","N   Thiền   ·   U   Tu luyện","Space   Ngự kiếm   ·   H   Uống đan","C / Z / X   Điều khiển linh thú","B   Túi   ·   P / O   Kho và chợ","F2   Góc nhìn   ·   F11   Toàn màn hình"]
+		var help=["WASD   Di chuyển","G   Theo nhiệm vụ","E   Tương tác","M   Bản đồ và dịch chuyển","Y   Cưỡi / xuống Bạch Lộc","I   Gia viên","J   Chém   ·   Q / R   Kiếm pháp","1–4   Chiêu thức   ·   L   Võ học","F / V   Tuyệt kỹ   ·   Shift   Lướt","N   Thiền   ·   U   Tu luyện","Space   Ngự kiếm   ·   H   Uống đan","C / Z / X   Điều khiển linh thú","B   Túi   ·   P / O   Kho và chợ","Enter   Chat   ·   Alt+Enter   Toàn màn hình"]
 		for i in help.size():tx(364+i%2*365,287+i/2*42,help[i],16,JADE if i<6 else IVORY)
 	button(336,592,363,"Tiếp tục","close",true,49)
 	button(720,592,384,"Thoát bản thử" if g.test else "Lưu và thoát","exit",false,49)
@@ -875,8 +949,23 @@ func map_panel():
 		var at=rect.position+b.p/g.z.bounds*rect.size
 		tx(clamp(at.x,304,846),at.y-16,g.z.NAMES[b.dest],16,IVORY,1,bold)
 	for n in g.z.npcs: pip(n[1],GOLD,6)
+	for e in g.foes:
+		if e.elite:
+			var marker=rect.position+e.p/g.z.bounds*rect.size
+			diamond(marker.x,marker.y,10,GOLD)
+			diamond(marker.x,marker.y,7,Color("a044e4"))
 	pip(g.p,"ffffff",6)
-	tx(228,655,"Nâu  ·  Gỗ       Lam  ·  Đá       Vàng nhạt  ·  Cỏ khô       Trắng  ·  Bạn" if g.z.id==5 else "Trắng  ·  Bạn       Vàng  ·  NPC / mục tiêu       Đỏ  ·  Quái       Xanh lá  ·  Dược liệu",16)
+	tx(228,655,"Nâu  ·  Gỗ       Lam  ·  Đá       Vàng nhạt  ·  Cỏ khô       Trắng  ·  Bạn" if g.z.id==5 else "Trắng · Bạn     Vàng · NPC / mục tiêu     Đỏ · Quái     Tím · Tinh anh     Xanh lá · Dược liệu",16)
+	for pack in g.packs:
+		if not pack.has("history"):continue
+		var marker=rect.position+pack.center/g.z.bounds*rect.size
+		if marker.distance_to(over)>32.:continue
+		var x=clampf(marker.x,rect.position.x+138,rect.end.x-138)
+		var y=marker.y-97. if marker.y>rect.position.y+98. else marker.y+32.
+		box(x-138,y,276,62,.97,GOLD)
+		tx(x,y+23,"%s   ·   Còn %d / %d"%[g.z.PEOPLE[pack.species],pack.living,pack.count],16,IVORY,1,bold)
+		tx(x,y+46,"Có Tinh Anh" if pack.history.elite else "Đã dọn %d lần  ·  Mốc 3–4 lần"%pack.history.clears,15,GOLD,1)
+		break
 	var journal=g.estate.journal(g)
 	tx(228,686,journal,16,JADE)
 	tx(1082,213,"Truyền tống",24,GOLD,1,serif)

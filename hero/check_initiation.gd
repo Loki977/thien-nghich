@@ -153,6 +153,12 @@ func run():
 	check(not g.boss_unlocked(2),"charter gate")
 	for n in 3:
 		if n==1:g.change_zone(1)
+		if n==2:
+			g.menu("journal")
+			check(g.story.kind()=="dao","path gate")
+			g.story.command(g,"pick_0")
+			g.story.command(g,"pick_0")
+			g.menu("")
 		g.p=g.goal()
 		check(g.z.valid(g.p) and not g.z.path(g.z.spawn,g.p).is_empty(),"survey path %d"%n)
 		g.interact()

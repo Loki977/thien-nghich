@@ -128,43 +128,32 @@ func clear_dungeon(g):
 func hunt(g,e):
 	var k=g.gear.kit
 	var rng=k.loot.rng
-	var source=g.z.PEOPLE[e.species]
+	var rewards=[]
 	if e.k==6:
 		var key="ice" if e.species==g.Zones.TWIN else "feather"
-		change(g,key,1)
-		change(g,"soul",1)
-		log_entry(g.z.NAMES[g.z.id],data.materials[key][0]+" + Tinh Phách")
-		grant(g,Vector2i(6,k.pack(6,g.lv)),source)
-		g.show_text(e.p-Vector2(0,85),"Rương Trấn Yêu + "+data.materials[key][0],"ffbd54")
-		g.effect("loot",e.p,1.5,"ffe179")
-		return
-	var key="fur"
-	if e.species in [15,18,19,20]:key="bone"
-	elif g.z.id==2 or e.species in [5,9,10,12,16,17]:key="dew"
-	var labels=[]
-	var color="94eccb"
-	if rng.randf()<.55:
-		change(g,key,1)
-		labels.append(data.materials[key][0])
-		log_entry(source,labels.back())
-	if rng.randf()<.06:
-		change(g,"soul",1)
-		log_entry(source,"Tinh Phách")
-		labels.append("Tinh Phách")
-		color="edacff"
-	var roll=rng.randf()
-	var band=clampi(g.z.id,1,3)
-	if roll<.1:
-		var grade=k.loot.weighted([[66,27,6,1],[38,42,17,3],[12,44,36,7,1]][band-1])
-		var item=k.loot.upgrade(k.rules.items.catalog,grade-1)
-		item.y=k.pack(grade,g.lv)
-		labels.append(grant(g,item,source))
-		color=k.tiers[grade-1].color.trim_prefix("#")
-	elif roll<minf(.85,.28+k.bonus("chest")):
-		labels.append(grant(g,Vector2i(6,k.pack(band,g.lv)),source))
-	if labels:
-		g.show_text(e.p-Vector2(0,83)," + ".join(labels),color)
-		g.effect("loot",e.p,1.1,color)
+		rewards=[[key,1,5],["soul",1,4],[[6,k.pack(6,g.lv)],1,6],["gather",2,4],["pills",3,2]]
+		for i in 3:
+			var rank=rng.randi_range(4,6) if i==0 else rng.randi_range(2,4)
+			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
+			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
+	else:
+		var key="fur"
+		if e.species in [15,18,19,20]:key="bone"
+		elif g.z.id==2 or e.species in [5,9,10,12,16,17]:key="dew"
+		if rng.randf()<.55:rewards.append([key,1,int(data.materials[key][2])])
+		if rng.randf()<.06:rewards.append(["soul",1,4])
+		if rng.randf()<.16:rewards.append(["pills",1,2])
+		if e.elite:rewards.append(["gather",2,4])
+		var roll=rng.randf()
+		var band=clampi(g.z.id,1,3)
+		if roll<.1 or e.elite:
+			var rank=k.loot.weighted([[66,27,6,1],[38,42,17,3],[12,44,36,7,1]][band-1])
+			if e.elite:rank=rng.randi_range(3,5)
+			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
+			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
+		elif roll<minf(.85,.28+k.bonus("chest")):
+			rewards.append([[6,k.pack(band,g.lv)],1,band])
+	g.field_loot.scatter(g,e,rewards)
 
 var drops=[]
 func open(g,it):

@@ -290,6 +290,7 @@ func act(g,cmd):
 				else:
 					g.pills+=2
 					if g.stage==5:g.initiation=5
+				if cmd in ["spring","gather"]:g.story.event(g,"heal" if cmd=="spring" else "brew")
 				report("Đã luyện "+recipe.name+(" ×2" if cmd=="spring" else " ×1"))
 				break
 			if not cmd in ["gather","foundation","spring"]:return

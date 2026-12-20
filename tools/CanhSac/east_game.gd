@@ -1,0 +1,118 @@
+extends "res://tools/CanhSac/campaign.gd"
+
+var weather=preload("res://tools/CanhSac/weather.gd").new()
+var market=preload("res://tools/CanhSac/Cho/market.gd").new()
+var board=preload("res://tools/CanhSac/notices.gd").new()
+
+func _ready():
+	super()
+	add_child(weather)
+	weather.setup(self)
+	board.setup(self)
+	add_child(board)
+	market.setup(self)
+	add_child(market)
+
+func near():
+	var original=super()
+	if z.id!=0 or not board.g:return original
+	var key=board.current_place()
+	if board.location("board").distance_to(p)<68.:key="board"
+	if key!="wood":
+		var spot=board.location(key)
+		var distance=spot.distance_to(p)
+		if distance<72. and (not original or distance<original[0].distance_to(p)):
+			return [spot,"east",key,board.prompt(key)]
+	if market.g and not original:return market.near(p)
+	return original
+
+func converse(i):
+	super(i)
+	if market.g:market.welcome(i)
+
+func accept():
+	if panel=="talk" and action in [market.SALE,market.CHAT]:
+		market.accept()
+		return
+	super()
+
+func interact():
+	var entry=near()
+	if entry and entry[1]=="market" and warp<0:
+		hero.meditating=false
+		market.open(entry[2])
+		return
+	if not entry or entry[1]!="east" or warp>=0:
+		super()
+		return
+	hero.meditating=false
+	if entry[2]=="board":
+		menu("east_board")
+		ui.hide()
+	elif entry[2]!="wood":board.advance()
+
+func _input(event):
+	if (knocked_down() or fox.charmed) and panel=="" and not customizer.opened():
+		if not (event is InputEventKey and event.keycode in [KEY_ESCAPE,KEY_F11]):return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_F8,KEY_F9] and panel=="" and warp<0 and not law.locked() and not casting() and not trial.active and not customizer.opened():
+		if event.keycode==KEY_F8:boutique.shop.atelier.invoke(self,boutique.shop.state(self))
+		else:boutique.shop.arts.cast(self,boutique.shop.state(self),boutique.shop)
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F7 and panel in ["","boutique"] and not casting() and not law.locked() and not trial.active and warp<0 and not customizer.opened():
+		menu("boutique")
+		return
+	if panel=="east_board":
+		board.handle(event)
+		return
+	if arts.input(event):return
+	super(event)
+
+func cast(i,mouse=false,click_point=null):
+	if knocked_down():return
+	if i==2:
+		arts.request(26,gear.slots.find(26))
+		return
+	if i==0 and not mouse and z.id==0 and board.training() and not airborne() and cooldown[0]<=0.:
+		var target=board.location("wood")
+		if p.distance_to(target)<148.:face=p.direction_to(target)
+	super(i,mouse,click_point)
+
+func click_object(at):
+	if z.id==0:
+		var key=board.current_place()
+		if at.distance_to(board.location("board"))<52.:key="board"
+		if key!="wood":
+			var spot=board.location(key)
+			if at.distance_to(spot)<50.:
+				if spot.distance_to(p)<72.:interact()
+				else:board.walk_to(spot)
+				return true
+		var seller=market.near(at,true)
+		if seller:
+			if seller[0].distance_to(p)<70.:interact()
+			else:board.walk_to(seller[0])
+			return true
+	return super(at)
+
+func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null):
+	super(at,r,amount,dir,cut,hits,end,outline)
+	if z.id!=0 or not board.training() or at!=p:return
+	var offset=board.location("wood")-at
+	if offset.length()<=r and (offset.length()<=45. or dir.dot(offset.normalized())>=cut):
+		board.wood.hit(maxi(1,roundi(amount)))
+
+# Record the path after collision resolution, even if a dash slides along a wall.
+var dash_path=PackedVector2Array()
+var dash_end=-1.
+var dash_zone
+func move_player(dt):
+	var moving=dash>0.
+	var from=p
+	super(dt)
+	if moving:
+		if dash_end<clock-dt-.001 or dash_zone!=z:
+			dash_path.clear()
+			dash_path.append(from)
+			dash_zone=z
+		if p.distance_squared_to(dash_path[-1])>.25:dash_path.append(p)
+		dash_end=clock

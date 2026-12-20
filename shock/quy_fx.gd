@@ -149,7 +149,10 @@ func beam():
 		for i in range(11,41,2):
 			var flicker=fposmod(t*3.+i*.618+j*.25,1.)
 			var tail=edge[i]+(across*j*18.+Vector2(0,-34.))*width*sin(flicker*PI)
-			draw_colored_polygon([edge[i-1],tail,edge[i+1]],Color(ICE,.64*power))
+			# The wisps flatten as the beam fades. Draw triangles directly to
+			# avoid triangulating near-collinear points at large map coordinates.
+			var spark=Color(ICE,.64*power)
+			draw_primitive([edge[i-1],tail,edge[i+1]],[spark,spark,spark],[])
 			draw_line(edge[i],tail.lerp(edge[i],.25),Color(Color.WHITE,power),2.*width,true)
 	for i in 68:
 		var u=fposmod(i*.618+t*2.25,1.)

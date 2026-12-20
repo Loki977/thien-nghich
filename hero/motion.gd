@@ -3,6 +3,8 @@ extends Node2D
 # gait phase in radians and a normalized action time, independent of FPS.
 const kind=0
 const CYCLE_LENGTH=123.
+const Track=preload("res://hero/gait_data.gd")
+var gait=preload("res://hero/gait.gd").new()
 var weapon=-1
 var blade_grade=0
 var crown_grade=0
@@ -36,6 +38,12 @@ var realm=1
 # Four damped sections. Horizontal offsets stay in camera space through a turn.
 var silk=[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]
 var silk_speed=[Vector2.ZERO,Vector2.ZERO,Vector2.ZERO,Vector2.ZERO]
+var hair_root=Vector2.ZERO
+var hair_tip=Vector2.ZERO
+var hair_root_speed=Vector2.ZERO
+var hair_tip_speed=Vector2.ZERO
+var hem=Vector2.ZERO
+var hem_speed=Vector2.ZERO
 var landing=0.
 var aloft=false
 var turn_weight=0.
@@ -43,9 +51,22 @@ var turn_weight=0.
 func cloth(dt,velocity):
 	var target=Vector2(-velocity.x,velocity.length())
 	if lift>1.:target.y=maxf(target.y,.92)
+	# Track the head and the waist separately, in screen space. The delayed
+	# response to vertical acceleration continues past a footfall or stop.
+	var bounce=gait.right[Track.RISE]*gait.amount
+	var twist=gait.right[Track.CHEST]*gait.amount*facing
+	var strike=sin((1.-swing)*TAU)*facing if swing>0. else 0.
+	var lock_target=Vector2(target.x*7.-twist*18.-strike*4.,bounce*1.7-target.y*5.)
+	var hem_target=Vector2(target.x*5.+twist*12.-strike*2.,bounce-target.y*3.)
 	var substeps=clampi(ceili(dt*120.),1,12)
 	var h=minf(dt,.1)/substeps
 	for sub in substeps:
+		hair_root_speed+=((lock_target-hair_root)*900.-hair_root_speed*40.)*h
+		hair_root+=hair_root_speed*h
+		hair_tip_speed+=((hair_root-hair_tip)*460.-hair_tip_speed*23.)*h
+		hair_tip+=hair_tip_speed*h
+		hem_speed+=((hem_target-hem)*340.-hem_speed*21.)*h
+		hem+=hem_speed*h
 		var goal=target
 		for i in 4:
 			var frequency=31.-i*3.
@@ -56,6 +77,13 @@ func cloth(dt,velocity):
 
 func reset_motion():
 	meditating=false
+	gait.reset()
+	hair_root=Vector2.ZERO
+	hair_tip=Vector2.ZERO
+	hair_root_speed=Vector2.ZERO
+	hair_tip_speed=Vector2.ZERO
+	hem=Vector2.ZERO
+	hem_speed=Vector2.ZERO
 	silk.fill(Vector2.ZERO)
 	silk_speed.fill(Vector2.ZERO)
 	aloft=false
@@ -110,7 +138,10 @@ func step(dt,displacement,back,scene):
 	var dashing=action==&"dash"
 	var run=clampf(travel/(maxf(dt,.0001)*290.),0.,1.) if not dashing else 0.
 	if lift>1.: run=0.
-	var target=aim if swing>.18 else back
+	# During braking the input can already point the other way. Turn with
+	# the actual displacement until the velocity crosses zero.
+	var moving=displacement if run>.04 and not mounted else back
+	var target=aim if swing>.18 else moving
 	var previous=direction
 	turn(scene.screen_vector(target),dt)
 	turn_weight=move_toward(turn_weight,0.,dt*5.)
@@ -119,6 +150,8 @@ func step(dt,displacement,back,scene):
 	if aloft and ride<=.5:landing=.24
 	aloft=ride>.5
 	var screen=scene.screen_vector(displacement)
+	var grounded=not (dashing or mounted or meditating or lift>1. or elevation>1. or ride>.5)
+	gait.advance(dt,screen,travel/maxf(.0001,dt),grounded)
 	cloth(dt,screen.normalized()*minf(1.5,travel/maxf(.001,dt*300.)))
 	if not dashing and lift<=1.: cycle=fposmod(cycle+TAU*travel/CYCLE_LENGTH,TAU)
 	if stride>.6 and run<.1 and not dashing: stop=.14

@@ -4,3 +4,11 @@
 # Original Unity package and vendor downloads. Game textures live in shock/.
 /Electricity & Shock Stylized VFX Starter Kit - Unity/
 *.unitypackage
+
+# Local tool sources and the retired 3D prototype
+/tools/graphify-8/
+/tools/agent-skills-main/
+/tools/superpowers-main/
+/tools/ponytail-main/
+/tools/sprite-sheet-creator-master/
+/tools/VanKhe3D/

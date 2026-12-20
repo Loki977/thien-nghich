@@ -8,6 +8,7 @@ if not exist "%godot%" (
 )
 set "need_import="
 if not exist "%~dp0.godot\imported\yao.png-*.ctex" set "need_import=1"
+if not exist "%~dp0.godot\imported\woods.mp3-*.mp3str" set "need_import=1"
 if not exist "%~dp0.godot\imported\son_quy.png-*.ctex" set "need_import=1"
 if not exist "%~dp0.godot\imported\arts.png-*.ctex" set "need_import=1"
 if not exist "%~dp0.godot\imported\relics.png-*.ctex" set "need_import=1"

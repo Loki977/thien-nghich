@@ -39,6 +39,9 @@ var growl_time=5.
 var pace=0.
 var contacts=[2.,2.,2.,2.]
 const FOOT_ORDER=[0,2,1,3]
+var travel_axis=Vector2.RIGHT
+var shell_lag=Vector2.ZERO
+var lag_speed=Vector2.ZERO
 
 func _init(game,enemy):
 	g=game
@@ -53,6 +56,9 @@ func arm(enemy):
 	boss.body_radius=84. if second else 62.
 	pace=0.
 	contacts.fill(2.)
+	travel_axis=Vector2.RIGHT
+	shell_lag=Vector2.ZERO
+	lag_speed=Vector2.ZERO
 	origin=boss.p
 	target=g.p
 	face_target()
@@ -266,16 +272,34 @@ func advance(dt):
 		var speed=91. if second else 78.
 		var thrust=.9+.18*cos(4.*boss.a.wind-1.45)
 		g.move_foe(boss,boss.p+course*speed*thrust*pace*dt)
+	step_motion(dt,before,distance)
+
+func step_motion(dt,before,distance):
+	var delta=g.scene.screen_vector(boss.p-before)
+	# Keep the thrust clock and step sounds independent of camera yaw.
 	var traveled=before.distance_to(boss.p)
 	boss.a.position=boss.p
+	if absf(delta.x)>dt*12.:boss.a.facing=signf(delta.x)
+	if traveled>.001:travel_axis=delta.normalized()*Vector2(boss.a.facing,1.)
 	boss.a.stride=move_toward(boss.a.stride,minf(1.,traveled/maxf(.01,dt*65.)),dt*4.)
 	var beat=floori(boss.a.wind*4./TAU)
-	boss.a.wind+=traveled*TAU/142.
+	boss.a.wind=fposmod(boss.a.wind+traveled*TAU/142.,TAU)
 	if floori(boss.a.wind*4./TAU)!=beat:
 		var foot=FOOT_ORDER[(beat+1)%4]
 		contacts[foot]=0.
-		g.music.play("quy_step",-12. if foot<2 else -9.,.86 if second else 1.)
-		if distance<330.:g.shake=maxf(g.shake,3.8)
+		if boss.pack.alert:
+			g.music.play("quy_step",-12. if foot<2 else -9.,.86 if second else 1.)
+			if distance<330.:g.shake=maxf(g.shake,3.8)
+
+func settle_shell(dt):
+	# Store the lag in screen coordinates so changing facing doesn't
+	# instantly reflect the momentum of the heavy shell or the second neck.
+	var target=-travel_axis*Vector2(boss.a.facing,1.)*boss.a.stride
+	var count=clampi(ceili(dt*90.),1,10)
+	var h=minf(dt,.1)/count
+	for i in count:
+		lag_speed+=((target-shell_lag)*122.-lag_speed*14.)*h
+		shell_lag+=lag_speed*h
 
 func tick(dt):
 	displace(dt)
@@ -283,16 +307,15 @@ func tick(dt):
 		rebirth(dt)
 		return
 	tick_ground(dt)
+	settle_shell(dt)
 	for i in 4:contacts[i]+=dt
 	if not boss.pack.alert:
 		skill=-1
 		cooldown=1.15
-		boss.a.stride=0.
+		var from=boss.p
 		if boss.p.distance_to(home)>5.:
 			g.move_foe(boss,boss.p+g.pursue(boss,home,dt)*112.*dt)
-			boss.a.position=boss.p
-			boss.a.stride=.6
-			boss.a.wind+=dt*5.
+		step_motion(dt,from,INF)
 		return
 	if skill!=-1:
 		boss.a.stride=move_toward(boss.a.stride,0.,dt*3.4)

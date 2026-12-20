@@ -61,6 +61,9 @@ func tick(g,dt):
 func plot(i):
 	return Vector2(178+26*(i%6),192+24*(i/6))
 
+func garden(i):
+	return i>=12 and i<18
+
 func point(g,i):
 	if i<18:return plot(i)*g.z.s
 	var row=STATIONS[i-18] if i<22 else NODES[i-22]
@@ -69,7 +72,7 @@ func point(g,i):
 func describe(i):
 	if i<18:
 		var f=state.fields.get(str(i),null)
-		if f==null:return "Cuốc đất"
+		if f==null:return "Dược viên · Cuốc đất" if garden(i) else "Cuốc đất"
 		if f.is_empty():return "Gieo "+CROPS[crop][0]
 		var left=int(f[1])-state.day
 		return ("Thu hoạch " if left<=0 else "")+CROPS[int(f[0])][0]+(" · %d ngày"%left if left>0 else "")
@@ -96,10 +99,14 @@ func interact(g,i):
 			var id=int(f[0])
 			var yield_count=state.house+1
 			state.bag[str(id)]=int(state.bag.get(str(id),0))+yield_count
-			if id%4==3:g.flowers+=1
+			var herbs=0
+			if id%4==3:
+				herbs=2 if garden(i) else 1
+				g.flowers+=herbs
+				g.gear.treasury.log_entry("Dược viên" if garden(i) else "Linh điền","Linh Thảo ×%d"%herbs)
 			state.fields.erase(key)
 			state.harvest+=1
-			message=CROPS[id][0]+" ×%d"%yield_count+(" · +1 Linh Thảo" if id%4==3 else "")
+			message=CROPS[id][0]+" ×%d"%yield_count+(" · +%d Linh Thảo"%herbs if herbs else "")
 		else:
 			g.say(describe(i))
 			return
@@ -216,7 +223,7 @@ func command(g,cmd):
 		"tab":page=n
 		"seed":
 			crop=season()*4+n
-			message="Đã chọn "+CROPS[crop][0]+" · Đến ruộng nhấn E"
+			message="Đã chọn "+CROPS[crop][0]+(" · Đến dược viên nhấn E" if n==3 else " · Đến ruộng nhấn E")
 		"sleep":
 			if g.p.distance_to(point(g,18))>108.:
 				walk(g,18)
@@ -280,6 +287,8 @@ func companions(g):
 
 func labels(h):
 	var g=h.g
+	var garden_tag=g.scene.pin(point(g,14).lerp(point(g,15),.5)+Vector2(0,108))-g.cam
+	h.tx(garden_tag.x,garden_tag.y+12,"Dược viên",17,h.JADE,1,h.bold)
 	for j in state.crew:
 		var q=g.scene.pin(g.z.xy(361+j*21,158))-g.cam
 		h.tx(q.x,q.y-94,CREW[j],16,h.JADE,1,h.bold)
@@ -291,10 +300,10 @@ func labels(h):
 		h.tx(at.x,at.y-(85 if i<22 else 36),describe(i),15,h.GOLD,1,h.bold)
 
 func map_marks(h,rect):
-	for i in [0,18,19,20,21]:
+	for i in [0,12,18,19,20,21]:
 		var at=rect.position+point(h.g,i)/h.g.z.bounds*rect.size
 		h.diamond(at.x,at.y,6,h.GOLD)
-		h.tx(at.x,at.y-14,"Linh điền" if i==0 else describe(i),15,h.IVORY,1,h.bold)
+		h.tx(at.x,at.y-14,"Dược viên" if i==12 else ("Linh điền" if i==0 else describe(i)),15,h.IVORY,1,h.bold)
 	for i in NODES.size():
 		if state.taken.has(str(i+22)):continue
 		var pos=rect.position+point(h.g,i+22)/h.g.z.bounds*rect.size
@@ -331,9 +340,10 @@ func draw(h):
 				h.tx(579,y+27,row[0],19)
 				h.tx(750,y+26,["Lương thực","Trái cây","Hoa","Thảo dược"][i]+" · %d ngày"%row[1],16,h.JADE)
 				h.button(1042,y,180,"Đã chọn" if crop==id else "Chọn giống","farm_seed_"+str(i),crop==id)
-			h.tx(538,568,"E cuốc đất, E gieo, E thu hoạch. Thảo dược cho thêm Linh Thảo.",16)
-			h.button(538,582,336,"Đến ruộng","farm_walk_0")
-			h.button(889,582,336,"Đến rừng lấy gỗ","farm_walk_22")
+			h.tx(538,561,"E cuốc, gieo và hái. Trồng thảo dược ở 6 luống viền ngọc thu được 2 Linh Thảo.",16)
+			h.button(538,582,213,"Đến ruộng","farm_walk_0")
+			h.button(769,582,213,"Đến dược viên","farm_walk_12")
+			h.button(1000,582,225,"Đến rừng lấy gỗ","farm_walk_22")
 		1:
 			h.tx(537,253,"Kiến tạo sơn trang",25,h.GOLD,0,h.serif)
 			for i in 4:
@@ -380,6 +390,7 @@ const JOBS=[
 	["Đúc kiếm trấn sơn","Quặng Sao","ore",3,60,120],
 	["Dọn đường thương hội","Hỏa Hồ Vĩ","fur",4,65,140],
 	["Lò đan Vân Khê","Yêu Đan","cores",6,85,180]]
+const MEDICINE_BONUS={"flowers":["pills",2],"cores":["gather",1]}
 func scouting(g):
 	return g.stage==9 and state.survey<3 and g.z.id<3
 
@@ -390,6 +401,9 @@ func survey_location(g):
 
 func survey(g):
 	if not scouting(g) or g.z.id!=SURVEY[state.survey][0] or g.p.distance_to(survey_location(g))>108:return
+	if state.survey==2 and g.story.dao<0:
+		g.menu("journal")
+		return
 	state.survey+=1
 	g.cultivation.energy+=120
 	g.music.play("chime")
@@ -408,6 +422,10 @@ func deliver(g,n):
 	state.merit+=1
 	g.coins+=job[4]
 	g.cultivation.energy+=job[5]
+	if MEDICINE_BONUS.has(job[2]):
+		var gift=MEDICINE_BONUS[job[2]]
+		t.change(g,gift[0],gift[1])
+		t.log_entry(job[0],t.CARGO[gift[0]]+" ×%d"%gift[1])
 	if state.merit%5==0:g.cultivation.stones+=1
 	g.music.play("pick")
 	g.save_state()
@@ -443,7 +461,9 @@ func journal_panel(h):
 		h.pack.tiles.resource_icon(h,Vector2(608,y+33),row[2],42)
 		h.tx(644,y+26,row[0],17,h.IVORY,0,h.bold)
 		h.tx(644,y+49,"%s  %d / %d"%[row[1],owned,row[3]],15,h.JADE)
-		h.tx(870,y+39,"+%d xu   ·   +%d khí"%[row[4],row[5]],16,h.GOLD)
+		var gift=MEDICINE_BONUS.get(row[2])
+		h.tx(870,y+(26 if gift else 39),"+%d xu   ·   +%d khí"%[row[4],row[5]],16,h.GOLD)
+		if gift:h.tx(870,y+49,g.gear.treasury.CARGO[gift[0]]+" ×%d"%gift[1],15,h.JADE)
 		if not done and owned>=row[3] and g.stage>=6:h.button(1087,y+11,155,"Giao vật tư","commission"+str(i))
 		else:h.tx(1163,y+39,"Đã giao" if done else ("Sau khi cứu mẹ" if g.stage<6 else "Chưa đủ"),16,h.EDGE,1)
 	h.tx(575,616,"Mỗi 5 đơn tặng 1 Linh Thạch. Ngủ qua ngày không đổi lượt.",16,h.JADE)

@@ -1,0 +1,517 @@
+{
+  "game.gd": [
+    [
+      "res://hero/console.gd",
+      "res://tools/CanhSac/dev_console.gd"
+    ],
+    [
+      "[true,false,false,false,false,false]",
+      "[true,false,false,false,false,false,false,false,false]"
+    ],
+    [
+      "while discovered.size()<6",
+      "while discovered.size()<9"
+    ],
+    [
+      "[1,2,4][z.id]",
+      "[1,5,6,1,1,1,7,8,9][z.id]"
+    ],
+    [
+      "[1,1,3][z.id]",
+      "[1,1,3,1,1,1,19,29,39][z.id]"
+    ],
+    [
+      "[0,3,5,6,2,0][z.id]",
+      "[0,3,5,6,2,0,1,2,6][z.id]"
+    ],
+    [
+      "if not boss_spawned and z.id in [1,2]",
+      "if not boss_spawned and z.id in [1,2,6,7,8]"
+    ],
+    [
+      "if area==1:return true",
+      "if area>=6:return access_zone(area)\n\tif area==1:return true"
+    ],
+    [
+      "if to==2:\n\t\t\tsay(gate_hint())",
+      "if to in [1,2,6,7,8]:\n\t\t\tsay(gate_hint(to))"
+    ],
+    [
+      "func gate_hint():",
+      "func gate_hint(_to=2):"
+    ],
+    [
+      "if stage==8 and cultivation.realm<4:return [\"Cảm ứng đất trời\",\"U  ·  Tu đến Tiên Thiên\"]",
+      "if stage==6 and cultivation.realm<5:return [\"Luyện khí tại thôn\",\"N  ·  Thiền     U  ·  Đột phá Luyện Khí\"]\n\tif stage>=8 and cultivation.realm<6:\n\t\tif cultivation.realm<5 or cultivation.step<13:return [\"Luyện Khí tầng 13\",\"N  ·  Thiền     U  ·  Đột phá\"]\n\t\tif cultivation.foundation==0:return [\"Trúc Cơ Đan\",\"U  ·  3 thảo, 8 đan, 2 quặng\"]\n\t\treturn [\"Độ kiếp Trúc Cơ\",\"U  ·  Dẫn lôi\"]"
+    ],
+    [
+      "stage==10 and cultivation.step==13",
+      "stage>=8 and cultivation.realm==5 and cultivation.step==13"
+    ],
+    [
+      "if stage==11:return estate.overworld_target(self)",
+      "if z.id>=6:return field_target() if not boss_clear else z.gates[0].p\n\tif stage==11:return estate.overworld_target(self)"
+    ],
+    [
+      "if e.species==6 and stage==11",
+      "if e.species==6 and z.id==2 and stage==11"
+    ],
+    [
+      "if a.flash>0 else Color.WHITE",
+      "if a.flash>0 else (a.get_meta(\"aura\",Color.WHITE) if a.kind==6 else Color.WHITE)"
+    ],
+    [
+      "gear.reward(e)",
+      "gear.reward(e)\n\tboutique.shop.reward(self,e)"
+    ],
+    [
+      "gear.restore(data.get(\"loadout\",{}))",
+      "boutique.shop.update(self)\n\tgear.restore(data.get(\"loadout\",{}))"
+    ],
+    [
+      "if mounted:speed*=1.55",
+      "if mounted:\n\t\tspeed*=boutique.shop.SPEED[hero.mount_id]\n\t\tif hero.mount_id>=3:hero.ride=21.+sin(clock*3.)*3."
+    ],
+    [
+      "if flight_level: speed*=1.32 if flight_level==1 else 1.58",
+      "if flight_level: speed*=maxf(1.32 if flight_level==1 else 1.58,1.+boutique.shop.state(self).sword*.01)"
+    ],
+    [
+      "if flight_level>0 and hero.lift>9.:",
+      "if (mounted and hero.mount_id>=3) or (flight_level>0 and hero.lift>9.):"
+    ],
+    [
+      "\t\tmounted=value",
+      "\t\tif mounted and not value and hero.mount_id>=3 and z and not z.valid(p):\n\t\t\tp=Vector2(z.nearest(p))*z.STEP\n\t\tmounted=value"
+    ],
+    [
+      "if stage<8:\n\t\tsay(\"Bạch Lộc · Hoàn thành nhiệm vụ Hỏa hồ\")",
+      "boutique.shop.update(self)\n\tif customizer.trial_mount!=hero.mount_id and not boutique.shop.state(self).owned.has(\"mount\"+str(163+hero.mount_id)):\n\t\tsay(\"Hoàn thành Hỏa hồ hoặc ghé Thú Viên · F7\")"
+    ],
+    [
+      "\"Bạch Lộc · Tốc độ +55%   ·   Y xuống thú\"",
+      "boutique.shop.MOUNTS[hero.mount_id]+\" · Y xuống thú\""
+    ],
+    [
+      "func menu(key):",
+      "func menu(key):\n\tif key==\"boutique\" or panel==\"boutique\":\n\t\tboutique.shop.confirm=\"\"\n\t\tboutique.shop.qty=1\n\t\tboutique.shop.note=\"\""
+    ],
+    [
+      "hp=1\n\t\ttravel(0)",
+      "hp=1\n\t\tvar data=boutique.shop.state(self)\n\t\tif not data.buffs.has(\"peace\"):\n\t\t\tfor j in 6:\n\t\t\t\tif gear.kit.gear[j]:data.wear[j]=maxi(0,data.wear[j]-10)\n\t\t\tgear.refresh()\n\t\ttravel(0)"
+    ],
+    [
+      "e.realm,e.defense,e.resist)",
+      "e.realm,e.defense*(.8 if boutique.shop.state(self).buffs.has(\"pierce\") else 1.),e.resist)"
+    ],
+    [
+      "var lost=mini(xp,ceili(need()*.1))",
+      "var stock=boutique.shop.state(self)\n\t\tif stock.get(\"revive\",0)>0 and z.id not in [0,5]:\n\t\t\tstock.revive-=1\n\t\t\thp=maxhp()*.5\n\t\t\tiframe=2.\n\t\t\tsay(\"Cửu Chuyển Hoàn Hồn · Còn %d viên\"%stock.revive)\n\t\t\tsave_state()\n\t\t\treturn\n\t\tvar lost=mini(xp,ceili(need()*.1))"
+    ],
+    [
+      "e.wait=1.15 if not boss or e.hp>e.cap*.5 else .48",
+      "e.wait=e.get(\"recover\",1.15)*(0.68 if boss and e.hp<=e.cap*.5 else 1.)"
+    ],
+    [
+      "e.velocity=e.velocity.lerp(move,1.-exp(-dt*13.))",
+      "if e.get(\"chill_until\",0.)>clock:move*=.55\n\t\te.velocity=e.velocity.lerp(move,1.-exp(-dt*13.))"
+    ],
+    [
+      "if e!=null and e.k==6:return 6 if e.species==6 else 2",
+      "if e!=null and e.k==6:return preload(\"res://tools/CanhSac/domain.gd\").aspect(self,e)[0]"
+    ],
+    [
+      "return e.p.distance_squared_to(e.pack.center)<560.*560.",
+      "return e.p.distance_squared_to(e.pack.center)<=560.*560."
+    ],
+    [
+      "a.guard_pose.advance(scene,e,p,dt)",
+      "a.guard_pose.advance(scene,e,p,dt,e.p-before)"
+    ],
+    [
+      "for e in ([single_victim] if single_victim!=null else foes.duplicate()):",
+      "for e in ([single_victim] if single_victim!=null else foes.duplicate()):\n\t\tif e.has(\"rebirth_until\") and clock<e.rebirth_until:continue"
+    ]
+  ],
+  "world.gd": [
+    [
+      "z.id in [1,2]",
+      "z.id in [1,2,6,7,8]"
+    ],
+    [
+      "\"HanTinh\",\"ThanhVan\"]",
+      "\"HanTinh\",\"ThanhVan\",\"XichVan\",\"HanNguyet\",\"ThienKhuyet\"]"
+    ],
+    [
+      "2: dist=g.p.distance_to(z.xy(96,115))",
+      "2,6,7,8: dist=g.p.distance_to(z.basin*z.s)"
+    ]
+  ],
+  "sky.gd": [
+    [
+      "[g.estate.season()]][id]",
+      "[g.estate.season()],\"ffb996\",\"8cdbff\",\"ffe6aa\"][id]"
+    ],
+    [
+      "var player=w.pin(g.p)\n\tif g.hero.lift>1.:",
+      "var player=w.pin(g.p)\n\tg.boutique.ground(self,player)\n\tif g.hero.lift>1.:"
+    ]
+  ],
+  "hero/cultivation.gd": [
+    [
+      "if realm==4:return [0.,.4,.8,1.2,1.6,2.][step-1]",
+      "if realm==4:return 0."
+    ],
+    [
+      "2.+10.*step/13.",
+      "10.*step/13."
+    ],
+    [
+      "g.stage>=10",
+      "g.stage>=8"
+    ],
+    [
+      "g.stage<10",
+      "g.stage<8"
+    ],
+    [
+      "Hãy thu hồi mảnh sao ở Trúc Hải trước khi lập đạo cơ.",
+      "Hoàn thành nhiệm vụ Hỏa hồ ở Đồng Kim Diệp."
+    ],
+    [
+      "var recipe=ingredients(g,raw)",
+      "if cmd==\"foundation\" and g.stage<8:\n\t\t\t\t\treport(\"Hoàn thành nhiệm vụ Hỏa hồ trước.\")\n\t\t\t\t\treturn\n\t\t\t\tvar recipe=ingredients(g,raw)"
+    ],
+    [
+      "fraction+=dt*rate()",
+      "fraction+=dt*rate()*g.boutique.shop.training(g)"
+    ],
+    [
+      "if cmd==\"gather\":gather+=1",
+      "var output=g.boutique.shop.batch(g,cmd) if cmd!=\"foundation\" else 1\n\t\t\t\tif cmd==\"gather\":gather+=output"
+    ],
+    [
+      "g.pills+=2",
+      "g.pills+=output"
+    ],
+    [
+      "(\" ×2\" if cmd==\"spring\" else \" ×1\")",
+      "(\" ×%d\"%output)"
+    ]
+  ],
+  "hero/cultivation_panel.gd": [
+    [
+      "h.g.stage<10:hint=\"Thu hồi mảnh sao ở Trúc Hải để lập đạo cơ.\"",
+      "h.g.stage<8:hint=\"Hoàn thành nhiệm vụ Hỏa hồ để lập đạo cơ.\""
+    ]
+  ],
+  "hero/estate.gd": [
+    [
+      "return int(state.day/28)%4",
+      "return int(Time.get_unix_time_from_system()+25200)/86400%4"
+    ],
+    [
+      "%s · Ngày %02d/28",
+      "%s · Ngày %02d"
+    ],
+    [
+      "state.day%28+1",
+      "state.day+1"
+    ],
+    [
+      "if g.z.id==2:return g.field_target()",
+      "if g.z.id>=6:return g.z.gates[0].p\n\tif g.z.id==2:return g.field_target()"
+    ],
+    [
+      "state.time+=dt",
+      "state.time+=dt*2.5"
+    ],
+    [
+      "Luyện Khí mở đường đến chỗ Dực Vệ.",
+      "Vào Trúc Lâm tìm Dực Vệ."
+    ],
+    [
+      "Mang mảnh sao về, vượt kiếp và nhận Đạo Ấn.",
+      "Mang mảnh sao về gặp Tạ Vân và nhận Đạo Ấn."
+    ]
+  ],
+  "hero/main_story.gd": [
+    [
+      "\"Kiếm tu\",\"Pháp tu\",\"Thể tu\",\"Phù tu\"",
+      "\"Kiếm Tu\",\"Pháp Tu\",\"Thể Tu\",\"Phù Tu\""
+    ],
+    [
+      "var names=PATHS if paths",
+      "var names=PATHS.slice(0,3) if paths"
+    ],
+    [
+      "(4 if paths else 2)",
+      "(3 if paths else 2)"
+    ],
+    [
+      "if kind().begins_with(\"kill\"):\n\t\treturn 2",
+      "if kind().begins_with(\"kill\"):\n\t\tif rows[pos].chapter>=4:return rows[pos].chapter+2\n\t\treturn 2"
+    ],
+    [
+      "\"skill\",\"herb\":return g.z.id if g.z.id in [1,2] else 1",
+      "\"skill\",\"herb\":return rows[pos].chapter+2 if rows[pos].chapter>=4 else (g.z.id if g.z.id in [1,2] else 1)"
+    ],
+    [
+      "if g.z.id==1 else g.z.xy(156,326)",
+      "if g.z.id==1 else (g.z.herbs[1] if g.z.id>=6 else g.z.xy(156,326))"
+    ],
+    [
+      "enemy.hp=enemy.cap",
+      "if g.z.id>=6:\n\t\t\tenemy.cap*=1+(g.z.id-5)*2\n\t\t\tenemy.damage*=g.z.id-4\n\t\tenemy.hp=enemy.cap"
+    ],
+    [
+      "elif not e.has(\"title\"):event(g,\"kill\"+str(e.species))",
+      "elif not e.has(\"title\") and (pos>=rows.size() or rows[pos].chapter<4 or g.z.id==zone(g)):event(g,\"kill\"+str(e.species))"
+    ]
+  ],
+  "data/main_story.txt": [
+    [
+      "Kiếm, pháp, thể, phù",
+      "Kiếm, pháp, thể"
+    ],
+    [
+      "Bụi máu đang hút linh khí. Khi bước vào Tiên Thiên con sẽ nhìn ra sợi dây buộc nó vào cánh Dực Vệ.|realm:4",
+      "Sau trận Hỏa hồ, luyện đến tầng mười ba. Dùng ba phần linh thảo, tám Yêu Đan và hai Quặng Sao để luyện Trúc Cơ Đan rồi dẫn lôi.|layer:13 foundation realm:6"
+    ],
+    [
+      "Hãy ra khỏi cổng rồi mới rút kiếm.",
+      "Thiền tại thôn đến Luyện Khí rồi qua cổng."
+    ],
+    [
+      "|realm:5\n2.7",
+      "|realm:6\n2.7"
+    ],
+    [
+      "4.5|Thanh Vân bị vây|Tạ Vân|Một toán quân vượt sông trong đêm. Dẹp hỏa điểu rồi chặn kẻ cầm cờ ở bờ tây.|kill16:6 duel:1|Huyết Kỳ Sứ|13",
+      "4.5|Thanh Vân bị vây|Tạ Vân|Một toán quân vượt sông trong đêm. Dẹp hỏa điểu rồi chặn kẻ cầm cờ ở bờ tây.|kill16:6 duel:6|Huyết Kỳ Sứ|13"
+    ],
+    [
+      "4.7|Thiên Kiêu Đài|Mặc Lão|Trong gương đá hiện lên một kẻ biết hết nhược điểm của con. Hãy đối mặt với nó một mình.|sit:5 duel:2|Đạo Tâm Ảnh|9",
+      "4.7|Thiên Kiêu Đài|Mặc Lão|Trong gương đá hiện lên một kẻ biết hết nhược điểm của con. Hãy đối mặt với nó một mình.|sit:5 duel:6|Đạo Tâm Ảnh|9"
+    ],
+    [
+      "5.3|Ngọc băng nguyên|Mặc Lão|Sau lớp băng là một bàn tay vẫn nắm chặt mảnh ngọc thứ nhất. Phá lời nguyền cho người giữ ngọc.|kill20:6 duel:1|Băng Phách Vệ|20",
+      "5.3|Ngọc băng nguyên|Mặc Lão|Sau lớp băng là một bàn tay vẫn nắm chặt mảnh ngọc thứ nhất. Phá lời nguyền cho người giữ ngọc.|kill20:6 duel:7|Băng Phách Vệ|20"
+    ],
+    [
+      "5.5|Ngọc Hỏa Diệm Sơn|Lyra|Chu Tước tha mảnh ngọc về tổ. Kẻ canh lửa chỉ hiện ra khi đàn chim tản đi.|kill16:7 duel:1|Viêm Sơn Chủ|16",
+      "5.5|Ngọc Hỏa Diệm Sơn|Lyra|Chu Tước tha mảnh ngọc về tổ. Kẻ canh lửa chỉ hiện ra khi đàn chim tản đi.|kill16:7 duel:7|Viêm Sơn Chủ|16"
+    ],
+    [
+      "5.6|Chính ma đại chiến|Tạ Vân|Giáo chúng đang chặn đường về thôn. Con phá vòng vây, ta đưa dân qua cầu.|kill11:5 duel:2|Hộ Pháp Huyết Y|15",
+      "5.6|Chính ma đại chiến|Tạ Vân|Giáo chúng đang chặn đường về thôn. Con phá vòng vây, ta đưa dân qua cầu.|kill11:5 duel:7|Hộ Pháp Huyết Y|15"
+    ],
+    [
+      "5.7|Ngọc hải vực|Lyra|Mảnh cuối chìm trong mắt nước Trúc Hải. Thủy Long đã giữ nó suốt trăm năm.|kill18:6 duel:2|Hải Nhãn Giao|18",
+      "5.7|Ngọc hải vực|Lyra|Mảnh cuối chìm trong mắt nước Hàn Nguyệt Hồ. Thủy Long đã giữ nó suốt trăm năm.|kill18:6 duel:7|Hải Nhãn Giao|18"
+    ],
+    [
+      "6.4|Lĩnh vực|Lyra|Hãy dùng kiếm khí ép huyết vụ vào một điểm. Phá trận nhãn để mở lối xuống cổ địa.|skill:8 duel:2|Huyết Trận Linh|10",
+      "6.4|Lĩnh vực|Lyra|Hãy dùng kiếm khí ép huyết vụ vào một điểm. Phá trận nhãn để mở lối xuống cổ địa.|skill:8 duel:8|Huyết Trận Linh|10"
+    ],
+    [
+      "6.5|Huyết Ma cổ địa|Tạ Vân|Giáo chủ đã hiến cả môn đồ để mở cửa. Con phải ngăn hắn trước hồi chuông cuối.|kill5:8 duel:1|Huyết Ma Giáo Chủ|8",
+      "6.5|Huyết Ma cổ địa|Tạ Vân|Giáo chủ đã hiến cả môn đồ để mở cửa. Con phải ngăn hắn trước hồi chuông cuối.|kill5:8 duel:8|Huyết Ma Giáo Chủ|8"
+    ],
+    [
+      "6.6|Quyết chiến Cổ Thần|Mặc Lão|Thứ con nhìn thấy chỉ là hóa thân. Phá nó rồi đánh vào chân thân ngay khi phong ấn vỡ.|duel:2 duel:2|Huyết Ma Cổ Thần|18",
+      "6.6|Quyết chiến Cổ Thần|Mặc Lão|Thứ con nhìn thấy chỉ là hóa thân. Phá nó rồi đánh vào chân thân ngay khi phong ấn vỡ.|duel:8 duel:8|Huyết Ma Cổ Thần|18"
+    ],
+    [
+      "Dẫn khí đến Luyện Khí để mở đường tới Thanh Vân Trang.",
+      "Nay đạo cơ đã vững, hãy cùng nó trở về Thanh Vân Trang."
+    ],
+    [
+      "2.8|Dược hỏa lập cơ|A Đào|Ba phần thảo, tám Yêu Đan và hai Quặng Sao. Luyện một viên Trúc Cơ Đan trước khi đón lôi.|layer:13 foundation",
+      "2.8|Đạo cơ vững bền|A Đào|Lôi kiếp đã qua. Hãy đưa mảnh sao về thôn để Tạ Vân xem xét.|stage:11"
+    ]
+  ],
+  "gear/treasury.gd": [
+    [
+      "var key=\"dungeon_3\"",
+      "var key=(\"realm_\"+str(g.z.id)) if g.z.id>=6 else \"dungeon_3\""
+    ],
+    [
+      "if e.elite or rng.randf()<.045:",
+      "var loot_rate=.045*(1.+.1*int(g.boutique.shop.state(g).buffs.has(\"luck\"))+.15*int(g.boutique.shop.arts.inside(g,132,e.p)))\n\t\tif e.elite or rng.randf()<loot_rate:"
+    ]
+  ],
+  "hud.gd": [
+    [
+      "for j in [0,1,2,5]:",
+      "var order=[0,1,2,6,7,8,5]\n\tfor j in order:\n\t\tvar y=229+order.find(j)*47\n\t\tvar need=g.z.REALM[j]\n\t\tvar title=g.z.NAMES[j]\n\t\tif g.access_zone(j):button(955,y,262,title,\"to\"+str(j),g.z.id==j,40)\n\t\telse:tx(1085,y+26,title+\" · \"+g.cultivation.data.realms[need-1].name_vi.get_slice(\" (\",0),15,EDGE,1)\n\ttx(1085,600,\"F7  ·  Vân Các và tọa kỵ\",16,JADE,1)\n\t",
+      "button(958,643,255,"
+    ],
+    [
+      "var label=g.z.PEOPLE[e.species]",
+      "var label=e.get(\"title\",g.z.PEOPLE[e.species])"
+    ],
+    [
+      "\t\tlabels()\n",
+      "\t\tlabels()\n\t\tif g.aiming==null:g.boutique.nameplate(self)\n"
+    ],
+    [
+      "if id.begins_with(\"trail_\"):",
+      "if id.begins_with(\"store_\"):\n\t\t\tg.boutique.shop.command(g,id.substr(6))\n\t\t\treturn true\n\t\tif id.begins_with(\"trail_\"):"
+    ],
+    [
+      "\"Bạch Lộc [Y]\"",
+      "g.boutique.shop.MOUNTS[g.hero.mount_id]+\" [Y]\""
+    ],
+    [
+      "Cưỡi / xuống Bạch Lộc",
+      "Cưỡi / xuống thú"
+    ],
+    [
+      "var occupied=[]",
+      "var occupied=[Rect2(g.boutique.anchor(g)-Vector2(68,48),Vector2(136,56))]"
+    ],
+    [
+      "g.STORM_ARTS[e.spell]",
+      "e.get(\"art_name\",g.STORM_ARTS[e.spell])"
+    ],
+    [
+      "var hovered_foe=null",
+      "preload(\"res://tools/CanhSac/domain.gd\").warn(self)\n\tvar hovered_foe=null"
+    ],
+    [
+      "func talk():",
+      "func talk():preload(\"res://tools/CanhSac/dialogue.gd\").draw(self)\n\n",
+      "func overlay():"
+    ],
+    [
+      "var show_name=hover or e.elite or e.has(\"title\") or not e.pack.alert",
+      "if g.lair and g.lair.pack.alert and not hover and not e.elite and not e.has(\"title\") and not e.pack.alert and e.hp>=e.cap:continue\n\t\tvar show_name=hover or e.elite or e.has(\"title\") or not e.pack.alert"
+    ]
+  ],
+  "hero/motion.gd": [
+    [
+      "var mounted=false",
+      "var mounted=false\nvar mount_id=1\nvar coat_skin=-1\nvar wardrobe={}"
+    ],
+    [
+      "if run>.04 and not mounted else back",
+      "if run>.04 else back"
+    ],
+    [
+      "turn(scene.screen_vector(target),dt)",
+      "turn(scene.screen_vector(target),dt)\n\tif mounted:ride_axis=(moving/Vector2(1.,scene.region.D)).rotated(scene.region.yaw)"
+    ],
+    [
+      "var mount_id=1",
+      "var mount_id=1\nvar ride_axis=Vector2.ZERO"
+    ]
+  ],
+  "gear/progress.gd": [
+    [
+      "g.story.stats(values)",
+      "g.story.stats(values)\n\tg.boutique.shop.apply(g,values)"
+    ],
+    [
+      "strength*50 if potion==index+13",
+      "strength*50 if index<7 and potion==index+13"
+    ]
+  ],
+  "hero/van_tri.gd": [
+    [
+      "func draw_mount():",
+      "func draw_mount():\n\tpixel_actor.mount(self)\n\t",
+      "draw_set_transform(Vector2.ZERO)"
+    ]
+  ],
+  "hero/tribulation.gd": [
+    [
+      "var strain=0.",
+      "var strain=0.\nvar protection=1."
+    ],
+    [
+      "active=true\n\tg.mounted",
+      "active=true\n\tvar d=g.boutique.shop.state(g)\n\tprotection=1.\n\tif d.guard_pill==g.cultivation.realm:\n\t\tprotection=.75 if d.guard_pill==6 else .8\n\t\td.guard_pill=0\n\tg.mounted"
+    ],
+    [
+      "strain+=g.maxhp()*burden",
+      "strain+=protection*g.maxhp()*burden"
+    ]
+  ],
+  "src/stage/loadout.gd": [
+    [
+      "var boost :=",
+      "var condition=[]\nvar boost :="
+    ],
+    [
+      "var id := base(types[i])\n\t\ts[rules.items.stats[id]]",
+      "if i<condition.size() and condition[i]<=0:continue\n\t\tvar id := base(types[i])\n\t\ts[rules.items.stats[id]]"
+    ],
+    [
+      "s.resist = [0,0,0,0,0,0,0]",
+      "s.resist = [0,0,0,0,0,0,0,0]"
+    ],
+    [
+      "s.resist[6] =",
+      "s.resist[7] = mini(rules.items.resist_cap,roundi((gear[1]+gear[4])*.5*rules.items.resist_per_rank))\n\ts.resist[6] ="
+    ]
+  ],
+  "hero/linh_thu.gd": [
+    [
+      "func name_of_form(): return FORMS[int(dragon)]",
+      "func name_of_form():\n\tif dragon:return FORMS[1]\n\tvar shop=g.boutique.shop\n\treturn shop.atelier.BREEDS[shop.atelier.breed(shop.state(g))]"
+    ]
+  ],
+  "gear/inventory.gd": [
+    [
+      "func reset():",
+      "var bag_page=0\nfunc reset():\n\tbag_page=0"
+    ],
+    [
+      "tx(639,331,\"Túi đồ    %d / 24\"%k.bag.size(),20,GOLD,0)",
+      "var pages=maxi(1,ceili(k.rules.items.slots/24.))\n\tbag_page=clampi(bag_page,0,pages-1)\n\ttx(639,329,\"%d / %d\"%[k.bag.size(),k.rules.items.slots],16,GOLD,0)\n\tif pages>1:\n\t\tbtn(728,304,42,34,\"‹\",\"prevpage\")\n\t\ttx(809,328,\"%d/%d\"%[bag_page+1,pages],15,TEAL)\n\t\tbtn(847,304,42,34,\"›\",\"nextpage\")"
+    ],
+    [
+      "for i in 24:\n\t\tvar r=Rect2(643+94*(i%6),354+79*(i/6),70,70)",
+      "for cell in 24:\n\t\tvar i=bag_page*24+cell\n\t\tif i>=k.rules.items.slots:break\n\t\tvar r=Rect2(643+94*(cell%6),354+79*(cell/6),70,70)"
+    ],
+    [
+      "func run(cmd):",
+      "func run(cmd):\n\tif cmd in [\"nextpage\",\"prevpage\"]:\n\t\tbag_page=posmod(bag_page+(1 if cmd==\"nextpage\" else -1),maxi(1,ceili(k.rules.items.slots/24.)))\n\t\treturn"
+    ],
+    [
+      "puppet.model.equip(k)",
+      "puppet.model.equip(k)\n\t\tpuppet.model.wardrobe=g.hero.wardrobe\n\t\tpuppet.model.coat_skin=g.hero.coat_skin"
+    ],
+    [
+      "\"Ám\",\"Quang\"]",
+      "\"Ám\",\"Quang\",\"Lôi\"]"
+    ],
+    [
+      "\"c198ff\",\"fff3b6\"]",
+      "\"c198ff\",\"fff3b6\",\"afadff\"]"
+    ],
+    [
+      "for i in 7:",
+      "for i in 8:"
+    ]
+  ],
+  "hero/quy_battle.gd": [
+    [
+      "g.gear.resist(2)",
+      "g.gear.resist(g.enemy_element(boss))"
+    ],
+    [
+      "func impact():\n\tmatch skill:",
+      "func impact():\n\tif skill==ROAR:\n\t\tfor j in range(-2,3):\n\t\t\tg.field_magic.impact(g,origin,origin+direction.rotated(j*.28)*PLANE*304.,4,1,92.,j==0)\n\tif skill==STOMP:g.field_magic.impact(g,origin,origin,2,2,STOMP_RADIUS)\n\tmatch skill:"
+    ],
+    [
+      "hit_circle(spike.p,spike.radius,",
+      "g.field_magic.impact(g,origin,spike.p,4 if not second else 2,skill,spike.radius)\n\t\t\thit_circle(spike.p,spike.radius,"
+    ],
+    [
+      "g.burst(b*PLANE,7,\"acfcff\",145.)",
+      "g.field_magic.impact(g,cuts[i][0],b*PLANE,2,3,BEAM_RADIUS)\n\t\t\tg.field_magic.impact(g,origin,cuts[i][0].lerp(b*PLANE,.5),2,3,BURN_RADIUS,false)\n\t\t\tg.burst(b*PLANE,7,\"acfcff\",145.)"
+    ]
+  ]
+}

@@ -116,7 +116,7 @@ func run():
 	check_wilds()
 	g.change_zone(1)
 	var size=g.foes.size()
-	check(size>g.z.camps.reduce(func(n,camp):return n+camp[3],0),"pack density")
+	check(size==g.z.camps.reduce(func(n,camp):return n+camp[3],0)+1,"exact camp population and one guardian")
 	var enemy=g.foes[0]
 	g.defeat(enemy)
 	g.clock+=12.1

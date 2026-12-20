@@ -1,6 +1,15 @@
 extends Node2D
 # Coordinates are authored in small local units, origin between the feet.
-var kind=0
+var kind=0:
+	set(value):
+		if kind == value:
+			return
+		kind = value
+		texture_filter = TEXTURE_FILTER_NEAREST if is_creep(kind) else TEXTURE_FILTER_PARENT_NODE
+
+static func is_creep(species: int) -> bool:
+	return species >= 4 and species <= 20 and species != 6
+
 var phase=0.0
 var stride=0.0
 var facing=1
@@ -10,6 +19,33 @@ var flash=0.0
 var fallen=0.0
 var attack=0.
 var shade=Color("152039")
+const Locomotion=preload("res://hero/beast_motion.gd")
+const Track=Locomotion.Track
+var travel_axis=Vector2.RIGHT
+var follow=Vector2.ZERO
+var follow_speed=Vector2.ZERO
+var paw_offsets=PackedVector2Array()
+var knee_offsets=PackedVector2Array()
+var skin_points:=PackedVector2Array()
+
+# Advance on the source actor, never on the pooled viewport used to draw it.
+func move_beast(dt: float,delta: Vector2,charging: bool):
+	var span:=Locomotion.stride_length(kind)
+	var travel:=delta.length()
+	var speed:=travel/maxf(.0001,dt)
+	var target:=smoothstep(0.,86.,speed) if not charging else 0.
+	stride=lerpf(stride,target,1.-exp(-dt*15.))
+	if stride<.001:stride=0.
+	if travel>.001 and not charging:
+		travel_axis=delta.normalized()*Vector2(facing,1.)
+		wind=fposmod(wind+TAU*travel/(span*scale.x),TAU)
+	var pull:=-delta.limit_length(dt*160.)/maxf(.001,dt*135.)
+	pull.x-=attack*facing*.82
+	var count:=clampi(ceili(dt*90.),1,10)
+	var h:=minf(dt,.1)/count
+	for i in count:
+		follow_speed+=((pull-follow)*285.-follow_speed*20.)*h
+		follow+=follow_speed*h
 
 
 func poly(points,c):
@@ -173,6 +209,7 @@ const AURAS={
 	5:[&"spirit",Vector2(.17,.69),Vector2(.30,.83)],
 	7:[&"spirit",Vector2(.30,.31),Vector2(.21,.58)],
 	8:[&"lightning",Vector2(.17,.70),Vector2(.29,.30),Vector2(.58,.24)],
+	9:[&"ice",Vector2(.24,.35),Vector2(.61,.17)],
 	10:[&"pollen",Vector2(.29,.59),Vector2(.49,.34),Vector2(.77,.59)],
 	11:[&"fire",Vector2(.22,.40),Vector2(.43,.27),Vector2(.64,.32)],
 	12:[&"pollen",Vector2(.21,.50),Vector2(.53,.44)],
@@ -180,6 +217,7 @@ const AURAS={
 	14:[&"water",Vector2(.26,.55),Vector2(.38,.51)],
 	15:[&"pollen",Vector2(.35,.30),Vector2(.66,.24)],
 	16:[&"fire",Vector2(.22,.44),Vector2(.43,.60),Vector2(.86,.35)],
+	17:[&"spirit",Vector2(.21,.41),Vector2(.82,.40)],
 	18:[&"water",Vector2(.23,.64),Vector2(.42,.81),Vector2(.61,.31)],
 	19:[&"pollen",Vector2(.24,.37),Vector2(.77,.36)],
 	20:[&"ice",Vector2(.21,.26),Vector2(.51,.18),Vector2(.76,.41)],
@@ -195,6 +233,61 @@ const AURA_COLORS={
 static var triangles=PackedInt32Array()
 static var beast_rigs: Dictionary={}
 
+# Ramp accents follow each species' fur, feathers or elemental affinity.
+const RIM = {
+	4: Color("ffbf58"), 5: Color("cc8aff"), 7: Color("ffddee"),
+	8: Color("60eaff"), 9: Color("a0fffc"), 10: Color("ffa8d7"),
+	11: Color("ff973e"), 12: Color("cbff9e"), 13: Color("ce80ff"),
+	14: Color("affeac"), 15: Color("fff3ca"), 16: Color("ffe266"),
+	17: Color("ff88e9"), 18: Color("80f4ff"), 19: Color("ffec77"),
+	20: Color("acfaff")
+}
+
+static func pixel_skin(source: Image, box: Array, species: int) -> ImageTexture:
+	var image := source.get_region(Rect2i(box[0], box[1], box[2], box[3]))
+	var width := roundi(SPANS[species-4] * 1.44)
+	var height := roundi(width * float(box[3]) / box[2])
+	image.resize(width, height, Image.INTERPOLATE_LANCZOS)
+	var skin := Image.create(width, height, false, Image.FORMAT_RGBA8)
+	var rim: Color = RIM[species]
+	var ink := Color("160f28").lerp(rim, 0.06)
+	for y in height:
+		for x in width:
+			var original := image.get_pixel(x, y)
+			if original.a < 0.46:
+				continue
+			var above := y == 0 or image.get_pixel(x, y-1).a < 0.46
+			var left := x == 0 or image.get_pixel(x-1, y).a < 0.46
+			var below := y == height-1 or image.get_pixel(x, y+1).a < 0.46
+			var right := x == width-1 or image.get_pixel(x+1, y).a < 0.46
+			# Cluster values into discrete shadow, midtone and highlight bands.
+			var value := original.v
+			var band := roundf(value * 8.0) / 8.0
+			var color := Color.from_hsv(original.h, minf(1., original.s * 1.12), band)
+			if below or right:
+				color = ink.lerp(color, 0.22)
+			elif above or left:
+				color = color.lerp(rim, 0.53)
+			elif value < 0.34:
+				color = ink.lerp(color, 0.62)
+			elif value > 0.85:
+				color = color.lerp(Color("fff4dc"), 0.11)
+			skin.set_pixel(x, y, color)
+	return ImageTexture.create_from_image(skin)
+
+# Bake once per species. Only the joint positions and aura move each frame.
+static var skins: Dictionary = {}
+
+static func prepare_skins():
+	if not skins.is_empty():
+		return
+	var source := ATLAS.get_image()
+	if source.is_compressed():
+		source.decompress()
+	for species in RIM:
+		skins[species] = pixel_skin(source, BOXES[species-4], species)
+
+
 func beast_rig(k: int) -> Array:
 	if triangles.is_empty():
 		for y in GRID.y:
@@ -203,6 +296,9 @@ func beast_rig(k: int) -> Array:
 				var below=n+GRID.x+1
 				triangles.append_array([n,n+1,below,n+1,below+1,below])
 	var box=BOXES[k-4]
+	var pixelated := is_creep(k)
+	if pixelated and skins.is_empty():
+		prepare_skins()
 	var span := Vector2(SPANS[k-4],SPANS[k-4]*float(box[3])/box[2])
 	var paws: Array=PAWS.get(k,[])
 	var wings: Array=WINGS.get(k,[])
@@ -210,16 +306,34 @@ func beast_rig(k: int) -> Array:
 	var rest := PackedVector2Array()
 	var uv := PackedVector2Array()
 	var weights := PackedVector4Array()
+	var limbs := PackedVector4Array()
+	var torso := PackedVector4Array()
 	for j in GRID.y+1:
 		for i in GRID.x+1:
 			var at := Vector2(float(i)/GRID.x,float(j)/GRID.y)
+			var foot := -1
 			var leg := 0.
+			var joint := 0.
 			for n in paws.size():
 				var paw: Vector2=paws[n]
-				var horizontal := 1.-smoothstep(.045,.16,absf(at.x-paw.x))
-				var vertical := smoothstep(paw.y-.25,paw.y,at.y)
-				var weight := horizontal*vertical
-				if weight>absf(leg): leg=weight if n%3==0 else -weight
+				var horizontal := 1.-smoothstep(.035,.135,absf(at.x-paw.x))
+				var lower := smoothstep(paw.y-.29,paw.y-.025,at.y)
+				var weight := horizontal*lower
+				if weight>leg:
+					foot=n
+					leg=weight
+					joint=horizontal*4.*lower*(1.-lower)
+			var arm:=0.
+			if k==6:
+				var fist:=Vector2(.385,.56) if at.x<.61 else Vector2(.87,.585)
+				arm=(1.-smoothstep(.04,.19,at.distance_to(fist)))*(-1. if at.x<.61 else 1.)
+			limbs.append(Vector4(foot,leg,joint,arm))
+			var front:=smoothstep(.22,.8,at.x)
+			var skull:=smoothstep(.59,.84,at.x)*(1.-smoothstep(.43,.68,at.y))
+			if k in [6,10,19]:skull=1.-smoothstep(.19,.46,at.y)
+			var tail:=(1.-smoothstep(.05,.46,at.x))*(1.-smoothstep(.62,.88,at.y))
+			if k in [5,10,16,18,20]:tail=maxf(tail,smoothstep(.5,.96,at.y))
+			torso.append(Vector4(front,skull,tail,smoothstep(.03,.45,1.-at.y)))
 			var near_wing := 0.
 			var far_wing := 0.
 			if k==19:
@@ -232,10 +346,13 @@ func beast_rig(k: int) -> Array:
 			var elemental := 0.
 			for n in range(1,aura.size()):
 				elemental=maxf(elemental,1.-smoothstep(.07,.22,at.distance_to(aura[n])))
-			weights.append(Vector4(leg,near_wing,far_wing,elemental))
+			weights.append(Vector4(at.y,near_wing,far_wing,elemental))
 			rest.append((at-Vector2(.5,1.))*span)
-			uv.append((Vector2(box[0],box[1])+at*Vector2(box[2],box[3]))/ATLAS.get_size())
-	return [span,rest,uv,weights]
+			if pixelated:
+				uv.append(at)
+			else:
+				uv.append((Vector2(box[0],box[1])+at*Vector2(box[2],box[3]))/ATLAS.get_size())
+	return [span,rest,uv,weights,skins.get(k, ATLAS),limbs,torso]
 
 func wing_weight(at: Vector2, wing: Vector4) -> float:
 	var hinge := Vector2(wing.x,wing.y)
@@ -245,9 +362,29 @@ func wing_weight(at: Vector2, wing: Vector4) -> float:
 	return smoothstep(.04,.82,along)*(1.-smoothstep(.14,.34,perpendicular))
 
 func beast_pose_key() -> Vector4i:
-	var pace := roundi(stride*8.) if PAWS.has(kind) else 0
-	var gait := floori(fposmod(wind,TAU)*16./TAU) if pace>0 else 0
-	return Vector4i(kind,pace,gait,roundi(attack*8.))
+	var pace := roundi(stride*10.)
+	var gait := floori(fposmod(wind,TAU)*48./TAU) if pace>0 and PAWS.has(kind) else 0
+	var heading := roundi(travel_axis.angle()*6.) if pace>0 else 0
+	var lag := roundi(follow.x*facing*5.)+roundi(follow.y*5.)*64
+	return Vector4i(kind,pace+gait*16,roundi(attack*20.)+heading*32,lag)
+
+func pose_paws(k: int,cycle: float,count: int,pace: float):
+	paw_offsets.resize(count)
+	knee_offsets.resize(count)
+	var heavy:=k in [11,14]
+	var run:=not heavy and k!=6
+	var stance:=.63 if heavy else (.48 if k==6 else .36)
+	var reach:=Locomotion.stride_length(k)*stance*.5
+	var order:=Locomotion.CRAWL if heavy else Locomotion.TROT
+	for n in count:
+		var u:=fposmod(cycle-order[n],1.)
+		var foot:=Locomotion.paw(u,stance,reach,3.1 if heavy else 4.7,run)
+		if k==6:
+			foot.x=Locomotion.sample(u,Track.FORWARD)*Locomotion.stride_length(k)
+		var bend:=1. if n<2 else -1.
+		var flex:=Locomotion.sample(u,Track.KNEE,run)*.09
+		paw_offsets[n]=Vector2(foot.x*travel_axis.x,foot.y+foot.x*travel_axis.y*.38)*pace
+		knee_offsets[n]=Vector2(bend*flex*.68,foot.y*.17)*pace
 
 func yao(t: float,k: int) -> void:
 	if not beast_rigs.has(k): beast_rigs[k]=beast_rig(k)
@@ -258,39 +395,66 @@ func yao(t: float,k: int) -> void:
 	var wings: Array=WINGS.get(k,[])
 	var aura: Array=AURAS.get(k,[])
 	var air := k in AIRBORNE
+	var limbs: PackedVector4Array=rig[5]
+	var torso: PackedVector4Array=rig[6]
 	var breath := sin(t*3.2)
 	var cadence := 11. if k in [17,19] else 6.7
-	var flap := sin(t*cadence)
+	var stroke := t*cadence
+	var flap := sin(stroke)
+	var tip := sin(stroke-.66)
 	var hinges := PackedVector2Array()
 	for wing in wings:
 		hinges.append((Vector2(wing.x,wing.y)-Vector2(.5,1.))*span)
-	var gait: float=wind if not air else t*cadence*.5
-	var pace: float=stride if not air else maxf(.29,stride*.7)
-	var step_a := Vector2(sin(gait)*4.,-maxf(0.,cos(gait))*4.6)*pace
-	var step_b := Vector2(-sin(gait)*4.,-maxf(0.,-cos(gait))*4.6)*pace
-	var points := PackedVector2Array()
-	points.resize(rest.size())
+	var cycle: float=wind/TAU if not air or k==6 else stroke/(2.*TAU)
+	var pace: float=stride if not air or k==6 else maxf(.24,stride*.56)
+	var hover: float=(1.-stride) if k==6 else (1. if air else 0.)
+	var lag: Vector2=follow*Vector2(facing,1.)
+	pose_paws(k,cycle,PAWS[k].size() if PAWS.has(k) else 0,pace)
+	var roll:=sin(cycle*TAU)
+	var mass:=.53 if k in [11,14] else 1.
+	var load_shift:=Vector2(roll*.84,cos(cycle*TAU*2.)*1.22)*pace*mass
+	var chest:=Vector2(attack*5.,attack*2.7-breath*.94)+load_shift
+	var hips:=Vector2(attack*2.,-breath*.4)-load_shift*.57
+	var skull:=Vector2(attack*3.2+sin(t*2.6)*.48,cos(t*2.7)*.65-load_shift.y*.52)
+	skull-=lag*.82
+	var left_hand:=Vector2.ZERO
+	var right_hand:=Vector2.ZERO
+	if k==6:
+		chest+=Vector2(Locomotion.sample(cycle,Track.CHEST)*18.,-Locomotion.sample(cycle,Track.RISE))*pace
+		hips.x+=Locomotion.sample(cycle,Track.SHIFT)*pace
+		left_hand.x=Locomotion.sample(cycle,Track.HAND)*.29*pace
+		right_hand.x=Locomotion.sample(cycle+.5,Track.HAND)*.29*pace
+		left_hand.y=(Locomotion.sample(cycle,Track.DROP)-24.)*.4*pace-attack*3.
+		right_hand.y=(Locomotion.sample(cycle+.5,Track.DROP)-24.)*.4*pace-attack*3.
+	var float_shift:=Vector2(attack*2.,-7.+2.2*breath-(flap*1.16 if not wings.is_empty() else 0.))*hover
+	skin_points.resize(rest.size())
 	for i in rest.size():
 		var base := rest[i]
 		var wt := weights[i]
-		var top := -base.y/span.y
-		var pos := base+Vector2(attack*(6.+top*4.),top*(attack*3.-breath*.95))
-		pos+=(step_a if wt.x>0. else step_b)*absf(wt.x)
-		if air:
-			pos.y+=-7.+2.2*breath
-			if wings.is_empty(): pos.x+=sin(t*4.+top*4.)*(1.-top)*1.6
-		else:
-			pos.y-=absf(sin(wind))*stride*top*2.
-			pos.y+=sin(t*4.+base.x*.16)*maxf(0.,-.5-base.x*3./span.x)*top*2.8
-		if wt.y>0.: pos+=flap_wing(base-hinges[0],flap,-1.)*wt.y
-		if wt.z>0.: pos+=flap_wing(base-hinges[1],flap,1.)*wt.z
+		var joint := limbs[i]
+		var spine := torso[i]
+		var body := hips.lerp(chest,spine.x)*spine.w+skull*spine.y
+		var pos := base+float_shift+body*(1.-joint.y)
+		if joint.x>=0.:
+			var n:=int(joint.x)
+			pos+=paw_offsets[n]*joint.y+knee_offsets[n]*joint.z
+		if joint.w!=0.:
+			pos+=(left_hand if joint.w<0. else right_hand)*absf(joint.w)
+		if spine.z>0.:
+			var ripple:=sin(t*4.+base.x*.16+wt.x*3.4)
+			pos+=(lag*2.8+Vector2(ripple*.96,cos(t*3.5+base.x*.14)*2.1))*spine.z*(1.-joint.y)
+		if k==18:
+			pos.x+=sin(t*4.3+wt.x*7.)*2.4*(1.-spine.y)
+		if wt.y>0.: pos+=flap_wing(base-hinges[0],lerpf(flap,tip,wt.y),-1.)*wt.y
+		if wt.z>0.: pos+=flap_wing(base-hinges[1],lerpf(flap,tip,wt.z),1.)*wt.z
 		if wt.w>0.:
 			var drift := t*7.4+base.x*.38-base.y*.24
 			var flame := 1. if aura[0]==&"fire" else .52
 			pos+=Vector2(sin(drift)*1.42,cos(drift*1.37)*1.15)*wt.w*flame
-		points[i]=pos
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),triangles,points,PackedColorArray([Color.WHITE]),rig[2],PackedInt32Array(),PackedFloat32Array(),ATLAS.get_rid())
-	if not aura.is_empty(): draw_beast_aura(t,aura,points)
+		skin_points[i]=pos
+	if not paw_offsets.is_empty():Locomotion.keep_mesh_open(skin_points,GRID,span)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),triangles,skin_points,PackedColorArray([Color.WHITE]),rig[2],PackedInt32Array(),PackedFloat32Array(),rig[4].get_rid())
+	if not aura.is_empty(): draw_beast_aura(t,aura,skin_points)
 
 func flap_wing(offset: Vector2, flap: float, side: float) -> Vector2:
 	return (offset*Vector2(1.+flap*.13,1.-flap*.14)).rotated(side*flap*.17)-offset

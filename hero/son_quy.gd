@@ -4,6 +4,7 @@ extends Node2D
 # teeth, white fire, feet and the origin of each ranged attack.
 const ATLAS=preload("res://hero/son_quy.png")
 const Battle=preload("res://hero/quy_battle.gd")
+const Motion=preload("res://hero/beast_motion.gd")
 const GRID=Vector2i(42,35)
 const BOX=[Rect2(38,0,926,715),Rect2(18,729,1006,807)]
 const FEET=[
@@ -11,7 +12,7 @@ const FEET=[
 	[Vector2(148,1433),Vector2(354,1410),Vector2(603,1462),Vector2(864,1415)]
 ]
 const PIXELS=.192
-const FOOT_PHASE=[0.,.5,.25,.75]
+const FOOT_PHASE=Motion.CRAWL
 var rig
 var clock=0.
 var aim=0.
@@ -32,6 +33,10 @@ var reveal=Vector2.INF
 var weights=PackedVector4Array()
 var joints=PackedVector4Array()
 var paws=PackedVector2Array()
+var knees=PackedVector2Array()
+var pelvis=Vector2.ZERO
+var shell_roll=0.
+var neck_lag=Vector2.ZERO
 var shoulder=Vector2.ZERO
 var shell=Vector2.ZERO
 var head=Vector2.ZERO
@@ -94,17 +99,23 @@ func build_mesh():
 # Follow-through is delayed from the shoulders to the shell, jaw and snake.
 func motion():
 	paws.resize(4)
+	knees.resize(4)
 	var sink=0.
 	var lag=0.
+	var balance=0.
+	var drift=rig.shell_lag*Vector2(side,1.)
+	var reach=33. if form else 27.
 	for j in 4:
 		var u=fposmod(step/TAU-FOOT_PHASE[j],1.)
-		var swing=smoothstep(.67,1.,u)
-		var rise=sin(PI*swing)
+		var foot=Motion.paw(u,.67,reach,25. if form else 21.,false)
 		var age=rig.contacts[j]
 		var land=sin(minf(PI,age*12.))*exp(-age*4.)
 		sink+=land
 		lag+=sin(clampf(age-.09,0.,.37)*8.49)*exp(-age*2.8)
-		paws[j]=Vector2(25.-50.*minf(u/.67,1.)+50.*swing,-23.*rise)*walk
+		balance+=land*(-1. if j<2 else 1.)
+		paws[j]=Vector2(foot.x*rig.travel_axis.x,foot.y+foot.x*rig.travel_axis.y*.42)*walk
+		var flex=Motion.sample(u,Motion.Track.KNEE)
+		knees[j]=Vector2(flex*(.56 if j<2 else -.56),foot.y*.36)*walk
 		if j>=2:paws[j].y-=lift*15.
 	breath=sin(clock*1.49)
 	shoulder=Vector2(-5.*walk*sin(2.*step),5.*breath+8.*sink+12.*load_down+recoil*14.)
@@ -112,6 +123,13 @@ func motion():
 	head=Vector2(5.*cos(clock*1.49-.47)+14.*throat-10.*load_down,
 		8.*sin(clock*1.49-.73)+6.*lag-19.*throat+13.*load_down)
 	tail=Vector2(12.*sin(clock*1.63-.8),9.*cos(clock*1.7)+10.*lag)
+	pelvis=Vector2(4.*walk*sin(2.*step-.6),4.*breath+lag*8.-balance*4.+load_down*5.)
+	shoulder.y+=balance*6.
+	shell+=drift*8.
+	shell_roll=walk*.032*sin(step*2.-.74)+balance*.027+.03*recoil
+	neck_lag=drift*12.+Vector2(shell_roll*126.,-lag*6.)
+	tail+=neck_lag
+	head+=Vector2(-drift.x*3.,balance*3.)
 
 func deform(p:Vector2,wt:Vector4,joint:Vector4) -> Vector2:
 	var v=p
@@ -124,19 +142,42 @@ func deform(p:Vector2,wt:Vector4,joint:Vector4) -> Vector2:
 	v.y+=wt.z*(39.*throat+5.*sin(clock*3.7))
 	var size=.39 if form==0 else .46
 	v=(v-Vector2(510.,698. if form==0 else 1526.))*size
-	var shift=shoulder.lerp(shell,joint.z).lerp(head,wt.x)
+	var spine=pelvis.lerp(shoulder,smoothstep(-126.,96.,v.x))
+	var roll=Vector2(-v.y-118.,v.x)*shell_roll
+	var shift=spine.lerp(shell+roll,joint.z).lerp(head,wt.x)
 	shift+=tail*joint.w
+	shift+=neck_lag*wt.y
 	shift*=smoothstep(0.,82.,-v.y)
-	if joint.x>=0.:shift=shift.lerp(paws[int(joint.x)],joint.y)
-	v+=shift
-	if lift>0.:
-		var hinge=Vector2(-151.,-12.)
-		v=hinge+(v-hinge).rotated(-.34*lift)
-	v.x*=side
-	return v
+	if joint.x>=0.:
+		var leg=int(joint.x)
+		shift=shift.lerp(paws[leg],joint.y)+knees[leg]*(4.*joint.y*(1.-joint.y))
+	return v+shift
+
+func skin():
+	for i in base.size():
+		positions[i]=deform(base[i],weights[i],joints[i])
+	Motion.keep_mesh_open(positions,GRID,BOX[form].size*(.39 if form==0 else .46))
+	var hinge=Vector2(-151.,-12.)
+	var rotation=Transform2D(-.34*lift,Vector2.ZERO)
+	for i in positions.size():
+		var v=positions[i]
+		if lift>0.:v=hinge+rotation*(v-hinge)
+		positions[i]=Vector2(v.x*side,v.y)
 
 func anchor(at:Vector2) -> Vector2:
-	return deform(at,influence(at),joint_weights(at))
+	# Sample the exact rendered triangle, including any correction around
+	# an overlap. Fire, eyes, foot dust and the beam stay on the surface.
+	var box:Rect2=BOX[form]
+	var cell=(at-box.position)/box.size*Vector2(GRID)
+	var x=clampi(floori(cell.x),0,GRID.x-1)
+	var y=clampi(floori(cell.y),0,GRID.y-1)
+	var u=clampf(cell.x-x,0.,1.)
+	var v=clampf(cell.y-y,0.,1.)
+	var i=y*(GRID.x+1)+x
+	var j=i+GRID.x+1
+	if u+v<=1.:
+		return positions[i]*(1.-u-v)+positions[i+1]*u+positions[j]*v
+	return positions[j+1]*(u+v-1.)+positions[i+1]*(1.-v)+positions[j]*(1.-u)
 
 func pose(battle,t,heading):
 	rig=battle
@@ -171,6 +212,7 @@ func pose(battle,t,heading):
 		throat=flame*.65
 	aim=lerpf(sin(t*2.2)*.086,clampf(heading-.43,-.48,.67),flame)
 	motion()
+	skin()
 	mouth=anchor(Vector2(363,861) if form else Vector2(913,424))
 	queue_redraw()
 
@@ -247,9 +289,8 @@ func _draw():
 	var overlap=Rect2(-307,-476,614,543).has_point(reveal)
 	colors.resize(base.size() if overlap else 1)
 	colors[0]=Color.WHITE
-	for i in base.size():
-		positions[i]=deform(base[i],weights[i],joints[i])
-		if overlap:
+	if overlap:
+		for i in positions.size():
 			var d=((positions[i]-reveal)/Vector2(77.,123.)).length()
 			colors[i]=Color(1,1,1,.17+.83*smoothstep(.59,1.15,d))
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),indices,positions,colors,uv,PackedInt32Array(),PackedFloat32Array(),ATLAS.get_rid())

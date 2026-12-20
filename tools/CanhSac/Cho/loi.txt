@@ -1,0 +1,38 @@
+bao1|aunt|Ai… bánh bao nóng đê! Bánh mới ra lò đây!
+bao2|aunt|Bánh bao nhân thịt đây! Nóng hổi, vừa nhấc khỏi xửng!
+bao3|aunt|Thiếu hiệp, ăn lót dạ đã rồi hãy qua cầu. Coi chừng nóng tay đấy!
+pho1|boy|Ai phở cuốn mắm nêm đê! Rau thơm vừa hái đây!
+pho2|boy|Phở cuốn đây! Mắm nêm nhà làm, thơm nức cả bến đò!
+pho3|boy|Khách quan thích ăn cay chăng? Để ta giã thêm tí ớt!
+tra1|grandma|Ai dùng trà gừng không? Trà còn nóng đây!
+tra2|grandma|Trà gừng mật mía đây… Uống một bát cho ấm bụng nào!
+tra3|grandma|Này cháu, gió sông lạnh lắm. Ngồi xuống uống với bà bát trà đi.
+hat1|uncle|Hạt dẻ rang đây! Thơm bùi, nóng giòn đây!
+hat2|uncle|Hạt dẻ mới rang… Nào, mời bà con nếm thử!
+hat3|uncle|Mẻ này vừa nứt vỏ. Khách quan mang một gói đi đường chứ?
+wine1|waiter|Mời quý khách vào trong làm chén trà. Xin mời, xin mời!
+wine2|waiter|Khách quan, mời vào! Túy Nguyệt vừa khui vò rượu mơ đầu mùa!
+wine3|waiter|Thiếu hiệp đi đường xa hẳn đã mỏi. Trên lầu còn bàn cạnh cửa sổ đấy ạ!
+inn1|host|Khách điếm An Vân xin đón quý khách! Mời vào nghỉ chân.
+inn2|host|Khách quan muốn trọ qua đêm chăng? Phòng trên lầu vẫn còn trống đấy.
+inn3|host|Ta để dành cho khách gian phòng trông ra bờ liễu. Tối đến, nghe rõ cả tiếng sáo trên sông.
+chase1|girl|Đố huynh bắt được muội đấy!
+chase2|kid|Chậm thôi! Đợi đệ với!
+chase3|girl|Ra bờ sông thả diều đi!
+chase4|kid|Ta chạy đến gốc đào trước nhé!
+road1|young|Bà ơi, để con xách giỏ cho.
+road2|elder|Chà… Đào ven suối lại trổ hoa rồi.
+road3|uncle|Qua cầu, rẽ trái là tới quán rượu.
+road4|host|Trẻ con đấy, các cháu chạy khéo kẻo ngã!
+master1|elder|Vân Trì, lại đây. Để ta xem con tiến bộ đến đâu rồi.
+master2|elder|Tâm có tĩnh, khí mới tụ. Con chớ nóng vội.
+peach1|young|Vân Trì, huynh đến đúng lúc lắm!
+peach2|young|Khẽ thôi, chồi non vừa nhú sáng nay đấy.
+keeper1|uncle|Vật quý cứ gửi ở đây. Đã có Lục An ta trông nom!
+keeper2|uncle|Thiếu hiệp, hôm nay gửi đồ hay lấy đồ đây?
+silk1|host|Mời thiếu hiệp ghé Vạn Bảo Các. Cứ thong thả chọn nhé!
+silk2|host|Hàng mới vừa cập bến. Thiếu hiệp xem qua chăng?
+sold1|aunt|Cầm lấy này, ăn lúc còn nóng nhé!
+sold2|waiter|Đa tạ khách quan, hẹn ngày tái ngộ!
+sold3|grandma|Đi đường cẩn thận nhé, cháu.
+sold4|uncle|Đây, của khách quan đây!

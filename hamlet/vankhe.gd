@@ -385,13 +385,23 @@ func set_view(dt):
 	# pose once per frame, keeping hit tint, facing and scale per billboard.
 	var poses={}
 	for src in g.actors.get_children():
-		if src==g.hero or src.is_queued_for_deletion() or src.kind>=g.Zones.MOUNTAIN: continue
+		if not src.visible or src==g.hero or src.is_queued_for_deletion() or src.kind>=g.Zones.MOUNTAIN: continue
 		var feet=actor_point(src.position,.64)
 		if cam.is_position_behind(feet/8.) or not Rect2(-145,-125,1730,1170).has_point(cam.unproject_position(feet/8.)): continue
 		if used==actors.size(): make_puppet(src.kind)
 		var pair=actors[used]
 		used+=1
 		var a2=pair[1]
+		# Preserve world size and foot anchor when a pooled slot changes species.
+		var density := 2 if Puppet.is_creep(src.kind) else 1
+		if pair[2].size.x != 144 * density:
+			pair[2].size = Vector2i(144, 96) * density
+			a2.position = Vector2(72, 82) * density
+			a2.scale = Vector2.ONE * density
+			pair[0].pixel_size = .466 / density
+			# Resolve the supersampled billboard once, after nearest-filtered sprite animation.
+			pair[0].texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR if density == 2 else BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			pair[0].offset.y = 34 * density
 		var was_visible: bool=pair[0].visible
 		pair[0].visible=true
 		pair[0].position=feet+rot.z*1.12
@@ -421,6 +431,8 @@ func set_view(dt):
 		a2.phase=src.phase
 		a2.wind=src.wind
 		a2.stride=src.stride
+		a2.travel_axis=src.travel_axis
+		a2.follow=src.follow*Vector2(src.facing,1.)
 		a2.rear=src.rear
 		a2.facing=1 if enemy else src.facing
 		a2.queue_redraw()

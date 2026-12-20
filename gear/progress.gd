@@ -89,7 +89,7 @@ func sync_rank(row,i,id):
 func open_arts():
 	if g.stage==7:g.stage=8
 	var story=1 if g.stage<2 else (2 if g.stage<6 else (3 if g.stage<8 else (4 if g.stage<9 else 6)))
-	tier=mini(g.cultivation.realm,story)
+	tier=6 if g.customizer.skills else mini(g.cultivation.realm,story)
 	for i in 31:
 		sync_rank(kit.ranks[0] if i<12 else kit.leaves[0],i if i<12 else i-12,i)
 	for i in 4:sync_rank(g.tree,i,300+i)
@@ -132,9 +132,13 @@ func calculate_stats():
 	values.atk+=g.tree[0]*6
 	values.skill+=g.tree[0]*6
 	g.cultivation.apply_stats(values)
+	g.story.stats(values)
+	g.customizer.apply_stats(values)
 	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
 	journey.total+=bonus
 	journey.rating[2]+=bonus
+	preload("res://gear/realm_power.gd").apply(journey,g.cultivation.realm)
+	g.customizer.apply_power(journey)
 	return values
 
 # Use the combat calculation for the prospective loadout without changing HP or MP.
@@ -294,6 +298,7 @@ func cast(slot):
 		"drain","cross": g.hero.begin(&"rise",.37,aim)
 		_: g.hero.begin(&"cut",.39,aim)
 	if id>=100: g.hero.spirit_weapon=(id-100)/2
+	g.music.attack(slot,g.hero.action!=&"summon")
 	g.music.play("cast",-5,1.12)
 	g.shake=4
 	g.path.clear()

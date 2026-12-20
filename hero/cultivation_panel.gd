@@ -76,7 +76,7 @@ func draw(h):
 	preview.queue_redraw()
 	h.tx(151,619,"HP   %d / %d"%[g.hp,g.maxhp()],16,PAPER,0,h.bold)
 	h.tx(545,619,"MP   %d / %d"%[g.qi,g.maxqi()],16,PAPER,2,h.bold)
-	h.bar(151,629,184,6,g.hp/g.maxhp(),"f47b75")
+	h.health_bar(g.hero,151,629,184,6,g.hp/g.maxhp(),"f47b75")
 	h.bar(361,629,184,6,g.qi/g.maxqi(),"53c8ed")
 	h.button(150,650,398,"[N]   Thu công" if g.hero.meditating else "[N]   Ngồi thiền tại chỗ","meditate",true,43)
 	h.tx(349,715,"Chưa học Dẫn Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(),15,MUTED,1)
@@ -187,7 +187,8 @@ func alchemy(h,c):
 		if r.ore:cost+="  ·  %d Quặng Sao"%r.ore
 		h.tx(714,y+94,cost,16,MUTED)
 		h.button(1151,y+39,138,"Luyện","tu_"+r.id,g.flowers>=r.herbs and c.cores>=r.cores and g.ore>=r.ore)
-	h.tx(608,669,"Hái hoặc trồng Linh Thảo, hạ quái lấy Yêu Đan, phá tinh thể lấy Quặng Sao.",16,JADE)
+	h.tx(608,653,"Hái Linh Thảo hoặc trồng ở dược viên (I) · Săn quái lấy Yêu Đan · Phá đá lấy quặng.",15,JADE)
+	h.tx(608,677,"Nhận đan từ nhiệm vụ, quái và thủ lĩnh. Nhấn E giữa bãi để trộm túi thuốc.",15,PAPER)
 
 func realms(h,c):
 	for i in 9:

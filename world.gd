@@ -184,6 +184,7 @@ func _draw():
 				draw_line(Vector2(4,-8),end,"e6ac9b",1.4)
 			draw_circle(Vector2(8,-6),1.35,"35211d")
 		draw_set_transform(Vector2.ZERO)
+	g.field_loot.draw(self)
 	for e in g.foes:
 		if e.wind<=0. or not e.has("sites"):continue
 		for point in e.sites:

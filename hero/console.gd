@@ -1,0 +1,360 @@
+extends CanvasLayer
+
+# Local chat and a session-only character editor.
+const GOLD="f0d79b"
+const JADE="88e5d4"
+const CAP=9000000000000000
+const FIELDS=[
+	["lv","Cấp nhân vật",1,150],["realm","Cảnh giới",1,54],["step","Tầng / tiểu cảnh",1,13],
+	["cp","Lực chiến",1,CAP],["hp","Máu tối đa",1,9999999],["mana","Linh lực tối đa",1,9999999],
+	["atk","Công",1,999999],["skill","Thuật",1,999999],["def","Phòng thủ",0,999999],
+	["crit","Chí mạng (%)",0,100],["lifesteal","Hút máu (%)",0,100],["haste","Giảm hồi chiêu (%)",0,90],
+	["hp_regen","Hồi máu / giây",0,99999],["mp_regen","Hồi linh / giây",0,99999],["speed","Tốc độ",1,20],
+	["resist","Kháng mọi hệ (%)",0,85],["root","Linh căn (1–5)",1,5],["points","Điểm kỹ năng",0,9999],
+	["energy","Linh khí",0,999999999],["stones","Linh Thạch",0,99999999],["coins","Xu",0,99999999]]
+const PERCENT=["crit","lifesteal","haste"]
+var g
+var unlocked=false
+var sandbox=false
+var skills=false
+var overrides={}
+var fixed_cp=0
+var chat
+var line
+var history
+var messages=[]
+var editor
+var status
+var badge
+var inputs={}
+var shown={}
+var all_features=false
+
+func style(bg,edge):
+	var s=StyleBoxFlat.new()
+	s.bg_color=Color(bg)
+	s.border_color=Color(edge)
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(6)
+	s.content_margin_left=10.
+	s.content_margin_right=10.
+	return s
+
+func put(parent,node,x,y,w,h):
+	parent.add_child(node)
+	node.position=Vector2(x,y)
+	node.size=Vector2(w,h)
+	return node
+
+func label(parent,title,x,y,w,h,color="e6efe9",size=17):
+	var l=put(parent,Label.new(),x,y,w,h)
+	l.text=title
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_color",Color(color))
+	l.add_theme_font_size_override("font_size",size)
+	return l
+
+func button(parent,title,x,y,w,callback,highlight=false):
+	var b=put(parent,Button.new(),x,y,w,42)
+	b.text=title
+	b.add_theme_stylebox_override("normal",style("17534e" if highlight else "142e3a","ceac6c" if highlight else "456575"))
+	for key in ["hover","pressed","focus"]:b.add_theme_stylebox_override(key,style("245e60","eacb87"))
+	b.add_theme_color_override("font_color",Color(GOLD if highlight else "e1ece7"))
+	b.pressed.connect(callback)
+	return b
+
+func edit(parent,x,y,w):
+	var l=put(parent,LineEdit.new(),x,y,w,38)
+	l.add_theme_stylebox_override("normal",style("071820","35525f"))
+	l.add_theme_stylebox_override("focus",style("0d2831","85ddc9"))
+	l.add_theme_color_override("font_color",Color(JADE))
+	l.context_menu_enabled=false
+	return l
+
+func setup(game):
+	g=game
+	layer=60
+	var theme=Theme.new()
+	theme.default_font=g.ui.font
+	theme.default_font_size=17
+	chat=put(self,Panel.new(),26,394,550,282)
+	chat.theme=theme
+	chat.add_theme_stylebox_override("panel",style("071821f5","967743"))
+	chat.hide()
+	label(chat,"Trò chuyện   /   Cục bộ",17,8,350,38,GOLD,20)
+	button(chat,"Đóng",445,9,87,close)
+	history=put(chat,RichTextLabel.new(),20,59,509,143)
+	history.scroll_following=true
+	history.add_theme_color_override("default_color",Color("c2eddf"))
+	line=edit(chat,17,222,416)
+	line.placeholder_text="Nhập tin nhắn…"
+	line.max_length=180
+	line.keep_editing_on_text_submit=true
+	line.text_submitted.connect(submit)
+	button(chat,"Gửi",445,220,87,func():submit(line.text))
+	editor=put(self,Panel.new(),135,48,1170,714)
+	editor.theme=theme
+	editor.add_theme_stylebox_override("panel",style("071821fc","c5a066"))
+	editor.hide()
+	label(editor,"Thiên cơ  /  Tùy chỉnh nhân vật",36,17,720,56,GOLD,30)
+	button(editor,"Đóng   F11",984,24,150,close)
+	label(editor,"Phiên thử riêng   ·   Thay đổi có hiệu lực đến khi mở lại game. Chỉ ô đã sửa được ghi đè.",38,78,1100,30,JADE)
+	button(editor,"Mở khóa tất cả",36,124,212,unlock_all,true)
+	button(editor,"Tối đa kỹ năng",258,124,210,unlock_skills)
+	button(editor,"Tối đa chỉ số",478,124,210,max_stats)
+	button(editor,"Tối đa lực chiến",698,124,210,max_power)
+	button(editor,"Hồi đầy HP / MP",918,124,216,heal)
+	for i in FIELDS.size():
+		var f=FIELDS[i]
+		var x=38+(i%3)*373
+		var y=194+(i/3)*53
+		label(editor,f[1],x,y,170,38)
+		var l=edit(editor,x+164,y,185)
+		l.max_length=18
+		l.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		l.text_submitted.connect(func(_s):apply_fields())
+		inputs[f[0]]=l
+	status=label(editor,"",37,569,1090,40,JADE,16)
+	button(editor,"Theo trang bị",37,636,212,clear_stats)
+	button(editor,"Về bản lưu gốc",262,636,213,restore_game)
+	button(editor,"Bộ Thần phẩm +15",490,636,268,max_gear)
+	button(editor,"Áp dụng thay đổi",855,632,279,apply_fields,true)
+	badge=label(self,"PHIÊN THỬ   ·   F11   ·   Không lưu",355,4,265,26,GOLD,15)
+	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_theme_stylebox_override("normal",style("071821ed","967743"))
+	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	badge.hide()
+
+func opened():
+	return chat.visible or editor.visible
+
+func close():
+	chat.hide()
+	editor.hide()
+	g.mouse_attack=false
+
+func pause_actions():
+	g.mouse_attack=false
+	g.path.clear()
+	g.click_use=false
+	g.cancel_aim()
+	g.vel=Vector2.ZERO
+
+func handle(event):
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k=event.keycode
+		if k==KEY_ESCAPE and opened():
+			close()
+		elif k==KEY_F11:
+			if editor.visible:close()
+			elif unlocked:
+				chat.hide()
+				pause_actions()
+				show_editor()
+			else:g.say("Enter · Mở trò chuyện để nhập mã")
+		elif k==KEY_ENTER and event.alt_pressed and not opened():
+			g.configure("full")
+		elif k in [KEY_ENTER,KEY_KP_ENTER] and not opened() and g.panel=="":
+			pause_actions()
+			chat.show()
+			line.grab_focus()
+			line.edit()
+		else:return opened()
+		get_viewport().set_input_as_handled()
+		return true
+	return opened()
+
+func submit(msg):
+	if not chat.visible:return
+	var value=msg.strip_edges()
+	line.clear()
+	if value=="321997":
+		unlocked=true
+		chat.hide()
+		show_editor()
+		return
+	if value!="":
+		messages.append("Vân Trì   ·   "+value)
+		if messages.size()>50:messages.pop_front()
+		history.text="\n".join(messages)
+	line.grab_focus()
+	line.edit()
+
+func show_editor():
+	editor.show()
+	sync_ui()
+
+func sync_ui(msg=""):
+	var c=g.cultivation
+	var v={"lv":g.lv,"realm":c.realm,"step":c.step,"cp":g.gear.journey.total,"root":c.root_grade+1,
+		"points":g.points,"energy":c.energy,"stones":c.stones,"coins":g.coins,"resist":g.gear.stats.resist.min()}
+	for key in inputs:
+		var val=v.get(key,g.gear.stats.get(key,0))
+		shown[key]=str(int(val)) if v.has(key) else str(snappedf(val*(100 if key in PERCENT else 1),.01))
+		inputs[key].text=shown[key]
+	status.text=(msg+"    ·    " if msg else "")+c.title()+"   ·   "+c.ROOT_NAMES[c.root_grade]+"   ·   LC "+("tùy chỉnh" if fixed_cp else "tự tính")
+
+func begin():
+	if sandbox:return
+	g.save_state()
+	sandbox=true
+	badge.show()
+
+func restore_game():
+	if not sandbox:
+		close()
+		return
+	if g.get_tree().current_scene!=g:
+		status.text="Mở lại bản thử để khôi phục."
+		return
+	g.get_tree().reload_current_scene.call_deferred()
+
+func apply_stats(values):
+	for k in overrides:
+		if k=="resist":values.resist.fill(overrides[k])
+		else:values[k]=overrides[k]
+
+func apply_power(j):
+	if fixed_cp<=0:return
+	var remaining=fixed_cp
+	var factor=float(fixed_cp)/maxi(1,j.total)
+	for i in range(1,4):
+		j.rating[i]=roundi(j.rating[i]*factor)
+		remaining-=j.rating[i]
+	j.rating[0]=remaining
+	j.total=fixed_cp
+
+func refresh(msg):
+	g.gear.open_arts()
+	g.hero.realm=g.cultivation.realm
+	g.hp=g.maxhp()
+	g.qi=g.maxqi()
+	sync_ui(msg)
+
+func apply_fields():
+	var changes={}
+	for f in FIELDS:
+		var key=f[0]
+		var s=inputs[key].text.strip_edges()
+		if s==shown[key]:continue
+		var decimal=g.gear.stats.has(key) and key!="resist"
+		if not (s.is_valid_float() if decimal else s.is_valid_int()) or not is_finite(float(s)) or float(s)<f[2] or float(s)>f[3]:
+			status.text="%s   ·   Nhập từ %s đến %s"%[f[1],f[2],f[3]]
+			inputs[key].grab_focus()
+			return
+		changes[key]=float(s) if decimal else int(s)
+	if changes.is_empty():return
+	begin()
+	var c=g.cultivation
+	for k in changes:
+		var v=changes[k]
+		match k:
+			"lv","points","coins":g.set(k,v)
+			"realm","step","energy","stones":c.set(k,v)
+			"root":c.root_grade=v-1
+			"cp":fixed_cp=v
+			_:overrides[k]=v/100. if k in PERCENT else v
+	c.step=clampi(c.step,1,c.limit())
+	if changes.has("lv"):g.xp=0
+	refresh("Đã áp dụng")
+
+func max_stats():
+	begin()
+	for f in FIELDS:
+		var k=f[0]
+		if g.gear.stats.has(k):overrides[k]=f[3]/100. if k in PERCENT else f[3]
+	g.lv=150
+	g.cultivation.root_grade=4
+	g.points=9999
+	refresh("Chỉ số tối đa")
+
+func max_power():
+	begin()
+	fixed_cp=CAP
+	refresh("Đã đặt lực chiến tối đa")
+
+func clear_stats():
+	begin()
+	overrides.clear()
+	fixed_cp=0
+	refresh("Đã bỏ ghi đè chỉ số và lực chiến")
+
+func heal():
+	begin()
+	g.hp=g.maxhp()
+	g.qi=g.maxqi()
+	g.pet.health=1.
+	g.pet.down=0.
+	g.pet.stun=0.
+	sync_ui("Đã hồi phục")
+
+func unlock_skills():
+	begin()
+	skills=true
+	var pr=g.gear
+	var kit=pr.kit
+	for id in pr.BOOK:pr.learned[str(id)]=true
+	for i in 31:
+		var row=kit.ranks[0] if i<12 else kit.leaves[0]
+		row[i if i<12 else i-12]=kit.rank_limit(0,i)
+	for id in ["0","7"]:kit.mastery[id]=[int(kit.progression.max_rank),int(kit.progression.max_rank)]
+	g.tree.fill(3)
+	kit.pet.count=maxi(1,kit.pet.count)
+	kit.pet.stars=int(kit.rules.pet.stars)
+	kit.pet.level=kit.pet_cap(0)
+	g.cooldown.fill(0.)
+	pr.timers.fill(0.)
+	refresh("Đã học toàn bộ kỹ năng")
+
+func max_gear():
+	begin()
+	var k=g.gear.kit
+	for i in k.types.size():
+		k.set_worn(i,Vector2i(k.types[i],k.pack(7,k.relic.max_level,true)+2000*15))
+	refresh("Trang bị Thần phẩm +15")
+
+func unlock_all():
+	begin()
+	all_features=true
+	if g.stage<2:g.gear.starter()
+	g.stage=11
+	g.initiation=5
+	g.discovered.fill(true)
+	g.estate.state.survey=3
+	g.estate.state.sect=true
+	g.estate.state.crew=3
+	g.estate.state.decor=6
+	g.estate.state.wood=[999,999,999]
+	g.estate.state.house=3
+	g.estate.state.cellar=true
+	g.estate.dirty=true
+	g.gear.treasury.unlocked=true
+	g.cultivation.realm=int(g.cultivation.data.cap)
+	g.cultivation.step=g.cultivation.limit()
+	g.cultivation.played=maxf(50000.,g.cultivation.played)
+	g.cultivation.energy=999999999
+	g.cultivation.stones=99999999
+	g.coins=99999999
+	g.ore=9999
+	g.flowers=9999
+	g.seeds=9999
+	g.cultivation.cores=9999
+	g.cultivation.foundation=99
+	g.gear.kit.journal.state.stones=99999
+	g.gear.kit.blood=9999
+	g.gear.kit.shards=9999
+	g.pills=9999
+	g.cultivation.gather=9999
+	for material in g.gear.treasury.data.materials:g.gear.treasury.materials[material]=9999
+	g.sunder.cooldown=0.
+	g.formation.cooldown=0.
+	g.menu("")
+	unlock_skills()
+	max_gear()
+	max_stats()
+	max_power()
+	heal()
+	g.change_zone(g.z.id)
+	g.story.sync(g)
+	sync_ui("Đã mở toàn bộ tính năng và tối đa sức mạnh")
+

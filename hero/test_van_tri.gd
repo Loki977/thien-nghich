@@ -4,6 +4,8 @@ var g
 var display=Node2D.new()
 var figures=[]
 var elapsed=0.
+var gait_mode=0
+const GAIT_LABELS=["Chạy","Chạy · 0,35×","Đi bộ"]
 var page=8
 const TITLES=["Chính diện","Chạy","Sau lưng","Nguyên Anh","Lướt · Phủ","Liên trảm"]
 const DIR=[Vector2.DOWN,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2.RIGHT,Vector2.RIGHT]
@@ -69,20 +71,22 @@ func demo():
 		await process_frame
 		if not display.visible:continue
 		var dt=minf(.048,root.get_process_delta_time())
+		if gait_mode==1:dt*=.35
 		var old=elapsed
 		elapsed+=dt
 		for i in 6:
 			var painter=figures[i]
 			var m=painter.model
 			var vel=Vector2.ZERO
-			if i==1:vel=Vector2.RIGHT*307.
+			if i==1:vel=Vector2.RIGHT*(108. if gait_mode==2 else 307.)
 			if i==4:
 				if floori(old/.95)!=floori(elapsed/.95):m.begin(&"dash",.35,DIR[i])
 				if m.swing>.25:vel=Vector2.RIGHT*920.
 			if i==5 and floori(old/.52)!=floori(elapsed/.52):
 				m.begin([&"cut",&"rise",&"thrust"][floori(elapsed/.52)%3],.44,DIR[i])
 			m.phase=elapsed
-			m.step(dt,vel,DIR[i],g.scene)
+			# Motion.step takes displacement, just like game.move_player.
+			m.step(dt,vel*dt,DIR[i],g.scene)
 			m.turn(DIR[i],1.)
 			painter.queue_redraw()
 
@@ -95,6 +99,17 @@ func show_gallery(on):
 
 func keys(e):
 	if not e is InputEventKey or not e.pressed or e.echo or g.exiting:return
+	if display.visible and e.keycode==KEY_F5:
+		gait_mode=(gait_mode+1)%GAIT_LABELS.size()
+		display.queue_redraw()
+		return
+	if display.visible and e.keycode in [KEY_F7,KEY_F8]:
+		for actor in figures:
+			if e.keycode==KEY_F7:actor.articulated=not actor.articulated
+			else:actor.show_bones=not actor.show_bones
+			actor.queue_redraw()
+		display.queue_redraw()
+		return
 	if e.keycode==KEY_ESCAPE and display.visible:g.close_game()
 	if e.keycode==KEY_B and display.visible:
 		show_gallery(false)
@@ -114,7 +129,7 @@ func keys(e):
 func cards():
 	display.draw_rect(Rect2(0,0,1440,810),Color("06121f"))
 	g.ui.tx(36,55,"Vân Trì",37,Color("ffdc91"),0,g.ui.serif,display)
-	g.ui.tx(1406,52,"Tab   Chơi thử     ·     B   Thay đồ       ·       F6   Đổi cảnh giới",19,Color("92e3df"),2,g.ui.bold,display)
+	g.ui.tx(1406,52,"F5   Tốc độ     ·     F7   %s     ·     F8   Khung xương     ·     Tab   Chơi thử     ·     B   Thay đồ     ·     F6   Đổi cảnh giới" % ("BVH" if figures[0].articulated else "Bản cũ"),19,Color("92e3df"),2,g.ui.bold,display)
 	for i in 6:
 		var pos=Vector2(32+i%3*466,80+i/3*353)
 		var box=Rect2(pos,Vector2(444,334))
@@ -122,5 +137,5 @@ func cards():
 		display.draw_rect(box,Color("335666"),false,1.)
 		for j in range(10,0,-1):
 			display.draw_circle(pos+Vector2(222,166),15.*j,Color("52d4d507"))
-		g.ui.tx(pos.x+18,pos.y+31,TITLES[i],18,Color("ffda97"),0,g.ui.bold,display)
+		g.ui.tx(pos.x+18,pos.y+31,GAIT_LABELS[gait_mode] if i==1 else TITLES[i],18,Color("ffda97"),0,g.ui.bold,display)
 		if i!=3:g.ui.tx(pos.x+424,pos.y+31,g.cultivation.data.realms[REALMS[i]-1].name_vi,15,Color("aad4e2"),2,g.ui.font,display)

@@ -1,0 +1,186 @@
+extends RefCounted
+# The art, palm and blade tip use the exact same baked frame, including on
+# the tick when an attack ends. The camera has already rotated model.direction.
+const PATH="res://tools/CanhSac/Pixel/"
+const SCALE=1.5
+const DYE=preload("res://tools/CanhSac/Pixel/dye.gdshader")
+static var clips:Dictionary={}
+static var atlas:ImageTexture
+static var avatar:ImageTexture
+static var hair=0
+static var jewels:ImageTexture
+const DYES=["169878","e73d63","458ee0","e8aa35"]
+static func switch_hair(n):
+	if n==hair:return
+	hair=n
+	atlas=null
+	prepare()
+const Couture=preload("res://tools/CanhSac/Pixel/couture.gd")
+var joints:Array
+var row:Array
+var grip=Vector2.ZERO
+var tip=Vector2.ZERO
+var colors=-1
+
+static func prepare():
+	if atlas!=null:return
+	var prefix=PATH+("Style"+str(hair) if hair else "VanTri")
+	clips=JSON.parse_string(FileAccess.get_file_as_string(prefix+".json"))
+	var image=Image.load_from_file(prefix+".png")
+	if not jewels:jewels=ImageTexture.create_from_image(Image.load_from_file(PATH+"Jewels.png"))
+	# Isolate the face before scaling so the HUD samples no adjacent frames.
+	var idle=clips.idle[1][0]
+	var face=image.get_region(Rect2i(idle[0]-idle[4]-16,idle[1]-idle[5]-76,32,32))
+	face.resize(256,256,Image.INTERPOLATE_NEAREST)
+	avatar=ImageTexture.create_from_image(face)
+	atlas=ImageTexture.create_from_image(image)
+
+static func portrait_texture():
+	prepare()
+	return avatar
+
+func _init():
+	prepare()
+
+func select(clip:String,d:int,u:float):
+	var frames=clips[clip][d]
+	var index=clampi(floori(u*frames.size()),0,frames.size()-1)
+	row=frames[index]
+	joints=Couture.anchors[clip][d][index]
+	grip=Vector2(row[6],row[7])*SCALE
+	tip=Vector2(row[8],row[9])*SCALE
+
+func sample(p):
+	var m=p.model
+	var d=posmod(roundi(atan2(m.direction.x,m.direction.y)*4./PI),8)
+	var u=clampf(1.-m.swing,0.,1.)
+	if m.swing>0. and not p.portrait:
+		action(p,d,u)
+	elif m.gait.amount>.18 and not m.mounted and m.lift<.1 and m.elevation<1.:
+		select("walk" if m.gait.blend<.5 else "run",d,m.gait.phase)
+	else:
+		select("idle",d,fposmod(p.t/1.5,1.))
+	# F, V and the skill painter multiply by mirror once after reading the wrist.
+	p.pivot=Vector2.ZERO
+	p.tilt=0.
+	p.wrist=grip*Vector2(p.mirror,1.)
+
+func action(p,d,u):
+	var m=p.model
+	var held=m.spirit_weapon if m.spirit_weapon>=0 else m.weapon
+	if m.spell_motion in [18,21,24]:held=0
+	var weapon="none" if held<0 else ("axe" if held==7 else "sword")
+	var t=u*m.duration
+	match m.action:
+		&"dash":select("dodge",d,u)
+		&"thrust":select("thrust_"+weapon,d,u)
+		&"spin":
+			var view=posmod(d-roundi(8.*smoothstep(.1,.83,u)),8)
+			select("cut_"+weapon,view,u)
+		&"cut",&"rise":
+			var phase=u
+			if m.spell_motion==115:
+				phase=remap(u,0.,.63,0.,.5) if u<.63 else remap(u,.63,1.,.5,1.)
+			elif m.action==&"rise":phase=fposmod(1.-u,1.)
+			select("cut_"+weapon,d,phase)
+		&"sunder":
+			var seq=p.SKY_ART
+			var phase=.25*smoothstep(0.,seq.RAISE,t)+.39*smoothstep(seq.SWEEP,seq.HIT,t)+.36*smoothstep(seq.HIT,seq.LAND,t)
+			select("sky",d,phase)
+		&"formation":
+			var seq=p.RITUAL
+			if t<seq.STEP*5.:
+				select("plant",d,fposmod(t,seq.STEP)/seq.STEP)
+			else:
+				var focus=.31+.27*smoothstep(seq.SEALED,seq.BEAM,t)
+				select("cast",d,lerpf(focus,1.,smoothstep(seq.HIT,seq.RELEASE,t)))
+		_:select("cast",d,u)
+
+func dye(p):
+	var m=p.model
+	var key=hash(m.wardrobe)+(m.coat_skin+1)*4096+m.coat_grade+8*m.pants_grade+64*m.crown_grade+512*m.blade_grade
+	if key==colors:return
+	if p.material==null:
+		p.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		p.material=ShaderMaterial.new()
+		p.material.shader=DYE
+	colors=key
+	p.material.set_shader_parameter("silk",m.coat_skin+1)
+	for i in 4:
+		var grade=[m.coat_grade,m.pants_grade,m.crown_grade,m.blade_grade][i]
+		var color=p.DYES[grade] if grade else Color.TRANSPARENT
+		if i==0 and m.coat_skin>=0:color=Color(preload("res://tools/CanhSac/economy.gd").COATS[m.coat_skin])
+		var chosen=int(m.wardrobe.get(["top","legs","crown","blade"][i],0))
+		if chosen:color=Color(["72ddff","ff492d","b576ff","39d89c"][chosen-1] if i==3 else DYES[chosen-1])
+		p.material.set_shader_parameter(["coat","pants","crown","weapon"][i],color)
+
+func paint(p,base=Vector2.ZERO):
+	dye(p)
+	if p.model.coat_skin>=0:p.material.set_shader_parameter("pivot",Vector2(row[0]-row[4],row[1]-row[5]))
+	var style=p.model.wardrobe
+	var glow=int(style.get("aura",0))
+	if glow and not p.portrait:
+		var tint=Color(["69f7df","7ba6ff","ffce5f","c094ff","ffca84"][glow-1])
+		p.draw_set_transform(Vector2.ZERO,0,Vector2(1.,.32))
+		for i in 3:
+			p.draw_arc(Vector2.ZERO,32.+i*4,p.t+i*TAU/3.,p.t+i*TAU/3.+1.9,20,Color(tint,.72),2.)
+		p.draw_set_transform(Vector2.ZERO)
+		for i in 12:
+			var u=fposmod(p.t*.44+i*.618,1.)
+			var spot=Vector2(36*cos(p.t+2.4*i),-u*(42 if glow<3 else 108))
+			p.draw_circle(spot,1.8,Color(tint,sin(u*PI)))
+		if glow==4 or (glow==5 and p.model.meditating):
+			var ghost=clips.sit[0][0]
+			var zoom=.55 if glow==4 else 2.2
+			var offset=Vector2(37,-68+3*sin(p.t*4.)) if glow==4 else Vector2(0,-18)
+			p.draw_texture_rect_region(atlas,Rect2(offset+Vector2(ghost[4],ghost[5])*zoom,Vector2(ghost[2],ghost[3])*zoom),Rect2(ghost[0],ghost[1],ghost[2],ghost[3]),Color(tint,.48))
+	p.draw_set_transform(base,0.,Vector2.ONE*SCALE)
+	if p.model.coat_skin>=0:Couture.layers(p,joints,true)
+	var size=Vector2(row[2],row[3])
+	p.draw_texture_rect_region(atlas,Rect2(Vector2(row[4],row[5]),size),Rect2(Vector2(row[0],row[1]),size))
+	if p.model.coat_skin>=0:Couture.layers(p,joints,false)
+	var mask=int(style.get("mask",0))
+	if mask and row.size()>=15 and row[14]>-42:
+		var face=Vector2(row[11]+row[13]*.055,row[12]+2)
+		var w=17. if absf(row[13])<85 else 10.
+		if mask==1:
+			p.draw_colored_polygon([face+Vector2(-w*.42,2),face+Vector2(w*.42,2),face+Vector2(0,10)],Color("214258"))
+			p.draw_line(face+Vector2(-w*.42,2),face+Vector2(w*.42,2),Color("50c4bd"))
+		else:
+			p.draw_texture_rect_region(jewels,Rect2(face-Vector2(w*.5,12),Vector2(w,24)),Rect2(512,0,64,64),Color.WHITE if mask==2 else Color("48316b"))
+	p.draw_set_transform(Vector2.ZERO)
+	var amount=row[10]*.01
+	if amount<=0.:return
+	var edge=p.DYES[p.model.blade_grade] if p.model.blade_grade>0 else p.ICE
+	if style.has("blade"):
+		edge=Color(["72ddff","ff492d","b576ff","39d89c"][int(style.blade)-1])
+	if style.has("blade") or p.model.enhancement>=5 or p.model.blade_grade>=5:
+		p.draw_line(grip,tip,Color(edge,.19),7.,false)
+
+func meditate(p):
+	select("sit",0,fposmod(p.t/2.8,1.))
+	paint(p)
+
+const Pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")
+const RIDES=["courser","stag","bull","crane","ignis","luan","foxride"]
+func mount(p):
+	var m=p.model
+	var i=m.mount_id
+	var key=RIDES[i]
+	var travel=m.ride_axis if m.ride_axis.length_squared()>.0001 else m.direction
+	var d=Pixel.heading(travel,2)
+	var move=m.stride>.14
+	var phase=m.cycle/TAU if move and i<3 else p.t*[.6,.52,.44,.84,1.15,.67,.82][i]
+	var pose=Pixel.sample(key,"walk" if move else "idle",d,phase)
+	var scale=[1.48,1.44,1.58,1.3,1.48,1.37,1.12][i]
+	var seat=Vector2(pose[6].seat[0],pose[6].seat[1])*scale
+	var r=Rect2(Vector2(pose[4],pose[5])*scale,Vector2(pose[2],pose[3])*scale)
+	p.draw_set_transform(Vector2.ZERO)
+	preload("res://tools/CanhSac/Pixel/ride_fx.gd").paint(p,i,pose,scale,travel,p.t)
+	var tint=Color.WHITE
+	if i==3 and m.wardrobe.get("plume")==1:tint=Color("ffe4ad")
+	if i==0 and m.wardrobe.get("steed")==1:tint=Color("736a98")
+	p.draw_texture_rect_region(Pixel.sets[key].texture,r,Rect2(pose[0],pose[1],pose[2],pose[3]),tint)
+	if i==6:Pixel.fox_fire(p,pose,scale,p.t)
+	select("ride",d,fposmod(p.t/1.5,1.))
+	paint(p,seat+Vector2(0,46))

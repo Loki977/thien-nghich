@@ -132,6 +132,7 @@ func nature():
 	water(Vector3(319*unit,river_y,204*unit/D),Vector2(1100*unit,1290*unit))
 	ridges()
 	if autumn:
+		turtle_basin()
 		for n in 2: river_bridge(n)
 		cascade(309,52,117,98)
 		pagoda(194*unit,28*unit,31,4,1.2,unit)
@@ -154,6 +155,46 @@ func nature():
 	else:
 		moon_gate(126,282)
 		moon_gate(259,191)
+
+# A low, broken ring of basalt scales around Huyen Quy. All the slabs are
+# cosmetic ground cover, leaving the route into the clearing unobstructed.
+func turtle_basin():
+	var center=zone.BOSS_SITES[1]
+	var stone_rng=RandomNumberGenerator.new()
+	stone_rng.seed=53891
+	var saved=origin
+	origin=Transform3D.IDENTITY
+	for i in 56:
+		var a=i*2.4
+		var r=stone_rng.randf_range(19.,52.)
+		var q=center+Vector2(cos(a),sin(a)*D)*r
+		if road_distance(q)<6. and r>30.:continue
+		var base=pt(q.x,q.y,-.49)
+		var k=stone_rng.randf_range(.5,1.24)
+		var height=(1.8 if r<31. else 4.1)*k
+		orb(base,Vector3(6.*k,height,5.*k),"364251",3)
+		orb(base+Vector3.UP*height*.75,Vector3(4.8*k,.57*height,4.2*k),"738397",3)
+		if i%3==0:
+			var top=base+Vector3.UP*height*1.42
+			for j in 3:
+				var d=Vector3(cos(a+j*2.),0,sin(a+j*2.))
+				bar(top,top+d*3.4,.51,"f8b959",4)
+				bar(top+d*3.4,top+d*4.9+Vector3.DOWN,.32,"c8773d",4)
+		if r>37. and i%3==1:
+			for j in 3:
+				var root_pt=base+Vector3(j*2.,0,j-1.)
+				var tip=root_pt+Vector3(j*3.-3.,k*(9.+j*4.),2.)
+				post(root_pt,tip,2.6,"3d6880",0,true)
+				bar(root_pt+Vector3(0,2.,1.8),tip,.53,"b3eeff",4)
+	for i in 24:
+		if i%6 in [0,5]:continue
+		var a=TAU*i/24.
+		var b=a+TAU*.94/24.
+		var u=center+Vector2(cos(a),sin(a)*D)*19.
+		var v=center+Vector2(cos(b),sin(b)*D)*19.
+		bar(pt(u.x,u.y,.22),pt(v.x,v.y,.22),.66,"99633b")
+		bar(pt(u.x,u.y,.54),pt(v.x,v.y,.54),.2,"ffc67c",4)
+	origin=saved
 
 # A pair of open moon gates marks the path through the bamboo.
 func moon_gate(x:float,z:float):
@@ -229,12 +270,17 @@ func ground_mesh():
 				if autumn:
 					var gold=smoothstep(.2,.78,z/400.+band+.1*sin(x*.03))
 					c=Color("468454").lerp(Color("abbb55"),pattern).lerp(Color("e6b957"),gold*.79)
-					c=c.lerp(Color("549e92"),1.-smoothstep(27.,92.,q.distance_to(zone.BOSS_SITES[1])))
+					var d=((q-zone.BOSS_SITES[1])/Vector2(1.,D)).length()
+					var shade=Color("243245").lerp(Color("64758a"),pattern)
+					var vein=pow(maxf(0.,cos(d*.6+band*4.+sin(x*.7))),9.)
+					shade=shade.lerp(Color("d2844b"),vein*.45)
+					c=c.lerp(shade,1.-smoothstep(29.,74.,d))
 				else:
 					c=Color("246558").lerp(Color("97c760"),pattern+band)
 					c=c.lerp(Color("6198af"),1.-smoothstep(32.,108.,q.distance_to(zone.BOSS_SITES[2])))
 				if water_margin(x,z)<1.:c=Color("567e6a")
-				road_uv.append(Vector2(road_distance(q),band))
+				var fade=1.-smoothstep(26.,55.,q.distance_to(zone.BOSS_SITES[1])) if autumn else 0.
+				road_uv.append(Vector2(road_distance(q)+fade*9.,band))
 			cols.append(vary(c,.023))
 			var n=j*nx+i
 			if i and j:
@@ -397,13 +443,14 @@ func outcrop(b):
 	var a=pt(x,z,-2.)
 	# Keep the trunk rooted at terrain height. Only one side has stones.
 	paint_shadow(mask,x+2,z+2,b[2]*1.25,b[3]*1.14,.48)
-	var dark="63574a" if autumn else "4c6261"
+	var basin=autumn and Vector2(x,z).distance_to(zone.BOSS_SITES[1])<74.
+	var dark="333849" if basin else ("63574a" if autumn else "4c6261")
 	for i in 3:
 		var theta=i*1.08+.35
 		var stone=Vector3(.39,.32,.34)*r*(1.-i*.15)
 		var at=a+Vector3(cos(theta)*r*.65,stone.y*.43,sin(theta)*r*.6)
 		orb(at,stone,vary(dark,.16),3)
-		orb(at+Vector3.UP*stone.y*.71,stone*Vector3(.77,.35,.83),vary("939231" if autumn else "497444",.16),3)
+		orb(at+Vector3.UP*stone.y*.71,stone*Vector3(.77,.35,.83),vary("658994" if basin else ("939231" if autumn else "497444"),.16),3)
 	if autumn and Vector2i(x,z) in [Vector2i(448,270),Vector2i(475,263),Vector2i(525,322),Vector2i(431,334)]:return
 	var index=zone.blocks.find(b)
 	var size=rng.randf_range(.86,1.29)
@@ -573,6 +620,12 @@ func foliage():
 				var lush=.5+.25*sin(q.x*.14+q.y*.11)+.24*cos(q.y*.27-q.x*.027)
 				var gold=autumn and q.y>210.+sin(q.x*.057)*36.
 				var tone=Color("ac9a44" if gold else "448450").lerp(Color("ffdf78" if gold else "9dc964"),lush)
+				if autumn:
+					var basin=((q-zone.BOSS_SITES[1])/Vector2(1.,D)).length()
+					if basin<17.:continue
+					var cold=Color("37566b").lerp(Color("a6dadd"),lush)
+					if i%7==0:cold=Color("e5af64")
+					tone=tone.lerp(cold,1.-smoothstep(34.,72.,basin))
 				var base=pt(q.x,q.y,-.35)
 				for j in 6:
 					var angle=j*2.4+q.x
@@ -635,10 +688,15 @@ func estate_ground():
 	for i in 18:
 		var q=w.g.estate.plot(i)
 		space(q.x,q.y)
-		box(0,.15,0,23*unit,.8,34*unit,"957343")
+		var garden=w.g.estate.garden(i)
+		var trim="64bda2" if garden else WOOD
+		box(0,.15,0,23*unit,.8,34*unit,"614438" if garden else "957343")
 		for side in [-1,1]:
-			box(side*11*unit,.76,0,1.4,1.5,34*unit,WOOD)
-			box(0,.76,side*17*unit,23*unit,1.6,1.3,WOOD)
+			box(side*11*unit,.76,0,1.4,1.5,34*unit,trim)
+			box(0,.76,side*17*unit,23*unit,1.6,1.3,trim)
+			if garden:
+				box(side*11*unit,2.8,17*unit,3.,5.6,3.,GOLD)
+				orb(Vector3(side*11*unit,6.,17*unit),Vector3(2.8,3.5,2.8),"98f7cc",2)
 	for q in [[156,180],[151,247],[391,261],[396,181],[467,254],[256,136]]:
 		tree(q[0]*unit,q[1]*unit,.8,0,false,0.)
 	for s in [1,-1]:
@@ -703,6 +761,21 @@ func refresh_farm():
 		var ready=f[1]<=st.day
 		for j in 9:
 			var base=Vector3((j%3-1)*11.,1.5,(j/3-1)*17.)
+			if kind==3:
+				var bend=sin(i*87.+j*2.4)
+				var tip=base+Vector3(bend*2.5,(10.+bend*2.5) if ready else 5.,bend)
+				bar(base,tip,.68,"597f41")
+				for side in [-1.,1.]:
+					var mid=base.lerp(tip,.4)
+					var leaf=mid+Vector3(side*4.,3.+side*bend,2.*bend)
+					bar(mid,leaf,1.46,"79c368" if side<0 else "408a58")
+					bar(leaf,leaf+(leaf-mid)*.58,.74,"abea8a")
+				if ready:
+					for k in 4:
+						var angle=k*PI*.5+bend
+						orb(tip+Vector3(cos(angle)*1.58,.15,sin(angle)*1.58),Vector3(1.62,1.25,1.62),"a7fae7" if k%2 else "70ccba",2)
+					orb(tip+Vector3.UP*1.35,Vector3(1.25,1.5,1.25),"ffda81",2)
+				continue
 			var top=base+Vector3.UP*(16. if ready else 6.)
 			bar(base,top,1.2,"53844d")
 			for s in [-1,1]:orb(base.lerp(top,.5)+Vector3(s*3.,0,0),Vector3(4,1.8,3),vary("82b847"),2)
