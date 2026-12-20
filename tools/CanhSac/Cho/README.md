@@ -21,7 +21,7 @@ Một phần dùng ngay giá 5 xu, hồi tối đa 30 HP và 15 MP. Khi cả hai
 
 Mỗi dòng trong `loi.txt` có dạng `mã|vai|phụ đề`. Để thay giọng, giữ mã và thay tệp MP3 cùng tên. Ví dụ `wine1.mp3` là lời mời uống trà. Các câu chào của Tạ Vân, A Đào, Lục An, Tô Cẩm phát khi bắt đầu tương tác. Nội dung chi tiết của nhiệm vụ giữ theo kịch bản gốc.
 
-38 bản thu tổng hợp từ lời Việt viết cho thôn, dùng hai giọng vi-VN-HoaiMyNeural và vi-VN-NamMinhNeural qua edge-tts. Điều chỉnh nhịp, cao độ và âm sắc bằng FFmpeg theo vai. Âm thanh chạy cục bộ, theo mức âm hiệu ứng và phím T. Một nguồn phát dùng chung, ưu tiên hội thoại trực tiếp. Video `ChoVanKhe.mp4` là bản dựng từ Godot ở 30 khung hình/giây với sáu đoạn thoại được chọn trước.
+38 bản thu tổng hợp từ lời Việt viết cho thôn, dùng hai giọng vi-VN-HoaiMyNeural và vi-VN-NamMinhNeural qua edge-tts. Điều chỉnh nhịp, cao độ và âm sắc bằng FFmpeg theo vai. Âm thanh chạy cục bộ, theo mức âm hiệu ứng và phím T. Một nguồn phát dùng chung, ưu tiên hội thoại trực tiếp.
 
 ## Kiểm tra
 

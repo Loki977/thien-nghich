@@ -12,3 +12,24 @@
 /tools/ponytail-main/
 /tools/sprite-sheet-creator-master/
 /tools/VanKhe3D/
+
+# Generated HD-2D captures and benchmark reports
+/tools/CanhSac/art_*.png
+/tools/CanhSac/HUD_*.png
+/tools/CanhSac/perf_*.csv
+/tools/CanhSac/**/ChoVanKhe.mp4
+/tools/CanhSac/Pixel/LinhDieu.mp4
+/tools/CanhSac/VanCac/CuuVy.mp4
+/tools/CanhSac/Pixel/TaHoaiPhong.zip
+/tools/CanhSac/Pixel/HoaiPhong.gif
+/tools/CanhSac/Pixel/VanTri_DiBo.gif
+/tools/CanhSac/Pixel/LinhThuVaBoss.gif
+/tools/CanhSac/bien.png
+/tools/CanhSac/caothi.png
+/tools/CanhSac/cau_nam.png
+/tools/CanhSac/cong.png
+/tools/CanhSac/dong.png
+/tools/CanhSac/pho.png
+/tools/CanhSac/rung.png
+/tools/CanhSac/suoi.png
+/tools/CanhSac/thon.png
