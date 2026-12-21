@@ -149,6 +149,7 @@ func valid(p,clearance=0.):
 					return not ruins.has(Vector2i(305,88 if i==0 else 299))
 		if abs(a.x-channel(a.y))<width_at(a.y)+clearance or (a.y<118+clearance and a.x>253-clearance and a.x<353+clearance) or (a.y>268-clearance and a.x>245-clearance and a.x<365+clearance): return false
 	for b in blocks:
+		if ruins and ruins.has(Vector2i(b[0],b[1])):continue
 		if ((p/s-Vector2(b[0],b[1]))/(Vector2(b[2],b[3])+Vector2.ONE*clearance*.32)).length_squared()<1: return false
 	return true
 

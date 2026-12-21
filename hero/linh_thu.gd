@@ -4,7 +4,32 @@ signal particles(kind,point,height,tint)
 
 # Planar distances use the same foreshortening as the player's sword skills.
 const PLANE=preload("res://shock/sunder.gd").PLANE
-const REACH=650.
+const Skills=preload("res://skill_rules.gd")
+var cast_data={}
+var REACH:
+	get:return spec(index()).reach
+
+var cached={}
+var source
+var pet_level=-1
+var pet_stars=-1
+
+func spec(id):
+	if g==null or not "gear" in g:return Skills.PET[id]
+	var pet=g.gear.kit.pet
+	if pet_level!=pet.level or pet_stars!=pet.stars or not is_same(source,Skills.Store.edits):
+		cached.clear()
+		source=Skills.Store.edits
+		pet_level=pet.level
+		pet_stars=pet.stars
+	if not cached.has(id):cached[id]=Skills.pet(id,pet.stars,pet.level)
+	return cached[id]
+
+func enough(a):
+	if g.qi>=a.mp:return true
+	g.say("Linh thú cần %d linh lực"%a.mp)
+	return false
+
 const FORMS=["Huyền Nguyệt","Xích Uyên"]
 const ARTS=["Tinh Vũ","Nguyệt Thực","Địa Liệt","Sơn Lâm"]
 const RADII=[107.,173.,212.,235.]
@@ -16,7 +41,7 @@ const DIVE=2.96
 const CREST=1.86
 const TIP_DOWN=2.23
 const DRILL_READY=2.58
-const DAZE=5.
+var daze_length=5.
 const FIRE_LIFE=6.
 const PET_ATLAS=preload("res://hero/linh_thu.png")
 const HEADS=[Rect2(37,51,550,516),Rect2(634,4,610,588)]
@@ -65,16 +90,17 @@ func power():
 	var rank=g.gear.kit.pet
 	return g.gear.stats.pet_atk+rank.level*1.1+rank.stars*2.
 func index(): return slot+2*int(dragon)
-func radius(): return RADII[index()]
+func radius(): return spec(index()).radius
 func distance(a,b): return ((a-b)/PLANE).length()
 func airborne(): return mode in [&"slam",&"dive"]
 func locked(): return mode in [&"change",&"slam",&"dive",&"volley",&"eclipse"]
 func save():
-	return {"dragon":dragon,"health":health,"stun":DAZE if mode==&"dive" else stun,"down":down,"change":change_cd,"cool":ready_in}
+	return {"dragon":dragon,"health":health,"daze_length":daze_length,"stun":daze_length if mode==&"dive" else stun,"down":down,"change":change_cd,"cool":ready_in}
 func restore(d,offline):
 	dragon=d.get("dragon",false)
 	health=clampf(d.get("health",1.),0.,1.)
 	var sleep_time=maxf(0.,offline)
+	daze_length=d.get("daze_length",5.)
 	stun=maxf(0.,d.get("stun",0.)-sleep_time)
 	down=maxf(0.,d.get("down",0.)-sleep_time)
 	if health<=0. and down<=0.: health=1.
@@ -84,7 +110,7 @@ func restore(d,offline):
 		ready_in[i]=maxf(0.,stored[i]-sleep_time) if stored.size()==4 else 0.
 
 func enter_map():
-	if mode==&"dive": stun=DAZE
+	if mode==&"dive": stun=daze_length
 	for scar in scars: scar.node.clear()
 	scars.clear()
 	bolts.clear()
@@ -116,8 +142,10 @@ func can_cast():
 	if ready_in[index()]>0.:
 		g.say("%s   ·   Còn %.1f giây"%[ARTS[index()],ready_in[index()]])
 		return false
-	if index()==3 and health<=.5:
-		g.say("Sơn Lâm cần trên 50% máu linh thú.")
+	var a=spec(index())
+	if not enough(a):return false
+	if index()==3 and health<=a.health_cost*.01:
+		g.say("Sơn Lâm cần trên %s%% máu linh thú."%a.health_cost)
 		return false
 	return true
 
@@ -144,9 +172,13 @@ func transform():
 	if change_cd>0.:
 		g.say("Hóa hình   ·   Còn %.1f giây"%change_cd)
 		return
+	var a=spec(6)
+	if not enough(a):return
+	cast_data=a
+	g.qi-=a.mp
 	g.cancel_aim()
 	start_action(&"change",p)
-	change_cd=4.
+	change_cd=a.cool
 	flipped=false
 	g.music.play("ascend",-4.,.7)
 	g.music.play("ring",-6.,.72)
@@ -170,10 +202,13 @@ func confirm(owner,cursor):
 	foe=hit.enemy
 	focus=foe
 	var id=index()
-	ready_in[id]=RECHARGE[id]
+	cast_data=spec(id)
+	g.qi-=cast_data.mp
+	ready_in[id]=cast_data.cool
 	start_action([&"volley",&"eclipse",&"slam",&"dive"][id],hit.point)
 	if id==3:
-		health-=.5
+		daze_length=cast_data.daze
+		health-=cast_data.health_cost*.01
 		g.music.play("ascend",-4.,.65)
 		g.music.play("thunder",-7.,.66)
 	else: g.music.play("cast",-6.,.93 if id!=2 else .58)
@@ -241,31 +276,34 @@ func ai(dt):
 	focus=null if g.hero.meditating else choose_foe()
 	var goal=home()
 	var can_fight=focus!=null and not g.casting() and g.aiming!=self and health>.17
+	var auto=spec(5 if dragon else 4) if can_fight else {}
 	if can_fight:
 		aggro=1.55
 		var n=((p-focus.p)/PLANE).normalized()
 		if n==Vector2.ZERO: n=Vector2.RIGHT
-		if dragon: goal=focus.p+n*65.*PLANE
+		if dragon: goal=focus.p+n*minf(65.,auto.reach*.7)*PLANE
 		else:
 			var back=((g.p-focus.p)/PLANE).normalized()
 			if back==Vector2.ZERO: back=n
-			goal=focus.p+back.rotated(.64*sin(phase*1.42))*231.*PLANE
+			goal=focus.p+back.rotated(.64*sin(phase*1.42))*minf(231.,auto.reach*.7)*PLANE
 			if focus.wind>0. and distance(p,focus.target)<focus.radius+52.:
 				goal+=back.orthogonal()*PLANE*117.
 	fly(goal,dt,1.35 if dragon and can_fight else 1.)
 	if not can_fight: return
 	look_to(focus.p,dt)
-	if attack_cd>0. or distance(p,focus.p)>(104. if dragon else 423.): return
+	if attack_cd>0. or distance(p,focus.p)>auto.reach or g.qi<auto.mp:return
+	cast_data=auto
+	g.qi-=auto.mp
 	foe=focus
 	start_action(&"bite" if dragon else &"spit",focus.p)
-	attack_cd=1.1 if dragon else 1.77
+	attack_cd=auto.cool
 
 func launch(at,enemy,fan,amount,size):
 	var from=p
 	var d=distance(from,at)
 	var duration=clampf(.23+d/850.,.27,.84)
 	bolts.append({"from":from,"h":altitude-2.,"to":at,"foe":enemy,"side":fan,
-		"age":0.,"life":duration,"damage":amount,"radius":size})
+		"age":0.,"life":duration,"damage":amount,"radius":size,"spec":cast_data})
 	g.music.play("blink",-14.,1.28+fan*.08)
 
 func burst(at,rad,kind):
@@ -281,19 +319,19 @@ func tick_bolts(dt):
 		if b.age<b.life: continue
 		bolts.erase(b)
 		burst(b.to,b.radius,&"orb")
-		g.strike(b.to,b.radius,b.damage,Vector2.ZERO,-2,-1,b.to)
+		g.strike(b.to,b.radius,b.damage,Vector2.ZERO,-2,-1,b.to,null,b.spec)
 
 func track(dt):
 	if foe!=null and foe in g.foes:
 		center=center.lerp(foe.p,1.-exp(-dt*18.))
 
 func ground_hit(drill):
-	var rad=RADII[3 if drill else 2]
+	var rad=cast_data.radius
 	var scar=preload("res://shock/shatter.gd").new()
 	g.scene.region.add_child(scar)
 	scars.append({"node":scar,"point":center,"age":0.,"radius":rad,"drill":drill})
 	scar.build(g.scene.region,center,rad,drill)
-	g.strike(center,rad*1.28,power()*(13.8 if drill else 6.4),Vector2.ZERO,-2,-1,center,scar.outline)
+	g.strike(center,rad*1.28,power()*cast_data.damage,Vector2.ZERO,-2,-1,center,scar.outline,cast_data)
 	g.shake=21. if drill else 16.
 	g.hitstop=.064 if drill else .045
 	g.music.play("rupture",-1.,.84 if drill else 1.07)
@@ -305,7 +343,7 @@ func frame_weight():
 		&"change": return smoothstep(0.,.5,elapsed)*(1.-smoothstep(.96,CHANGE,elapsed))
 		&"slam": return smoothstep(0.,.58,elapsed)*(1.-smoothstep(SLAM+.03,SLAM+.65,elapsed))
 		&"dive": return smoothstep(0.,.9,elapsed)
-	return smoothstep(DAZE-.86,DAZE,stun)
+	return smoothstep(maxf(0.,daze_length-.86),daze_length,stun) if stun>0. and daze_length>0. else 0.
 
 func drill_weight():
 	if mode!=&"dive": return 0.
@@ -353,7 +391,7 @@ func act(dt):
 				g.music.play("roar",-2.,.79 if dragon else 1.34)
 				g.music.play("thunder",-5.,.92)
 				g.shake=11.
-				particles.emit(&"change",p,altitude,Color("ff9850") if dragon else Color("c297ff"))
+				particles.emit(&"change",p,altitude,Color(cast_data.get("tint","ff9850" if dragon else "c297ff")))
 			var rise=smoothstep(.05,.75,t)*(1.-smoothstep(.86,CHANGE,t))
 			altitude=lerpf(start_h,hover(),smoothstep(.69,1.32,t))+rise*26.
 		&"spit",&"volley":
@@ -361,9 +399,10 @@ func act(dt):
 			end=.95 if multi else .56
 			track(dt)
 			look_to(center,dt)
-			var count=5 if multi else 1
+			var count=int(cast_data.hits) if multi else 1
+			if multi:end=maxf(end,.45+.125*(count-1))
 			while fired<count and t>=.21+fired*.125:
-				launch(center,foe,(fired-2)*.76 if multi else 0.,power()*(1.04 if multi else 1.28),RADII[0] if multi else 77.)
+				launch(center,foe,(fired-(count-1)*.5)*.76 if multi else 0.,power()*cast_data.damage,cast_data.radius)
 				fired+=1
 			altitude=hover()+sin(t/end*PI)*3.
 		&"bite":
@@ -376,8 +415,8 @@ func act(dt):
 			altitude=hover()-20.*u
 			if fired==0 and t>=.237:
 				fired=1
-				burst(center,88.,&"bite")
-				g.strike(center,88.,power()*2.15,Vector2.ZERO,-2,-1,center)
+				burst(center,cast_data.radius,&"bite")
+				g.strike(center,cast_data.radius,power()*cast_data.damage,Vector2.ZERO,-2,-1,center,null,cast_data)
 				g.music.play("cut",-8.,.83)
 		&"eclipse":
 			end=1.16
@@ -386,8 +425,8 @@ func act(dt):
 			altitude=hover()+sin(t/end*PI)*13.
 			if fired==0 and t>=.82:
 				fired=1
-				burst(center,RADII[1],&"moon")
-				g.strike(center,RADII[1],power()*4.85,Vector2.ZERO,-2,-1,center)
+				burst(center,cast_data.radius,&"moon")
+				g.strike(center,cast_data.radius,power()*cast_data.damage,Vector2.ZERO,-2,-1,center,null,cast_data)
 				g.music.play("judgment",-9.,1.7)
 				g.shake=7.
 		&"slam":
@@ -409,7 +448,7 @@ func act(dt):
 				g.music.play("judgment",-4.,1.28)
 			if t>=DIVE:
 				ground_hit(true)
-				stun=DAZE
+				stun=cast_data.daze
 				altitude=21.
 	if t>=end:
 		attack_cd=maxf(.26,attack_cd)
@@ -447,7 +486,7 @@ func tick(dt):
 		return
 	if stun>0.:
 		stun=maxf(0.,stun-dt)
-		altitude=lerpf(21.,hover(),smoothstep(0.,.6,DAZE-stun)*.34)+sin(phase*4.)*1.2
+		altitude=lerpf(21.,hover(),smoothstep(0.,.6,daze_length-stun)*.34)+sin(phase*4.)*1.2
 		return
 	if health<1. and mode!=&"dive":
 		health=minf(1.,health+dt*(.044 if aggro<=0. else .012))

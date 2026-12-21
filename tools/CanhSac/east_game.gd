@@ -4,6 +4,8 @@ var weather=preload("res://tools/CanhSac/weather.gd").new()
 var market=preload("res://tools/CanhSac/Cho/market.gd").new()
 var board=preload("res://tools/CanhSac/notices.gd").new()
 
+var live_data=preload("res://tools/CanhSac/live_data.gd").new()
+
 func _ready():
 	super()
 	add_child(weather)
@@ -12,6 +14,7 @@ func _ready():
 	add_child(board)
 	market.setup(self)
 	add_child(market)
+	live_data.watch(self)
 
 func near():
 	var original=super()
@@ -52,6 +55,7 @@ func interact():
 	elif entry[2]!="wood":board.advance()
 
 func _input(event):
+	if panel=="death":return super(event)
 	if awakening.visible:
 		awakening.handle(event)
 		return
@@ -97,8 +101,8 @@ func click_object(at):
 			return true
 	return super(at)
 
-func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null):
-	super(at,r,amount,dir,cut,hits,end,outline)
+func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,skill_data={}):
+	super(at,r,amount,dir,cut,hits,end,outline,skill_data)
 	if z.id!=0 or not board.training() or at!=p:return
 	var offset=board.location("wood")-at
 	if offset.length()<=r and (offset.length()<=45. or dir.dot(offset.normalized())>=cut):

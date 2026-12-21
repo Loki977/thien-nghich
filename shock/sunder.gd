@@ -2,10 +2,17 @@ extends RefCounted
 # One cast clock coordinates the airborne pose, the phantom blade, damage,
 # destruction and the ten-second scar. Distances are planar, before foreshortening.
 const TITLE="Khai Thiên Trảm"
-var MANA=preload("res://gear/progress.gd").fee(400)
-const RECHARGE=12.
-const REACH=824.
-const WIDTH=103.
+var locked_spec={}
+func current_spec():
+	return locked_spec if time>=0. and locked_spec else preload("res://skill_rules.gd").basic("400")
+var MANA:
+	get:return current_spec().mp
+var RECHARGE:
+	get:return current_spec().cool
+var REACH:
+	get:return current_spec().reach
+var WIDTH:
+	get:return current_spec().radius
 const RAISE=.72
 const SWEEP=1.46
 const HIT=1.88
@@ -50,9 +57,10 @@ func begin(g,target):
 	g.aiming=null
 	origin=g.p
 	axis=chosen
+	locked_spec=preload("res://skill_rules.gd").basic("400")
 	time=0.
 	impacted=false
-	damage=g.gear.stats.skill*9.6+g.power()*2.4
+	damage=g.power()*(locked_spec.damage+locked_spec.physical)
 	cooldown=RECHARGE
 	g.qi-=MANA
 	g.music.calls.say(400)
@@ -78,7 +86,7 @@ func impact(g):
 	var region=g.scene.region
 	# A single capsule test includes enemies and ore, without a chain of
 	# overlapping damage spheres that could also hit the next boss wave.
-	g.strike(origin,WIDTH,damage,Vector2.ZERO,-2,-1,along(1.))
+	g.strike(origin,WIDTH,damage,Vector2.ZERO,-2,-1,along(1.),null,locked_spec)
 	var start=origin/PLANE/SCALE
 	region.destroy_line(start,start+axis*REACH/SCALE,WIDTH/SCALE)
 	for mat in region.materials:

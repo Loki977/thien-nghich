@@ -41,11 +41,14 @@ func pose(battle,t):
 		clip=ACTIONS[rig.skill]
 		# Match the contact drawing to the exact impact of the combat clock.
 		var contact=.636 if rig.skill in [Battle.SPIKE,Battle.STOMP] else .545
-		var windup=Battle.WINDUP[rig.skill]
+		var windup=rig.WINDUP[rig.skill]
 		var elapsed=rig.elapsed
 		force=smoothstep(-windup,0.,elapsed)*(1.-smoothstep(.05,.63,elapsed))
 		if elapsed<0.:phase=remap(elapsed,-windup,0.,0.,contact)
 		else:phase=remap(elapsed,0.,Battle.ACTIVE[rig.skill],contact,1.)
+	elif rig.boss.get("broken",0.)>0.:
+		clip="hurt"
+		phase=.49+.07*sin(clock*3.)
 	elif a.flash>0.:
 		clip="hurt"
 		phase=1.-a.flash/.14
@@ -82,6 +85,23 @@ func white_fire(at:Vector2,r:float,seed_phase:float):
 func halo(at,radius,tint):
 	draw_texture_rect(rig.g.scene.glow,Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2.),false,tint)
 
+# Curved blue-white wakes and refracted beads for the twin's water mantle.
+func tide(p,angle,u,alpha,j):
+	var r=5.5+j%5+force*2.
+	var tangent=Vector2(-sin(angle)*side,.23*cos(angle)-.34).normalized()
+	var normal=tangent.orthogonal()
+	var color=Color("39caff",alpha)
+	var curl=sin(clock*3.1+j*1.73)
+	for i in range(9,0,-1):
+		var f=i/9.
+		var q=p-tangent*r*f*3.9+normal*r*(sin(f*4.+u*PI)*f*1.2+curl*f)
+		draw_circle(q,r*(1.-f*.89)*.77,Color(color,alpha*(1.-f)*.54))
+	draw_circle(p,r,Color("136abb",alpha*.82))
+	draw_circle(p-normal*r*.18,r*.81,color)
+	draw_arc(p,r*.86,angle,angle+3.66,15,Color("a1faff",alpha),1.55,true)
+	draw_circle(p-Vector2(.36,.39)*r,r*.31,Color("f2ffff",alpha))
+	draw_circle(p+normal*r*1.67,r*.26,Color("afffff",alpha*.83))
+
 func mantle(front):
 	var gold=Color("ffbe57")
 	var tint=Color("86eaff") if form else gold
@@ -93,7 +113,7 @@ func mantle(front):
 			var p=Vector2(0,-121)*size+d*Vector2(167,115)*size+shell
 			halo(p,118.+force*31.,Color(tint,.71*intensity))
 	# Pass the orbit behind the shell and back in front of the feet.
-	for j in 48:
+	for j in (27 if form else 42):
 		var angle=j*2.4+clock*(.46+j%3*.063)
 		var depth=sin(angle)
 		if (depth>0.)!=front:continue
@@ -102,15 +122,17 @@ func mantle(front):
 		var alpha=pow(sin(u*PI),.56)*minf(intensity+.19,1.)
 		var c=gold if j%4==0 else tint
 		halo(p,27.+force*9.,Color(c,alpha*.86))
-		if form==0 and j%3==0:
+		if form:
+			tide(p,angle,u,alpha,j)
+		elif j%3==0:
 			var r=8.+j%5
 			var d=Vector2.from_angle(angle+j)*r
 			var n=d.orthogonal()*.76
 			draw_colored_polygon([p-d,p+n,p+d*.67,p-n],Color("6a4d3c",alpha))
 			draw_colored_polygon([p-d,p+n,p+d*.67],Color(gold,alpha))
 		else:
-			draw_line(p,p+Vector2(sin(angle)*4.,7.+j%7),Color(Color.WHITE if form else c,alpha),3.5,true)
-			draw_circle(p,2.7,Color(Color.WHITE,alpha))
+			draw_circle(p,3.+j%4,Color(c,alpha*.65))
+			draw_circle(p-Vector2(1.,1.),2.3,Color("fff6bb",alpha))
 
 func foot_dust(i):
 	var u=rig.contacts[i]/.54

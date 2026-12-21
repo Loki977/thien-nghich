@@ -360,7 +360,7 @@ func ascent():
 	var diving=pet.mode==&"dive"
 	var total=Art.DIVE if diving else Art.SLAM
 	var u=clampf(t/total,0.,1.)
-	var radius=Art.RADII[3 if diving else 2]
+	var radius=pet.cast_data.get("radius",Art.RADII[3 if diving else 2])
 	var alpha=smoothstep(0.,.27,t)
 	var color=FIRE if diving else GOLD
 	orbit(pet.center,radius,1.,color,alpha*.8,2.7)

@@ -3,6 +3,7 @@ extends "res://hamlet/vankhe.gd"
 # Zone coordinates drive navigation and placement. Meshes, picking and
 # sprite feet all sample the same walkable surface, including both bridges.
 var zone
+var field_soil
 var unit=1.
 var autumn=false
 var mask
@@ -208,8 +209,18 @@ func nature():
 			field_pagoda(345,77,5,1.)
 			field_pagoda(515,119,4,.82)
 			hermitage()
+	# Build the full footprint once. The active boss limits damage, including each turtle phase.
+	const Rules=preload("res://foe_rules.gd")
+	var extent=Rules.LARGE_DOMAIN if zone.id in [1,8] else Rules.DOMAIN_RADIUS
 	for b in zone.blocks:
+		var point=Vector2(b[0],b[1])
+		var local=point.distance_to(zone.BOSS_SITES[zone.id])*zone.s<=extent
+		var breakable=local and not Vector2i(point) in zone.RELICS[zone.id]
+		if breakable:
+			begin_site(b[0],b[1],b[2]*unit,b[3]*unit/D,0.,unit)
+			site.obstacle=true
 		outcrop(b)
+		if breakable:end_site()
 	for gate in zone.gates:
 		var q=gate.p/zone.s
 		gateway(q.x,q.y,gate.dest)
@@ -364,6 +375,7 @@ func ground_mesh():
 		meadow=materials[3].duplicate()
 		meadow.set_shader_parameter("family",8)
 		materials.append(meadow)
+		field_soil=meadow
 	# 7 x 5 tiles share the same topology and edge normals. Cull off-camera soil.
 	for y in 36:
 		for x in 38:

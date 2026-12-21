@@ -207,7 +207,7 @@ func _draw():
 			18:moon(f,p,t,r)
 			24:shadows(f,p,t)
 			26:ward(f,p,t)
-			23:lotus(p,t,r,f.a.r)
+			23:lotus(p,t*1.1/f.a.delay if t<f.a.delay else 1.1+t-f.a.delay,r,f.a.r)
 			21:twister(f,p,t,r)
 			114:palm(p,t,r,f.at)
 			101:eclipse(f,p,t,r)

@@ -75,7 +75,7 @@ func build_ward():
 	var start=((state.points[0]-state.target)/Art.PLANE).angle()
 	for i in STEPS+1:
 		var u=float(i)/STEPS
-		var edge=state.target+Vector2.from_angle(start+u*TAU)*Art.WARD_RADIUS*Art.PLANE
+		var edge=state.target+Vector2.from_angle(start+u*TAU)*state.WARD_RADIUS*Art.PLANE
 		var base=r.world_point(edge,-.7)/8.
 		vertices.append(base)
 		vertices.append(base+Vector3.UP*5.)
@@ -229,7 +229,7 @@ func pressure_wave():
 	if u<0. or u>=1.: return
 	var fade=pow(1.-u,1.25)
 	var expansion=1.-pow(1.-u,2.35)
-	var radius=24.+expansion*Art.RADIUS*2.18
+	var radius=24.+expansion*state.RADIUS*2.18
 	glow(aim,185.,JADE,exp(-u*11.))
 	star(aim,93.*exp(-u*10.),fade)
 	orbit(state.target,radius,JADE,fade*.47,14.-9.*u)
@@ -256,7 +256,7 @@ func draw_seal():
 	var trace=clampf((t-Art.TRACE)/Art.DRAW_DURATION,0.,1.)
 	var shine=smoothstep(.0,.24,trace)*fade
 	var spin=t*.26-r.yaw
-	var radius=Art.RADIUS
+	var radius=state.RADIUS
 	var stems=[0,2,4,1,3,0]
 	var lit=trace*5.
 	if t<Art.TRACE:
@@ -264,7 +264,7 @@ func draw_seal():
 		star(grip,15.,.94)
 	else:
 		orbit(state.target,radius*1.092,JADE,shine,2.8,2,spin)
-		orbit(state.target,Art.WARD_RADIUS,GOLD,shine*.91,1.5,0)
+		orbit(state.target,state.WARD_RADIUS,GOLD,shine*.91,1.5,0)
 		orbit(state.target,radius*.98,GOLD,shine*.81,1.1)
 		orbit(state.target,radius*.367,JADE,shine*.73,1.5,4,-spin)
 		for i in 5:
@@ -369,14 +369,14 @@ func ward_sparks():
 			orbit(e.p,radius,GOLD,.64*rise,1.45,8,t*1.2)
 			# Brighten the contact point when a captive pushes against the wall.
 			var d=(e.p-state.target)/Art.PLANE
-			if d.length()>Art.WARD_RADIUS-7.:
+			if d.length()>state.WARD_RADIUS-7.:
 				var touch=screen(e.p,14.)
 				glow(touch,56.,JADE,.63)
 				star(touch,12.+sin(14.*t)*4.,.93,GOLD)
 		for i in 46:
 			var u=fposmod(i*.618+t*(.48+.071*(i%5)),1.)
 			var angle=i*2.39996+.19*u
-			var pos=state.target+Vector2.from_angle(angle)*Art.PLANE*Art.WARD_RADIUS
+			var pos=state.target+Vector2.from_angle(angle)*Art.PLANE*state.WARD_RADIUS
 			var at=screen(pos,1.+u*38.*rise)
 			var strength=rise*sin(u*PI)
 			draw_line(at,at+Vector2(-2.,4.+u*5.),Color(JADE if i%3 else GOLD,strength),1.6,true)
@@ -386,7 +386,7 @@ func ward_sparks():
 		var u=(t-Art.HIT)/.48
 		for i in 55:
 			var axis=Vector2.from_angle(i*2.4)
-			var radius=Art.WARD_RADIUS+u*(48.+i%6*19.)
+			var radius=state.WARD_RADIUS+u*(48.+i%6*19.)
 			var lift=(1.-u)*(11.+i%6*5.+u*68.)
 			var p=screen(state.target+axis*Art.PLANE*radius,lift)
 			var trail=axis.rotated(t*2.)*(1.-u)

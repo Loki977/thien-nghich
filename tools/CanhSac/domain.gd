@@ -1,4 +1,5 @@
 extends RefCounted
+const Rules=preload("res://foe_rules.gd")
 const SIGNS={
 	1:[4,"Thổ · Sơn Ấn","e4b166","Sơn Quy Cự Thú"],
 	-1:[2,"Thủy · Huyền Giáp","53e6ed","Huyền Quy Hai Đầu"],
@@ -15,7 +16,9 @@ static func paint(w,g):
 	g.field_magic.render(w,g)
 	if g.z.id==8:g.fox.paint(w,g)
 	var e=g.lair
-	if not e or e.hp<=0 or not SIGNS.has(g.z.id) or g.p.distance_squared_to(e.pack.center)>1550.*1550.:return
+	if not e or e.hp<=0 or not SIGNS.has(g.z.id):return
+	var radius=Rules.domain_radius(e)
+	if g.p.distance_squared_to(e.pack.center)>pow(radius+990.,2.):return
 	var sign_data=aspect(g,e)
 	var hue=Color(sign_data[2])
 	var center=e.pack.center
@@ -24,28 +27,30 @@ static func paint(w,g):
 	for i in (18 if g.settings.detail>0 else 10):
 		var u=fposmod(i*.618+t*.38,1.)
 		var angle=i*2.4+t*.13
-		var pt=w.pin(center+Vector2.from_angle(angle)*(170.+i%6*70.))
+		var pt=w.pin(center+Vector2.from_angle(angle)*(radius*(.32+i%6*.13)))
 		if not viewport.has_point(pt):continue
 		var q=pt+Vector2(sin(t*3.+i)*8.,-u*62.)
 		var col=Color(hue,sin(PI*u)*.85)
 		match sign_data[0]:
-			2,7:
-				if i%2==0:w.draw_arc(pt,6.+u*14.,angle,angle+4.,12,col,1.4)
-				if g.z.id==7:w.draw_polyline([q,q+Vector2(6,6),q+Vector2(2,8),q+Vector2(8,14)],col,1.4)
+			2:
+				w.draw_set_transform(pt,0.,Vector2(1.,w.region.pitch_sine))
+				for band in 2:
+					w.draw_arc(Vector2.ZERO,(6.+u*19.)*(1.-.29*band),0.,TAU,28,col,1.5,true)
+				w.draw_set_transform(Vector2.ZERO)
+				w.lit(q,24.,Color(hue,col.a*.46))
+				w.draw_circle(q,2.2,col)
 			3:
-				w.draw_colored_polygon([q-Vector2(3,0),q-Vector2(0,13),q+Vector2(4,2),q+Vector2(0,5)],col)
-				w.draw_line(q,q-Vector2(0,5),Color("ffe78e",col.a),2.)
-			6:
-				for axis in [Vector2.UP,Vector2.RIGHT]:w.draw_line(q-axis*4,q+axis*4,col,1.7)
-			0:w.draw_line(q,q+Vector2(9,-8),col,2.)
-			_:w.draw_rect(Rect2(q,Vector2(4,4)),col)
+				g.field_magic.flame(w,q,t+i,17.,false,col.a)
+			_:
+				w.lit(q,23.,Color(hue,col.a*.64))
+				w.draw_circle(q,1.8,col)
 
 static func warn(ui):
 	var g=ui.g
 	var e=g.lair
 	if not e or e.hp<=0 or not SIGNS.has(g.z.id):return
 	var d=g.p.distance_to(e.pack.center)
-	if d>840. or e.pack.alert or ui.boss_visible(e):return
+	if d>Rules.domain_radius(e)+280. or e.pack.alert or ui.boss_visible(e):return
 	var info=aspect(g,e)
 	var top=64 if g.flight_level else 14
 	ui.box(453,top,534,38,.9,Color("ff9470"),Color("311825"))

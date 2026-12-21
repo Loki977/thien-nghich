@@ -1,0 +1,146 @@
+{
+  "skill/main/100/1": {
+    "damage": 1.8
+  },
+  "skill/main/100/2": {
+    "damage": 2.15
+  },
+  "skill/main/100/3": {
+    "damage": 2.65
+  },
+  "skill/main/101/1": {
+    "damage": 0.85
+  },
+  "skill/main/101/2": {
+    "damage": 1.05
+  },
+  "skill/main/101/3": {
+    "damage": 1.3
+  },
+  "skill/main/101/4": {
+    "damage": 1.6
+  },
+  "skill/main/114/1": {
+    "damage": 0.9
+  },
+  "skill/main/114/2": {
+    "damage": 1.1
+  },
+  "skill/main/114/3": {
+    "damage": 1.35
+  },
+  "skill/main/114/4": {
+    "damage": 1.65
+  },
+  "skill/main/115/1": {
+    "damage": 3.1
+  },
+  "skill/main/115/2": {
+    "damage": 3.75
+  },
+  "skill/main/115/3": {
+    "damage": 4.6
+  },
+  "skill/main/115/4": {
+    "damage": 5.6
+  },
+  "skill/main/18/1": {
+    "damage": 1.5
+  },
+  "skill/main/18/2": {
+    "damage": 1.8
+  },
+  "skill/main/18/3": {
+    "damage": 2.2
+  },
+  "skill/main/18/4": {
+    "damage": 2.7
+  },
+  "skill/main/19/1": {
+    "damage": 1.75
+  },
+  "skill/main/19/2": {
+    "damage": 2.1
+  },
+  "skill/main/19/3": {
+    "damage": 2.55
+  },
+  "skill/main/20/1": {
+    "damage": 0.75
+  },
+  "skill/main/20/2": {
+    "damage": 0.9
+  },
+  "skill/main/20/3": {
+    "damage": 1.1
+  },
+  "skill/main/21/1": {
+    "damage": 1.2
+  },
+  "skill/main/21/2": {
+    "damage": 1.45
+  },
+  "skill/main/21/3": {
+    "damage": 1.75
+  },
+  "skill/main/21/4": {
+    "damage": 2.15
+  },
+  "skill/main/22/1": {
+    "damage": 2.05
+  },
+  "skill/main/22/2": {
+    "damage": 2.5
+  },
+  "skill/main/22/3": {
+    "damage": 3.05
+  },
+  "skill/main/23/1": {
+    "damage": 2.55
+  },
+  "skill/main/23/2": {
+    "damage": 3.1
+  },
+  "skill/main/23/3": {
+    "damage": 3.8
+  },
+  "skill/main/23/4": {
+    "damage": 4.65
+  },
+  "skill/main/24/1": {
+    "damage": 1.25
+  },
+  "skill/main/24/2": {
+    "damage": 1.5
+  },
+  "skill/main/24/3": {
+    "damage": 1.8
+  },
+  "skill/main/24/4": {
+    "damage": 2.2
+  },
+  "skill/main/25/1": {
+    "damage": 1.3
+  },
+  "skill/main/25/2": {
+    "damage": 1.55
+  },
+  "skill/main/25/3": {
+    "damage": 1.9
+  },
+  "skill/main/25/4": {
+    "damage": 2.3
+  },
+  "skill/main/27/1": {
+    "damage": 1.1
+  },
+  "skill/main/27/2": {
+    "damage": 1.35
+  },
+  "skill/main/27/3": {
+    "damage": 1.65
+  },
+  "skill/main/27/4": {
+    "damage": 2.0
+  }
+}

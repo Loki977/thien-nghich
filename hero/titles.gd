@@ -104,24 +104,39 @@ func draw(h):
 	var available=unlocked & (1<<i)
 	var wearing=not g.hunts.get("hide_title",false) and current(g)==i
 	h.draw_rect(Rect2(0,0,1440,810),Color("030919b8"))
-	h.box(140,60,1160,690,.98)
-	h.tx(196,127,"DANH HIỆU",42,h.GOLD)
-	h.tx(454,122,"Đã mở  %d / %d"%[String.num_int64(unlocked,2).count("1"),ROWS.size()],22,h.JADE)
+	h.ink.landscape(h,Rect2(140,60,1160,690),.45)
+	var total=String.num_int64(unlocked,2).count("1")
+	var values=progress(g)
+	h.tx(184,122,"Danh hiệu",36,h.GOLD)
+	h.tx(456,116,"Đã mở   %d / %d"%[total,ROWS.size()],21,h.JADE)
+	h.bar(456,132,318,6,float(total)/ROWS.size(),h.JADE)
+	h.button(949,87,177,"Nhân vật","profile")
 	h.button(1145,87,110,"Đóng","close")
 	for j in ROWS.size():
 		var x=184+(j%2)*216
 		var y=167+(j/2)*83
 		var open=unlocked & (1<<j)
+		var tint=Color(COLORS[ROWS[j][1]])
+		var worn=j==current(g) and not g.hunts.get("hide_title",false)
 		h.button(x,y,204,"","honor_"+str(j),j==i,72)
-		h.tx(x+102,y+30,ROWS[j][0],25,Color(COLORS[ROWS[j][1]]) if open else Color("adbac2"),1)
-		h.tx(x+102,y+56,("Đang đeo" if j==current(g) and not g.hunts.get("hide_title",false) else RARITY[ROWS[j][1]]) if open else "Chưa mở",18,h.EDGE,1)
-	h.box(636,167,618,487,.9,h.EDGE,Color("101932"))
+		h.diamond(x+19,y+22,6,tint)
+		h.tx(x+35,y+29,ROWS[j][0],23,tint if open else Color("d1deea"))
+		var target=ROWS[j][3]
+		if open:
+			h.tx(x+35,y+54,"Đang đeo" if worn else RARITY[ROWS[j][1]],18,h.JADE if worn else h.GOLD)
+		else:
+			h.bar(x+20,y+47,95,5,float(values[j])/target,tint)
+			h.tx(x+184,y+55,"%d / %d"%[values[j],target],17,h.IVORY,2)
+	h.box(636,167,618,487,.79,h.EDGE,Color("101932"))
 	h.tx(945,225,RARITY[row[1]],28,Color(COLORS[row[1]]),1)
+	for radius in range(140,0,-10):
+		h.draw_circle(Vector2(945,349),radius,Color(Color(COLORS[row[1]]),.018))
 	badge(h,Vector2(945,349),i,1.86)
+	h.tx(945,449,"Điều kiện nhận",19,h.GOLD,1)
 	h.tx(945,487,"Đạt Nguyên Anh." if i==7 and not "boutique" in g else row[2],21,h.IVORY,1)
-	var amount=row[3] if available else progress(g)[i]
+	var amount=row[3] if available else values[i]
 	h.bar(760,523,370,6,float(amount)/row[3],h.JADE)
 	h.tx(945,562,"%d / %d"%[amount,row[3]],21,h.JADE,1)
 	if available:h.button(816,581,258,"Ẩn danh hiệu" if wearing else "Đeo danh hiệu","honor_toggle",true,50)
-	else:h.tx(945,613,"Chưa đủ điều kiện",23,h.EDGE,1)
-	h.tx(720,707,"F5   ·   Mở sổ danh hiệu      /      Danh hiệu đã mở được giữ vĩnh viễn cho nhân vật.",21,h.JADE,1)
+	else:h.tx(945,613,"Chưa đủ điều kiện",23,h.IVORY,1)
+	h.tx(720,707,"Danh hiệu đã mở được giữ vĩnh viễn cho nhân vật.",21,h.JADE,1)

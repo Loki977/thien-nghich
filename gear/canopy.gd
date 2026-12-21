@@ -204,12 +204,20 @@ func details(h):
 	if ult:
 		var art=h.g.sunder if id==400 else h.g.formation
 		lines=["Nhấn F, ngắm hướng rồi nhấp trái để xuất kiếm.","Kiếm khí xé đất, mở đường qua chướng ngại."] if id==400 else ["Giữ V, nhấp trái đặt trận rồi thả khi sao khép kín.","Ngũ kiếm giam địch, thiên lôi giáng xuống trận."]
+		var spec=preload("res://skill_rules.gd").basic(id)
+		lines[1]+=" · %d%% Công"%roundi(100*(spec.damage+spec.physical))
 		lines.append("%d linh lực     ·     Hồi %.1f giây"%[art.MANA,art.RECHARGE])
 	elif id in h.g.arts.IDS:
 		lines=h.g.arts.describe(id)
 	elif active:
 		var a=pr.spell(id)
-		lines=[(WEAPONS[id] if id>=100 else NOTES[id-18])+".","Mỗi đòn gây %d%% sát thương thuật   ·   %d đòn"%[roundi(a.damage*100),a.hits],"%d linh lực     ·     Hồi %.1f giây"%[a.mp,a.cool]]
+		var summary="Tổng %d%% Công"%roundi(a.damage*100)
+		var rank=maxi(lv,1)
+		if rank<maxlv:
+			var upgrade=pr.base_spell(k,id,rank+1)
+			upgrade.merge(preload("res://skill_rules.gd").main(id,rank+1),true)
+			summary+=" → %d%%"%roundi(upgrade.damage*100)
+		lines=[(WEAPONS[id] if id>=100 else NOTES[id-18])+".",summary+"   ·   %d nhịp"%(1 if id==100 else a.hits),"%d linh lực     ·     Hồi %.1f giây"%[a.mp,a.cool]]
 	elif talent:lines=[TALENTS[id-300]+".","Dùng Điểm kỹ năng nhận được khi lên cấp."]
 	elif stance:
 		var a=k.node(id)
@@ -223,7 +231,7 @@ func details(h):
 	if pr.BOOK.has(id):
 		var row=pr.BOOK[id]
 		var step=row[2]
-		h.tx(735,433,"Phẩm %s   ·   %d MP   ·   Cấp %d   ·   %s"%[["I","II","III","IV"][row[1]],(pr.spell(id).mp if id in h.g.arts.IDS else pr.fee(id)),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
+		h.tx(735,433,"Phẩm %s   ·   %d MP   ·   Cấp %d   ·   %s"%[["I","II","III","IV"][row[1]],(pr.spell(id).mp if id<400 else (h.g.sunder.MANA if id==400 else h.g.formation.MANA)),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
 		if not known:
 			h.tx(735,468,pr.LESSONS[tier],16,JADE if pr.tier>=tier else MIST,0)
 			var ready_sp=pr.can_study(id)

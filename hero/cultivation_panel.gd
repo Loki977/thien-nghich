@@ -65,7 +65,7 @@ func draw(h):
 	var c=g.cultivation
 	var t=Time.get_ticks_msec()*.001
 	h.draw_rect(Rect2(0,0,1440,810),Color("020914c9"))
-	h.box(96,62,1248,686,.99,Color("c29b63"),DEEP)
+	h.ink.landscape(h,Rect2(96,62,1248,686),.69)
 	h.tx(126,108,"Tu luyện",30,GOLD,0,h.serif)
 	h.tx(313,105,g.hero_name()+"   ·   "+c.title(),19,PAPER,0,h.bold)
 	h.tx(1235,104,"Linh Thạch   %d"%c.stones,19,JADE,2,h.bold)
@@ -84,7 +84,7 @@ func draw(h):
 	h.tx(151,619,"HP   %d / %d"%[g.hp,g.maxhp()],16,PAPER,0,h.bold)
 	h.tx(545,619,"MP   %d / %d"%[g.qi,g.maxqi()],16,PAPER,2,h.bold)
 	h.health_bar(g.hero,151,629,184,6,g.hp/g.maxhp(),"f47b75")
-	h.bar(361,629,184,6,g.qi/g.maxqi(),"53c8ed")
+	h.vital_bar(361,629,184,6,g.qi/g.maxqi(),"53c8ed")
 	h.button(150,650,398,"[N]   Thu công" if g.hero.meditating else "[N]   Ngồi thiền tại chỗ","meditate",true,43)
 	h.tx(349,715,"Chưa học Dẫn Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(),15,MUTED,1)
 	for i in 4:

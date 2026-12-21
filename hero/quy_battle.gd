@@ -11,7 +11,11 @@ const BEAM_RADIUS=168.
 const BURN_RADIUS=258.
 const STOMP_RADIUS=474.
 const SKILLS=["Thạch Thứ","Quy Hống","Địa Trấn","Hư Hỏa"]
-const WINDUP=[1.05,1.16,1.27,1.0]
+const FoeRules=preload("res://foe_rules.gd")
+const DEFAULT_WINDUP=[1.05,1.16,1.27,1.0]
+var WINDUP=DEFAULT_WINDUP.duplicate()
+var recovery=1.32
+var power_scale=1.
 const ACTIVE=[.76,.83,1.98,1.6]
 enum { SPIKE, ROAR, STOMP, FIRE }
 
@@ -55,6 +59,7 @@ func sweep(before):
 		if before>=start+CUT_TIME or elapsed<start:continue
 		var a=tip(i,(before-start)/CUT_TIME)/PLANE
 		var b=tip(i,(elapsed-start)/CUT_TIME)/PLANE
+		g.scene.region.boss_impact(a*PLANE,BEAM_RADIUS,b*PLANE)
 		if on_beam(g.p,a,b):hit_player(.88)
 		if g.pet.live() and on_beam(g.pet.p,a,b):hit_pet(.88)
 		if elapsed>=start+CUT_TIME:
@@ -141,9 +146,20 @@ func finish():
 	g.shake=14.
 	g.guardian=null
 
+func next_cast():
+	var first=2 if second else 0
+	return FoeRules.next_enabled(boss.get("tuning",{}),first+cycle%2,2,first)
+
 func start_cast():
-	skill=(2 if second else 0)+cycle%2
-	cycle+=1
+	skill=next_cast()
+	if skill<0:
+		cooldown=.5
+		return
+	cycle=skill%2+1
+	var spec=FoeRules.skill(boss.get("tuning",{}),skill)
+	power_scale=spec.get("power",100.)*.01
+	recovery=spec.get("recover",1.05 if second else 1.32)
+	WINDUP[skill]=spec.get("wind",DEFAULT_WINDUP[skill])
 	elapsed=-WINDUP[skill]
 	origin=boss.p
 	target=g.p
@@ -195,9 +211,7 @@ func impact():
 				if in_cone(ore):
 					var delay=.55*((ore-origin)/PLANE).length()/CONE_RANGE
 					loose_ore.append({"p":ore,"speed":outward(ore)*650.,"delay":delay})
-			var axis=direction*Vector2(1.,PLANE.y/g.scene.region.D)
-			var start=origin/PLANE/g.scene.region.L.S
-			g.scene.region.destroy_line(start,start+axis*312.,57.)
+			g.scene.region.boss_impact(origin,CONE_RANGE,null,self)
 			for i in 28:
 				var ray=direction.rotated(randf_range(-CONE_ANGLE,CONE_ANGLE))
 				g.effect("stone",origin,.68,"dbb791",ray*PLANE*randf_range(180.,520.),randf_range(2.,7.))
@@ -206,21 +220,22 @@ func impact():
 			contacts[3]=0.
 			g.music.play("quy_slam",-1.)
 			g.effect("shock",origin,.53,"ffbf61",Vector2.ZERO,STOMP_RADIUS)
+			g.scene.region.boss_impact(origin,STOMP_RADIUS)
 			hit_circle(origin,STOMP_RADIUS,1.17)
 			g.shake=23.
 		FIRE:
 			g.shake=9.
 			g.music.play("quy_fire",-2.)
 
-func hit_player(power):
-	g.hurt(boss.damage*power,boss)
+func hit_player(power,scale_factor=power_scale):
+	g.hurt(boss.damage*power*scale_factor,boss)
 
-func hit_pet(power):
-	g.pet.hurt(boss.damage*power*g.enemy_scale(boss,0.,g.gear.resist(g.enemy_element(boss))))
+func hit_pet(power,scale_factor=power_scale):
+	g.pet.hurt(boss.damage*power*scale_factor*g.enemy_scale(boss,0.,g.gear.resist(g.enemy_element(boss))))
 
-func hit_circle(point,radius,power):
-	if ((g.p-point)/PLANE).length()<=radius:hit_player(power)
-	if g.pet.live() and ((g.pet.p-point)/PLANE).length()<=radius:hit_pet(power)
+func hit_circle(point,radius,power,scale_factor=power_scale):
+	if ((g.p-point)/PLANE).length()<=radius:hit_player(power,scale_factor)
+	if g.pet.live() and ((g.pet.p-point)/PLANE).length()<=radius:hit_pet(power,scale_factor)
 
 func in_cone(point):
 	var v=(point-origin)/PLANE
@@ -286,6 +301,7 @@ func tick_ground(dt):
 		spike.age+=dt
 		if before<0. and spike.age>=0.:
 			g.field_magic.impact(g,origin,spike.p,4 if not second else 2,skill,spike.radius)
+			g.scene.region.boss_impact(spike.p,spike.radius)
 			hit_circle(spike.p,spike.radius,1. if skill==SPIKE else .86)
 			g.shake=maxf(g.shake,7.)
 			g.burst(spike.p,16,"ffb96e",166.)
@@ -295,17 +311,21 @@ func tick_ground(dt):
 	for scar in burns.duplicate():
 		scar.age+=dt
 		if scar.age>=scar.next and scar.age<4.:
-			hit_circle(scar.p,BURN_RADIUS,.33)
+			var burn_power=FoeRules.skill(boss.get("tuning",{}),FIRE).get("power",100.)*.01
+			hit_circle(scar.p,BURN_RADIUS,.33,burn_power)
 			scar.next+=.76
 		if scar.age>6.2:burns.erase(scar)
 
 func advance(dt):
 	var distance=((g.p-boss.p)/PLANE).length()
 	var before=boss.p
-	pace=move_toward(pace,smoothstep(165.,225.,distance),dt*2.2)
+	var reach=boss.get("tuning",{}).get("reach",0.)
+	var stop=minf(225.,reach*.85) if reach>0 else 225.
+	pace=move_toward(pace,smoothstep(stop*165./225.,stop,distance),dt*2.2)
 	if pace>0.:
 		var course=g.pursue(boss,g.p,dt)
-		var speed=91. if second else 78.
+		var speed=boss.get("tuning",{}).get("speed",0.)
+		if speed<=0:speed=91. if second else 78.
 		var thrust=.9+.18*cos(4.*boss.a.wind-1.45)
 		g.move_foe(boss,boss.p+course*speed*thrust*pace*dt)
 	step_motion(dt,before,distance)
@@ -337,10 +357,24 @@ func settle_shell(dt):
 		lag_speed+=((target-shell_lag)*122.-lag_speed*14.)*h
 		shell_lag+=lag_speed*h
 
+func cancel_cast():
+	skill=-1
+	cooldown=1.15
+	spikes.clear()
+	cuts.clear()
+	burns.clear()
+	loose_ore.clear()
+	impulse=Vector2.ZERO
+	pet_impulse=Vector2.ZERO
+	pace=0.
+
 func tick(dt):
 	displace(dt)
 	if boss==null:
 		rebirth(dt)
+		return
+	if boss.get("broken",0.)>0.:
+		boss.a.stride=0.
 		return
 	tick_ground(dt)
 	settle_shell(dt)
@@ -350,7 +384,8 @@ func tick(dt):
 		cooldown=1.15
 		var from=boss.p
 		if boss.p.distance_to(home)>5.:
-			g.move_foe(boss,boss.p+g.pursue(boss,home,dt)*112.*dt)
+			var speed=boss.get("tuning",{}).get("speed",0.)
+			g.move_foe(boss,boss.p+g.pursue(boss,home,dt)*(speed if speed>0 else 112.)*dt)
 		step_motion(dt,from,INF)
 		return
 	if skill!=-1:
@@ -363,7 +398,7 @@ func tick(dt):
 			if skill==FIRE:sweep(before)
 		if elapsed+.000001>=ACTIVE[skill]:
 			skill=-1
-			cooldown=1.05 if second else 1.32
+			cooldown=recovery
 		return
 	cooldown-=dt
 	growl_time-=dt
@@ -373,7 +408,8 @@ func tick(dt):
 	target=g.p
 	face_target()
 	var dist=((g.p-boss.p)/PLANE).length()
-	var reach=CONE_RANGE*.86 if cycle%2==1 and not second else 660.
+	var reach=boss.get("tuning",{}).get("reach",0.)
+	if reach<=0:reach=CONE_RANGE*.86 if next_cast()==ROAR else 660.
 	if cooldown<=0. and dist<=reach:
 		start_cast()
 		return

@@ -36,7 +36,8 @@ var previews=[]
 var resource_pick=-1
 var resource_rows=[]
 const SUPPLIES=["coins","pills","flowers","seeds","ore","forge","shards","blood","marks","stones","cores","gather","foundation","fur","dew","bone","soul","feather","ice","meat"]
-const SUPPLY_NAMES=["Xu","Hồi Xuân Đan","Linh Thảo","Hạt Linh Thảo","Quặng Sao","Đá cường hóa","Tinh Phách Thú","Chân Linh Huyết","Ấn phá trận","Linh Thạch","Yêu Đan","Tụ Khí Đan","Trúc Cơ Đan"]
+const BASE_SUPPLY_NAMES=["Xu","Hồi Xuân Đan","Linh Thảo","Hạt Linh Thảo","Quặng Sao","Đá cường hóa","Tinh Phách Thú","Chân Linh Huyết","Ấn phá trận","Linh Thạch","Yêu Đan","Tụ Khí Đan","Trúc Cơ Đan"]
+static var SUPPLY_NAMES=preload("res://codex_rules.gd").names("supply/",BASE_SUPPLY_NAMES)
 const INFO=["Mua hàng, mở kho và nâng bậc.","Dùng phím H để hồi sinh lực.","Nguyên liệu luyện đan.","Gieo trên luống đất ở Vân Khê.","Luyện đan hoặc nâng cấp trang bị.","Dùng tại lò cường hóa.","Nuôi dưỡng linh thú.","Thức tỉnh trang bị cao cấp.","Số phó bản đã vượt.","Nhận tu luyện offline vượt 5 giờ.","Luyện Tụ Khí Đan, Trúc Cơ Đan.","Dùng ở Hành công để tăng linh khí.","Dùng khi độ kiếp Trúc Cơ."]
 var hovered=Vector2i(-1,0)
 var preview_key=[]
@@ -67,8 +68,8 @@ func btn(x,y,w,h,s,cmd,active=false,enabled=true):
 	var r=Rect2(x,y,w,h)
 	var over=r.has_point(mouse)
 	if enabled: targets.append([r,cmd])
-	frame(r,Color("205963") if active else (Color("214055") if over and enabled else PANEL),GOLD if active or over and enabled else Color("50707b"),5)
-	if s!="": tx(x+w/2,y+h/2+5,s,15 if w<138 else 16,GOLD if active else (IVORY if enabled else DIM.darkened(0.36)))
+	view.ink.action(view,r,over,active,enabled)
+	if s!="": tx(x+w/2,y+h/2+5,s,16 if w<138 else 18,GOLD if active else (IVORY if enabled else DIM.darkened(0.36)))
 
 func title(it):
 	if it.x<0: return ""
@@ -88,7 +89,7 @@ func tile(it,r,cmd,marked=false,count=1):
 	else: frame(r,PANEL,Color("406071"),4)
 	if it.y:tiles.aura(view,r,tint,grade)
 	var size=r.size.x*.82
-	if it.y:view.draw_texture_rect(tiles.item(id,rank),Rect2(r.get_center()-Vector2.ONE*size*.5,Vector2.ONE*size),false)
+	if it.y:tiles.draw_item(view,id,rank,Rect2(r.get_center()-Vector2.ONE*size*.5,Vector2.ONE*size))
 	if it.y and r.size.x>=55 and id!=6 and not k.potion(id):
 		var label="+%d"%plus if plus else "C.%d"%k.level_of(it.y)
 		tx(r.end.x-6,r.end.y-6,label,14,tint.lightened(.64),2)
@@ -121,7 +122,7 @@ func tile(it,r,cmd,marked=false,count=1):
 func stop_preview():
 	for vp in previews:vp.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
-func preview_unit(rect,pet_mode):
+func preview_unit(rect,pet_mode,framed=true):
 	if not previews:
 		for i in 2:
 			var vp=SubViewport.new()
@@ -164,7 +165,7 @@ func preview_unit(rect,pet_mode):
 		puppet.position=Vector2(240,398)
 		puppet.scale=Vector2.ONE*3.38
 	puppet.queue_redraw()
-	frame(rect,Color("0b1a28"),BORDER)
+	if framed:frame(rect,Color("0b1a28"),BORDER)
 	var center=rect.get_center()
 	for i in range(12,0,-1):view.draw_circle(center,i*rect.size.x/25.,Color("41b2bc0b"))
 	for i in 24:
@@ -185,7 +186,7 @@ func draw(h,arts=false):
 	targets=[]
 	view.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*SCALE)
 	view.draw_rect(Rect2(0,0,1280,720),Color("020919bc"))
-	frame(Rect2(55,24,1170,672),Color("0b1b2bfc"),BORDER,20)
+	view.ink.landscape(view,Rect2(55,24,1170,672),.8)
 	if arts: skill_book()
 	else:
 		for i in 3:
@@ -195,8 +196,8 @@ func draw(h,arts=false):
 		btn(836,48,116,45,"Vật tư","tab6",tab==6)
 		btn(960,48,125,45,"Võ học","arts")
 		btn(1096,48,99,45,"Đóng","close")
-		view.draw_rect(Rect2(607,108,3,556),BORDER)
-		frame(Rect2(82,112,502,552),Color("102d3b"),Color("42616b"))
+		view.box(622,108,590,568,.72,Color("7996ac"))
+		view.box(82,112,502,552,.8,Color("7996ac"),Color("142d44"))
 		if tab==7:market.draw(self)
 		elif tab in [2,3,4]: forge_panel()
 		elif tab==1: pet_panel()
@@ -210,7 +211,7 @@ func draw(h,arts=false):
 	elif drag!="" and mouse.distance_to(origin)>6:
 		if drag.begins_with("mat"):
 			tiles.resource_icon(view,mouse,resource_rows[int(drag.substr(3))],58)
-		elif grabbed.y:view.draw_texture_rect(tiles.item(grabbed.x,grabbed.y%10),Rect2(mouse-Vector2(32,32),Vector2(64,64)),false)
+		elif grabbed.y:tiles.draw_item(view,grabbed.x,grabbed.y%10,Rect2(mouse-Vector2(32,32),Vector2(64,64)))
 	elif Time.get_ticks_msec()<msg_until:
 		var width=maxf(265,view.font.get_string_size(message,0,-1,17).x+52)
 		frame(Rect2(640-width/2,286,width,43),Color("092531"),GOLD)
@@ -249,7 +250,7 @@ func compare_tip():
 	var y=clampf(mouse.y-70,8.,704.-height)
 	var tint=Color(k.tiers[it.y%10-1].color).lightened(.25)
 	frame(Rect2(x,y,437,height),Color("091720"),tint)
-	view.draw_texture_rect(tiles.item(it.x,it.y%10),Rect2(x+15,y+14,53,53),false)
+	tiles.draw_item(view,it.x,it.y%10,Rect2(x+15,y+14,53,53))
 	tx(x+79,y+34,title(it),17,tint,0)
 	tx(x+79,y+57,"Cấp %d   ·   %d xu"%[k.level_of(it.y),k.sale_price(it)],15,DIM,0)
 	var label="Đang mặc chính món này" if old==it else ("Đang mặc    "+title(old) if old.y else "Ô trang bị đang trống")
@@ -292,18 +293,18 @@ func equipment():
 	else:tx(333,627,"P   ·   Thủ kho      O   ·   Vạn Bảo Các",15,DIM)
 
 func bag():
-
+	var values=[g.maxhp(),g.power(),g.defense_power(),g.speed_stat()]
 	for i in 4:
 		var x=639+(i%2)*280
-		var y=124+(i/2)*36
+		var y=139+(i/2)*34
 		tx(x,y,["Sinh lực","Tấn công","Phòng thủ","Tốc độ"][i],16,DIM,0)
-		tx(x+150,y,"%.2f"%pr.stats[["hp","atk","def","speed"][i]],18,IVORY,0)
-	tx(639,204,"Kháng nguyên tố",17,GOLD,0)
+		tx(x+242,y,String.num(values[i],2).trim_suffix(".0"),19,TEAL,2)
+	tx(639,207,"Kháng nguyên tố",19,GOLD,0)
 	for i in 8:
 		var x=642+139*(i%4)
 		var y=237+33*(i/4)
 		view.diamond(x+8,y-6,8,Color(hues[i]))
-		tx(x+24,y,elements[i]+" %d%%"%pr.resist(i),15,Color(hues[i]),0)
+		tx(x+24,y,elements[i]+" "+String.num(pr.resist(i),2).trim_suffix(".0")+"%",17,Color(hues[i]),0)
 	frame(Rect2(626,291,585,382),Color("0a202e"),BORDER)
 	var pages=maxi(1,ceili(k.rules.items.slots/24.))
 	bag_page=clampi(bag_page,0,pages-1)
@@ -401,7 +402,8 @@ func attributes():
 		tx(824,y+26,pr.ATTR_GAIN[i],15,DIM,0)
 		btn(1112,y,65,39,"+","stat"+str(i),false,j.points()>0)
 	tx(644,614,"Thuật %.1f   ·   Bạo kích %.1f%%   ·   Hút máu %.1f%%"%[pr.stats.skill,pr.stats.crit*100,pr.stats.lifesteal*100],16,TEAL,0)
-	tx(644,650,"Mỗi cấp +3 điểm, mỗi 10 cấp thêm 5 điểm.",15,DIM,0)
+	tx(644,650,"Mỗi cấp +3 điểm, mỗi 10 cấp thêm 5 điểm.",16,DIM,0)
+	btn(1010,628,180,35,"Xem thuộc tính","profile")
 
 func resource_count(key):
 	match key:
@@ -621,8 +623,8 @@ func run(cmd):
 	if cmd in ["nextpage","prevpage"]:
 		bag_page=posmod(bag_page+(1 if cmd=="nextpage" else -1),maxi(1,ceili(k.rules.items.slots/24.)))
 		return
-	if cmd=="titles":
-		g.menu("titles")
+	if cmd in ["titles","profile"]:
+		g.menu(cmd)
 		return
 	if cmd=="quick":
 		var before=j.total

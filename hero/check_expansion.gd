@@ -125,7 +125,13 @@ func run():
 	g.xp=33
 	g.hp=1
 	g.iframe=0.
-	g.hurt(g.foes[0].damage,g.foes[0])
+	g.hurt(10000000,g.foes[0]) # Lethal even after defensive relic absorption.
+	check(g.panel=="death" and g.warp<0,"death choice")
+	g.death_time=2.
+	g.boutique.shop.state(g).revive=0
+	g.resolve_death(true)
+	check(g.panel=="death" and g.hp==0,"revival requires a pill")
+	g.resolve_death(false)
 	check(g.warp==0 and g.xp==maxi(0,33-ceili(g.need()*.1)),"death penalty")
 	print("Expansion failures = ",failures)
 	quit(1 if failures else 0)

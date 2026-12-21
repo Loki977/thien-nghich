@@ -199,12 +199,18 @@ func matrix(g):
 				g.gear.cast(0)
 				if id==26:g.cast(2)
 				assert(g.qi==200-a.mp and g.arts.events.size()==1,str([id,rank,g.note]))
-				for step in ceili((a.life+2.6)*30):
+				if id!=26:assert(is_equal_approx(g.arts.events[0].power,g.power()*a.damage))
+				var poison_ticks=0
+				var tail=3.2 if id==24 else 2.6
+				for step in ceili((a.life+tail)*30):
+					var before=victims[0].hp
 					g.clock+=1./30.
 					g.arts.advance(1./30.)
+					if id==24 and step/30.>=a.life and victims[0].hp<before:poison_ticks+=1
 					if id==114 and step==25:
 						assert(victims[0].stun>victims[1].stun and victims[2].stun==0.)
 					if id==101 and step==22:assert(not victims[2].has("blind_until"))
+				if id==24:assert(poison_ticks==3)
 				assert(g.arts.events.is_empty() and g.arts.burns.is_empty())
 				var result=victims.map(func(e):return 50000-e.hp)
 				if id==26:assert(result==[0,0,0])

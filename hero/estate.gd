@@ -333,7 +333,7 @@ func map_marks(h,rect):
 func draw(h):
 	var g=h.g
 	h.draw_rect(Rect2(0,0,1440,810),Color("071825ad"))
-	h.box(126,54,1188,695,.98,h.GOLD)
+	h.ink.landscape(h,Rect2(126,54,1188,695),.69)
 	h.tx(176,113,"Thanh Vân Trang",36,h.GOLD,0,h.serif)
 	h.tx(1234,109,calendar(),21,h.JADE,2,h.bold)
 	h.button(1241,73,54,"×","close")
@@ -465,7 +465,7 @@ func journal_panel(h):
 	var g=h.g
 	var c=g.cultivation
 	h.draw_rect(Rect2(0,0,1440,810),Color("041725b5"))
-	h.box(125,63,1190,682,.98,h.EDGE)
+	h.ink.landscape(h,Rect2(125,63,1190,682),.69)
 	h.tx(173,124,"Sổ hành trình",36,h.GOLD,0,h.serif)
 	h.tx(1202,118,"%d Điểm kỹ năng   ·   %d công trạng"%[g.points,state.merit],18,h.JADE,2)
 	h.button(1223,87,52,"×","close")

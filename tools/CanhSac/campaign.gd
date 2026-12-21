@@ -15,18 +15,29 @@ func charge_storm(e):
 	var dir=e.p.direction_to(p)
 	if dir==Vector2.ZERO:dir=Vector2.RIGHT
 	var side=dir.orthogonal()
-	var slot=(e.rage-1)%3
-	if z.id==7:slot=[2,0,1][slot]
+	var count=PATTERNS[z.id].size()
+	var start=(e.rage-1)%count
+	if z.id==7:start=[2,0,1][start]
+	var row=e.get("tuning",{})
+	var index=FoeRules.next_enabled(row,start,count)
+	if index<0:
+		e.wind=0.
+		e.wait=1.
+		return
+	e.rage+=posmod(index-start,count)
+	var slot=index%3
 	e.spell=slot
-	var art=PATTERNS[z.id][(e.rage-1)%6 if z.id==8 else slot]
+	var art=PATTERNS[z.id][index]
+	var spec=FoeRules.skill(row,index)
+	e.cast_power=spec.get("power",100.)*.01
 	e.art_name=art[0]
-	e.wind=art[1]
+	e.wind=spec.get("wind",art[1])
 	e.charge=e.wind
-	e.radius=art[2]
-	e.recover=art[3]
+	e.radius=spec.get("radius",art[2])
+	e.recover=spec.get("recover",art[3])
 	e.sites=[]
 	if z.id==8:
-		e.fox_art=(e.rage-1)%6<3
+		e.fox_art=index<3
 		if e.fox_art:
 			fox.prepare(self,e)
 			return
@@ -71,11 +82,12 @@ func foe_hit(e):
 	var hit=false
 	var companion=false
 	for site in e.sites:
-		hit=hit or p.distance_to(site)<e.radius
-		companion=companion or pet.p.distance_to(site)<e.radius
+		hit=hit or FoeRules.inside_circle(p,site,e.radius)
+		companion=companion or FoeRules.inside_circle(pet.p,site,e.radius)
+		scene.region.boss_impact(site,e.radius)
 		field_magic.impact(self,e.takeoff,site,enemy_element(e),e.spell,e.radius,site==e.sites[0])
 		burst(site,3,color,98.)
-	var dmg=e.damage*[1.,1.32,1.13][e.spell]
+	var dmg=e.damage*e.get("cast_power",1.)*[1.,1.32,1.13][e.spell]
 	if hit:hurt(dmg,e)
 	if companion and pet.live():pet.hurt(dmg*enemy_scale(e,0.,gear.resist(enemy_element(e))))
 	var dir=e.p.direction_to(e.target)
@@ -84,12 +96,12 @@ func foe_hit(e):
 			if hit:stun_end=maxf(stun_end,clock+.42)
 		22,80:
 			for i in range(-1,2):
-				hostile_shots.append({"source":e,"from":e.p,"to":e.target+dir.orthogonal()*i*118.,"age":0.,"radius":46.,"tone":color,"life":.65 if z.id==8 else .41,"height":hero.ride})
+				hostile_shots.append({"source":e,"power":e.get("cast_power",1.),"from":e.p,"to":e.target+dir.orthogonal()*i*118.,"age":0.,"radius":46.,"tone":color,"life":.65 if z.id==8 else .41,"height":hero.ride})
 		60,72:
 			var goal=e.sites.back() if z.id==6 else e.target
 			for i in range(1,13):
 				var loc=e.takeoff.lerp(goal,i/12.)
-				if not z.valid(loc) or not z.can_walk(e.p,loc) or loc.distance_to(e.pack.center)>e.pack.radius*2.:break
+				if not z.valid(loc) or not z.can_walk(e.p,loc) or loc.distance_to(e.pack.center)>FoeRules.domain_radius(e):break
 				move_foe(e,loc)
 				burst(loc,4,color,64.)
 		61,71:
@@ -117,14 +129,17 @@ func access_zone(dest):
 func boss_unlocked(area):
 	return (customizer.sandbox and area==customizer.arena) or super(area)
 
-func camp_band(area,x):
+static func camp_band(area,x):
 	return BANDS.get(roundi(x),1) if area==1 else clampi(int(x/134.),0,4)
 
-func camp_level(area,band,role,elite):
+static func camp_level(area,band,role,elite):
 	return [1,2,3,5,7][band]+int(role==5)+int(elite)+(7 if area==2 else 0)
 
-func camp_rating(realm,level,elite):
-	return Power.total(245+realm*78+level*48,realm)*(4 if elite else 1)
+const CREEP_POWER=1.2
+const CREEP_HP=1.35
+
+static func camp_rating(realm,level,elite):
+	return roundi(Power.total(245+realm*78+level*48,realm)*CREEP_POWER)*(4 if elite else 1)
 
 func threat(to):
 	if not Zones.BOSS_SITES.has(to):return 0
@@ -133,8 +148,9 @@ func threat(to):
 		return Power.total(1200+level*65+340*14,to+1)
 	var peak=0
 	if boss_unlocked(to):
-		var realm=7 if to==1 else 5
-		peak=Power.total(245+realm*78+(10 if to==1 else 9)*48+350,realm)
+		if to==1:
+			peak=maxi(base_stats(to,6,Zones.MOUNTAIN,false).rating,base_stats(to,6,Zones.TWIN,false).rating)
+		else:peak=base_stats(to,6,6,false).rating
 	for camp in Zones.FIELD_CAMPS[to]:
 		var elite=hunts.get("%d_%d_%d"%[to,camp[0],camp[1]],{}).get("elite",false)
 		var level=camp_level(to,camp_band(to,camp[0]),camp[2],elite)
@@ -149,6 +165,7 @@ func change_zone(zone):
 	if access_zone(zone) and not law.locked():
 		if zone!=customizer.arena:customizer.arena=-1
 		field_magic.traces.clear()
+		field_magic.scatter=-1.
 		fox.clear()
 		field_magic.flash=Vector3.ZERO
 		arts.clear()
@@ -156,9 +173,34 @@ func change_zone(zone):
 		stun_end=0.
 	super(zone)
 
+const FoeRules=preload("res://foe_rules.gd")
 func add_foe(k,pos,species=6,pack=null,elite=false):
-	super(k,pos,species,pack,elite)
+	super.add_foe(k,pos,species,pack,elite)
 	var e=foes.back()
+	scale_stats(e,z,k,pos,pack,elite)
+	FoeRules.apply(e,z.id)
+	if k!=6:return
+	if z.id>=6:
+		var rank=z.id-6
+		e.title=Zones.BOSS_NAMES[z.id]
+		e.a.guard_pose.key=["simian","selene","deva"][rank]
+		e.a.set_meta("aura",[Color("ff9661"),Color("8fe1ff"),Color.WHITE][rank])
+	lair=e
+	if z.id==8:
+		preload("res://tools/CanhSac/Pixel/wing_guard.gd").load_veil()
+		e.lives=9
+		e.rebirth_until=0.
+	e.body_radius=105.
+
+static func scale_stats(e,z,k,pos,pack,elite):
+	zone_stats(e,z,k,pos,pack,elite)
+	if k==6:return
+	e.cap=roundi(e.cap*CREEP_HP)
+	e.hp=e.cap
+	e.damage=roundi(e.damage*CREEP_POWER)
+	if z.id not in [1,2] or pack==null:e.rating=roundi(e.rating*CREEP_POWER)
+
+static func zone_stats(e,z,k,pos,pack,elite):
 	if z.id>=6:
 		var rank=z.id-6
 		e.realm=z.id+1
@@ -172,16 +214,7 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 		if k!=6:
 			e.band=rank
 			return
-		e.title=Zones.BOSS_NAMES[z.id]
-		e.a.guard_pose.key=["simian","selene","deva"][rank]
-		e.a.set_meta("aura",[Color("ff9661"),Color("8fe1ff"),Color.WHITE][rank])
 	if k==6:
-		lair=e
-		if z.id==8:
-			preload("res://tools/CanhSac/Pixel/wing_guard.gd").load_veil()
-			e.lives=9
-			e.rebirth_until=0.
-		e.body_radius=105.
 		e.cap=roundi(e.cap*1.15)
 		e.hp=e.cap
 		e.damage=roundi(e.damage*1.1)
@@ -198,6 +231,10 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 	var base=(12 if k==4 else 15)+e.level*2+e.realm
 	e.damage=roundi(base*[1.08,1.18,1.32,1.5,1.65][band]*(2.45 if elite else 1.))
 
+func interrupt_boss(e):
+	super(e)
+	if z.id==8:fox.clear()
+
 func defeat(e):
 	if not e.has("lives"):return super(e)
 	if not is_same(e,lair) or e not in foes or not access_zone(z.id):return
@@ -206,6 +243,7 @@ func defeat(e):
 	e.a.guard_pose.gaze=0.
 	if e.lives>1:
 		e.hp=e.cap
+		FoeRules.restore_armor(e)
 		if clock<e.rebirth_until:return
 		e.lives-=1
 		e.rebirth_until=clock+.95
@@ -233,7 +271,7 @@ func kill_xp(e):
 	return maxi(1,roundi(earned*(3. if e.elite else 1.)*clampf(1.-.16*maxi(0,lv-e.level-1),.2,1.)))
 
 func hurt(n,source=null):
-	if customizer.god:return
+	if customizer.god or panel=="death":return
 	if iframe>0 or warp>=0 or z.id==5:return
 	if boutique.shop.arts.ward>cultivation.played:n*=.6
 	if source is Dictionary and source.get("k")==4 and boutique.shop.arts.inside(self,130,p):return
@@ -248,10 +286,10 @@ func hurt(n,source=null):
 	if arts.shield>0:
 		arts.flash=.22
 		var level=arts.shield_level
-		if source!=null and randf()<.05+.03*level:
+		if source!=null and randf()<arts.guard_spec.get("immune",5+3*level)*.01:
 			show_text(p,"Miễn đòn","98fffd")
 			return
-		n*=.80-.05*level
+		n*=1.-arts.guard_spec.get("reduce",20+5*level)*.01
 	if source is Dictionary and source.get("k")==6 and source.species==6 and in_domain(source):n*=1.15
 	var struck=airborne() and source is Dictionary and source.get("k")==6
 	var before=hp
@@ -278,7 +316,9 @@ func hurt(n,source=null):
 
 func tick_magic(dt):
 	if z.id==8:fox.tick(self,dt)
+	if panel=="death":return
 	field_magic.tick(self,dt)
+	if panel=="death":return
 	super(dt)
 	arts.advance(dt)
 

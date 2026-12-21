@@ -5,7 +5,9 @@ const PATH="res://tools/CanhSac/Pixel/"
 const SCALE=1.5
 # Shared by body, wardrobe, wrist and sword. Includes the tallest hair ornaments.
 const FEMALE_SCALE=.81
+const Adjust=preload("res://codex_rules.gd")
 static var figure_scale=1.
+static var body_tint=Color.WHITE
 const DYE=preload("res://tools/CanhSac/Pixel/dye.gdshader")
 static var clips:Dictionary={}
 static var atlas:ImageTexture
@@ -17,7 +19,6 @@ const DYES=["169878","e73d63","458ee0","e8aa35"]
 static func switch_hair(n):
 	if n==hair:return
 	hair=n
-	figure_scale=FEMALE_SCALE if hair>=18 else 1.
 	atlas=null
 	prepare()
 const Couture=preload("res://tools/CanhSac/Pixel/couture.gd")
@@ -27,9 +28,16 @@ var grip=Vector2.ZERO
 var tip=Vector2.ZERO
 var colors=-1
 
+static func update_style():
+	var key="Style"+str(hair) if hair else "VanTri"
+	figure_scale=(FEMALE_SCALE if hair>=18 else 1.)*Adjust.zoom("hero/"+key)
+	body_tint=Adjust.tint("hero/"+key)
+
 static func prepare():
 	if atlas!=null:return
-	var prefix=PATH+("Style"+str(hair) if hair else "VanTri")
+	var key="Style"+str(hair) if hair else "VanTri"
+	var prefix=PATH+key
+	update_style()
 	clips=JSON.parse_string(FileAccess.get_file_as_string(prefix+".json"))
 	var image=Image.load_from_file(prefix+".png")
 	if not jewels:jewels=ImageTexture.create_from_image(Image.load_from_file(PATH+"Jewels.png"))
@@ -150,7 +158,7 @@ func paint(p,base=Vector2.ZERO):
 	p.draw_set_transform(base,0.,Vector2.ONE*SCALE*figure_scale)
 	if p.model.coat_skin>=0:Couture.layers(p,joints,true)
 	var size=Vector2(row[2],row[3])
-	p.draw_texture_rect_region(atlas,Rect2(Vector2(row[4],row[5]),size/DENSITY),Rect2(Vector2(row[0],row[1]),size))
+	p.draw_texture_rect_region(atlas,Rect2(Vector2(row[4],row[5]),size/DENSITY),Rect2(Vector2(row[0],row[1]),size),body_tint)
 	if p.model.coat_skin>=0:Couture.layers(p,joints,false)
 	var mask=int(style.get("mask",0))
 	if mask and row.size()>=15 and row[14]>-42:
@@ -186,6 +194,7 @@ func mount(p):
 	var phase=m.cycle/TAU if move and i<3 else p.t*[.6,.52,.44,.84,1.15,.67,.82][i]
 	var pose=Pixel.sample(key,"walk" if move else "idle",d,phase)
 	var scale=[1.48,1.44,1.58,1.3,1.48,1.37,1.12][i]
+	scale*=Adjust.zoom("atlas/"+key)
 	var seat=Vector2(pose[6].seat[0],pose[6].seat[1])*scale
 	var r=Rect2(Vector2(pose[4],pose[5])*scale,Vector2(pose[2],pose[3])*scale)
 	p.draw_set_transform(Vector2.ZERO)
@@ -193,7 +202,7 @@ func mount(p):
 	var tint=Color.WHITE
 	if i==3 and m.wardrobe.get("plume")==1:tint=Color("ffe4ad")
 	if i==0 and m.wardrobe.get("steed")==1:tint=Color("736a98")
-	p.draw_texture_rect_region(Pixel.sets[key].texture,r,Rect2(pose[0],pose[1],pose[2],pose[3]),tint)
+	p.draw_texture_rect_region(Pixel.sets[key].texture,r,Rect2(pose[0],pose[1],pose[2],pose[3]),tint*Adjust.tint("atlas/"+key))
 	if i==6:Pixel.fox_fire(p,pose,scale,p.t)
 	select("ride",d,fposmod(p.t/1.5,1.))
 	paint(p,seat+Vector2(0,46*figure_scale))

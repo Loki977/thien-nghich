@@ -13,6 +13,13 @@ static func is_creep(species: int) -> bool:
 	return species >= 4 and species <= 20 and species != 6
 
 var phase=0.0
+var field_alert=false
+var field_gait=""
+var field_cycle=0.
+var field_heading=0
+var field_move=""
+var field_u=0.
+var field_death=-1.
 var stride=0.0
 var air_weight=0.
 static var foot_gap={}
@@ -40,6 +47,18 @@ func move_beast(dt: float,delta: Vector2,charging: bool):
 	var target:=smoothstep(0.,86.,speed) if not charging else 0.
 	stride=lerpf(stride,target,1.-exp(-dt*15.))
 	if stride<.001:stride=0.
+	if is_creep(kind):
+		# One walk loop contains one stride, one run loop contains two.
+		# Keep the same foot phase across gait changes and ignore small nudges.
+		if charging or stride<.06:
+			field_gait=""
+		elif stride>.86:
+			field_gait="run"
+		elif stride>.16 and (field_gait!="run" or stride<.62):
+			field_gait="walk"
+		if field_gait!="" and travel>.001:
+			var cadence=minf(2.2 if field_gait=="run" else 1.25,speed/(span*scale.x*1.65))
+			field_cycle=fposmod(field_cycle+dt*cadence,2.)
 	if travel>.001 and not charging:
 		travel_axis=delta.normalized()*Vector2(facing,1.)
 		wind=fposmod(wind+TAU*travel/(span*scale.x),TAU)

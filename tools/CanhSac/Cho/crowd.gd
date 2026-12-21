@@ -65,6 +65,7 @@ func setup(region):
 func batch(mesh,material,custom):
 	var mm=MultiMesh.new()
 	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_colors=custom
 	mm.use_custom_data=custom
 	mm.mesh=mesh
 	mm.instance_count=people.size()
@@ -171,7 +172,9 @@ func tick(dt,rot):
 		var base=L.point(a.pos.x,a.pos.y,.52)
 		if camera.is_position_behind(base/8.) or not view.has_point(camera.unproject_position(base/8.)):continue
 		var dir=posmod(roundi(atan2(a.dir.dot(right),a.dir.dot(front))*4./PI),8)
-		var scale_factor=a.size
+		var id="crowd/"+str(a.id)
+		var scale_factor=a.size*preload("res://codex_rules.gd").zoom(id)
+		sprites.set_instance_color(count,preload("res://codex_rules.gd").tint(id))
 		sprites.set_instance_transform(count,Transform3D(rot.scaled(Vector3.ONE*scale_factor),
 			base+rot.y*32.*PX*scale_factor+rot.z*.49))
 		sprites.set_instance_custom_data(count,Color((a.id%4)*8+int(a.phase),floori(a.id/4.)*8+dir,0,1))

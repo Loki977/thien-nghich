@@ -7,6 +7,8 @@ var release=0.
 var phase=0.
 var sky=1.
 var human=true
+var broken=false
+var fox_glow=1.
 var walking=false
 var walk_cycle=0.
 # One two-step cycle spans 40 source pixels at three times the player's height.
@@ -46,12 +48,14 @@ const HUES={"guard":"59ffd5","simian":"ff4766","selene":"ada2ff","deva":"bd66ff"
 
 # This clock belongs to the source actor, not the reusable drawing viewport.
 func advance(scene,enemy,player,dt,displacement=Vector2.ZERO):
+	broken=enemy.get("broken",0.)>0.
 	rebirth=maxf(0.,rebirth-dt)
 	var aim=displacement/maxf(dt,.00001) if displacement.length_squared()>.0001 else enemy.velocity
 	var last_sky=sky
 	sky=move_toward(sky,0. if enemy.pack.alert or enemy.wind>0. else 1.,dt*(2.6 if enemy.pack.alert else 1.1))
 	if key=="deva":
 		gaze=maxf(0.,gaze-dt)
+		fox_glow=move_toward(fox_glow,0. if enemy.pack.alert else 1.,dt*1.8)
 		if not enemy.pack.alert:gaze=0.
 		if enemy.wind>0. and enemy.spell==0 and enemy.get("fox_art",false):gaze=2.5
 		human=not enemy.pack.alert and enemy.wind<=0. and rebirth<=0.
@@ -96,6 +100,9 @@ func paint(actor):
 	if rebirth>0.:
 		clip="invoke"
 		u=1.-rebirth/.95
+	elif broken:
+		clip="hurt"
+		u=.49+.07*sin(actor.phase*3.)
 	elif key=="deva" and flourish>0.:
 		clip="strike"
 		u=.46+.34*absf(cos(flourish*9.))
@@ -138,17 +145,17 @@ func paint(actor):
 		var angle=i*2.4+t*.36
 		var q=chest+Vector2(cos(angle)*43,13*sin(angle)+21.-f*55.)
 		var alpha=sin(f*PI)
-		actor.draw_line(q,q+Vector2(1,4 if key=="simian" else 1),Color(hue,alpha),1.3)
-		if i%4==0:actor.draw_line(q-Vector2(2,0),q+Vector2(2,0),Color(Color.WHITE,alpha))
-	if key=="deva":
+		actor.draw_circle(q,1.26,Color(hue,alpha))
+		if i%4==0:actor.draw_circle(q,.72,Color(Color.WHITE,alpha))
+	if key=="deva" and fox_glow>0.:
 		var tex=Pixel.sprite("Embers")
 		for j in 9:
 			var pt=Pixel.point(key,frame,"tip"+str(j))
 			var extent=7.+sin(t*3.+j*2.)*2.+8.*sin(rebirth*PI)
 			var tile=posmod(floori(t*21.)+j*5,16)
-			actor.draw_texture_rect_region(tex,Rect2(pt-Vector2(.5,1.)*extent,Vector2(1.,1.33)*extent),Rect2(tile*48,64,48,64))
+			actor.draw_texture_rect_region(tex,Rect2(pt-Vector2(.5,1.)*extent,Vector2(1.,1.33)*extent),Rect2(tile*48,64,48,64),Color(Color.WHITE,fox_glow))
 	Pixel.paint(actor,key,frame)
-	if key=="deva":Pixel.fox_fire(actor,frame,Pixel.SCALE[key],t)
+	if key=="deva" and fox_glow>0.:Pixel.fox_fire(actor,frame,Pixel.SCALE[key],t,fox_glow)
 	var orb=Pixel.point(key,frame,"mouth")
 	if key=="selene" and release>0.:
 		for side in [-1,1]:
@@ -159,8 +166,7 @@ func paint(actor):
 	for i in 4:
 		var flash=pow(maxf(0.,sin(t*3.+i*1.54)),8.)
 		var pos=chest+Vector2.from_angle(i*2.4)*15.
-		for axis in [Vector2.RIGHT,Vector2.UP]:
-			actor.draw_line(pos-axis*flash*3,pos+axis*flash*3,Color(Color.WHITE,flash),.88)
+		actor.draw_circle(pos,1.55,Color(Color.WHITE,flash))
 	if release>0.:
 		var hand=Pixel.point(key,frame,"hand")
 		var power=sin(PI*u)

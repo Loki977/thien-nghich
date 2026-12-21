@@ -19,19 +19,6 @@ func arc_at(at,radius,start=0.,end=TAU):
 		points.append(w.pin(at+Vector2.from_angle(angle)*radius*Battle.PLANE))
 	return points
 
-func warn(at,radius,progress,c):
-	var edge=arc_at(at,radius)
-	# The perimeter is also the impact radius. The second ring contracts.
-	draw_colored_polygon(Geometry2D.convex_hull(edge),Color(c,.19+.06*sin(t*17.)))
-	draw_polyline(edge,Color("341428"),4.,true)
-	draw_polyline(edge,c,2.4,true)
-	var ring=arc_at(at,maxf(1.,radius*(1.-progress)))
-	draw_polyline(ring,Color.WHITE,1.8,true)
-	for i in 4:
-		var v=Vector2.from_angle(i*PI*.5)
-		var p=w.pin(at+v*radius*Battle.PLANE)
-		draw_line(p,p.lerp(w.pin(at),.18),Color.WHITE,2.6,true)
-
 func motes(center,radius,count,tint):
 	for i in count:
 		var u=fposmod(t*1.54+i*.618,1.)
@@ -55,11 +42,6 @@ func shockwave():
 	var start=w.pin(battle.origin)
 	var mouth=w.region.mouth_screen()
 	if sec<0.:
-		var edge=arc_at(battle.origin,Battle.CONE_RANGE,left,right)
-		edge.append(start)
-		edge.append(edge[0])
-		draw_colored_polygon(Geometry2D.convex_hull(edge),Color(RED,.13))
-		draw_polyline(edge,Color("ff9064"),2.,true)
 		var r=8.+42.*(-sec)
 		draw_arc(mouth,r*zoom,0,TAU,40,GOLD,2.,true)
 		light(mouth,67.*zoom,Color(GOLD,.68))
@@ -112,16 +94,6 @@ func beam():
 	for i in battle.cuts.size():
 		var u=sec/Battle.CUT_TIME-i
 		if (i>0 and u< -1.) or u>1.68:continue
-		var a=battle.cuts[i][0]
-		var b=battle.cuts[i][1]
-		var side=((b-a)/Battle.PLANE).normalized().orthogonal()*Battle.PLANE*Battle.BEAM_RADIUS
-		if u<1.:
-			var head=battle.tip(i,u)
-			var hull=Geometry2D.convex_hull([w.pin(head-side),w.pin(b-side),w.pin(b+side),w.pin(head+side)])
-			if hull.size()>3:
-				draw_colored_polygon(hull,Color("ff20322d"))
-				draw_polyline(hull,Color("ff495592"),1.6,true)
-			draw_line(w.pin(head),w.pin(b),Color("ff1b38"),3.,true)
 		if u<0.:continue
 		var tip=w.pin(battle.tip(i,u))
 		var fade=1.-smoothstep(1.,1.68,u)
@@ -161,13 +133,9 @@ func _draw():
 		return
 	for scar in battle.burns:scorch(scar)
 	for spike in battle.spikes:
-		if spike.age<0.:
-			if spike.age> -1.06:warn(spike.p,spike.radius,1.+spike.age/1.06,RED)
-		else:
+		if spike.age>=0.:
 			var u=clampf(spike.age/.45,0.,1.)
 			draw_polyline(arc_at(spike.p,(.48+u)*spike.radius),Color(GOLD,1.-u),2.7,true)
 	match battle.skill:
 		Battle.ROAR:shockwave()
-		Battle.STOMP:
-			if battle.elapsed<0.:warn(battle.origin,Battle.STOMP_RADIUS,1.+battle.elapsed/1.27,GOLD)
 		Battle.FIRE:beam()

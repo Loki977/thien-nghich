@@ -1,4 +1,5 @@
 extends Node2D
+const Icons=preload("res://tools/CanhSac/hud_icons.gd")
 const GOLD=Color("f3d392")
 const IVORY=Color("fff1d3")
 const JADE=Color("97f5d7")
@@ -33,6 +34,7 @@ var target=null
 var numbers
 var practice
 var guide
+var gate_light:ColorRect
 var guide_direction=Vector2.ZERO
 var guide_pick=null
 
@@ -63,6 +65,12 @@ func _ready():
 	guide.hide()
 	add_child(guide)
 	add_child(numbers)
+	gate_light=ColorRect.new()
+	gate_light.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	gate_light.material=ShaderMaterial.new()
+	gate_light.material.shader=preload("res://hamlet/sunburst.gdshader")
+	gate_light.hide()
+	add_child(gate_light)
 	practice.setup(self)
 	layers.setup(self)
 
@@ -102,6 +110,42 @@ func bar(x,y,w,h,f,c):
 	draw_rect(Rect2(x,y,w*clamp(f,0,1),h),c)
 	draw_rect(Rect2(x,y,w*clamp(f,0,1),h*0.27),"ffffff45")
 
+# One shared enamel ramp per resource colour, including small overhead bars.
+static var enamel={}
+func vital_bar(x,y,w,h,f,c):
+	var tint=Color(c)
+	var fill=clampf(float(f),0.,1.)*w
+	var large=h>=10
+	if not enamel.has(tint):
+		var ramp=GradientTexture2D.new()
+		ramp.width=2
+		ramp.height=32
+		ramp.fill_to=Vector2(0,1)
+		ramp.gradient=Gradient.new()
+		ramp.gradient.offsets=PackedFloat32Array([0.,.10,.24,.46,.50,.83,1.])
+		ramp.gradient.colors=PackedColorArray([tint.darkened(.27),tint.lightened(.54),tint.lightened(.21),tint,tint.darkened(.18),tint.darkened(.42),tint.lightened(.12)])
+		enamel[tint]=ramp
+	var rail=Color("d5ad70") if large else Color("815c4e")
+	draw_rect(Rect2(x-2,y-2,w+4,h+4),Color("090f1b"))
+	draw_rect(Rect2(x-1,y-1,w+2,1),rail)
+	draw_rect(Rect2(x-1,y+h,w+2,1),rail.darkened(.29))
+	draw_rect(Rect2(x,y,w,h),Color("181626"))
+	draw_rect(Rect2(x,y,w,h*.36),Color("080e1a"))
+	if fill>0.:
+		draw_texture_rect(enamel[tint],Rect2(x,y,fill,h),false)
+		draw_rect(Rect2(x+fill-minf(1.5,fill),y,minf(1.5,fill),h),tint.lightened(.62))
+	if not large:return
+	for sign_x in [-1,1]:
+		var tip=x if sign_x==-1 else x+w
+		var center=y+h*.5
+		draw_colored_polygon([Vector2(tip,y-1),Vector2(tip+sign_x*8,center),Vector2(tip,y+h+1)],rail)
+		draw_colored_polygon([Vector2(tip,y+1),Vector2(tip+sign_x*5,center),Vector2(tip,y+h-1)],tint.darkened(.48))
+		diamond(tip+sign_x*1.5,center,2.4,tint.lightened(.7))
+		draw_line(Vector2(tip,y-1),Vector2(tip-sign_x*w*.19,y-1),Color("ffe7ae"),1.)
+	if w<300:
+		for i in range(1,4):
+			draw_rect(Rect2(x+w*i*.25,y+h-2,1.5,2),Color("fff4d998"))
+
 # Keep one trailing segment per entity. HP itself always updates immediately.
 var health_trails={}
 var expire_trails=0.
@@ -122,7 +166,7 @@ func health_bar(owner_id,x,y,w,h,f,c):
 	r.hp=ratio
 	r.seen=t
 	health_trails[id]=r
-	bar(x,y,w,h,ratio,c)
+	vital_bar(x,y,w,h,ratio,c)
 	if edge>ratio:
 		var flash=.55+.45*cos((t-r.start)*TAU*6.)
 		var pale=Color(c).lerp(Color("fff3d9"),.48+.42*flash)
@@ -144,8 +188,9 @@ func add(rect,id):
 
 func button(x,y,w,s,id,accent=false,h=42):
 	var hover=add(Rect2(x,y,w,h),id)
-	box(x,y,w,h,0.98,GOLD if hover or accent else Color("847957"),Color("226458") if hover else (Color("19463f") if accent else Color("172c37")))
-	tx(x+w/2,y+h/2+6,s,17,GOLD if hover else IVORY,1,bold)
+	ink.action(self,Rect2(x,y,w,h),hover,accent)
+	var size=19 if s.length()*8<=w-18 else 17
+	tx(x+w/2,y+h/2+6,s,size,GOLD if hover or accent else IVORY,1,bold)
 
 func blocks_target(a):
 	if g.clean_view: return false
@@ -211,6 +256,7 @@ func press(a):
 			if g.panel=="cultivation":g.cultivation.act(g,id.substr(3))
 			return true
 		match id:
+			"revive_here","revive_town":g.resolve_death(id=="revive_here")
 			"calendar":
 				g.settings_tab=3
 				g.menu("pause")
@@ -362,6 +408,7 @@ func _draw():
 			1:map_strip()
 			2:skill_strip()
 		return
+	gate_light.hide()
 	pack.stop_preview()
 	numbers.visible=g.panel==""
 	practice.preview.visible=g.panel=="cultivation"
@@ -371,7 +418,12 @@ func _draw():
 	if playing:
 		target=g.goal()
 		update_ui_scale()
-	layers.update(self,playing)
+	layers.update(self,playing and g.warp_t<=0.)
+	if g.warp_t>0.:
+		numbers.hide()
+		guide.hide()
+		preload("res://hamlet/transit.gd").paint(self,g)
+		return
 	if g.law.locked() or g.trial.active:
 		guide.hide()
 		numbers.hide()
@@ -399,6 +451,7 @@ func _draw():
 			for i in [-1,1]:
 				draw_line(Vector2(720+22*i,117),Vector2(720+126*i,117),Color(GOLD,fade),1.6)
 			diamond(720,117,6,Color(GOLD,fade))
+	elif g.panel=="death":death_screen()
 	elif g.panel=="danger":
 		var dest=g.danger_dest
 		var tint=Color(g.z.PORTAL[dest]).lightened(.36)
@@ -425,8 +478,41 @@ func _draw():
 		var y=757. if g.panel=="cultivation" else 143.
 		box(720-wid/2,y,wid,40,0.9,Color("937e55"))
 		tx(720,y+27.,g.note,18,GOLD,1)
-	if g.warp_t>0:
-		draw_rect(Rect2(0,0,1440,810),Color(0.78,1,0.97,pow(max(0.0,1.0-abs(g.warp_t-0.49)*2.1),2)))
+
+var death_shade
+func death_screen():
+	if not death_shade:
+		death_shade=GradientTexture2D.new()
+		death_shade.width=512
+		death_shade.height=288
+		death_shade.fill=GradientTexture2D.FILL_RADIAL
+		death_shade.fill_from=Vector2(.5,.5)
+		death_shade.fill_to=Vector2(1.,.9)
+		death_shade.gradient=Gradient.new()
+		death_shade.gradient.colors=PackedColorArray(["0d01077a","270108b9","100108ea","020107ff"])
+		death_shade.gradient.offsets=PackedFloat32Array([0.,.45,.76,1.])
+	var t=g.death_time
+	draw_texture_rect(death_shade,Rect2(0,0,1440,810),false,Color(Color.WHITE,smoothstep(0.,.72,t)))
+	var fade=smoothstep(0.,.42,t)
+	var y=316+18*fade
+	for side in [-1,1]:
+		var x=720+side*251
+		draw_colored_polygon([Vector2(x,y-19),Vector2(x+side*175,y-15),Vector2(x,y-12)],Color(Color("cf3b32"),fade))
+		diamond(x,y-15,8,Color(Color("ff8964"),fade))
+	tx(720,y+4,"Bạn đã tử vong",72,Color(Color("440008"),fade),1,bold)
+	tx(720,y,"Bạn đã tử vong",72,Color(Color("ff433c"),fade),1,bold)
+	if t<g.DEATH_DELAY:return
+	var count=g.revive_stock()
+	tx(720,392,"Hồi sinh tại chỗ giữ nguyên máu của địch và đóng góp sát thương.",22,IVORY,1)
+	if count>0:
+		button(406,435,300,"Hồi sinh   [Enter]","revive_here",true,56)
+		tx(556,524,"50%% HP  ·  Dùng 1 Hoàn Hồn Đan (%d)"%count,18,JADE,1)
+	else:
+		ink.action(self,Rect2(406,435,300,56),false,false,false)
+		tx(556,469,"Hồi sinh",19,Color("929dad"),1)
+		tx(556,524,"Thiếu Cửu Chuyển Hoàn Hồn Đan",18,Color("ff9582"),1)
+	button(734,435,300,"Về thành   [Home]","revive_town",count<1,56)
+	tx(884,524,"Vân Khê  ·  −%d EXP"%mini(g.xp,ceili(g.need()*.1)),18,GOLD,1)
 
 func draw_damage():
 	numbers.game=g
@@ -434,6 +520,12 @@ func draw_damage():
 
 func boss_visible(e):
 	return e.k==6 and (e.pack.alert or e.p.distance_to(g.p)<525.)
+
+func foe_realm(e):
+	var data=g.cultivation.data
+	var title=data.realms[e.realm-1].name_vi
+	if e.has("step"):title+=" - "+data.minor[e.step-1]
+	return title
 
 func boss_bar(e):
 	g.contributions.draw(self,e)
@@ -454,8 +546,12 @@ func boss_bar(e):
 	var label=e.get("title",g.z.PEOPLE[e.species])+"  Lv.%d"%e.level
 	tx(450,46,label,21,tint,0,serif)
 	var stage="II" if evolved else "I"
-	var realm=g.cultivation.data.realms[e.realm-1].name_vi.get_slice(" (",0)
+	var realm=foe_realm(e).get_slice(" (",0)
 	var info=("Dạng "+stage+"  ·  " if battle else "")+realm+"  ·  LC %d"%e.rating
+	if e.has("armor"):
+		var status="Choáng %.1fs  ×3"%e.broken if e.broken>0. else "Giáp %d/%d"%[e.armor,e.max_armor]
+		info=status+"   ·   "+info
+		bar(450,73,540,4,float(e.armor)/e.max_armor,"ffcc74")
 	var space=522.-serif.get_string_size(label,0,-1,21).x
 	var size=15
 	while size>11 and bold.get_string_size(info,0,-1,size).x>space:size-=1
@@ -606,7 +702,7 @@ func labels():
 			health_bar(e.a,a.x-26,y,52,5,float(e.hp)/e.cap,"f56649")
 		if show_name:tx(a.x,y-8,label,14,GOLD if e.elite else IVORY,1,bold)
 		if hover:
-			tx(a.x,y-25,g.cultivation.data.realms[e.realm-1].name_vi+" · LC %d"%e.rating,13,Color("ffa179") if e.rating>g.gear.journey.total else GOLD,1,bold)
+			tx(a.x,y-25,foe_realm(e)+" · LC %d"%e.rating,13,Color("ffa179") if e.rating>g.gear.journey.total else GOLD,1,bold)
 	if target!=null:
 		var a=g.scene.pin(target)-cam
 		var off=not Rect2(48,153,1344,510).has_point(a) or (a.x>1090 and a.y<260)
@@ -667,11 +763,27 @@ func pet_hud():
 		box(x,top,w,30,.96,tint if lit else EDGE,Color("342436") if lit else INK)
 		tx(x+14,top+21,["Z","X","C"][i],15,GOLD,1,bold)
 		if cd>0.: label="%.1f s"%cd
+		if i==2:
+			var center=Vector2(x+30,top+15)
+			draw_circle(center,10,tint)
+			draw_arc(center,5,-PI/2,PI/2,20,INK,10.,true)
+			for sign in [-1,1]:
+				var dot=center+Vector2(0,sign*4.5)
+				draw_circle(dot,4.5,tint if sign==1 else INK)
+				draw_circle(dot,1.8,INK if sign==1 else tint)
 		if i<2:pack.canopy.paint(self,505+id,Vector2(x+34,top+15),23,mini(5,1+int((g.gear.kit.pet.level-1)/3)))
-		tx(x+w*.5+(19 if i<2 else 11),top+20,label,13 if i<2 else 12,tint if cd<=0. and not locked else EDGE,1,bold)
+		tx(x+w*.5+(19 if i<2 else 18),top+20,label,13 if i<2 else 12,tint if cd<=0. and not locked else EDGE,1,bold)
 		if hot:
+			Icons.glints(self,Vector2(x+(34 if i<2 else 30),top+15),11,tint)
 			var detail="Đổi giữa dạng đánh xa và cận chiến"
-			if i<2: detail=["Nhổ liên tiếp 5 viên đạn nổ","Triệu hồi nguyệt thực, nổ diện rộng","Dậm vỡ đất dưới chân mục tiêu","Mất 50% máu tối đa của linh thú, choáng 5 giây"][id]
+			var data=spirit.spec(id if i<2 else 6)
+			if i<2:
+				match id:
+					0:detail="Nhổ liên tiếp %d viên đạn nổ"%data.hits
+					1:detail="Triệu hồi nguyệt thực, nổ diện rộng"
+					2:detail="Dậm vỡ đất dưới chân mục tiêu"
+					3:detail="Mất %s%% máu linh thú, choáng %s giây"%[data.health_cost,data.daze]
+			detail+="   ·   %d MP   ·   Hồi %s s"%[data.mp,data.cool]
 			var width=bold.get_string_size(detail,0,-1,15).x+32
 			box(23,y+99,width,35,.95,tint)
 			tx(39,y+122,detail,15,IVORY,0,bold)
@@ -686,26 +798,30 @@ func status_strip():
 	if add(Rect2(28,25,96,96),"profile"):draw_arc(Vector2(76,73),49,0,TAU,48,GOLD,3.)
 	tx(137,57,g.hero_name(),22,IVORY,0,serif)
 	tx(318,55,"Cấp %d"%g.lv,16,GOLD,2,bold)
-	health_bar(g.hero,131,65,188,15,g.hp/g.maxhp(),"cf4544")
-	bar(131,85,188,13,g.qi/g.maxqi(),"279fa8")
-	bar(131,104,188,4,float(g.xp)/g.need(),GOLD)
-	tx(225,78,"%d / %d"%[g.hp,g.maxhp()],13,IVORY,1,bold)
-	tx(225,97,"%d / %d"%[g.qi,g.maxqi()],13,IVORY,1,bold)
-	box(124,119,209,31,0.84)
+	health_bar(g.hero,135,64,184,17,g.hp/g.maxhp(),"dd3649")
+	vital_bar(135,87,184,15,g.qi/g.maxqi(),"139ac5")
+	bar(135,108,184,3,float(g.xp)/g.need(),GOLD)
+	tx(142,78,"HP",12,Color("ffe3cc"),0,bold)
+	tx(230,78,"%d / %d"%[g.hp,g.maxhp()],14,Color.WHITE,1,bold)
+	tx(142,100,"MP",12,Color("c7faff"),0,bold)
+	tx(230,100,"%d / %d"%[g.qi,g.maxqi()],14,Color.WHITE,1,bold)
+	var inspect=add(Rect2(124,119,209,31),"profile")
+	ink.action(self,Rect2(124,119,209,31),inspect,false)
 	var cp=g.gear.journey.total
 	var power_label=str(cp)
 	if cp>=1000000000000000:power_label="%.2f triệu tỷ"%(cp/1.0e15)
 	elif cp>=1000000000000:power_label="%.2f nghìn tỷ"%(cp/1.0e12)
 	elif cp>=1000000000:power_label="%.2f tỷ"%(cp/1.0e9)
 	elif cp>=10000000:power_label="%.2f triệu"%(cp/1.0e6)
-	tx(228,141,"Lực chiến   "+power_label,13 if cp>=10000000 else 16,GOLD,1,bold)
+	tx(228,141,"Hồ sơ   ›" if inspect else "Lực chiến   "+power_label,13 if cp>=10000000 else 16,GOLD,1,bold)
 	if g.gear.potion_time>0: tx(226,175,g.gear.NAMES[g.gear.potion]+"  %d s"%ceili(g.gear.potion_time),16,JADE,1,bold)
 	if g.pet.owned(): pet_hud()
 	var practice_y=(263 if g.pet.owned() else 160)+(24 if g.gear.potion_time>0 else 0)
-	button(24,practice_y,173,"Tu luyện  [U]","cultivation",false,35)
-	button(202,practice_y,130,"Thu công [N]" if g.hero.meditating else "Thiền [N]","meditate",g.hero.meditating,35)
-	if g.stage>=8:button(24,practice_y+42,173,"Xuống thú [Y]" if g.mounted else g.boutique.shop.MOUNTS[g.hero.mount_id]+" [Y]","mount",g.mounted,35)
-	if g.cultivation.realm>=5:button(202,practice_y+42,130,"Gia viên [I]","home",false,35)
+	var y=practice_y+27
+	Icons.draw(self,Vector2(59,y),"cultivation","Tu luyện","U")
+	Icons.draw(self,Vector2(139,y),"meditate","Thu công" if g.hero.meditating else "Thiền","N",g.hero.meditating)
+	if g.stage>=8:Icons.draw(self,Vector2(219,y),"mount","Xuống" if g.mounted else "Cưỡi","Y",g.mounted)
+	if g.cultivation.realm>=5:Icons.draw(self,Vector2(299 if g.stage>=8 else 219,y),"home","Gia viên","I")
 	hud_at()
 	if g.hero.meditating and g.initiation==2:
 		var c=g.cultivation
@@ -726,7 +842,7 @@ func map_strip():
 	var lit=add(Rect2(1107,90,307,111),"guide")
 	box(1107,90,307,111,0.91 if lit else 0.82,GOLD if lit else EDGE)
 	draw_rect(Rect2(1108,104,3,80),GOLD)
-	button(1107,211,307,"Sổ hành trình     [F3]","journal",false,36)
+	Icons.draw(self,Vector2(1142,236),"journal","Nhật ký","F3")
 	var q=g.practice_goal()
 	if g.estate.scouting(g):
 		q=["Khế ước %d/3"%(g.estate.state.survey+1),g.estate.SURVEY[g.estate.state.survey][3]]
@@ -779,11 +895,13 @@ func skill_strip():
 			if id>=18:
 				pack.canopy.paint(self,id,Vector2(x+43,672),27,g.gear.kit.move_rank((id-100)/2,id%2) if id>=100 else g.gear.kit.rank(id))
 				if not g.gear.kit.available(id): label="Sai vũ khí"
-			if hot and id>=18:label="%d MP"%g.gear.spell(id).mp
+			if hot and id>=18:
+				Icons.glints(self,Vector2(x+43,672),13,JADE)
+				label="%d MP"%g.gear.spell(id).mp
 			if g.gear.remaining(i)>0: label="%.1f giây"%g.gear.remaining(i)
 			tx(x+19,678,str(i+1),16,GOLD,1,bold)
 			tx(x+(110 if id>=18 else 97),678,label,14,JADE if id>=18 else EDGE,1,bold)
-		button(924,723,144,"Võ học  [L]","arts")
+		Icons.draw(self,Vector2(971,737),"arts","Võ học","L")
 	var tooltip=""
 	for i in 2:
 		if not g.gear.permitted(400+i):continue
@@ -803,8 +921,9 @@ func skill_strip():
 		box(x-23,762,46,23,.96,GOLD if hot else EDGE)
 		tx(x,779,"F" if i==0 else "V",15,GOLD,1,bold)
 		if hot:
+			Icons.glints(self,center,35,JADE)
 			var aim="Nhấn F, ngắm hướng rồi nhấp trái" if i==0 else "Giữ V và nhấp trái, thả V khi vẽ xong sao"
-			tooltip="%s    ·    %s    ·    %d linh lực    ·    Hồi %d giây"%[spell.TITLE,aim,spell.MANA,spell.RECHARGE]
+			tooltip="%s    ·    %s    ·    %d linh lực    ·    Hồi %s giây"%[spell.TITLE,aim,spell.MANA,spell.RECHARGE]
 	for i in 5:
 		if tier==1 and i!=0:continue
 		if i==2 and tier<4:continue
@@ -813,7 +932,7 @@ func skill_strip():
 		var center=Vector2(x,y)
 		var hover=add(Rect2(x-37,y-39,74,85),"cast"+str(i))
 		var c=Color(TINT[i])
-		if hover: tooltip=ATTACKS[i]+["   ·   Giữ J","   ·   %d MP"%g.gear.cost(0,0)," phòng hộ   ·   %d MP"%g.gear.spell(26).mp,"   ·   Né đòn","   ·   +%d sinh lực"%roundi(70*g.gear.treasury.boost("pills"))][i]
+		if hover: tooltip=ATTACKS[i]+["   ·   Giữ J   ·   %d MP"%preload("res://skill_rules.gd").basic("j").mp,"   ·   %d MP"%preload("res://skill_rules.gd").basic("q").mp," phòng hộ   ·   %d MP"%g.gear.spell(26).mp,"   ·   Né đòn","   ·   +%d sinh lực"%roundi(70*g.gear.treasury.boost("pills"))][i]
 		draw_circle(center,37,INK)
 		draw_arc(center,34,0,TAU,52,GOLD if hover else EDGE,2,true)
 		draw_circle(center,30,c.darkened(0.68))
@@ -822,6 +941,7 @@ func skill_strip():
 		if g.cooldown[i]>0 or i==2 and g.tree[1]<1:
 			draw_circle(center,30,Color("060f1ecf"))
 			tx(x,y+6,"L" if i==2 and g.tree[1]==0 else "%.1f"%g.cooldown[i],17,IVORY,1,bold)
+		if hover:Icons.glints(self,center,34,c)
 		if i==4: tx(x+26,y+20,str(g.pills),16,IVORY,1,bold)
 		box(x-23,y+25,46,23,0.94)
 		tx(x,y+42,KEYCAPS[i],14,GOLD,1,bold)
@@ -980,7 +1100,7 @@ func overlay():
 	var panel=g.panel
 	var x=186 if panel=="map" else 301
 	var width=1440-x*2
-	box(x,91,width,628,0.97)
+	ink.landscape(self,Rect2(x,91,width,628),.67)
 	var name={"bag":"Hành trang","tree":"Tâm pháp","map":"Sơn hà đồ","pause":"Thiên Nghịch"}[panel]
 	tx(x+39,147,name,32,GOLD,0,serif)
 	button(1440-x-85,111,52,"×","close")
@@ -1002,6 +1122,7 @@ func clock_face(left,top,width):
 	box(left,top,width,29,.94,edge if hot else EDGE)
 	var a=Vector2(left+17,top+14)
 	draw_circle(a,7.,edge)
+	if hot:Icons.glints(self,a,9,edge)
 	if night:draw_circle(a+Vector2(3,-2),6.,INK)
 	else:
 		for i in 8:

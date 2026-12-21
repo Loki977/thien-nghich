@@ -2,12 +2,12 @@ extends Node2D
 const PLANE=Vector2(1.,.58)
 const IDS=[18,24,26,23,21,114,101,27,115,25]
 const AIMED=[21,23,114,101,115]
-# Description, radius, total spell multiplier, cooldown and visual lifetime.
+# Description, radius, total attack multiplier, cooldown and visual lifetime.
 const BOOK={
 	18:["Chém ngang · trăng lưỡi liềm",51.,2.25,4.,.71],
 	24:["Khóa một địch · xuyên kích",420.,4.6,8.,1.55],
 	26:["R · Vạn Kiếm phòng hộ",48.,0.,22.,4.],
-	23:["Hồng liên nở · nổ sau 1,1 giây",132.,4.3,9.,2.3],
+	23:["Hồng liên nở",132.,4.3,9.,2.3],
 	21:["Cắm kiếm · hút địch vào lốc",69.,3.8,9.,2.],
 	114:["Kim thủ · gây choáng",129.,1.5,8.,2.8],
 	101:["Nhật thực · làm mù",173.,1.1,13.,4.],
@@ -22,6 +22,8 @@ var pending=-1
 var slot=-1
 var shield=0.
 var shield_level=0
+var guard_spec={}
+const Skills=preload("res://skill_rules.gd")
 var flash=0.
 var solar=false
 var sun_height=0.
@@ -52,7 +54,26 @@ func rank_of(id):
 	return clampi(kit.rank(id) if id<100 else kit.move_rank((id-100)/2,id%2),1,4)
 
 func spec(id,rank=0):
-	var r=(rank if rank else rank_of(id))-1
+	var grade=rank if rank else rank_of(id)
+	var a=base_spec(id,grade)
+	a.merge(Skills.main(id,grade),true)
+	a.hits=int(a.hits)
+	a.mp=int(a.mp)
+	if id==24:
+		a.radius=a.reach
+		a.life=maxf(a.life,.75+.08*a.hits)
+	if id==26:
+		a.life=a.hold
+		a.cool=maxf(.1,a.cool-.9*g.tree[3])
+	if id==21:a.life=a.hold+.65
+	if id==101:a.life=a.hold+1.3
+	if id==115:a.life=a.hold+1.05
+	if id==23:a.life=a.delay+1.2
+	a.cool*=1.-g.gear.stats.get("haste",0.)
+	return a
+
+static func base_spec(id,grade):
+	var r=grade-1
 	var b=BOOK[id]
 	var growth=[1.,1.08,1.16,1.25][r]
 	var radius=b[1]*growth
@@ -76,7 +97,6 @@ func spec(id,rank=0):
 			hits=mini(20,10+r*5)
 			duration=4.+r
 			hold=duration
-			cd-=.9*g.tree[3]
 		27:hits=3+r
 		101:
 			hold=2.+.5*r
@@ -86,15 +106,35 @@ func spec(id,rank=0):
 			hold=1.5+.5*r
 			hits=4+r
 			duration=hold+1.05
-	var mp=roundi(g.gear.fee(id)*[1.,1.15,1.32,1.52][r])
-	return {"id":id,"r":r,"mp":mp,"damage":b[2]*[1.,1.18,1.40,1.65][r],"radius":radius,"reach":reach,"cool":cd*(1.-g.gear.stats.get("haste",0.)),"life":duration,"hold":hold,"hits":hits}
+	var mp=roundi(preload("res://gear/progress.gd").fee(id)*[1.,1.15,1.32,1.52][r])
+	var result={"id":id,"r":r,"mp":mp,"damage":b[2]*[1.,1.18,1.40,1.65][r],"radius":radius,"reach":reach,"cool":cd,"life":duration,"hold":hold,"hits":hits}
+
+	match id:
+		21:result.pull=122.
+		23:result.delay=1.1
+		24:result.poison_pct=6.
+		25:result.push=18.
+		26:
+			result.immune=5+3*r
+			result.reduce=20+5*r
+		27:
+			result.burn_time=2.4
+			result.burn_pct=4.5
+		115:result.initial=58.
+	return result
 
 func describe(id):
 	var a=spec(id)
 	var b=spec(id,mini(a.r+2,4))
-	var stat="%d nhịp · %d%% thuật · %.1f m"%[a.hits,roundi(a.damage*100),(a.reach if id in [18,24] else a.radius)/28.8]
-	if id==26:stat="%d kiếm · Miễn %d%% · Giảm %d%%"%[a.hits,5+3*a.r,20+5*a.r]
+	var stat="%d nhịp · Tổng %d%% Công"%[a.hits,roundi(a.damage*100)]
+	if a.r<3:stat+=" → %d%%"%roundi(b.damage*100)
+	stat+=" · %.1f m"%((a.reach if id in [18,24] else a.radius)/28.8)
+	if id==26:stat="%d kiếm · Miễn %d%% · Giảm %d%%"%[a.hits,a.immune,a.reduce]
 	var hold=" · %.1f s"%a.hold if a.hold else ""
+	if id in [24,27]:stat=stat.replace("Tổng","Trực tiếp")
+	if id==24:hold=" · Độc 3 nhịp × %s%% Công"%String.num(a.poison_pct,1)
+	if id==27:hold=" · Cháy %s giây"%String.num(a.burn_time,1)
+	if id==23:hold=" · Nổ sau %s giây"%a.delay
 	var next=" → %d MP"%b.mp if a.r<3 else " · Tinh thông"
 	return [BOOK[id][0]+hold,stat,"Hồi %.1f s · %d MP"%[a.cool,a.mp]+next]
 
@@ -173,6 +213,7 @@ func launch(id,index,point):
 		g.cooldown[2]=a.cool
 		shield=a.life
 		shield_level=a.r
+		guard_spec=a
 	else:g.gear.timers[index]=a.cool
 	pending=-1
 	g.mounted=false
@@ -188,7 +229,8 @@ func launch(id,index,point):
 	var axis=(direction/PLANE).normalized()
 	var at=point
 	if id==24:at=enemy.p
-	var event={"id":id,"a":a,"origin":g.p,"at":at,"axis":axis,"age":0.,"life":a.life,"next":0,"enemy":enemy if id==24 else null,"power":g.gear.stats.skill*a.damage,"seen":{}}
+	var attack=g.power()
+	var event={"id":id,"a":a,"origin":g.p,"at":at,"axis":axis,"age":0.,"life":a.life,"next":0,"enemy":enemy if id==24 else null,"attack":attack,"power":attack*a.damage,"seen":{}}
 	events.append(event)
 	if id==26:terrain.touch(g.p,id,direction,a.radius)
 
@@ -196,11 +238,11 @@ func mark(kind,pos,life,axis=Vector2.RIGHT,radius=1.):
 	if marks.size()>=64:marks.pop_front()
 	marks.append({"kind":kind,"at":pos,"life":life,"age":0.,"axis":axis,"radius":radius})
 
-func hit(e,power,id):
+func hit(e,power,id,spec_data={}):
 	if not e in g.foes:return
 	g.single_victim=e
 	g.hit_element=id
-	g.strike(e.p,1.,power)
+	g.strike(e.p,1.,power,Vector2.ZERO,-2,-1,null,null,spec_data)
 	g.single_victim=null
 	g.hit_element=0
 
@@ -219,22 +261,20 @@ func area(f,fraction):
 			var pad=e.get("body_radius",0.)
 			if absf(v.dot(f.axis))>a.radius*.35+pad or absf(v.cross(f.axis))>a.radius+pad:continue
 		elif v.length()>a.radius+e.get("body_radius",0.):continue
-		hit(e,f.power*fraction,f.id)
+		hit(e,f.power*fraction,f.id,a)
 		if not e in g.foes:continue
 		var light=e.k!=6 and not e.has("story_id")
 		var resist=.5 if e.elite else 1.
-		if id==25:shift(e,e.p+v.normalized()*PLANE*18.*resist)
+		if id==25:shift(e,e.p+v.normalized()*PLANE*a.push*resist)
 		if id==114 and light:
 			e.wind=0.
-			e.stun=a.hold*resist
+			e.stun=maxf(e.stun,a.hold*resist)
 		if id==101 and light:
-			e.blind_until=g.clock+a.hold*resist
+			e.blind_until=maxf(e.get("blind_until",0.),g.clock+a.hold*resist)
 			e.wind=0.
-			e.stun=0.
+			e.stun=a.get("stun_time",0.)*resist
 		if id==27:
-			for burn in burns.duplicate():
-				if is_same(burn.e,e):burns.erase(burn)
-			burns.append({"e":e,"end":g.clock+2.4,"next":g.clock+.58,"amount":f.power*.045})
+			afflict(e,27,a.burn_time,.58,f.power*a.burn_pct*.01)
 		if id==115 and f.next==0:
 			g.shake=13.
 			g.hitstop=.055
@@ -245,6 +285,16 @@ func area(f,fraction):
 		if id in [23,114,115]:
 			g.music.play("rupture",-7.,1.17)
 			g.shake=maxf(g.shake,8.)
+
+# Reapplication refreshes one effect per source skill without stacking copies.
+func afflict(e,id,duration,interval,amount):
+	if amount<=0 or duration<=0:return
+	for effect in burns:
+		if effect.id==id and is_same(effect.e,e):
+			effect.end=g.clock+duration
+			effect.amount=amount
+			return
+	burns.append({"id":id,"e":e,"end":g.clock+duration,"next":g.clock+interval,"interval":interval,"amount":amount})
 
 func update_event(f,dt):
 	var a=f.a
@@ -268,7 +318,7 @@ func update_event(f,dt):
 			var pad=e.get("body_radius",0.)
 			if f.seen.has(key) or across>a.radius+pad or along<prev.length()-6-pad or along>dist+6+pad:continue
 			f.seen[key]=true
-			hit(e,f.power,id)
+			hit(e,f.power,id,a)
 		if dist>f.next:
 			terrain.touch(f.at,id,f.axis,a.radius)
 			f.next+=30.
@@ -280,24 +330,24 @@ func update_event(f,dt):
 			return
 		f.at=f.enemy.p
 		while f.next<a.hits and t>=.56+.08*f.next:
-			hit(f.enemy,f.power/a.hits,id)
+			hit(f.enemy,f.power/a.hits,id,a)
 			mark("blood",f.at,.38,f.axis)
 			if f.next==0:terrain.touch(f.at,id,f.axis,32.)
 			f.next+=1
 			if not f.enemy in g.foes:break
+			if f.next==a.hits:afflict(f.enemy,24,3.1,1.,f.attack*a.poison_pct*.01)
 		return
 	if id==21 and t>=.39 and t<.39+a.hold:
 		for e in g.foes:
 			var v=(e.p-f.at)/PLANE
 			if v.length()<a.radius and v.length()>18:
-				shift(e,e.p-v.normalized()*PLANE*minf(v.length()-18.,dt*(47. if e.elite else 122.)))
+				shift(e,e.p-v.normalized()*PLANE*minf(v.length()-18.,dt*a.pull*(47./122. if e.elite else 1.)))
 	if id==27:sun_height=smoothstep(0.,.55,t)*(1.-smoothstep(3.12,3.78,t))
-	var delay={21:.39,23:1.1,25:.19,27:.84,101:.68,114:.78,115:.54}[id]
+	var delay={21:.39,23:a.get("delay",1.1),25:.19,27:.84,101:.68,114:.78,115:.54}[id]
 	var span={21:a.hold,23:0.,25:.95,27:2.05,101:0.,114:0.,115:a.hold}[id]
 	while f.next<a.hits and t>=delay+span*f.next/maxi(1,a.hits-1):
 		var fraction=1./a.hits
-		if id==115:fraction=.58 if f.next==0 else .42/(a.hits-1)
-		if id==27:fraction*=.82
+		if id==115:fraction=a.initial*.01 if f.next==0 else (1.-a.initial*.01)/(a.hits-1)
 		area(f,fraction)
 		f.next+=1
 
@@ -317,8 +367,9 @@ func advance(dt):
 		if g.clock>=b.end or not b.e in g.foes:
 			burns.erase(b)
 		elif g.clock>=b.next:
-			hit(b.e,b.amount,27)
-			b.next+=.58
+			hit(b.e,b.amount,b.id)
+			if b.id==24:g.burst(b.e.p,5,"83ed76",58.)
+			b.next+=b.interval
 	for m in marks.duplicate():
 		m.age+=dt
 		if m.age>=m.life:marks.erase(m)
@@ -334,7 +385,7 @@ func radiance(f):
 		18:return Vector3(.63,.41,.13)*fade
 		24:return Vector3(.24,.17,.58)*fade*wave
 		26:return Vector3(.08,.45,.39)*fade*(.33+.67*(1.-smoothstep(.48,.96,t))+flash*3.)
-		23:return Vector3(1.,.11,.39)*fade*(.39+.95*exp(-absf(t-1.12)*9.))
+		23:return Vector3(1.,.11,.39)*fade*(.39+.95*exp(-absf(t-f.a.delay-.02)*9.))
 		21:return Vector3(.05,.42,.54)*wave*fade
 		101:return Vector3(.13,.03,.31)*wave*fade
 		27:return Vector3(.84,.38,.1)*sun_height*wave

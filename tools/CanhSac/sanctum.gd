@@ -31,9 +31,11 @@ func sync(region,g):
 	mesh=SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var stone=Color({1:"52483f",2:"49404d",6:"472338",7:"284772",8:"6a536b"}[g.z.id])
-	for i in 21:
-		var axis=Vector2.from_angle(TAU*(i+.17)/21.)
-		var point=center+axis*rng.randf_range(457.,561.)
+	var radius=Domain.Rules.domain_radius(e)
+	var count=roundi(42.*radius/Domain.Rules.DOMAIN_RADIUS)
+	for i in count:
+		var axis=Vector2.from_angle(TAU*(i+.17)/count)
+		var point=center+axis*radius*rng.randf_range(.815,1.)
 		if not g.z.valid(point):continue
 		if point.distance_squared_to(entry)<145.*145.:continue
 		var pos=region.world_point(point,-.6)

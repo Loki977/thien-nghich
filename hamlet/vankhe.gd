@@ -322,6 +322,12 @@ func boss_floor(pair,key,pixel_size,sky=0.):
 	sprite.material_override.set_shader_parameter("footprint",FOOTPRINT[key]*unit)
 	sprite.material_override.set_shader_parameter("shade",lerpf(.66,.24,sky))
 
+const Adjust=preload("res://codex_rules.gd")
+static func style_card(sprite,id):
+	if not Adjust.edits:return
+	sprite.scale*=Adjust.zoom(id)
+	sprite.modulate*=Adjust.tint(id)
+
 func draw_boss(src,feet):
 	# Keep the large boss texture separate from the rotating pool of small enemies.
 	var pose=src.guard_pose
@@ -342,6 +348,7 @@ func draw_boss(src,feet):
 		var factor=base_height*(3. if pose.human else 9.)/(.466*Beasts.SCALE[pose.key]*source_height)
 		sprite.scale=Vector3(factor,factor,1.)
 	sprite.modulate=Color.WHITE if pose.key=="deva" else src.modulate
+	style_card(sprite,"atlas/"+("maiden" if pose.key=="deva" and pose.human else pose.key))
 	boss_floor(boss_card,pose.key,.466,0. if pose.key=="guard" else pose.sky)
 	boss_card[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	var actor=boss_card[1]
@@ -355,7 +362,7 @@ func draw_boss(src,feet):
 func set_active(on):
 	if on:
 		preload("res://tools/CanhSac/Pixel/beasts.gd").enter_map(w.z.id,w.g.pet.owned())
-	if on and w.z.id in [1,2,6,7,8]:field_sprites.prepare()
+	if on:field_sprites.prepare(w.z.camps)
 	if on and player.is_empty():
 		var painter=preload("res://hero/van_tri.gd").new()
 		painter.model=w.g.hero
@@ -427,7 +434,7 @@ func pick(screen):
 	if deck>0.:p=ray+dir*((deck-ray.y)/dir.y)
 	var pit=w.g.formation.pit
 	for i in 12:
-		var h=surface(p.x,p.z*D)
+		var h=surface(p.x,p.z*D)+preload("res://hamlet/transit.gd").lift(self,Vector2(p.x,p.z*D)*L.S)
 		if is_instance_valid(pit):h-=pit.ground_drop(Vector3(p.x,h,p.z))
 		if absf(h-p.y)<.002:break
 		p=ray+dir*((h-ray.y)/dir.y)
@@ -444,7 +451,7 @@ func mask_hero(mat):
 
 func actor_point(pos,height):
 	var pit=w.g.formation.pit
-	var q=world_point(pos,height)
+	var q=world_point(pos,height+preload("res://hamlet/transit.gd").lift(self,pos))
 	if is_instance_valid(pit): q.y-=pit.ground_drop(q)
 	return q
 
@@ -510,16 +517,19 @@ func set_view(dt):
 			item.scale=Vector3.ONE*clampf(.22+time/g.GROW,.22,1.22)
 		else: item.visible=patch[1] in (g.rocks if patch[3] else g.herbs)
 	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation+g.hero.ride)+rot.z*.98
-	player[0].modulate=g.hero.modulate
+	var presence=preload("res://hamlet/transit.gd").opacity(g)
+	var dye=g.hero.modulate.lerp(Color(1.6,2.,2.1),1.-presence)
+	player[0].modulate=Color(dye,dye.a*presence)
+	player[0].alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED if presence<1. else SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	# Nine tails span up to 141 source pixels on either side of the saddle.
 	var rider_width=672 if g.mounted and g.hero.mount_id==6 else 512
 	if player[2].size.x!=rider_width:
 		player[2].size=Vector2i(rider_width,448)
 		player[1].position.x=rider_width*.5
-	player[0].visible=not g.arts.solar or g.arts.sun_height<.92
+	player[0].visible=presence>.001 and (not g.arts.solar or g.arts.sun_height<.92)
 	if g.arts.solar:player[0].position.y+=g.arts.sun_height*68.
 	player[1].queue_redraw()
-	var grounded=not g.arts.solar and g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
+	var grounded=g.warp_t<=0. and not g.arts.solar and g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
 	seal_ring[0].visible=grounded
 	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if grounded else SubViewport.UPDATE_DISABLED
 	if grounded:
@@ -531,7 +541,7 @@ func set_view(dt):
 		var size=.46+.48*(1.-exp(-rank*.19))+.009*rank
 		seal_ring[0].scale=Vector3.ONE*size
 		seal_ring[1].sync(rank,g.hero.phase)
-	var pet_on=not g.law.locked() and g.pet.live() and not g.pet.airborne()
+	var pet_on=g.warp_t<=0. and not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
 	companion[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if pet_on else SubViewport.UPDATE_DISABLED
 	if pet_on:
@@ -542,6 +552,9 @@ func set_view(dt):
 			companion[1].position=Vector2.ONE*(span*.5)
 		companion[0].position=world_point(g.pet.p,g.pet.altitude)+rot.z*.76
 		companion[0].modulate=Color(1.,.5,.56) if g.pet.hurt_cd>.62 else Color.WHITE
+		var breed=g.boutique.shop.atelier.breed(g.boutique.shop.state(g))
+		companion[0].scale=Vector3.ONE
+		style_card(companion[0],"atlas/"+("dragon" if g.pet.dragon else ("moon" if not breed else "cub"+str(breed))))
 		companion[1].queue_redraw()
 	var used=0
 	var boss_visible=false
@@ -585,6 +598,7 @@ func set_view(dt):
 		pair[0].position=feet+rot.z*1.12
 		pair[0].scale=Vector3(src.scale.x,src.scale.y,1.)/(1.88 if src.kind in [1,2,3,21,22] else 1.68)
 		pair[0].modulate=src.modulate
+		style_card(pair[0],("creep/" if creep else "npc/")+str(src.kind))
 		var enemy=creep
 		pair[0].flip_h=enemy and src.facing<0
 		var texture=pair[2].get_texture()
@@ -747,7 +761,7 @@ func touches_site(item,start,finish,radius):
 	return false
 
 var wrecks=[]
-func destroy_line(start,finish,radius):
+func destroy_line(start,finish,radius,boss_area=false,cone=null):
 	var g=w.g
 	var previous_ruins=g.z.ruins.size()
 	var axis=start.direction_to(finish)
@@ -755,6 +769,10 @@ func destroy_line(start,finish,radius):
 	for pass_id in 2:
 		for item in structures:
 			if not item.root.visible or item.links.is_empty()!=(pass_id==0): continue
+			if boss_area:
+				var pos=item.at*Vector2(L.S,L.S*D)
+				if pos.distance_to(g.z.BOSS_SITES[g.z.id]*g.z.s)>preload("res://foe_rules.gd").domain_radius(g.lair):continue
+				if cone and not cone.in_cone(pos):continue
 			var linked=item.links.any(func(key): return g.z.ruins.has(key))
 			if not linked and not touches_site(item,start,finish,radius): continue
 			item.root.hide()
@@ -763,7 +781,7 @@ func destroy_line(start,finish,radius):
 			var at=item.at*Vector2(L.S,L.S*D)
 			var half=(absf(cos(item.angle))*item.half+absf(sin(item.angle))*Vector2(item.half.y,item.half.x)+Vector2(9,13))*Vector2(L.S,L.S*D)
 			if item.links: continue
-			if g.z.id==0 or (g.z.id==1 and item.id.x==305): g.z.refresh_passage(at,half)
+			if item.get("obstacle",false) or g.z.id==0 or (g.z.id==1 and item.id.x==305): g.z.refresh_passage(at,half)
 			var wreck=preload("res://hamlet/fracture.gd").new()
 			add_child(wreck)
 			wreck.shatter(self,item,axis)
@@ -772,7 +790,8 @@ func destroy_line(start,finish,radius):
 			g.effect("shock",at,.56,"ff983e",Vector2.ZERO,size)
 			if size>=62.: g.effect("pillar",at,.45,"ffd389",Vector2.ZERO,size*.64)
 			g.burst(at,clampi(int(size*.13),5,21),"ffc55c",size*2.)
-	if g.z.id==0 and g.z.ruins.size()>previous_ruins:g.law.offend()
+	if g.z.ruins.size()==previous_ruins:return
+	if g.z.id==0:g.law.offend()
 	if not g.z.valid(g.p):
 		# A collapsing bridge must not strand the player on an invalid cell.
 		g.p=Vector2(g.z.nearest(g.p))*g.z.STEP

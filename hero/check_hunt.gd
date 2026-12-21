@@ -77,6 +77,7 @@ func check_area(id):
 		check(g.z.valid(pack.center),"camp %d %s"%[id,pack.center/g.z.s])
 		check(pack.living in [8,9,10] and pack.living==members.size(),"population")
 		for e in members:
+			check(not members.any(func(j):return not is_same(j,e) and j.p.distance_to(e.p)<120.),"spawn spacing %s"%e.species)
 			check(e.species==pack.species and g.z.valid(e.p),"spawn %d %s"%[e.species,e.p/g.z.s])
 		count+=members.size()
 	print("Area ",id," camps / monsters = ",g.z.camps.size()," / ",count)
@@ -90,13 +91,18 @@ func check_wave(pack,threshold):
 	check(not loot.available(g,pack),"theft cooldown")
 	for wave in threshold:
 		var members=g.foes.filter(func(e):return is_same(e.pack,pack))
+		var first=members.pop_back()
+		g.defeat(first)
+		g.clock+=3.
 		g.defeat(members.pop_back())
-		g.clock+=13.
+		g.clock+=8.9
 		g.tick_foes(.016)
-		check(pack.living==pack.count-1,"partial wave held")
+		check(pack.living==pack.count-2,"no early respawn")
+		g.clock+=.2
+		g.tick_foes(.016)
+		check(pack.living==pack.count-1 and g.foes.any(func(e):return e.base==first.base),"first kill returns during combat")
 		for e in members:g.defeat(e)
-		check(pack.living==0,"wave cleared")
-		g.clock+=8.1
+		g.clock+=12.1
 		g.tick_foes(.016)
 		var elites=g.foes.filter(func(e):return is_same(e.pack,pack) and e.elite)
 		check(pack.living==pack.count,"full respawn %d/%d"%[pack.living,pack.count])
@@ -104,9 +110,9 @@ func check_wave(pack,threshold):
 		if elites.size()==1:
 			var elite=elites[0]
 			var normal=members[0]
-			var rating=Power.total(245+elite.realm*78+elite.level*48,elite.realm)
+			var rating=roundi(Power.total(245+elite.realm*78+elite.level*48,elite.realm)*1.2)
 			var damage=((12 if elite.k==4 else 15)+elite.level*2+elite.realm)*[1.08,1.18,1.32,1.5,1.65][elite.band]
-			check(absf(elite.cap-normal.cap*4)<=2 and elite.damage==roundi(damage*2.45) and elite.rating==rating*4 and elite.level==normal.level+1,"elite stats")
+			check(absf(elite.cap-normal.cap*4)<=5 and elite.damage==roundi(roundi(damage*2.45)*1.2) and elite.rating==rating*4 and elite.level==normal.level+1,"elite stats")
 			check(elite.arts in [1,2] and elite.a.scale.x>normal.a.scale.x,"elite skills and size")
 			elite.arts=2
 			elite.target=g.p
@@ -123,7 +129,7 @@ func check_boss():
 	g.guardian.rebirth(5.)
 	var boss=g.guardian.boss
 	print("Huyen Quy power = ",boss.rating)
-	check(boss.rating>50000 and boss.realm==7,"boss power")
+	check(boss.realm==6 and boss.get("step",0)==5 and boss.rating==Power.total(245+6*78+10*48+350,6),"boss power")
 	var shards=g.gear.kit.shards
 	g.defeat(boss)
 	var expected=shards

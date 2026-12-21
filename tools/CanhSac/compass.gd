@@ -6,7 +6,7 @@ const INK=Color("0d1b24")
 const AQUA=Color("6cf8d9")
 const CENTER=Vector2(1317,143)
 const R=58.
-const RANGE=805.
+const RANGE=1400.
 var chart=Transform2D.IDENTITY
 var last_region
 var rim=PackedVector2Array()
@@ -59,18 +59,12 @@ func paint(ui):
 	var g=ui.g
 	var zone=g.z
 	var region=g.scene.region
-	for i in 3:
-		var left=1210+i*72
-		var hot=ui.add(Rect2(left,15,70,36),["bag","tree","pause"][i])
-		ui.box(left,15,70,36,.96,GOLD if hot else Color("8b7958"),Color("214740") if hot else INK)
-		ui.tx(left+35,30,["Túi đồ","Kỹ năng","Tùy chọn"][i],13,PAPER,1,ui.bold)
-		ui.tx(left+35,44,["B","K","Esc"][i],11,GOLD,1,ui.bold)
-		if (i==1 and g.points>0 and g.gear.tier>=2) or (i==0 and g.stage==1):
-			ui.draw_circle(Vector2(left+66,18),4.,Color("ff6956"))
-	ui.button(1210,210,214,"Cửa hàng  [F7]","boutique",false,32)
-	ui.clock_face(1210,248,214)
-	ui.tx(1317,295,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[g.z.REALM[zone.id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
-	ui.button(1210,368 if zone.id in zone.JOURNEYS else 306,214,"Pháp khí","artifacts",true,34)
+	for i in 5:
+		var alert=(i==3 and g.points>0 and g.gear.tier>=2) or (i==2 and g.stage==1)
+		ui.Icons.draw(ui,Vector2(1096+i*72,33),["boutique","artifacts","bag","tree","pause"][i],["Cửa hàng","Pháp khí","Túi đồ","Kỹ năng","Tùy chọn"][i],["F7","","B","K","Esc"][i],false,alert)
+	ui.tx(CENTER.x,226,zone.NAMES[zone.id]+"  [M]",18,PAPER,1,ui.bold)
+	ui.clock_face(1210,236,214)
+	ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[g.z.REALM[zone.id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
 	if zone.id in zone.JOURNEYS:
 		var task=zone.JOURNEYS[zone.id]
 		var n=int(g.boutique.shop.state(g).get("task"+str(zone.id),0))
@@ -79,7 +73,6 @@ func paint(ui):
 			ui.tx(1317,328,task[0],15,GOLD,1,ui.bold)
 			ui.tx(1317,350,("Hạ "+zone.BOSS_NAMES[zone.id]) if n==task[2] else "%s   %d / %d"%[zone.PEOPLE[task[1]],n,task[2]],13,PAPER,1,ui.bold)
 	var hovered=ui.add(Rect2(CENTER-Vector2.ONE*64.,Vector2.ONE*128.),"map")
-	ui.tx(CENTER.x,73,zone.NAMES[zone.id]+"  [M]",16,PAPER,1,ui.bold)
 	ui.draw_circle(CENTER,R+6,INK)
 	ui.draw_circle(CENTER,R,Color("122838"))
 	var scale_factor=R/RANGE
@@ -132,3 +125,4 @@ func paint(ui):
 		var dir=Vector2.from_angle(i*TAU/32.)
 		ui.draw_line(CENTER+dir*(53. if i%8==0 else 56.),CENTER+dir*58.,GOLD,1.)
 	ui.diamond(CENTER.x,CENTER.y-R-2,4.,GOLD)
+	if hovered:ui.Icons.glints(ui,CENTER,R+2,AQUA)

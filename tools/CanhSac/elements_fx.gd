@@ -1,6 +1,7 @@
 extends RefCounted
 # One short-lived event per impact. Never create one scene node per ember.
 var traces=[]
+var scatter=-1.0
 var flash=Vector3.ZERO
 var light_at=Vector3.ZERO
 const INK=["ffdc75","9ee6be","6ae4ff","ff6245","ecad62","be96ff","d275ff","baaeff"]
@@ -18,6 +19,9 @@ func impact(g,origin,point,element,skill,radius,primary=true):
 		light_at=g.scene.region.world_point(point)/8.
 
 func tick(g,dt):
+	if g.z.id==8 and g.lair and (g.lair.pack.alert or g.lair.get("returning",false)):
+		scatter=maxf(0.,scatter)+dt
+	else:scatter=-1.
 	flash*=exp(-dt*9.)
 	while traces.size() and g.clock-traces[0][0]>1.65:traces.pop_front()
 
@@ -39,9 +43,16 @@ static func bolt(w,end,height,k,intensity):
 	w.draw_arc(end,6.+(1.-intensity)*35,0.,TAU,18,Color("b7faff",intensity),2.)
 
 var embers=preload("res://tools/CanhSac/Pixel/beasts.gd").sprite("Embers")
-func flame(w,at,t,size,holy):
+func flame(w,at,t,size,holy,opacity=1.):
 	var src=Rect2(posmod(floori(t*21.),16)*48,64 if holy else 0,48,64)
-	w.draw_texture_rect_region(embers,Rect2(at-Vector2(24,52)*size/39.,Vector2(48,64)*size/39.),src)
+	w.draw_texture_rect_region(embers,Rect2(at-Vector2(24,52)*size/39.,Vector2(48,64)*size/39.),src,Color(Color.WHITE,opacity))
+
+static func ground_ring(w,center,radius,color,width):
+	var edge=PackedVector2Array()
+	for i in 33:
+		var offset=Vector2.from_angle(i*TAU/32.)*preload("res://foe_rules.gd").PLANE*radius
+		edge.append(w.pin(center+offset))
+	w.draw_polyline(edge,color,width,true)
 
 func render(w,g):
 	var area=Rect2(g.cam-Vector2(110,80),Vector2(1660,1140))
@@ -53,17 +64,24 @@ func render(w,g):
 			if f<.24:
 				var ground=w.pin(center+Vector2.from_angle(floor(beat)*2.4)*388.)
 				if area.has_point(ground):bolt(w,ground,750.,floor(beat)+floor(f*16.),(1.-f/.24)*.87)
-		else:
-			# Keep ambient fire behind the fox silhouette out of the foreground.
-			var feet=w.pin(g.lair.p)
-			var unit=w.region.pixel_scale(g.lair.p)
-			var body=Rect2(feet-Vector2(230,465)*unit,Vector2(460,465)*unit)
-			for i in (14 if g.settings.detail>0 else 8):
-				var pos=w.pin(center+Vector2.from_angle(i*2.4)*(265.+(i%4)*61.))
-				if area.has_point(pos) and not body.has_point(pos):flame(w,pos,g.clock+i*.4,30.+i%4*8.,true)
-			for i in 5:
-				var pos=w.pin(g.lair.p+Vector2.from_angle(i*TAU/5.+g.clock*.41)*131.)
-				if area.has_point(pos) and not body.has_point(pos):flame(w,pos,g.clock+i,29.,true)
+		elif scatter<1.1:
+			var unit=w.region.pixel_scale(center)
+			var elapsed=maxf(0.,scatter)
+			for i in (19 if g.settings.detail>0 else 12):
+				var seed_angle=i*2.4
+				var t=g.clock-elapsed
+				var alpha=smoothstep(-.58,.69,sin(t*(1.2+.14*(i%5))+seed_angle))
+				var u=clampf(elapsed/(.58+.12*(i%5)),0.,1.)
+				alpha*=1.-smoothstep(.28,1.,u)
+				if alpha<.01:continue
+				var angle=seed_angle+.18*sin(t*.8+i)
+				var orbit=Vector2.from_angle(angle)*(158.+(i%6)*72.)
+				var flight=Vector2.from_angle(angle+sin(i*17.)*.74)*(1.-pow(1.-u,2.))*(185.+i%5*83.)
+				var pos=w.pin(center+(orbit+flight)*Vector2(1.,w.region.D))
+				pos.y-=unit*(26.+18.*sin(t*2.3+i)+u*(88.+21.*(i%4)))
+				if area.has_point(pos):
+					w.lit(pos,54.*unit,Color("9931ff",alpha*.55))
+					flame(w,pos,g.clock+i*.4,(32.+i%4*7.)*unit*(1.-u*.5),true,alpha)
 	for mark in traces:
 		var age=g.clock-mark[0]
 		var at=w.pin(mark[2])
@@ -101,7 +119,7 @@ func render(w,g):
 					w.draw_line(from,at,Color(col,.44*power),6.)
 					w.draw_line(from,at,Color(Color.WHITE,.86*power),1.5)
 				elif skill==1:
-					w.draw_arc(at,reach,0.,TAU,20,Color(col,power),2.4)
+					ground_ring(w,mark[2],mark[5]*smoothstep(0.,.28,age),Color(col,power),2.4)
 				elif white:
 					w.draw_circle(at.lerp(from,smoothstep(0.,.62,age)),4.+4.*power,Color(col,power))
 				else:
@@ -114,8 +132,7 @@ func render(w,g):
 				w.draw_line(at-v*r,end,Color(Color.WHITE,power),2.)
 				if skill==2:w.draw_line(from,at,Color(col,.74*power),1.7)
 			2,4:
-				w.draw_set_transform(at,0.,Vector2(1.,.52))
-				for n in 2:w.draw_arc(Vector2.ZERO,reach*(1.+n*.36),0.,TAU,32,Color(col,power),2.)
-				w.draw_set_transform(Vector2.ZERO)
+				for n in 2:
+					ground_ring(w,mark[2],mark[5]*smoothstep(0.,.28,age)*(1.+n*.36),Color(col,power),2.)
 				if element==2 and skill==3:w.draw_line(from,at,Color(col,power),2.)
 				if element==4 and skill==1:w.draw_line(from,at,Color(col,power*.54),5.)

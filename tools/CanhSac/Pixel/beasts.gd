@@ -90,7 +90,7 @@ static func paint(canvas,key:String,frame:Array,position=Vector2.ZERO):
 	var sheet=sets[key].combat if frame.size()>7 and frame[7]==1 else sets[key].texture
 	canvas.draw_texture_rect_region(sheet,target,Rect2(Vector2(frame[0],frame[1]),size))
 
-static func fox_fire(canvas,frame,scale_px,clock):
+static func fox_fire(canvas,frame,scale_px,clock,opacity=1.):
 	var tex=sprite("Embers")
 	for i in 4:
 		var pin=frame[6]["flame"+str(i)]
@@ -98,4 +98,4 @@ static func fox_fire(canvas,frame,scale_px,clock):
 		var phase=clock*(5.1+i*.31)+i*1.62
 		var tile=posmod(floori(clock*24.)+i*5,16)
 		var span=Vector2(18.+1.7*sin(phase),25.+3.6*cos(phase))*scale_px
-		canvas.draw_texture_rect_region(tex,Rect2(base-span*Vector2(.5,.8125),span),Rect2(tile*48,64,48,64),Color(1.,.96,1.,.86))
+		canvas.draw_texture_rect_region(tex,Rect2(base-span*Vector2(.5,.8125),span),Rect2(tile*48,64,48,64),Color(1.,.96,1.,.86*opacity))

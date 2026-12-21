@@ -7,5 +7,5 @@ void vertex(){
 void fragment(){
 	vec4 ink = texture(cast_sheet,UV);
 	if (ink.a < 0.5) discard;
-	ALBEDO = ink.rgb;
+	ALBEDO = ink.rgb * COLOR.rgb;
 }

@@ -92,51 +92,18 @@ func setup():
 			region.target_zoom=region.zoom
 	aviary.populate(self)
 
-# Portal geometry lives in the world depth buffer behind the gate lintel.
-func stone_dais(base):
-	var plinth=Node3D.new()
-	region.add_child(plinth)
-	plinth.position=base
-	for ring in [[24.,-2.,3.,"374153"],[23.,-.35,.5,"a39683"],[21.,.12,.48,"62617a"],[18.,.4,.2,"37304c"]]:
-		var slab=MeshInstance3D.new()
-		var disk=CylinderMesh.new()
-		disk.radial_segments=16
-		disk.top_radius=ring[0]-.3
-		disk.bottom_radius=ring[0]
-		disk.height=ring[2]
-		slab.mesh=disk
-		slab.position.y=ring[1]
-		var stone=StandardMaterial3D.new()
-		stone.albedo_color=Color(ring[3])
-		slab.material_override=stone
-		plinth.add_child(slab)
-
+const Transit=preload("res://hamlet/transit.gd")
 func build_portals():
 	var rings=Node3D.new()
 	rings.name="PortalRings"
 	region.add_child(rings)
-	for gate in z.gates:
-		var base=region.world_point(gate.p)
-		stone_dais(base)
-		for floor_ring in [false,true]:
-			var node=MeshInstance3D.new()
-			var plane=QuadMesh.new()
-			plane.size=Vector2(42.,42.) if floor_ring else Vector2(33.,46.)
-			node.mesh=plane
-			node.position=base+Vector3(0,.56 if floor_ring else 21.,0. if floor_ring else -1.6)
-			if floor_ring:node.rotation.x=-PI*.5
-			var material=ShaderMaterial.new()
-			material.shader=preload("res://hamlet/portal.gdshader")
-			material.set_shader_parameter("floor_ring",floor_ring)
-			material.set_shader_parameter("tint",Color(z.PORTAL[gate.dest]))
-			node.material_override=material
-			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			rings.add_child(node)
+	for gate in z.gates:Transit.build(rings,region,gate)
 
 func refresh(dt):
 	t=g.clock
 	update_light()
 	region.set_view(dt)
+	Transit.sync(region,g)
 	if field_fx.visible:field_fx.queue_redraw()
 	var dist=2000.0
 	match z.id:
@@ -188,16 +155,7 @@ func _draw():
 	var rect=Rect2(g.cam-Vector2(60,60),Vector2(1560,930))
 	preload("res://tools/CanhSac/domain.gd").paint(self,g)
 	g.field_loot.draw(self)
-	g.relics.draw(self)
-	for e in g.foes:
-		if e.wind<=0. or not e.has("sites"):continue
-		for point in e.sites:
-			var edge=PackedVector2Array()
-			for j in 33:edge.append(pin(point+Vector2.from_angle(j*TAU/32.)*e.radius))
-			var u=1.-e.wind/e.charge
-			draw_colored_polygon(Geometry2D.convex_hull(edge),Color("aa5588",.12+u*.25))
-			draw_polyline(edge,Color("ff9b90"),2.,true)
-			draw_polyline(edge.slice(0,maxi(2,int(33.*u))),Color("fff4c3"),3.5,true)
+	if g.warp_t<=0.:g.relics.draw(self)
 	for pos in g.herbs:
 		var h=pin(pos)
 		if rect.has_point(h): lit(h-Vector2(0,24)*region.pixel_scale(pos),39*region.pixel_scale(pos),"daff6588")

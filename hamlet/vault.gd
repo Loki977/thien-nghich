@@ -1,5 +1,7 @@
 extends "res://hamlet/outlands.gd"
 
+var marks=preload("res://shock/boss_marks.gd").new()
+var haunt
 var frozen=false
 var copper
 var steel
@@ -23,6 +25,10 @@ func nature():
 		begin_site(q.x,q.y,10.,10.,0.,unit)
 		tower(Vector3(q.x*unit,terrain_height(q.x,q.y),q.y*unit/D),rng.randf_range(29.,51.))
 		end_site()
+	if zone.id in [1,8]:preload("res://hamlet/arena_art.gd").new().build(self)
+	if zone.id==8:
+		haunt=preload("res://hamlet/fox_haunt.gd").new()
+		haunt.setup(self)
 	build_chest()
 	if frozen:
 		turtle=billboard(Body.new(),Vector2i(680,540),471,Body.PIXELS)
@@ -31,6 +37,7 @@ func nature():
 
 func set_active(on):
 	super.set_active(on)
+	if not on and haunt:haunt.voices.stop()
 	if not on and turtle:turtle[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 
 func build_chest():
@@ -94,7 +101,7 @@ func break_shell(at):
 
 func turtle_scale():
 	var distance=maxf(.1,-cam.to_local(turtle[0].global_position).z)
-	return Body.PIXELS*810./(16.*tan(deg_to_rad(cam.fov*.5))*distance)
+	return turtle[0].scale.x*Body.PIXELS*810./(16.*tan(deg_to_rad(cam.fov*.5))*distance)
 
 func mouth_screen():
 	var center=cam.unproject_position(turtle[0].global_position)
@@ -130,6 +137,8 @@ func update_guardian():
 	var behind=cam.to_local(player[0].global_position).z<cam.to_local(turtle[0].global_position).z
 	turtle[1].reveal=offset-Vector2(0,78) if behind else Vector2.INF
 	turtle[1].pose(battle,g.clock)
+	turtle[0].scale=Vector3.ONE
+	style_card(turtle[0],"atlas/"+turtle[1].key)
 	boss_floor(turtle,turtle[1].key,Body.PIXELS)
 
 func tower(p,h):
@@ -168,8 +177,15 @@ func crystal(a,b,r):
 		bar(e+l,b,.43,"71ebff",4)
 		if i%2: bar(a+l*.62,e+l,.32,"61a6e7",4)
 
+func boss_impact(a,radius,b=null,cone=null):
+	var scale_xz=Vector2(L.S,L.S*D)
+	var start=a/scale_xz
+	destroy_line(start,start if b==null else b/scale_xz,radius/L.S,true,cone)
+
 func set_view(dt):
 	super.set_view(dt)
+	marks.sync(w.g,field_soil)
+	if haunt:haunt.update_den(self,w.g)
 	if turtle:update_guardian()
 	chest.visible=w.g.secret_pos!=Vector2.ZERO and w.g.p.distance_to(w.g.secret_pos)<195.
 	if chest.visible:

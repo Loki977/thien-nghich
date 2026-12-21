@@ -64,7 +64,7 @@ func verify(g):
 			confirm.pressed=true
 			g._input(confirm)
 		assert(g.warp==area)
-		for frame in 65:g._process(.016)
+		for frame in ceili(g.Transit.TOTAL/.016)+2:g._process(.016)
 		await process_frame
 		assert(g.z.id==area and g.z.valid(g.p))
 		assert(g.z.valid(g.z.gates[0].p))

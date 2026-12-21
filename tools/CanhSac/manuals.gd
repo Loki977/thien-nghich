@@ -168,7 +168,7 @@ func cast(g,d,shop):
 		if id==149:
 			var direction=g.p.direction_to(pos)
 			var end=g.p+direction*clampf(g.p.distance_to(pos)+140.,230.,700.)
-			g.strike(g.p,65.,3.*g.gear.stats.atk,Vector2.ZERO,-2,-1,end)
+			g.strike(g.p,65.,3.*g.power(),Vector2.ZERO,-2,-1,end)
 			for e in foes:
 				if e.k==6 or e.hp<=0:continue
 				if Geometry2D.get_closest_point_to_segment(e.p,g.p,end).distance_to(e.p)<88.:
@@ -178,7 +178,7 @@ func cast(g,d,shop):
 						g.move_foe(e,spot)
 			for i in 10:g.burst(g.p.lerp(end,i*.1),6,tint,54.)
 			n=0
-		if n:waves.append({"region":g.z,"left":n,"at":now,"delay":1. if id==146 else .13,"pos":pos,"r":260. if id==145 else 136.,"tint":tint,"dmg":rate*(g.gear.stats.skill if id in [146,147] else g.gear.stats.atk)/n})
+		if n:waves.append({"region":g.z,"left":n,"at":now,"delay":1. if id==146 else .13,"pos":pos,"r":260. if id==145 else 136.,"tint":tint,"dmg":rate*g.power()/n})
 		if id==146:waves.back().follow=foes[0]
 		if id==144:waves.back().path=g.p
 	d.cool[key]=now+[12,15,40,24,30,35,18][id-143]

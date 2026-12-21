@@ -1,7 +1,15 @@
 extends RefCounted
 
 const CAP=60
-const CHESTS=["Túi Càn Khôn","Hộp Thanh Trúc","Hộp Tụ Linh","Hộp Bích Ngọc","Hộp Tử Kim","Rương Trấn Yêu"]
+const BASE_CHESTS=["Túi Càn Khôn","Hộp Thanh Trúc","Hộp Tụ Linh","Hộp Bích Ngọc","Hộp Tử Kim","Rương Trấn Yêu"]
+static var CHESTS=preload("res://codex_rules.gd").names("chest/",BASE_CHESTS)
+const SPECIAL={
+	"4/4":"Thiên Vũ Ngoa",
+	"9/4":"Băng Lân Thú Giáp",
+	"0/6":"Thiên Sương Tiên Kiếm",
+	"0/5":"Dực Vân Kiếm",
+	"2/5":"Hàn Tinh Pháp Y",
+	"5/5":"Vân Khê Đạo Ấn"}
 const CARGO={"seeds":"Hạt Linh Thảo","flowers":"Linh Thảo","pills":"Hồi Xuân Đan","ore":"Quặng Sao","cores":"Yêu Đan","stones":"Linh Thạch","gather":"Tụ Khí Đan","blood":"Chân Linh Huyết"}
 var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/treasury.json"))
 var vault={}
@@ -33,9 +41,18 @@ func refine(g,key):
 func required(key,amount):
 	return maxi(1,roundi(amount/boost(key))) if amount>0 else 0
 
-func _init():
+func _init(custom=true):
 	data.materials["ice"][1]="Sơn Quy và Huyền Quy ở đông bắc Đồng Kim Diệp"
 	data.materials["meat"]=["Thịt thú","Nướng hồi sinh lực hoặc giao cho đồng môn ở Gia viên.",1]
+
+	if custom:
+		var rules=preload("res://codex_rules.gd")
+		for key in data.materials:
+			var m=data.materials[key]
+			var edits=rules.get_row("material/"+key)
+			m[0]=edits.get("name",m[0])
+			m[1]=edits.get("info",m[1])
+		for offer in data.offers:rules.apply_fields(offer,rules.offer_id(offer))
 
 var materials={}
 var claimed=[]
@@ -66,12 +83,8 @@ func log_entry(source,what):
 func item_name(g,it):
 	if it.x==6:return CHESTS[it.y%10-1]
 	if it.y and not g.gear.kit.potion(it.x):
-		if it.y%10==4 and it.x==4:return "Thiên Vũ Ngoa"
-		if it.y%10==4 and it.x==9:return "Băng Lân Thú Giáp"
-		if it.y%10==6 and it.x==0:return "Thiên Sương Tiên Kiếm"
-		if it.y%10==5 and it.x==0:return "Dực Vân Kiếm"
-		if it.y%10==5 and it.x==2:return "Hàn Tinh Pháp Y"
-		if it.y%10==5 and it.x==5:return "Vân Khê Đạo Ấn"
+		var id="%d/%d"%[it.x,it.y%10]
+		if SPECIAL.has(id):return preload("res://codex_rules.gd").get_row("special/"+id).get("name",SPECIAL[id])
 	return g.gear.NAMES[it.x]
 
 func owner(g,key):
@@ -156,11 +169,25 @@ func boss_prizes(g):
 		rows.append([[it.x,it.y],prizes[it],rank])
 	return rows
 
+const LootRules=preload("res://foe_rules.gd")
+# Conditional weights after a successful equipment roll. Keep boss loot separate.
+# Zone: normal grades 1–3, elite grades 2–5, chance (%) of a soul from an elite.
+const FIELD_RATES={
+	1:[[96,4,0],[84,14,2,0],1.],
+	2:[[94,6,0],[78,19,3,0],2.],
+	6:[[91,8,1],[73,22,4,1],3.],
+	7:[[88,10,2],[68,24,7,1],4.],
+	8:[[85,12,3],[63,26,9,2],5.]}
+const NORMAL_RATE=1.
+const ELITE_RATE=10.
+
 func hunt(g,e):
 	var k=g.gear.kit
 	var rng=k.loot.rng
 	var rewards=[]
-	if e.k==6:
+	var row=e.get("tuning",{})
+	e.stock_loot=LootRules.passes(rng,row.get("stock",100.))
+	if e.k==6 and e.stock_loot:
 		var key="ice" if e.species==g.Zones.TWIN else "feather"
 		rewards=[[key,1,5],["soul",1,4],["gather",2,4],["pills",3,2]]
 		rewards.append_array(boss_prizes(g))
@@ -168,7 +195,7 @@ func hunt(g,e):
 			var rank=rng.randi_range(4,6) if i==0 else rng.randi_range(2,4)
 			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
 			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
-	else:
+	elif e.k!=6:
 		var key="fur"
 		if e.species in [15,18,19,20]:key="bone"
 		elif g.z.id==2 or e.species in [5,9,10,12,16,17]:key="dew"
@@ -176,14 +203,20 @@ func hunt(g,e):
 		if objective or (e.species==4 and needed(g,3)):
 			rewards.append([key,1,int(data.materials[key][2])])
 		if g.stage>=6 and needed(g,0) and rng.randf()<.24:rewards.append(["meat",1,1])
-		if e.elite:
+		var area=FIELD_RATES.get(g.z.id,FIELD_RATES[1])
+		if e.elite and e.stock_loot:
 			rewards.append(["gather",2,4])
-			if rng.randf()<.06:rewards.append(["soul",1,4])
-		var loot_rate=.045*(1.+.1*int(g.boutique.shop.state(g).buffs.has("luck"))+.15*int(g.boutique.shop.arts.inside(g,132,e.p)))
-		if e.elite or rng.randf()<loot_rate:
-			var rank=rng.randi_range(3,5) if e.elite else (2 if rng.randf()<.12 else 1)
+			if LootRules.passes(rng,area[2]):rewards.append(["soul",1,4])
+		var rate=row.get("elite_rate" if e.elite else "gear_rate",-1.)
+		if rate<0:
+			rate=ELITE_RATE if e.elite else NORMAL_RATE
+			var shop=g.boutique.shop
+			rate*=1.+.1*int(shop.state(g).buffs.has("luck"))+.15*int(shop.arts.inside(g,132,e.p))
+		if e.stock_loot and LootRules.passes(rng,rate):
+			var rank=k.loot.weighted(area[int(e.elite)])+int(e.elite)
 			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
 			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
+	rewards.append_array(LootRules.roll(g,e))
 	g.field_loot.scatter(g,e,rewards)
 
 var drops=[]

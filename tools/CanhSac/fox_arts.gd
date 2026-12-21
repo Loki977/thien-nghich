@@ -1,4 +1,5 @@
 extends RefCounted
+const Rules=preload("res://foe_rules.gd")
 
 # One timeline per cast. Telegraph, collision and drawing share the same ground points.
 var effects=[]
@@ -28,7 +29,10 @@ func prepare(g,e):
 				var axis=Vector2.from_angle(i*2.4+e.rage*.47)
 				e.sites.append(e.target+axis*(118.+i%3*49.)+lead*(i*.13))
 		2:
-			for i in 9:e.sites.append(e.p+Vector2.from_angle(i*TAU/9.)*245.)
+			for i in 12:
+				var axis=Vector2.from_angle(i*2.4+e.rage)
+				var mid=e.p+axis.orthogonal()*[0.,118.,-168.,65.][i%4]
+				e.sites.append([mid-axis*328.,mid+axis*328.])
 
 func release(g,e):
 	match e.spell:
@@ -43,20 +47,18 @@ func release(g,e):
 			g.vel=Vector2.ZERO
 			charmed=true
 			e.a.guard_pose.gaze=2.22
-			effects.append({"type":0,"age":0.,"next":0.,"end":2.22})
+			effects.append({"power":e.get("cast_power",1.),"type":0,"age":0.,"next":0.,"end":2.22})
 			g.music.play("chime",-8.,.7)
 			g.show_text(g.p-Vector2(0,100),"Mê Hồn","ffc1ee")
 		1:
 			for i in e.sites.size():
-				effects.append({"type":1,"age":-i*.085,"start":e.p,"to":e.sites[i],
+				effects.append({"power":e.get("cast_power",1.),"type":1,"age":-i*.085,"start":e.p,"to":e.sites[i],
 					"flight":.55+.09*(i%4),"end":3.2+.09*(i%4),"next":0.,"seed":i,"r":e.radius})
 			g.music.play("cast",-6.,.83)
 		2:
 			e.a.guard_pose.flourish=1.58
-			for i in 12:
-				var axis=Vector2.from_angle(i*2.4+e.rage)
-				var mid=e.p+axis.orthogonal()*[0.,118.,-168.,65.][i%4]
-				effects.append({"type":2,"age":-.13*i,"a":mid-axis*328.,"b":mid+axis*328.,
+			for i in e.sites.size():
+				effects.append({"power":e.get("cast_power",1.),"type":2,"age":-.13*i,"a":e.sites[i][0],"b":e.sites[i][1],
 					"seed":i,"next":0.,"end":1.46,"r":e.radius})
 			g.music.play("rupture",-8.,1.18)
 
@@ -97,33 +99,33 @@ func tick(g,dt):
 					f.next+=.6
 					if not g.customizer.god:
 						g.iframe=0.
-						g.hurt(e.damage*.22,e)
+						g.hurt(e.damage*f.power*.22,e)
 			1:
 				if f.age<f.flight:continue
 				if f.next==0.:
+					g.scene.region.boss_impact(f.to,f.r)
 					g.field_magic.impact(g,f.start,f.to,6,1,f.r,f.seed%4==0)
 					if f.seed%4==0:g.music.play("cut",-9.,.74+f.seed*.05)
 				if f.age>=f.next:
-					damage(g,e,f.to,f.r if f.next==0. else f.r*.78,.51 if f.next==0. else .18)
+					damage(g,e,f.to,f.r if f.next==0. else f.r*.78,f.power*(.51 if f.next==0. else .18))
 					f.next=f.age+.57
 			2:
 				if f.next==0.:
-					g.music.play("blade1" if i%2 else "blade2",-9.,.85+i*.042)
-					if i%3==0:
-						g.music.play("steel",-13.,1.05+i*.025)
+					g.scene.region.boss_impact(f.a,f.r,f.b)
+					g.music.play("claw",-9. if f.seed%3==0 else -13.,.86+.055*(f.seed%5))
+					if f.seed%3==0:
 						g.arts.terrain.touch((f.a+f.b)*.5,18,f.a.direction_to(f.b),235.)
 					g.shake=maxf(g.shake,3.5)
 				if f.age>=f.next:
-					var near=Geometry2D.get_closest_point_to_segment(g.p,f.a,f.b)
 					var reach=f.r if f.next==0. else 23.
-					if g.p.distance_to(near)<reach:g.hurt(e.damage*(.57 if f.next==0. else .2),e)
-					if g.pet.live() and g.pet.p.distance_to(Geometry2D.get_closest_point_to_segment(g.pet.p,f.a,f.b))<reach:
-						g.pet.hurt(e.damage*.24*g.enemy_scale(e))
+					if Rules.inside_lane(g.p,f.a,f.b,reach):g.hurt(e.damage*f.power*(.57 if f.next==0. else .2),e)
+					if g.pet.live() and Rules.inside_lane(g.pet.p,f.a,f.b,reach):
+						g.pet.hurt(e.damage*f.power*.24*g.enemy_scale(e))
 					f.next=f.age+.31
 
 func damage(g,e,point,radius,power):
-	if g.p.distance_to(point)<radius:g.hurt(e.damage*power,e)
-	if g.pet.live() and g.pet.p.distance_to(point)<radius:g.pet.hurt(e.damage*power*g.enemy_scale(e))
+	if Rules.inside_circle(g.p,point,radius):g.hurt(e.damage*power,e)
+	if g.pet.live() and Rules.inside_circle(g.pet.p,point,radius):g.pet.hurt(e.damage*power*g.enemy_scale(e))
 
 func paint(w,g):
 	var e=g.lair
@@ -168,13 +170,10 @@ func fire(w,g,f,from,k):
 	var opacity=1.-smoothstep(2.05,2.65,age)
 	w.lit(at,74*k,Color("a932ff",opacity*.63))
 	if age<.41:
-		var edge=PackedVector2Array()
-		for j in 21:
-			edge.append(w.pin(f.to+Vector2.from_angle(j*TAU/20.)*f.r*sqrt(age/.41)))
-		w.draw_polyline(edge,Color("ffb4f9",1.-age/.41),2.*k)
+		g.field_magic.ground_ring(w,f.to,f.r*sqrt(age/.41),Color("ffb4f9",1.-age/.41),2.*k)
 	for j in (6 if g.settings.detail else 3):
 		var d=Vector2.from_angle(j*2.4+f.seed)
-		var dest=w.pin(f.to+d*f.r*(.27+.105*j))
+		var dest=w.pin(f.to+d*Rules.PLANE*f.r*(.27+.105*j))
 		var t=clampf(age*2.3,0.,1.)
 		var p=at.lerp(dest,t)-Vector2(0,sin(t*PI)*(26+j*6)*k)
 		g.field_magic.flame(w,p,g.clock+j,opacity*k*(34.+j*3.),true)
@@ -182,33 +181,8 @@ func fire(w,g,f,from,k):
 func rift(w,f,k):
 	var a=w.pin(f.a)
 	var b=w.pin(f.b)
-	var side=(b-a).normalized().orthogonal()
-	var life=1.-smoothstep(.42,1.46,f.age)
-	var flash=1.-smoothstep(.04,.31,f.age)
-	var line_pts=PackedVector2Array()
-	for j in 17:
-		var p=a.lerp(b,j/16.)+side*(sin(j*2.16+f.seed)*8.*k)
-		line_pts.append(p)
-		if j%3==1:
-			var end=p+side*(12.+j)*sin(j*2.+f.seed)*k
-			w.draw_line(p,end,Color("f983ff",life),1.4)
-			w.draw_circle(end-Vector2(0,f.age*28.),2.*life,Color("ffdaff",life))
-	w.draw_polyline(line_pts,Color("b227ef",life*.37),19.*k)
-	w.draw_polyline(line_pts,Color("ffabef",life),8.*k)
-	w.draw_polyline(line_pts,Color("200c38",life),5.*k)
-	if flash>0.:
-		var hit=a.lerp(b,minf(1.,f.age*8.))
-		w.draw_line(a,hit,Color("fc47dc",.56*flash),19.*k,true)
-		var blade=PackedVector2Array()
-		for j in 19:
-			var u=j/18.
-			blade.append(a.lerp(hit,u)+side*sin(PI*u)*29.*flash*k)
-		for j in range(17,0,-1):
-			var u=j/18.
-			blade.append(a.lerp(hit,u)+side*sin(PI*u)*12.*flash*k)
-		if hit.distance_to(a)>2. and flash>.04:w.draw_colored_polygon(blade,Color("ffeaff",flash))
-		w.draw_line(a,hit,Color("fff7fd",flash),3.*k,true)
-		for j in 6:
-			var shard=hit+Vector2.from_angle(j*2.4)*(1.-flash)*76.*k
-			w.draw_line(shard,shard.lerp(hit,.33),Color("ffcbff",flash),2.*k)
-		w.lit(hit,49.*k,Color("ff57db",flash))
+	# Damage spans the entire segment from the first tick. Keep it visible through the last pulse.
+	var flash=1.-smoothstep(.04,.22,f.age)
+	w.draw_line(a,b,Color("ff9acb",.45+.35*flash),2.*k,true)
+	var opacity=1.-.76*smoothstep(.21,.63,f.age)
+	preload("res://hero/claw_marks.gd").paint(w,a,b,k,f.age,opacity,true,f.seed)

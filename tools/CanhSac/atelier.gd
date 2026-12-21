@@ -1,7 +1,8 @@
 extends RefCounted
 const BREEDS=["Huyền Nguyệt","Mật Nhĩ","Lam Tuyết","Đào Yêu","Kim Ly"]
 const GRADES=["Nguyên bản","Phàm","Linh","Bảo","Địa"]
-const GEM=["Xích Diệm","Lam Phách","Bích Sinh","Huyền Thiết","Tử Tinh","Kim Nhãn"]
+const BASE_GEM=["Xích Diệm","Lam Phách","Bích Sinh","Huyền Thiết","Tử Tinh","Kim Nhãn"]
+static var GEM=preload("res://codex_rules.gd").names("gem/",BASE_GEM)
 const SLOT=["Vũ khí","Mũ","Giáp","Quần","Giày","Ngọc bội"]
 const BONUSES=["Công +4%","Phép +4%","Máu +5%","Phòng thủ +5%","Linh lực +5%","Bạo kích +1%"]
 const RATES=[.04,.04,.05,.05,.05,.01]
@@ -217,7 +218,7 @@ func grant(g,d,a,count):
 					var list=targets(g)
 					for e in list.slice(0,1 if a.n==120 else 3):
 						g.burst(e.p,18,"ff843e" if a.n==120 else "a6bbff",120.)
-						g.strike(e.p,2.,g.gear.stats.skill*scale*(1.5 if a.n==120 else .9))
+						g.strike(e.p,2.,g.power()*scale*(1.5 if a.n==120 else .9))
 				122:
 					shield=g.maxhp()*.15*scale
 					shield_end=now+10
@@ -249,7 +250,7 @@ func invoke(g,d):
 			nova=1 if id==107 else 8
 			nova_next=now
 			nova_zone=g.z
-			stars_power=g.gear.stats.skill*scale*(3. if id==107 else 1.)
+			stars_power=g.power()*scale*(3. if id==107 else 1.)
 		108:
 			shield=g.maxhp()*.2*scale
 			shield_end=now+8

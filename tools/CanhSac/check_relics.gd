@@ -122,7 +122,21 @@ func start():
 	assert(loot.items.back().owner==g.save_path)
 	g.iframe=0
 	g.hp=1
+	m.revive=1
 	g.hurt(10000000)
+	assert(g.panel=="death" and g.hp==0 and m.revive==1)
+	g.resolve_death(true)
+	assert(g.hp==0)
+	for i in 24:g._process(.05)
+	assert(g.panel=="death" and boss.hp==hit and d.owner(mob)==g.save_path)
+	g.resolve_death(true)
+	assert(g.hp==g.maxhp()*.5 and m.revive==0 and g.warp<0 and g.panel=="")
+	assert(boss.hp==hit and boss.damage_rows[g.save_path].active and d.owner(mob)==g.save_path)
+	g.iframe=0
+	g.hurt(10000000)
+	g.death_time=2.
+	g.resolve_death(false)
+	assert(g.warp==0)
 	assert(loot.items.back().owner=="" and d.owner(mob)=="")
 	print("RELICS_PASS")
 	quit()

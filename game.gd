@@ -1,5 +1,6 @@
 extends Node2D
 const Zones=preload("res://zones.gd")
+const FieldBank=preload("res://tools/CanhSac/Pixel/beasts.gd")
 const Actor=preload("res://actors.gd")
 const World=preload("res://world.gd")
 const Interface=preload("res://hud.gd")
@@ -108,7 +109,10 @@ var note=""
 var note_t=0.0
 var warp=-1
 var danger_dest=-1
+const Transit=preload("res://hamlet/transit.gd")
 var warp_t=0.0
+var warp_start=Vector2.ZERO
+var warp_center=Vector2.ZERO
 var title_t=0.0
 var last_save=0.0
 var test=false
@@ -292,8 +296,53 @@ var lair
 var stun_end=0.
 func knocked_down():return clock<stun_end
 
+const BossRules=preload("res://foe_rules.gd")
 func in_domain(e):
-	return e.p.distance_squared_to(e.pack.center)<=560.*560.
+	return e.p.distance_to(e.pack.center)<=BossRules.domain_radius(e)
+
+func interrupt_boss(e):
+	e.wind=0.
+	e.sites=[]
+	e.velocity=Vector2.ZERO
+	e.a.attack=0.
+	e.wait=.65
+	if guardian:guardian.cancel_cast()
+	if e.species==6:
+		e.a.stride=0.
+		e.a.guard_pose.release=0.
+		e.a.guard_pose.flourish=0.
+		e.a.guard_pose.gaze=0.
+
+func boss_retreat(e,dt):
+	if not e.get("returning",false):
+		interrupt_boss(e)
+		e.returning=true
+		e.return_time=0.
+		e.repath=0.
+		e.stun=0.
+		e.rage=0
+		e.broken=0.
+		e.a.field_alert=false
+		e.erase("blind_until")
+		e.erase("chill_until")
+		hostile_shots=hostile_shots.filter(func(shot):return not is_same(shot.source,e))
+	e.return_time+=dt
+	var home=e.pack.center
+	var before=e.p
+	var step=maxf(220.,e.get("speed",0.))*dt
+	if e.p.distance_to(home)<=maxf(5.,step) or e.return_time>=BossRules.domain_radius(e)/220.+4.:
+		e.p=home
+		e.base=home
+		e.hp=e.cap
+		BossRules.restore_armor(e)
+		e.returning=false
+		e.repath=0.
+		e.erase("damage_rows")
+	else:
+		move_foe(e,e.p+pursue(e,home,dt)*step)
+	e.a.position=e.p
+	if guardian:guardian.step_motion(dt,before,INF)
+	else:e.a.guard_pose.advance(scene,e,p,dt,e.p-before)
 
 func airborne():
 	return flight_level!=0 or hero.lift>0.
@@ -395,7 +444,7 @@ func change_zone(zone):
 	if zone in [0,5]:
 		hp=maxhp()
 		qi=maxqi()
-	burst(p,32,"86ffef",160)
+	if warp_t<=0.:burst(p,32,"86ffef",160)
 	note_t=0.
 	if zone==1 and stage==6: say("Hỏa hồ đã chiếm đồng cỏ.  Giữ J để liên kích.")
 	save_state()
@@ -422,16 +471,34 @@ func camp_history(zone,camp):
 func spawn_pack(camp):
 	var center=z.xy(camp[0],camp[1])
 	var record=camp_history(z.id,camp)
-	var pack={"center":center,"radius":310. if camp[2]==4 else 345.,"alert":false,"history":record,
+	var pack={"center":center,"radius":390. if camp[2]==4 else 410.,"cleared":{},"alert":false,"history":record,
 		"count":camp[3],"living":0,"species":camp[4],"role":camp[2]}
 	packs.append(pack)
 	for i in camp[3]:
-		var pos=center
-		for n in 32:
-			pos=center+Vector2.from_angle((i+n)*2.4)*(76.+(i+n*3)%10*15.)
-			if z.valid(pos) and z.can_walk(center,pos) and not foes.any(func(other):return other.p.distance_to(pos)<52.):break
-		if not z.valid(pos):pos=Vector2(z.nearest(pos))*z.STEP
+		var pos=camp_spot(pack,i)
 		add_foe(camp[2],pos,camp[4],pack,record.elite and i==0)
+
+func camp_spot(pack,index,home=null):
+	# Sample the whole walkable camp, keeping the original home for later patrols.
+	var best=null
+	var clearance=-1.
+	for j in 56:
+		var n=index+j*pack.count
+		var ring=.25+.65*fposmod(n*.754878+.21,1.)
+		var spot=pack.center+Vector2.from_angle(n*2.399963+j*.81)*pack.radius*ring
+		if home!=null:
+			if j==0:spot=home
+			if spot.distance_squared_to(p)<150.*150.:continue
+		if not z.valid(spot,1.):continue
+		var gap=INF
+		for other in foes:gap=minf(gap,other.p.distance_squared_to(spot))
+		if gap<=clearance or not z.can_walk(pack.center,spot):continue
+		best=spot
+		clearance=gap
+		if gap>=160.*160. or (j==0 and home!=null and gap>=120.*120.):break
+	if home!=null and clearance<95.*95.:return null
+	return best if best!=null else pack.center
+
 
 func camp_kill(e):
 	var pack=e.pack
@@ -439,19 +506,18 @@ func camp_kill(e):
 	if e.elite:pack.history.elite=false
 	var respawn={"p":e.base,"k":e.k,"species":e.species,"pack":pack,"due":clock+12.,"elite":false}
 	fallen.append(respawn)
-	if pack.living>0:return
+	# Count each home once, even when the first kills have already respawned.
+	pack.cleared[e.base]=true
+	if pack.cleared.size()<pack.count:return
+	pack.cleared.clear()
 	var h=pack.history
 	h.clears+=1
-	if h.clears>=h.next:
+	if h.clears>=h.next and not h.elite:
 		h.clears=0
 		h.next=randi_range(3,4)
 		h.elite=true
 		respawn.elite=true
 		say("Yêu khí tụ lại · Tinh Anh "+z.PEOPLE[e.species]+" sắp xuất hiện!")
-	for f in fallen:
-		if is_same(f.pack,pack):
-			f.due=clock+8.
-			f.released=true
 
 func add_foe(k,pos,species=6,pack=null,elite=false):
 	if pack==null:
@@ -462,28 +528,35 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 	a.position=pos
 	a.scale=Vector2.ONE*(2.72 if k==6 else (1.55 if k==4 else 1.36))
 	actors.add_child(a)
-	var life=([92,120,790][k-4]+max(0,z.id-1)*16)
+	if pack.has("living"):pack.living+=1
+	if elite:a.scale*=1.42
+	var e=base_stats(z.id,k,species,elite)
+	e.merge({"elite":elite,"arts":randi_range(1,2) if elite else 0,"a":a,"p":pos,"base":pos,"k":k,"species":species,
+		"pack":pack,"velocity":Vector2.ZERO,"route":PackedVector2Array(),"repath":0.,
+		"wait":randf_range(.12,.57),"wind":0.,"target":pos,"stun":0.,"phase":randf()*6.,"rage":0})
+	foes.append(e)
+
+static func base_stats(area,k,species,elite):
+	var life=([92,120,790][k-4]+max(0,area-1)*16)
 	if species==6 and k==6:life=2350
 	if species==Zones.MOUNTAIN: life=5250
 	if species==Zones.TWIN: life=7850
-	var realm=[1,5,6,1,1,1,7,8,9][z.id]+int(k==5 and z.id==2)
-	var level=[1,1,3,1,1,1,19,29,39][z.id]+int(species in [8,11,14,15,16,18])
+	var realm=[1,5,6,1,1,1,7,8,9][area]+int(k==5 and area==2)
+	var level=[1,1,3,1,1,1,19,29,39][area]+int(species in [8,11,14,15,16,18])
 	if k==6:
-		realm=5 if species==6 else 7
+		realm=6 if species==Zones.TWIN else (5 if species==6 else 7)
 		level=10 if species==Zones.TWIN else 9
 	var rating=Power.total(245+realm*78+level*48+int(k==6)*350,realm)
 	var damage=[12,15,31][k-4]+level*2+realm
 	if species==Zones.MOUNTAIN:damage=roundi(damage*1.45)
 	if species==Zones.TWIN:damage=roundi(damage*1.75)
-	if pack.has("living"):pack.living+=1
 	if elite:
 		life*=4
 		rating*=4
 		damage*=4
-		a.scale*=1.42
-	foes.append({"elite":elite,"arts":randi_range(1,2) if elite else 0,"damage":damage,"realm":realm,"level":level,"rating":rating,"defense":level*2+realm,"resist":mini(32,realm*2),"a":a,"p":pos,"base":pos,"hp":life,"cap":life,"k":k,"species":species,
-		"pack":pack,"velocity":Vector2.ZERO,"route":PackedVector2Array(),"repath":0.,
-		"wait":randf_range(.12,.57),"wind":0.,"target":pos,"stun":0.,"phase":randf()*6.,"rage":0})
+	var stats={"damage":damage,"realm":realm,"level":level,"rating":rating,"defense":level*2+realm,"resist":mini(32,realm*2),"hp":life,"cap":life}
+	if species==Zones.TWIN:stats.step=5
+	return stats
 
 func camera_point():
 	return p-Vector2(720,516)
@@ -875,7 +948,7 @@ func dangerous(to):
 
 func travel(to,confirmed=false):
 	if law.locked():return
-	if warp>=0: return
+	if warp>=0 or warp_t>0.: return
 	if not access_zone(to):
 		if to in [1,2,6,7,8]:
 			say(gate_hint(to))
@@ -894,12 +967,18 @@ func travel(to,confirmed=false):
 	danger_dest=-1
 	panel=""
 	warp=to
-	warp_t=0.96
+	warp_t=Transit.TOTAL
+	warp_start=p
+	warp_center=p
+	for gate in z.gates:
+		if gate.dest==to and p.distance_to(gate.p)<=field_loot.REACH and z.can_walk(p,gate.p):
+			warp_center=gate.p
+			break
+	vel=Vector2.ZERO
+	click_use=false
 	path.clear()
 	mouse_attack=false
-	music.play("blink")
-	effect("pillar",p,0.55,"7cfff9",Vector2.ZERO,90)
-	burst(p,52,"92fffe",217)
+	music.play("gate_charge",-4.)
 
 func practice_goal():
 	if stage==0:
@@ -1018,6 +1097,14 @@ func click_object(at):
 	return true
 
 func _input(event):
+	if panel=="death":
+		if death_time<DEATH_DELAY:return
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			ui.press(make_input_local(event).position)
+		elif event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ENTER,KEY_KP_ENTER]:resolve_death(true)
+			elif event.keycode==KEY_HOME:resolve_death(false)
+		return
 	if panel=="profile" and relics.panel.editing() and event is InputEventKey:
 		if event.pressed and event.keycode==KEY_ESCAPE:relics.panel.reset()
 		return
@@ -1169,13 +1256,14 @@ func cast(i,mouse=false,click_point=null):
 	if i in [1,2,3] and not knows(4 if i==2 else 2):return
 	hero.meditating=false
 	if hp<=0 or casting() or panel!="" or warp>=0 or cooldown[i]>0 or dash>0: return
-	var target=nearest_enemy([148,420,475,0,0][i])
+	var skill=preload("res://skill_rules.gd").basic("j" if i==0 else "q") if i<=1 else {}
+	var target=nearest_enemy(skill.reach if i==0 else [148,420,475,0,0][i])
 	if click_point==null:click_point=scene.from_screen(get_local_mouse_position())
 	var aim=p.direction_to(click_point)
 	if target and not mouse: aim=p.direction_to(target.p)
 	elif not mouse: aim=face
 	if aim==Vector2.ZERO: aim=face
-	var cost=[0,gear.cost(0,0),gear.cost(2,2),0,0][i]
+	var cost=skill.mp if i<=1 else [0,0,gear.cost(2,2),0,0][i]
 	if i==2 and tree[1]<1:
 		say("K   ·   Tâm pháp   ·   Vạn Kiếm")
 		return
@@ -1202,7 +1290,7 @@ func cast(i,mouse=false,click_point=null):
 	click_use=false
 	qi-=cost
 	if i==1:story.event(self,"skill")
-	cooldown[i]=[0.31/(1+gear.stats.tempo),2.4,8.0-tree[3]*0.9,1.0/(1+0.005*gear.journey.spent.count(4))][i]*(1-gear.stats.haste)
+	cooldown[i]=[skill.get("cool",.31)/(1+gear.stats.tempo),skill.get("cool",2.4),8.0-tree[3]*0.9,1.0/(1+0.005*gear.journey.spent.count(4))][i]*(1-gear.stats.haste)
 	if i==3:
 		dash=0.18
 		hero.begin(&"dash",.29,face)
@@ -1215,23 +1303,23 @@ func cast(i,mouse=false,click_point=null):
 		combo=(combo+1)%3 if combo_t>0 else 1
 		combo_t=0.8
 		hero.begin([&"spin",&"cut",&"rise"][combo],minf(.31,cooldown[0]),aim)
-		var size=162 if combo==0 else 135
+		var size=skill.radius*(1.2 if combo==0 else 1.)
 		scene.hunt(aim,size,combo==0)
 		music.attack(combo,hero.weapon>=0)
 		if hero.weapon<0:music.play("cut",-6.)
 		effect("slash",p-Vector2(0,29),0.29,"ffe995" if combo==0 else "84fff9",aim,size,str(combo))
-		strike(p,size,power()*(1.6 if combo==0 else 1.0),aim,-1.1 if combo==0 else -0.26)
+		strike(p,size,power()*skill.damage*(skill.combo if combo==0 else 1.0),aim,-1.1 if combo==0 else -0.26,-1,null,null,skill)
 	elif i==1:
 		hero.begin(&"thrust",.44,aim)
 		music.attack(1)
 		music.calls.say("q")
 		music.play("cast")
-		iframe=0.22
+		iframe=skill.iframe
 		shake=4
 		serial+=1
-		effect("wave",p-Vector2(0,32),0.52,"47f4ff",aim,515)
-		for j in range(1,7):
-			explosions.append({"after":j*0.048/(1+gear.stats.cast),"p":p+aim*82*j,"r":108,"amount":gear.stats.skill*2.55*(1+gear.kit.bonus("skill0")),"hits":serial,"type":1})
+		effect("wave",p-Vector2(0,32),0.52,skill.get("tint","47f4ff"),aim,skill.reach+23.)
+		for j in range(1,int(skill.hits)+1):
+			explosions.append({"after":j*0.048/(1+gear.stats.cast),"p":p+aim*(skill.reach/skill.hits)*j,"spec":skill,"r":skill.radius,"amount":power()*skill.damage*(1+gear.kit.bonus("skill0")),"hits":serial,"type":1})
 	else:
 		hero.begin(&"summon",.79,aim)
 		music.attack(2,false)
@@ -1241,7 +1329,7 @@ func cast(i,mouse=false,click_point=null):
 		effect("array",center,1.34,"ffd076",aim,270)
 		for j in 9:
 			var at=center+Vector2.from_angle(j*TAU/8)*Vector2(204,130) if j!=8 else center
-			explosions.append({"after":0.37+j*0.063,"p":at,"r":137 if j!=8 else 286,"amount":gear.stats.skill*(1+gear.kit.bonus("skill1"))*(1.2*(1+gear.kit.bonus("skill2")) if j!=8 else (3.8+tree[1])*(1+gear.kit.bonus("skill3"))),"type":2})
+			explosions.append({"after":0.37+j*0.063,"p":at,"r":137 if j!=8 else 286,"amount":power()*(1+gear.kit.bonus("skill1"))*(1.2*(1+gear.kit.bonus("skill2")) if j!=8 else (3.8+tree[1])*(1+gear.kit.bonus("skill3"))),"type":2})
 
 func impact_offset(point,at,end):
 	if end==null: return point-at
@@ -1267,8 +1355,11 @@ func enemy_scale(e,defense=0.,resist=0.):
 	if e==null:return 50./(50.+defense)*(1.-resist*.01)
 	return combat_scale(e.rating,gear.journey.total,e.level,lv,e.realm,cultivation.realm,defense,resist)
 
-func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null):
+func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,skill_data={}):
+	if panel=="death":return
 	for e in ([single_victim] if single_victim!=null else foes.duplicate()):
+		if e.get("returning",false):continue
+		if e.has("armor") and p.distance_to(e.pack.center)>BossRules.domain_radius(e):continue
 		if e.has("rebirth_until") and clock<e.rebirth_until:continue
 		if outline!=null and not Geometry2D.is_point_in_polygon(e.p,outline): continue
 		var v=impact_offset(e.p,at,end)
@@ -1281,18 +1372,27 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null):
 		if e.k==6 and e.species!=6 and in_domain(e):factor*=.85
 		if e.k==6 or e.has("title"):factor*=1.+estate.state.crew*.05
 		var dmg=maxi(1,roundi(amount*factor*(gear.kit.progression.crit_multiplier if crit else 1.0)))
+		if e.has("armor"):
+			var intact=e.armor>0
+			dmg=BossRules.armor_damage(e,dmg)
+			if intact and e.armor==0 and e.hp>dmg:
+				interrupt_boss(e)
+				show_text(e.p-Vector2(0,104),"Vỡ giáp  ×3","ffe280")
 		hp=min(maxhp(),hp+min(e.hp,dmg)*gear.stats.lifesteal)
 		contributions.hit(e,save_path,hero_name(),min(e.hp,dmg))
 		e.hp-=dmg
 		e.a.flash=0.14
-		burst(e.p-Vector2(0,24),10,"ffdb7c",198)
+		burst(e.p-Vector2(0,24),int(skill_data.get("sparks",10)),skill_data.get("tint","ffdb7c"),198)
 		damage_number(e.p,dmg,crit,false,154.+radius if e.k==6 else 97.,e.a)
-		if e.pack.center.distance_to(p)<=2.*e.pack.radius:e.pack.alert=true
+		if e.pack.center.distance_to(p)<=(BossRules.domain_radius(e) if e.has("armor") else 2.*e.pack.radius):
+			e.pack.alert=true
+			e.a.field_alert=true
 		if e.k!=6 and not e.elite:
 			e.stun=maxf(e.stun,.18)
 			e.wind=0
 			var to=e.p if hit_element in [21,25,114,115] else e.p+p.direction_to(e.p)*min(23.0,amount*0.40)
 			move_foe(e,to)
+		if skill_data:preload("res://skill_rules.gd").impact(self,e,skill_data)
 		music.play("hit",-9)
 		shake=max(shake,2.8)
 		hitstop=0.029
@@ -1315,6 +1415,7 @@ func kill_xp(e):return [25,33,165][e.k-4]
 func defeat(e):
 	if e not in foes or not access_zone(z.id):return
 	if e.species==Zones.MOUNTAIN:
+		field_loot.scatter(self,e,preload("res://foe_rules.gd").roll(self,e))
 		guardian.shatter()
 		return
 	if e.species==Zones.TWIN:
@@ -1322,7 +1423,8 @@ func defeat(e):
 	relics.record(self,e)
 	cultivation.defeat(self,e)
 	foes.erase(e)
-	e.a.queue_free()
+	if Actor.is_creep(e.a.kind):e.a.field_death=0.
+	else:e.a.queue_free()
 	burst(e.p,31,"ffcc73",206)
 	effect("ring",e.p,0.46,"ffda7f",Vector2.ZERO,76)
 	var reward=kill_xp(e)
@@ -1383,7 +1485,7 @@ func finish_boss(at,enemy={}):
 		cultivation.stones+=8
 		cultivation.energy+=480
 	boss_clear=true
-	var prizes=gear.treasury.boss_prizes(self)
+	var prizes=gear.treasury.boss_prizes(self) if enemy.get("stock_loot",true) else []
 	marks+=1
 	ore+=3
 	coins+=70
@@ -1396,10 +1498,17 @@ func finish_boss(at,enemy={}):
 	elif estate.raid:say("Chiếm linh mạch · +8 Linh Thạch · +480 linh khí · E nhặt đồ")
 	else:say("Hạ thủ lĩnh  ·  3 Quặng Sao và 70 xu  ·  E nhặt đồ")
 
+func speed_stat():
+	return gear.stats.speed*(1+gear.strength if gear.potion==21 else 1)
+
+func defense_power():
+	return gear.stats.def*(1+gear.strength if gear.potion==22 else 1)
+
 func hurt(n,source=null):
+	if panel=="death":return
 	if iframe>0 or warp>=0 or z.id==5: return
 	mounted=false
-	var defense=gear.stats.def*(1+gear.strength if gear.potion==22 else 1)
+	var defense=defense_power()
 	var element=enemy_element(source)
 	n=maxi(1,roundi(n*enemy_scale(source,defense,gear.resist(element))*(0.35 if gear.guard>0 else 1)))
 	n=relics.absorb(self,n)
@@ -1418,26 +1527,51 @@ func hurt(n,source=null):
 	music.play("hit",-3,0.78)
 	path.clear()
 	if hp<=0:
-		var stock=boutique.shop.state(self)
-		if stock.get("revive",0)>0 and z.id not in [0,5]:
-			stock.revive-=1
-			hp=maxhp()*.5
-			iframe=2.
-			say("Cửu Chuyển Hoàn Hồn · Còn %d viên"%stock.revive)
-			save_state()
-			return
+		hp=0
+		panel="death"
+		death_time=0.
+		mouse_attack=false
+		click_use=false
+		hero.meditating=false
+		dash=0.
+		vel=Vector2.ZERO
+		cancel_aim()
+		cancel_spell_target()
+		formation.reset()
+		sunder.reset()
+		tempest.cancel()
+		hero.reset_motion()
+		ui.queue_redraw()
+
+const DEATH_DELAY=.95
+var death_time=0.
+
+func revive_stock():
+	return int(boutique.shop.state(self).get("revive",0))
+
+func resolve_death(here):
+	if panel!="death" or death_time<DEATH_DELAY:return
+	if here and revive_stock()<1:return
+	var data=boutique.shop.state(self)
+	panel=""
+	if here:
+		data.revive-=1
+		hp=maxhp()*.5
+		iframe=2.
+		say("Hồi sinh tại chỗ   ·   Bất tử 2 giây")
+	else:
 		contributions.release(self,save_path)
 		var lost=mini(xp,ceili(need()*.1))
 		xp-=lost
 		hp=1
-		var data=boutique.shop.state(self)
 		if not data.buffs.has("peace"):
 			for j in 6:
 				if gear.kit.gear[j]:data.wear[j]=maxi(0,data.wear[j]-10)
 			gear.refresh()
 		travel(0)
 		say("Tử trận   ·   −%d EXP   ·   Tạ Vân đưa bạn về thôn"%lost)
-		save_state()
+	save_state()
+	ui.queue_redraw()
 
 func move_foe(e,destination):
 	var next=formation.constrain(e.p,destination)
@@ -1449,8 +1583,10 @@ func tick_shots(dt):
 		shot.age+=dt
 		if shot.age<shot.life:continue
 		hostile_shots.remove_at(i)
-		if shot.to.distance_to(p)<shot.radius:hurt(shot.source.damage,shot.source)
-		if pet.live() and pet.p.distance_to(shot.to)<shot.radius:pet.hurt(shot.source.damage*enemy_scale(shot.get("source"),0.,gear.resist(enemy_element(shot.source))))
+		if shot.source.get("k",0)==6 and scene.region.has_method("boss_impact"):scene.region.boss_impact(shot.to,shot.radius)
+		var hit=shot.source.damage*shot.get("power",1.)
+		if shot.to.distance_to(p)<shot.radius:hurt(hit,shot.source)
+		if pet.live() and pet.p.distance_to(shot.to)<shot.radius:pet.hurt(hit*enemy_scale(shot.get("source"),0.,gear.resist(enemy_element(shot.source))))
 		burst(shot.to,7,shot.tone,112.)
 		effect("ring",shot.to,.24,shot.tone,Vector2.ZERO,shot.radius)
 
@@ -1489,14 +1625,14 @@ func elite_hit(e):
 
 
 func foe_hit(e):
-	if e.elite:elite_hit(e)
+	if e.elite and e.arts!=3:elite_hit(e)
 	if e.has("sites"):
 		var power_ratio=[1.,1.23,1.5][e.spell]
 		var hit=false
 		var hit_pet=false
 		for site in e.sites:
-			hit=hit or p.distance_to(site)<e.radius
-			hit_pet=hit_pet or pet.p.distance_to(site)<e.radius
+			hit=hit or preload("res://foe_rules.gd").inside_circle(p,site,e.radius)
+			hit_pet=hit_pet or preload("res://foe_rules.gd").inside_circle(pet.p,site,e.radius)
 			effect("shock",site,.56,"86ddff",Vector2.ZERO,e.radius)
 			effect("bolt",site,.35,"c6adff",Vector2.ZERO,e.radius)
 		if hit:hurt(e.damage*power_ratio,e)
@@ -1505,13 +1641,14 @@ func foe_hit(e):
 		shake=5.
 		return
 	var boss=e.k==6
-	if e.k==5:
-		var tone={5:"77eeff",9:"dcb5ff",10:"9cf577",16:"ff9463",17:"cc81ff",18:"76ffe5",19:"fddd71",20:"90bfff"}[e.species]
-		hostile_shots.append({"source":e,"from":e.p,"to":e.target,"age":0.,"radius":e.radius,"tone":tone,
+	if e.get("attack_role",e.k)==5:
+		var tone={5:"77eeff",9:"dcb5ff",10:"9cf577",16:"ff9463",17:"cc81ff",18:"76ffe5",19:"fddd71",20:"90bfff"}.get(e.species,"77eeff")
+		hostile_shots.append({"source":e,"power":e.get("cast_power",1.),"from":e.p,"to":e.target,"age":0.,"radius":e.radius,"tone":tone,
 			"life":clampf(e.p.distance_to(e.target)/510.,.20,.55),"height":hero.ride})
 		return
-	if pet.live() and pet.p.distance_to(e.target)<e.radius: pet.hurt(e.damage*enemy_scale(e,0.,gear.resist(enemy_element(e))))
-	if e.target.distance_to(p)<e.radius:hurt(e.damage,e)
+	var hit_damage=e.damage*e.get("cast_power",1.)
+	if pet.live() and pet.p.distance_to(e.target)<e.radius: pet.hurt(hit_damage*enemy_scale(e,0.,gear.resist(enemy_element(e))))
+	if e.target.distance_to(p)<e.radius:hurt(hit_damage,e)
 	if boss:
 		effect("pillar",e.target,.45,"ff572d",Vector2.ZERO,e.radius*.65)
 		shake=7
@@ -1529,51 +1666,70 @@ func pursue(e,goal,dt):
 	return e.p.direction_to(goal if e.route.is_empty() else e.route[0])
 
 func patrol_velocity(e,dt):
+	var pace=e.get("speed",138.)/138.
 	var radius=e.pack.radius
 	if e.p.distance_squared_to(e.pack.center)>radius*radius:
 		e.erase("patrol")
-		return pursue(e,e.base,dt)*105.
+		return pursue(e,e.base,dt)*105.*pace
 	if not e.has("patrol") or clock>=e.patrol_until:
 		e.patrol=e.p
 		e.patrol_until=clock+1.2
 		for attempt in 6:
 			var angle=e.phase+clock*.71+attempt*2.4
-			var goal=e.base+Vector2.from_angle(angle)*minf(125.,radius*.42)
+			var goal=e.base+Vector2.from_angle(angle)*minf(74.,radius*.2)
 			if goal.distance_to(e.pack.center)>radius*.93 or goal.distance_to(e.p)<54.:continue
 			if not z.valid(goal,1.) or not z.can_walk(e.p,goal):continue
+			if foes.any(func(j):return not is_same(j,e) and j.p.distance_squared_to(goal)<118.*118.):continue
 			e.patrol=goal
-			e.patrol_until=clock+e.p.distance_to(goal)/66.+.45+e.phase*.12
+			e.patrol_until=clock+e.p.distance_to(goal)/(66.*pace)+.45+e.phase*.12
 			break
-	return (e.patrol-e.p).limit_length(11.)*6.
+	return (e.patrol-e.p).limit_length(11.)*6.*pace
 
 func tick_foes(dt):
 	cry_timer-=dt
-	tick_shots(dt)
 	if not boss_spawned and z.id in [1,2,6,7,8]:spawn_boss()
 	for pack in packs:
+		if lair and lair.hp>0 and is_same(pack,lair.pack):
+			var distance=p.distance_to(pack.center)
+			if lair.get("returning",false) or (pack.alert and distance>BossRules.domain_radius(lair)):
+				pack.alert=false
+				boss_retreat(lair,dt)
+			else:
+				pack.alert=distance<=(BossRules.domain_radius(lair) if pack.alert else pack.radius)
+				BossRules.recover_armor(lair,dt)
+			continue
 		var limit=pack.radius*(2. if pack.alert else 1.)
 		pack.alert=p.distance_squared_to(pack.center)<=limit*limit
-		if z.id==8 and lair and is_same(pack,lair.pack) and lair.wind>0. and lair.spell==0 and lair.get("fox_art",false):pack.alert=true
+
+	tick_shots(dt)
+	if panel=="death":return
+	# Death order is insertion order. A blocked camp retries independently.
 	for f in fallen.duplicate():
-		# Hold a partial wave while a player is clearing it. Release all
-		# members on the same tick when cleared, even inside the camp.
-		if clock>=f.due and (f.get("released",false) or not f.pack.alert):
-			var spot=f.p
-			for j in 16:
-				if spot.distance_to(p)>135. and z.valid(spot) and not foes.any(func(other):return other.p.distance_to(spot)<52.):break
-				spot=f.pack.center+Vector2.from_angle(j*2.4)*(145.+j*7.)
-			if spot.distance_to(p)<=135. or not z.valid(spot) or foes.any(func(other):return other.p.distance_to(spot)<52.):
-				f.due=clock+1.
-				continue
-			add_foe(f.k,spot,f.species,f.pack,f.elite)
-			fallen.erase(f)
-	if guardian:guardian.tick(dt)
+		if clock<f.due:break
+		if clock<f.pack.get("retry_at",0.):continue
+		var spot=camp_spot(f.pack,0,f.p)
+		if spot==null:
+			f.pack.retry_at=clock+.25
+			continue
+		add_foe(f.k,spot,f.species,f.pack,f.elite)
+		foes.back().base=f.p
+		fallen.erase(f)
+	if guardian and (not guardian.boss or not guardian.boss.get("returning",false)):guardian.tick(dt)
 	# Keep returning enemies active, but limit separation checks to nearby actors.
 	var nearby=[]
 	var cells={}
 	for e in foes:
-		if e.pack.alert and e.has("patrol"):e.erase("patrol")
-		if not e.pack.alert and e.wind<=0. and e.p.distance_squared_to(p)>1700.*1700.:
+		if e.get("returning",false):continue
+		if e.has("pending_rules") and e.wind<=0 and not (guardian and is_same(e,guardian.boss) and guardian.skill>=0):
+			preload("res://foe_rules.gd").refresh(e,z.id)
+		if e.pack.has("history"):
+			var sight=275. if e.k==4 else 320.
+			var local=p.distance_squared_to(e.pack.center)<4.*e.pack.radius*e.pack.radius
+			e.a.field_alert=local and (e.a.field_alert or e.p.distance_squared_to(p)<sight*sight)
+			if e.a.field_alert:e.pack.alert=true
+		else:e.a.field_alert=e.pack.alert
+		if e.a.field_alert and e.has("patrol"):e.erase("patrol")
+		if not e.a.field_alert and e.wind<=0. and e.p.distance_squared_to(p)>1700.*1700.:
 			if e.k==6 and e.p.distance_squared_to(e.base)<70.*70.:continue
 			if e.k!=6 and e.p.distance_squared_to(e.pack.center)<e.pack.radius*e.pack.radius:continue
 		nearby.append(e)
@@ -1586,65 +1742,97 @@ func tick_foes(dt):
 		e.stun-=dt
 		var a=e.a
 		var boss=e.k==6
-		var reach=370. if boss else (232. if e.k==5 else 78.)
+		var role=e.get("attack_role",e.k)
+		var reach=e.get("reach",370. if boss else (232. if role==5 else 78.))
 		var distance=e.p.distance_to(p)
 		var move=Vector2.ZERO
 		var before=e.p
+		if e.get("broken",0.)>0.:
+			a.guard_pose.advance(scene,e,p,dt)
+			continue
 		if e.get("blind_until",0.)>clock:
 			e.wind=0.
 			move=Vector2.from_angle(e.phase+sin(clock*3.+e.phase)*2.)*53.
-		elif not e.pack.alert and not boss:
+		elif not a.field_alert and not boss:
 			e.wind=0.
 			move=patrol_velocity(e,dt)
 		elif not e.pack.alert:
 			e.wind=0.
-			var home=e.base+Vector2(cos(clock*.55+e.phase),sin(clock*.8+e.phase))*38.
+			var home=e.base if boss else e.base+Vector2(cos(clock*.55+e.phase),sin(clock*.8+e.phase))*38.
 			if not z.valid(home):home=e.base
 			if e.p.distance_to(home)>67.:move=pursue(e,e.base,dt)*145.
 			else:move=(home-e.p).limit_length(42.)
+			move*=e.get("speed",146.)/146.
 		elif e.wind>0.:
 			e.wind=maxf(0.,e.wind-dt)
-			if e.k==4:
+			if role==4:
 				var leap=smoothstep(.5,1.,1.-e.wind/e.charge)
 				move_foe(e,e.takeoff.lerp(e.target,leap*.82))
 			if e.wind<=0.:
 				foe_hit(e)
 				e.wait=e.get("recover",1.15)*(0.68 if boss and e.hp<=e.cap*.5 else 1.)
 		elif e.stun<=0:
-			if distance<reach and e.wait<=0 and (e.k!=4 or z.can_walk(e.p,p)):
-				e.wind=.85 if boss else (.49 if e.k==5 else .42)
+			if distance<reach and e.wait<=0 and (role!=4 or z.can_walk(e.p,p)):
+				var spec=preload("res://foe_rules.gd").skill(e.get("tuning",{}),role-4)
+				if not boss and not spec.get("on",true):
+					e.wait=.5
+					continue
+				e.wind=.85 if boss else spec.get("wind",.49 if role==5 else .42)
+				if not boss:
+					e.recover=spec.get("recover",1.15)
+					e.cast_power=spec.get("power",100.)*.01
 				e.charge=e.wind
 				e.takeoff=e.p
 				e.target=p
 				e.rage+=1
-				e.radius=(218 if e.rage%3==0 else 146) if boss else (54 if e.k==5 else 52)
+				e.radius=(218 if e.rage%3==0 else 146) if boss else spec.get("radius",54 if role==5 else 52)
 				if boss:charge_storm(e)
 				if boss and cry_timer<=0.:
 					music.play("cut" if e.has("title") else "beast"+str(e.species),-10.,randf_range(.94,1.06))
 					cry_timer=.21
 			elif distance>reach*.8:
-				move=pursue(e,p,dt)*(146. if boss else 138.)
-		if e.wind<=0.:
+				move=pursue(e,p,dt)*e.get("speed",146. if boss else 138.)
+		if e.wind<=0. and (not boss or e.pack.alert):
 			var cell=Vector2i((e.p/96.).floor())
 			for delta in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN,Vector2i(-1,-1),Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1)]:
 				if not cells.has(cell+delta):continue
 				for j in cells[cell+delta]:
-					if not is_same(j,e) and e.p.distance_squared_to(j.p)<2250:move+=j.p.direction_to(e.p)*54.
+					if is_same(j,e):continue
+					var gap=e.p.distance_squared_to(j.p)
+					if boss:
+						if gap<2250:move+=j.p.direction_to(e.p)*54.
+					elif gap<9216.:
+						move+=j.p.direction_to(e.p)*minf(175.,(96.-sqrt(gap))*3.5)
 		if e.get("chill_until",0.)>clock:move*=.55
 		e.velocity=e.velocity.lerp(move,1.-exp(-dt*13.))
 		if e.wind>0. or e.stun>0.: e.velocity=Vector2.ZERO
 		var next=e.p+e.velocity*dt
-		if next.distance_to(e.pack.center)<=e.pack.radius*2. or next.distance_to(e.pack.center)<e.p.distance_to(e.pack.center):
+		if next.distance_to(e.pack.center)<=(BossRules.domain_radius(e) if boss else e.pack.radius*2.) or next.distance_to(e.pack.center)<e.p.distance_to(e.pack.center):
 			move_foe(e,next)
 		a.position=e.p
 		a.attack=sin(PI*(1.-e.wind/e.charge)) if e.wind>0. else 0.
 		var delta=scene.screen_vector(e.p-before)
 		var beast=a.kind>=4 and a.kind<=20
 		var walking=beast and delta.length()>dt*12. and e.wind<=0.
-		var heading=delta.x/maxf(.0001,dt) if walking else scene.screen_vector(p-e.p if e.pack.alert else e.velocity).x
+		var heading=delta.x/maxf(.0001,dt) if walking else scene.screen_vector(p-e.p if a.field_alert else e.velocity).x
 		if absf(heading)>7.:a.facing=signf(heading)
 		if beast:
-			a.move_beast(dt,delta,e.wind>0.)
+			# Use ground speed for sprites so camera foreshortening cannot switch gaits.
+			var ground=FieldBank.bearing(scene,e.p-before) if Actor.is_creep(a.kind) else delta
+			a.move_beast(dt,ground,e.wind>0.)
+			if Actor.is_creep(a.kind):
+				var look=ground if a.field_gait!="" else Vector2.ZERO
+				if e.wind>0.:look=FieldBank.bearing(scene,e.target-e.takeoff)
+				elif a.field_move!="":look=Vector2.ZERO
+				elif a.field_alert and a.field_gait=="":look=FieldBank.bearing(scene,p-e.p)
+				a.field_heading=FieldBank.heading(look,a.field_heading)
+				if e.stun>0. or not a.field_alert or e.get("blind_until",0.)>clock:a.field_move=""
+				elif e.wind>0.:
+					a.field_move="flame" if role==5 else "pounce" if a.kind in [4,7,9,11,12,13,16,17] else "strike"
+					a.field_u=1.-e.wind/e.charge
+				elif a.field_move!="":
+					a.field_u=maxf(1.,a.field_u)+dt/.22
+					if a.field_u>=2.:a.field_move=""
 			if a.kind==6:a.guard_pose.advance(scene,e,p,dt,e.p-before)
 		else:
 			a.stride=lerpf(a.stride,clampf(before.distance_to(e.p)/maxf(.001,105.*dt),0.,1.),1.-exp(-dt*15.))
@@ -1659,7 +1847,7 @@ func tick_magic(dt):
 		if h.type==3:
 			gear.impact(h)
 		elif h.type==1:
-			strike(h.p,h.r,h.amount,Vector2.ZERO,-2,h.hits)
+			strike(h.p,h.r,h.amount,Vector2.ZERO,-2,h.hits,null,null,h.get("spec",{}))
 			burst(h.p,10,"68ffff",154)
 			effect("crack",h.p,2.5,"47383d",Vector2.ZERO,54)
 		else:
@@ -1729,7 +1917,7 @@ func move_player(dt):
 		hero.lift=lerpf(hero.lift,height,1.-exp(-6.5*dt))
 	if hero.lift<.1: hero.lift=0.
 	hero.ride=hero.lift+sin(clock*3.6)*1.4*smoothstep(0.,14.,hero.lift)
-	var speed=min(460,308*gear.stats.speed/4.5*(1+gear.strength if gear.potion==21 else 1))
+	var speed=min(460,308*speed_stat()/4.5)
 	if mounted:
 		speed*=boutique.shop.SPEED[hero.mount_id]
 		if hero.mount_id>=3:hero.ride=21.+sin(clock*3.)*3.
@@ -1775,6 +1963,10 @@ func move_player(dt):
 	if aiming==null and (Input.is_key_pressed(KEY_J) or mouse_attack): cast(0,mouse_attack)
 
 func _process(dt):
+	if panel=="death":
+		death_time+=dt
+		ui.queue_redraw()
+		return
 	if customizer.opened():return
 	if z==null or (not focus and not test): return
 	if awakening.visible:
@@ -1805,13 +1997,19 @@ func _process(dt):
 	boutique.tick(self)
 	field_loot.tick(dt)
 	if warp>=0:
+		var transit_time=Transit.TOTAL-warp_t
 		warp_t-=dt
-		if warp_t<=0.49:
+		p=warp_start.lerp(warp_center,smoothstep(.0,.34,transit_time+dt))
+		hero.position=p
+		if transit_time<1.45 and transit_time+dt>=1.45:music.play("gate_flare",-4.)
+		if warp_t<=Transit.IN_TIME:
 			var to=warp
 			warp=-1
 			change_zone(to)
-			effect("pillar",p,0.62,"81ffff",Vector2.ZERO,80)
-	elif warp_t>0: warp_t-=dt
+			warp_t=Transit.IN_TIME
+			music.play("gate_return",-5.)
+	elif warp_t>0:
+		warp_t=maxf(0.,warp_t-dt)
 	else:
 		for i in 5: cooldown[i]=max(0,cooldown[i]-dt)
 		relics.tick(self)
@@ -1831,11 +2029,18 @@ func _process(dt):
 		story.tick(self,dt)
 		pet.tick(dt)
 		tick_foes(dt)
+		if panel=="death":return
 	for i in 6:
 		if farm[i]>=0: farm[i]=min(GROW,farm[i]+dt)
 	tick_magic(dt)
+	if panel=="death":return
 	for a in actors.get_children():
 		if a is Sprite2D: continue
+		if a is Actor and a.field_death>=0.:
+			a.field_death+=dt
+			if a.field_death>=.55:
+				a.queue_free()
+				continue
 		a.visible=p.distance_squared_to(a.position)<2500.*2500.
 		if not a.visible: continue
 		a.phase=clock+a.kind

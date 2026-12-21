@@ -320,7 +320,7 @@ func draw(h):
 		h.button(544,89,222,"Về chính tuyến","storyjobs_0",true)
 		return
 	h.draw_rect(Rect2(0,0,1440,810),Color("020914ce"))
-	h.box(94,52,1252,710,.99,h.GOLD)
+	h.ink.landscape(h,Rect2(94,52,1252,710),.69)
 	h.tx(139,110,"Cổ Ngọc  ·  Chính tuyến",32,h.GOLD,0,h.serif)
 	h.tx(627,105,"%d / %d chuỗi"%[pos,rows.size()],18,h.JADE)
 	h.button(796,76,190,"Đang theo dõi","storynow_0")

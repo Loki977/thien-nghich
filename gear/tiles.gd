@@ -16,18 +16,24 @@ func art(index):
 func item(id,rank):
 	return art(id*7+maxi(rank-1,0) if id<=10 else 77+(id-11)*4+clampi(rank-1,0,3))
 
-func resource_icon(v,pos,key,size):
+func draw_item(view,id,rank,rect):
+	var rules=preload("res://codex_rules.gd")
+	var key="gear/"+str(id)
+	var span=rect.size*rules.zoom(key)
+	view.draw_texture_rect(item(id,rank),Rect2(rect.get_center()-span*.5,span),false,rules.tint(key))
+
+func resource_icon(v,pos,key,size,ink=Color.WHITE):
 	if key=="meat":
 		var scale=size/58.
 		var dir=Vector2(.67,.74)
-		v.draw_line(pos+dir*4*scale,pos+dir*20*scale,Color("ead7ad"),7*scale,true)
-		for s in [-1,1]:v.draw_circle(pos+(dir*19+dir.orthogonal()*s*4)*scale,5.*scale,Color("fff2d4"))
+		v.draw_line(pos+dir*4*scale,pos+dir*20*scale,Color("ead7ad")*ink,7*scale,true)
+		for s in [-1,1]:v.draw_circle(pos+(dir*19+dir.orthogonal()*s*4)*scale,5.*scale,Color("fff2d4")*ink)
 		for layer in [[0,-6,17,"77383b"],[0,-8,16,"faaf79"],[0,-9,13,"cf5350"],[-5,-13,5,"ff9781"]]:
-			v.draw_circle(pos+Vector2(layer[0],layer[1]).rotated(-.7)*scale,layer[2]*scale,Color(layer[3]))
+			v.draw_circle(pos+Vector2(layer[0],layer[1]).rotated(-.7)*scale,layer[2]*scale,Color(layer[3])*ink)
 		return
 	var index=MATERIALS.find(key)
 	if index<0:return
-	v.draw_texture_rect(art(125+index),Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),false)
+	v.draw_texture_rect(art(125+index),Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),false,ink)
 
 func aura(v,r,tint,grade):
 	if grade<=1:return

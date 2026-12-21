@@ -133,9 +133,11 @@ float brush(vec2 p){
 	           mix(hash(vec3(cell+vec2(0.,1.),3.)),hash(vec3(cell+vec2(1.),3.)),t.x),t.y);
 }
 
+#include "res://hamlet/caldera.gdshaderinc"
+
 void fragment(){
 	// Dither only foreground branches over the rider, preserving depth elsewhere.
-	if(hero.y<50. && (family==1 || family==5 || (family==0 && wp.y>hero.y+1.)) && VERTEX.z>rider.z+.1){
+	if(hero.y<50. && (family==1 || family==5 || ((family==0 || family==10) && wp.y>hero.y+1.)) && VERTEX.z>rider.z+.1){
 		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
 		float fade=1.-smoothstep(.54,1.24,length(rel*vec2(1.,.78)));
 		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*.99)discard;
@@ -249,6 +251,18 @@ void fragment(){
 	}
 	vec3 diff=wp-pulse_at;
 	EMISSION+=pulse*exp(-dot(diff,diff)*.036);
+	if(family==10) {
+		vec2 wall=vec2(wp.x+.54*wp.z,wp.y+.17*wp.z+.14*brush(wp.xz*1.7));
+		float grit=brush(wall*vec2(3.,5.)+patches*.18);
+		float band=fract(wp.y*.63+.16*brush(wall*.91)+grit*.068);
+		float crack=abs(brush(wall*vec2(1.65,.32)+grit*.26)-.51);
+		ALBEDO*=.61+.76*grit+.43*smoothstep(.87,1.,band);
+		EMISSION+=vec3(.094,.076,.086)*grit;
+		EMISSION+=vec3(.85,.18,.023)*(1.-smoothstep(.0,.055,crack))*smoothstep(.22,.81,grit);
+	}
+	if(family==8 && caldera.z>0. && distance(wp.xz,caldera.xy)<caldera.z*1.14){
+		lava_bed(wp.xz-caldera.xy,ALBEDO,EMISSION);
+	}
 	if(fault_time>=0. && (family==3 || family==0 || family==8) && wp.y<4.6){
 		fault_line(wp.xz,ALBEDO,EMISSION);
 	}

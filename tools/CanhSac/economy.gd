@@ -27,7 +27,7 @@ const WEAPONS=[
 	["Trảm Nguyệt Kiếm","Thanh Minh Kiếm","Cửu U Trượng","Thái Âm Kính","Long Văn Thủ Giáp"],
 	["Thiên Hà Kiếm","Hỗn Nguyên Kiếm","Hỗn Độn Trượng","Chu Thiên Lệnh","Bất Hoại Chiến Giáp Quyền"]]
 
-func _init():
+func _init(custom=true):
 	for tier in 5:
 		for i in 5:
 			var id=tier*5+i+1
@@ -65,6 +65,9 @@ func _init():
 				row.desc=row.desc.replace("30 giây",str(row.n)+" giây")
 			db.products.append(row)
 			index[row.key]=row
+
+	if custom:
+		for product in db.products:preload("res://codex_rules.gd").apply_fields(product,"shop/"+product.key)
 
 func state(g):
 	if not g.hunts.has("market") or not g.hunts.market.has("version"):

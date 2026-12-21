@@ -126,7 +126,9 @@ func steal(g,pack):
 	else:
 		pack.alert=true
 		for e in g.foes:
-			if is_same(e.pack,pack):e.wait=0.
+			if is_same(e.pack,pack):
+				e.wait=0.
+				e.a.field_alert=true
 		g.say("Đã bị phát hiện! Túi thuốc tiếp theo sau 5 phút.")
 		g.music.play("beast"+str(pack.species),-5.)
 	g.save_state()
@@ -172,7 +174,7 @@ func draw(w):
 			w.draw_line(loc,p-Vector2(0,height),Color(c,.76),1.25*k)
 		var key=d.payload
 		if key is Array and key[0]>=0:
-			w.draw_texture_rect(tiles.item(int(key[0]),int(key[1])%10),Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size),false)
+			tiles.draw_item(w,int(key[0]),int(key[1])%10,Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size))
 		else:
 			tiles.resource_icon(w,p,RECEIPTS[-int(key[0])-1] if key is Array else key,size)
 		if d.n>1:

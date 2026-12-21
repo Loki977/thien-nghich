@@ -84,11 +84,11 @@ func ground_ring(f,radius,color,alpha,width,notches=false):
 	for i in 65:
 		var angle=i*TAU/64.
 		var dir=Vector2.from_angle(angle)
-		var p=spot(f+dir.x*radius/ART.REACH,dir.y*radius,1.)
+		var p=spot(f+dir.x*radius/s.REACH,dir.y*radius,1.)
 		points.append(p)
 		if notches and i%2==0:
 			var inner=radius*(.84 if i%8==0 else .93)
-			draw_line(spot(f+dir.x*inner/ART.REACH,dir.y*inner,1.),p,Color(color,alpha),2.,true)
+			draw_line(spot(f+dir.x*inner/s.REACH,dir.y*inner,1.),p,Color(color,alpha),2.,true)
 			if i%8==0: glint(p,8.,alpha,GOLD)
 	draw_polyline(points,Color(color,alpha),width,true)
 

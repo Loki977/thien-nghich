@@ -253,12 +253,10 @@ func _draw():
 						glow(pos,113,"ffbe45b0")
 						sword(pos,0,1 if i!=8 else 2.2,"ffe280")
 			"claw":
-				for j in 3:
-					var offset=a+Vector2(8*j,-23.-j*3.)
-					var v=Vector2(24.,-21.)
-					var tip=offset+v*(1.-pow(fade,4.))
-					draw_line(offset-v*fade,tip,Color("ff502e",fade),5.*fade,true)
-					draw_line(offset-v*fade,tip,Color("fff3bc",fade),2.*fade,true)
+				var center=a-Vector2(0,25)*magnify
+				var sweep=Vector2(-1. if aim.x<0. else 1.,-1.08).normalized()*r*1.3
+				preload("res://hero/claw_marks.gd").paint(self,center-sweep,center+sweep,magnify*1.4,
+					f.t,1.-smoothstep(.58,1.,u),false,f.p.x+f.p.y)
 			"text":
 				g.ui.world_text(self,a+f.v*u,f.txt,c,21)
 	if not spark_batch.is_empty():draw_multiline_colors(spark_batch,spark_tints,1.9,true)

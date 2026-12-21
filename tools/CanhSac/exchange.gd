@@ -181,30 +181,38 @@ func icon(h,a,x,y,size):
 	h.box(box.position.x,box.position.y,size,size,1.,quality,Color("102431").lerp(quality,.15))
 	h.draw_rect(box.grow(-4),Color(quality,.38),false,1)
 	h.pack.tiles.aura(h,box,quality,rank)
+	var rules=preload("res://codex_rules.gd")
+	var id="shop/"+a.key
+	symbol(h,h.pack.tiles,a,pt,size*rules.zoom(id),c,rules.tint(id))
+
+func symbol(h,tiles,a,pt,size,c,ink):
+	var box=Rect2(pt-Vector2.ONE*size*.5,Vector2.ONE*size)
 	var t=Time.get_ticks_msec()*.001
 	if a.icon=="hair":
 		var side=salon.get_height()
-		h.draw_texture_rect_region(salon,box.grow(-2),Rect2((a.n-1)*side,0,side,side))
+		h.draw_texture_rect_region(salon,box.grow(-2),Rect2((a.n-1)*side,0,side,side),ink)
 	elif a.icon.begins_with("gem") or a.icon in ["egg1","egg2","mask"]:
 		var idx=int(a.icon.right(1)) if a.icon.begins_with("gem") else {"egg1":6,"egg2":7,"mask":8}[a.icon]
-		h.draw_texture_rect_region(jewels,box.grow(-2),Rect2(idx*64,0,64,64))
+		h.draw_texture_rect_region(jewels,box.grow(-2),Rect2(idx*64,0,64,64),ink)
 	elif a.icon=="trail":
+		c*=ink
 		for i in 23:
 			var f=i/23.
 			var p=pt+Vector2(f-.5,sin(f*6.+t)*.14)*size*.86
 			h.draw_circle(p,1.+f*size*.056,Color(c,.25+f*.65))
 			h.draw_circle(p+Vector2(0,cos(i*12.+t)*size*.18),1.5,Color(c.lightened(.5),.75))
-		h.diamond(x+size*.36,y+sin(5.7+t)*size*.12,5,Color.WHITE)
+		var dot=pt+Vector2(size*.36,sin(5.7+t)*size*.12)
+		h.draw_colored_polygon([dot+Vector2.LEFT*5,dot+Vector2.UP*5,dot+Vector2.RIGHT*5,dot+Vector2.DOWN*5],ink)
 	elif a.icon=="mount" and mounts:
-		h.draw_texture_rect_region(mounts,box.grow(-2),Rect2(a.n*192,int(t*6.)%8*192,192,192))
+		h.draw_texture_rect_region(mounts,box.grow(-2),Rect2(a.n*192,int(t*6.)%8*192,192,192),ink)
 	elif a.effect=="book":
 		var hue=Color(["a7d9bc","f7ce89","77c8ed","87a0f9","f39965","f35c57","dc86fb","ffcb53"][a.n-134])
-		h.draw_texture_rect(manual,box.grow(-size*.12),false,hue)
-		h.draw_texture_rect(h.pack.tiles.item(int(a.icon.substr(1)),grade(a)),Rect2(pt-Vector2(.22,.29)*size,Vector2.ONE*size*.42),false)
+		h.draw_texture_rect(manual,box.grow(-size*.12),false,hue*ink)
+		h.draw_texture_rect(tiles.item(int(a.icon.substr(1)),grade(a)),Rect2(pt-Vector2(.22,.29)*size,Vector2.ONE*size*.42),false,ink)
 	elif a.icon.begins_with("g") or a.icon=="mount":
 		var idx=9 if a.icon=="mount" else int(a.icon.substr(1))
-		h.draw_texture_rect(h.pack.tiles.item(idx,grade(a)),box.grow(-5),false,c.lightened(.18) if a.effect=="coat" else Color.WHITE)
-	else:h.pack.tiles.resource_icon(h,pt,a.icon,size*.84)
+		h.draw_texture_rect(tiles.item(idx,grade(a)),box.grow(-5),false,(c.lightened(.18) if a.effect=="coat" else Color.WHITE)*ink)
+	else:tiles.resource_icon(h,pt,a.icon,size*.84,ink)
 
 func paint(h):
 	setup_art()
@@ -217,7 +225,7 @@ func paint(h):
 	var a=list[selected] if list else null
 	token=a.key if a else ""
 	h.draw_rect(Rect2(0,0,1440,810),Color("04131ec4"))
-	h.box(61,34,1318,742,.995,GOLD,Color("102c32"))
+	h.ink.landscape(h,Rect2(61,34,1318,742),.69)
 	h.draw_rect(Rect2(69,42,1302,726),Color("967946"),false,1.)
 	h.tx(102,100,"Vân Các",38,GOLD,0,h.serif)
 	h.tx(303,95,"Ngày %d   ·   %02d:%02d"%[d.day+1,23-int(g.cultivation.played/60.)%24,59-int(g.cultivation.played)%60],17,h.JADE,0,h.bold)

@@ -14,13 +14,17 @@ var potion=0
 var strength=0.0
 var old_cp=0
 var treasury=preload("res://gear/treasury.gd").new()
-const NAMES=["Thanh Vân Kiếm","Ngọc Thanh Quan","Lưu Vân Pháp Y","Huyền Tơ Khố","Đạp Phong Ngoa","Tụ Linh Bội","Bảo Hạp","Xích Viêm Phủ","Ngự Thú Hoàn","Lân Giáp","Hộ Tâm Phù","Hoàn Huyết Đan","Hồi Nguyên Đan","Kim Cương Tán","Thanh Mộc Tán","Nhược Thủy Tán","Tị Hỏa Tán","Hậu Thổ Tán","Trừ Ma Tán","Tịnh Quang Tán","Hổ Lực Đan","Thần Hành Đan","Hộ Thể Đan"]
+const BASE_NAMES=["Thanh Vân Kiếm","Ngọc Thanh Quan","Lưu Vân Pháp Y","Huyền Tơ Khố","Đạp Phong Ngoa","Tụ Linh Bội","Bảo Hạp","Xích Viêm Phủ","Ngự Thú Hoàn","Lân Giáp","Hộ Tâm Phù","Hoàn Huyết Đan","Hồi Nguyên Đan","Kim Cương Tán","Thanh Mộc Tán","Nhược Thủy Tán","Tị Hỏa Tán","Hậu Thổ Tán","Trừ Ma Tán","Tịnh Quang Tán","Hổ Lực Đan","Thần Hành Đan","Hộ Thể Đan"]
+static var NAMES=preload("res://codex_rules.gd").names("gear/",BASE_NAMES)
 const ARTS=["Kiếm khí","Thiên kiếm","Mưa kiếm","Vạn kiếm quy tông","Máu tối đa","Hồi máu","Bạo kích","Hút máu","Linh lực","Hồi linh lực","Tỉ lệ rơi rương","Phẩm chất","Thêm xu","May mắn","Tốc độ","Liên kích","Thi triển","Giảm hồi chiêu","Nguyệt Trảm","Song Nhận","Hộ Phong","Kiếm Lốc","Địa Liệt","Hồng Liên","Ảnh Kiếm","Sư Tử Hống","Vạn Kiếm","Thái Dương","Thiết Giáp","Huyết Ấn","Kiếm Tâm"]
 const ATTR=["Sức mạnh","Sinh lực","Trí lực","Nhanh nhẹn","Thể lực","Giáp"]
 const ATTR_GAIN=["+2 công","+15 máu","+2,5 thuật","Tốc, chí mạng, hồi chiêu","Thể lực lướt","+1 thủ"]
 const LABELS={"hp":"Máu","def":"Thủ","atk":"Công","skill":"Thuật","mana":"Linh lực","mp_regen":"Hồi linh","hp_regen":"Hồi máu","mana_pct":"Linh lực %","vitality_pct":"Máu %","lifesteal":"Hút máu","speed":"Tốc","pet_atk":"Công thú","pet_hp":"Máu thú","pet_def":"Thủ thú","crit":"Chí mạng","haste":"Giảm hồi chiêu"}
 
 func _init():
+	for i in kit.rules.items.bonus.size():
+		var row=preload("res://codex_rules.gd").get_row("gear/"+str(i))
+		if row.has("bonus"):kit.rules.items.bonus[i]=row.bonus
 	# Only roll the weapon family and pet equipment that the sword disciple can use.
 	kit.rules.items.catalog=[0,7,8,1,9,2,10,3,4,5]
 
@@ -312,9 +316,16 @@ func remaining(slot):
 
 func spell(id):
 	if id in g.arts.IDS:return g.arts.spec(id)
+	var rank=maxi(1,kit.move_rank((id-100)/2,id%2) if id>=100 else kit.rank(id))
+	var a=base_spell(kit,id,rank)
+	a.merge(preload("res://skill_rules.gd").main(id,rank),true)
+	a.hits=int(a.hits)
+	a.cool*=1-stats.haste
+	return a
+
+static func base_spell(kit,id,rank):
 	var move=id>=100
 	var entry=kit.move((id-100)/2,id%2) if move else kit.node(id)
-	var rank=kit.move_rank((id-100)/2,id%2) if move else kit.rank(id)
 	var steps=maxi(0,rank-1)
 	var a=entry.duplicate()
 	if move:
@@ -326,7 +337,11 @@ func spell(id):
 	a.mp=fee(id)
 	a.radius*=84*(1+(kit.canopy.mastery_step if move else kit.canopy.radius_step)*steps)
 	a.damage*=1+a.value*steps
-	a.cool*=1-stats.haste
+	a.reach=a.range*84. if id==100 else 500.
+	if id==20:
+		a.guard_time=3.5
+		a.heal=12.
+	if id==22:a.spacing=95.
 	return a
 
 func cast(slot):
@@ -351,14 +366,14 @@ func cast(slot):
 		return
 	if g.knocked_down():return
 	g.hero.meditating=false
-	var enemy=g.nearest_enemy(500)
+	var enemy=g.nearest_enemy(a.reach)
 	var aim=g.p.direction_to(enemy.p) if enemy else g.face
 	if aim==Vector2.ZERO: aim=g.face
 	var at=enemy.p if enemy else g.p+aim*148
-	var color=Color(a.color)
+	var color=Color(a.get("tint",a.color))
 	var radius=a.radius
 	var hits=a.hits
-	var damage=stats.skill*a.damage
+	var damage=g.power()*a.damage
 	g.mounted=false
 	timers[slot]=a.cool
 	g.qi-=a.mp
@@ -377,10 +392,10 @@ func cast(slot):
 	g.path.clear()
 	if id==100:
 		g.serial+=1
-		var length=a.range*84.
+		var length=a.reach
 		g.effect("wave",g.p-Vector2(0,32),.53,color,aim,length)
 		for j in range(1,9):
-			g.explosions.append({"after":j*.04,"p":g.p+aim*length*j/8,"r":radius,"amount":damage,"hits":g.serial,"type":1})
+			g.explosions.append({"after":j*.04,"p":g.p+aim*length*j/8,"r":radius,"amount":damage,"hits":g.serial,"type":1,"spec":a})
 		return
 	if a.kind in ["sweep","spin","guard","roar","nova","fire"]: at=g.p
 	if id==114:
@@ -391,8 +406,8 @@ func cast(slot):
 		g.effect("sigil",at,.84,color,aim,radius)
 		g.effect("pillar",at,.45,color,aim,85)
 	if a.kind=="guard":
-		guard=3.5
-		g.hp=min(g.maxhp(),g.hp+g.maxhp()*0.12)
+		guard=a.guard_time
+		g.hp=min(g.maxhp(),g.hp+g.maxhp()*a.heal*.01)
 	if a.kind=="drain": g.hp=min(g.maxhp(),g.hp+damage*0.38)
 	if a.kind=="roar":
 		for e in g.foes:
@@ -403,14 +418,14 @@ func cast(slot):
 	if a.kind=="rift": g.effect("wave",g.p-Vector2(0,32),0.6,color,aim,450)
 	for i in hits:
 		var point=at
-		if a.kind=="rift": point=g.p+aim*95*(i+1)
+		if a.kind=="rift": point=g.p+aim*a.spacing*(i+1)
 		if a.kind=="echo" and g.foes.size()>1:
 			var nearby=g.foes.filter(func(e):return e.p.distance_to(at)<245)
 			if nearby: point=nearby[i%nearby.size()].p
-		g.explosions.append({"after":(0.06+0.125*i)/(1+stats.cast),"p":point,"r":radius,"amount":damage/hits,"type":3,"color":color,"move":a.kind,"n":i})
+		g.explosions.append({"after":(0.06+0.125*i)/(1+stats.cast),"p":point,"r":radius,"amount":damage/hits,"type":3,"spec":a,"color":color,"move":a.kind,"n":i})
 
 func impact(h):
-	g.strike(h.p,h.r,h.amount)
+	g.strike(h.p,h.r,h.amount,Vector2.ZERO,-2,-1,null,null,h.get("spec",{}))
 	g.burst(h.p,20,h.color,235)
 	g.effect("ring",h.p,0.43,h.color,Vector2.ZERO,h.r)
 	g.effect("shock",h.p,0.52,h.color,Vector2.ZERO,h.r)

@@ -1,42 +1,47 @@
 shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
+render_mode unshaded,cull_disabled;
 uniform vec4 tint : source_color;
-uniform bool floor_ring;
+uniform float charge;
+float noise2(vec2 p){
+	vec2 f=fract(p);
+	vec2 j=floor(p);
+	f=f*f*(3.-2.*f);
+	vec4 h=fract(sin(dot(j,vec2(17.7,61.1))+vec4(0.,17.7,61.1,78.8))*4213.41);
+	return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+}
+uniform sampler2D glyphs : filter_linear_mipmap, repeat_disable;
 void fragment(){
-	vec2 p=UV*2.-1.;
+	vec2 p=UV;
 	float r=length(p);
-	float a=atan(p.y,p.x+.00001);
-	float t=TIME*1.6;
-	float width=max(.012,fwidth(r));
-	float d=abs(r-.82);
-	float halo=.38*exp(-d*15.)+.76*(1.-smoothstep(.005,.016+width,d));
-	float inner=1.-smoothstep(.004,.011+width,abs(r-.70));
-	halo+=inner*(.47+.44*cos(3.*a-t));
-	halo+=smoothstep(.955,1.,cos(a*16.+t))*(1.-smoothstep(.001,.12,abs(r-.87)))*.86;
-	halo+=.16*(1.-smoothstep(.1,.81,r));
-	vec3 color=tint.rgb*1.4+vec3(.24)*smoothstep(.96,1.35,halo);
-	float alpha=halo;
-	if(floor_ring){
-		float sigil=abs(fract(a*2.54648+.5)-.5);
-		float glyph=1.-smoothstep(.025,.06,abs(sigil+abs(r-.92)*2.4-.16));
-		alpha+=glyph*.86;
-		color=mix(color,vec3(1.,.76,.43),glyph);
-	}
-	if(!floor_ring){
-		float arm=a*3.+10.*sqrt(r+.02)-t*1.65+.36*sin(13.*r-2.*a+t);
-		float wisp=pow(.5+.5*cos(arm),5.);
-		float dust=.5+.5*sin(arm*4.+2.*sin(7.*a+t)+25.*r);
-		float disk=smoothstep(.115,.32,r)*(1.-smoothstep(.59,.85,r));
-		vec3 space=vec3(.014,.003,.034)+disk*(vec3(.15,.024,.43)+vec3(.44,.18,.72)*wisp*(.47+.53*dust));
-		space+=vec3(.68,.43,1.)*exp(-abs(r-.16)*42.)*(.55+.4*cos(a-t));
-		vec2 grid=p*23.;
-		vec2 cell=floor(grid);
-		float seed=fract(sin(dot(cell,vec2(31.3,72.7)))*5637.);
-		space+=disk*step(.89,seed)*(.6+.4*sin(t*2.+seed*120.))*exp(-length(fract(grid)-.5)*6.)*vec3(2.,1.8,3.);
-		float edge=smoothstep(.77,.83,r);
-		color=mix(space,color,edge)+.42*halo*color*(1.-edge)*smoothstep(.5,.8,r);
-		alpha=mix(1.,halo,edge);
-	}
-	ALBEDO=color;
-	ALPHA=clamp(alpha,0.,1.)*(1.-smoothstep(.93,1.,r));
+	float a=atan(p.x,-p.y+.00001);
+	float grain=.53*noise2(p*10.)+.27*noise2(p*29.)+.2*noise2(p*99.);
+	vec3 rock=COLOR.rgb*(.60+grain*.72);
+	rock*=1.-.19*smoothstep(-.4,.9,p.y);
+	rock*=1.-.20*exp(-abs(r-.671)*83.)-.14*exp(-abs(r-.902)*97.);
+	rock*=.97+.075*sin(32.*grain+6.*p.x);
+	rock=mix(rock,vec3(.12,.23,.19),.52*smoothstep(.63,.78,grain)*smoothstep(.38,.92,r));
+	float angle=a*1.9098593;
+	float lane=fract(angle+.5)-.5;
+	float sector=mod(floor(angle+.5),12.);
+	vec2 uv=vec2(lane*1.38,(r-.771)*3.8)+.5;
+	uv.x+=(grain-.5)*.058;
+	vec2 cell=vec2(sector,0.)+clamp(uv,.003,.997);
+	float mark=textureLod(glyphs,cell/vec2(12.,1.),1.12).r;
+	float lip=textureLod(glyphs,(cell-vec2(.024,.05))/vec2(12.,1.),1.18).r;
+	rock+=vec3(.29,.21,.13)*max(0.,lip-mark);
+	float circles=min(min(abs(r-.166),abs(r-.417)),min(abs(r-.651),abs(r-.90)));
+	float spokes=abs(lane)*r*.523599;
+	float groove=min(circles,max(spokes, r-.65));
+	float star=abs(r-.116-.025*cos(6.*a));
+	groove=min(groove,star);
+	groove=min(groove,max(abs(r-.947)-.006,spokes-.009));
+	float aa=max(.002,fwidth(r)*.58);
+	float cut=1.-smoothstep(.004,.009+aa,groove);
+	float lit=1.-smoothstep(charge*1.19-.19,charge*1.19+.01,r);
+	float pulse=.5+.5*sin(TIME*2.2-r*9.);
+	vec3 shine=mix(tint.rgb,vec3(1.,.69,.18),.65);
+	vec3 channel=mix(vec3(.058,.103,.127),shine*(1.4+pulse*.36)+vec3(.37),lit);
+	channel+=shine*(.18+.16*pulse)*(1.-lit);
+	vec3 etch=mix(vec3(.18,.105,.048),vec3(1.65,1.3,.72),lit);
+	ALBEDO=mix(mix(rock,channel,cut),etch,smoothstep(.06,.69,mark))+shine*lit*.38*exp(-groove*66.);
 }

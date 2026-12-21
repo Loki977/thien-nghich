@@ -79,8 +79,9 @@ func start():
 			var rig={"g":g,"second":i==1,"boss":dummy,"skill":-1,"target":dummy.target,"elapsed":t,"travel_axis":aim*Vector2(guard.facing,1),"shell_lag":Vector2.ZERO,"contacts":[1.,1.,1.,1.]}
 			if frame>=72:
 				var battle=bosses[i].Battle
+				rig.WINDUP=battle.DEFAULT_WINDUP
 				rig.skill=i*2+int(frame>=96)
-				rig.elapsed=lerpf(-battle.WINDUP[rig.skill],battle.ACTIVE[rig.skill],u)
+				rig.elapsed=lerpf(-battle.DEFAULT_WINDUP[rig.skill],battle.ACTIVE[rig.skill],u)
 			bosses[i].pose(rig,t)
 			assert(bosses[i].direction==d)
 		await RenderingServer.frame_post_draw

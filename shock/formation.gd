@@ -1,12 +1,19 @@
 extends RefCounted
 # One clock for the hero, five landings, four seals, storm and damage.
 const TITLE="Huyền Kiếm Sát Trận"
-var MANA=preload("res://gear/progress.gd").fee(401)
-const RECHARGE=21.
-const RADIUS=231.
-const REACH=630.
-# The gold circumference is the combat boundary. Leave structural damage unchanged.
-const WARD_RADIUS=RADIUS*1.15
+var locked_spec={}
+func current_spec():
+	return locked_spec if time>=0. and locked_spec else preload("res://skill_rules.gd").basic("401")
+var MANA:
+	get:return current_spec().mp
+var RECHARGE:
+	get:return current_spec().cool
+var REACH:
+	get:return current_spec().reach
+var RADIUS:
+	get:return current_spec().radius
+var WARD_RADIUS:
+	get:return RADIUS*1.15
 const BREAK_RADIUS=206.
 const STEP=.40
 const FIRST=.355
@@ -119,6 +126,7 @@ func confirm(g,cursor):
 	origin=g.p
 	target=pick.point
 	var r=g.scene.region
+	locked_spec=preload("res://skill_rules.gd").basic("401")
 	time=0.
 	for i in 5:
 		var angle=-PI*.5-r.yaw+i*TAU/5.
@@ -138,7 +146,7 @@ func confirm(g,cursor):
 func impact(g):
 	impacted=true
 	var r=g.scene.region
-	g.strike(target,WARD_RADIUS,damage,Vector2.ZERO,-2,-1,target)
+	g.strike(target,WARD_RADIUS,damage,Vector2.ZERO,-2,-1,target,null,locked_spec)
 	var center=target/PLANE/UNIT
 	r.destroy_line(center,center,BREAK_RADIUS/UNIT)
 	pit=preload("res://hamlet/crater.gd").new()
@@ -170,7 +178,7 @@ func tick(g,dt):
 		g.qi-=MANA
 		g.music.calls.say(401)
 		cooldown=RECHARGE
-		damage=g.gear.stats.skill*14.+g.power()*3.
+		damage=g.power()*(locked_spec.damage+locked_spec.physical)
 		g.iframe=RELEASE-time+.15
 		g.music.play("ring",-6.,1.36)
 	time+=dt

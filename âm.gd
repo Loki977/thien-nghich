@@ -28,6 +28,8 @@ func _ready():
 	rng.seed=819
 	for key in ["hit","cut","cast","blink","pick","break","ring","heal","bird"]:
 		banks[key]=synth(key,0.0,0.34 if key in ["hit","cut","break"] else 1.15)
+	for cue in ["gate_charge","gate_flare","gate_return"]:
+		banks[cue]=AudioStreamMP3.load_from_file("res://audio/"+cue+".mp3")
 	add_child(calls)
 	var cues=["blade1","blade2","steel","clang","woods","birdsong"]
 	for i in 17:cues.append("beast"+str(i+4))
@@ -53,6 +55,8 @@ func _ready():
 		banks[cue]=synth(cue,0.,guardian_sounds[cue])
 	for i in [-12,-8,-5,-3,0,2,4,7,9,12,14]:
 		banks[i]=synth("lute",261.63*pow(2.0,i/12.0),2.0)
+
+	banks["claw"]=synth("claw",0.,.29)
 
 func synth(key,hz,duration):
 	var out=AudioStreamWAV.new()
@@ -156,6 +160,11 @@ func synth(key,hz,duration):
 			"pressure":
 				var body=sin(TAU*48.*t+18.*(1.-exp(-34.*t)))
 				v=body*1.18*exp(-6.*t)+noise*(1.9*exp(-28.*t)+sin(PI*sqrt(u))*1.32)
+			"claw":
+				var tooth=fposmod(t+.002*sin(184.*t),.019)
+				var rip=noise*(1.15+2.3*exp(-176.*tooth))
+				var drag=sin(TAU*(314.*t-385.*t*t)+noise*1.7)
+				v=(rip+.46*drag)*sin(PI*pow(u,.66))+.72*sin(526.*t)*exp(-23.*t)
 			"rupture":
 				var rumble=TAU*47.*t+17.*(1.-exp(-37.*t))
 				v=(sin(rumble)+.48*sin(1.54*rumble))*exp(-2.8*t)

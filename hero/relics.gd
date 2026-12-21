@@ -1,7 +1,7 @@
 extends RefCounted
 
 # name, element colour, minimum realm, offence, bonus, hunt milestone, jade
-const LIST=[
+const BASE_LIST=[
 	["Thái Dương","ff732f",7,true,19,145,240],
 	["Thủy Tinh","42e4ce",5,false,4,15,50],
 	["Địa Hoàn","ffc55b",6,false,10,68,130],
@@ -20,6 +20,7 @@ const LIST=[
 	["Ma Chú","ca55ff",9,false,39,360,470],
 	["Tinh Thần","b4ceff",10,false,52,520,620],
 	["Vẫn Tinh","ff5d83",11,true,75,800,850]]
+static var LIST=preload("res://codex_rules.gd").relics(BASE_LIST)
 const START=7
 const ORDER=[7,1,8,9,11,2,3,12,0,13,14,4,10,15,5,16,6,17]
 var art=preload("res://hero/relic_art.gd").new()
