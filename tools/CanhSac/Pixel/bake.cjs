@@ -6,9 +6,13 @@ const dir=['Nam','Đông Nam','Đông','Đông Bắc','Bắc','Tây Bắc','Tây
 const actions=['Đứng','Chạy','Chém','Né','Đi bộ']
 const previewActions=[0,1,2,3,10]
 const fps=[8,16.8,17,18,12]
-const spec={width:W,height:H,pivot:[X,Y],columns:N,directions:dir,actions,fps,rows:[],poses:[]}
+// The longer legs lift the overhead sword above the original stage.
+function stage(style){
+ const resolution=2,margin=style>=18?12:0
+ return {W:W*resolution,H:(H+margin)*resolution,X,Y:Y+margin,resolution}
+}
 function check(frame){
- const {rgba,joints,hand}=frame
+ const {rgba,joints,hand,W,H}=frame
  assert.equal(hand,'right')
  const grip=sub(joints[13],joints[17]),blade=sub(joints[18],joints[17])
  assert(norm(sub(grip,mul(blade,6/49)))<.03,'hand detached')
@@ -22,6 +26,8 @@ function check(frame){
  assert(visible>340)
 }
 function main(){
+ const {W,H,resolution}=stage(0)
+ const spec={width:W,height:H,pivot:[X*resolution,Y*resolution],columns:N,directions:dir,actions,fps,rows:[],poses:[]}
  const atlas=Buffer.alloc(W*N*H*8*actions.length*4)
  for(let action=0;action<actions.length;action++)for(let angle=0;angle<8;angle++){
   let row=8*action+angle
@@ -29,7 +35,7 @@ function main(){
   for(let i=0;i<N;i++){
    const frame=draw(previewActions[action],angle*Math.PI/4,i/N)
    check(frame)
-   spec.poses.push(frame.joints)
+   spec.poses.push(frame.joints.map(point=>point.map(v=>v*resolution)))
    for(let y=0;y<H;y++)frame.rgba.copy(atlas,((row*H+y)*W*N+i*W)*4,y*W*4,(y+1)*W*4)
   }
  }
@@ -84,7 +90,7 @@ function png(name,w,h,rgba){
  function chunk(name,data){let part=Buffer.concat([Buffer.from(name),data]);return Buffer.concat([uint(data.length),part,uint(zlib.crc32(part))])}
  let buf=Buffer.alloc(h*(w*4+1))
  for(let y=0;y<h;y++)rgba.copy(buf,y*(4*w+1)+1,y*w*4,(y+1)*w*4)
- fs.writeFileSync(name,Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([uint(w),uint(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',zlib.deflateSync(buf,{level:9})),chunk('IEND',Buffer.alloc(0))]))
+ fs.writeFileSync(name,Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([uint(w),uint(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',zlib.deflateSync(buf,{level:6})),chunk('IEND',Buffer.alloc(0))]))
 }
 const {PI,sin,cos,sqrt,round,abs,max,min,floor}=Math,T=2*PI
 const add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,k)=>a.map(x=>x*k)
@@ -100,7 +106,7 @@ function ik(root,end,pole,l1,l2){
 }
 function palette(hex){return hex.split(' ').map(c=>parseInt(c,16))}
 const ink=0x0f1024
-const hair=palette('101027 1d1a35 302748 494264 6e7192 a3bad0')
+const black=palette('101027 1d1a35 302748 494264 6e7192 a3bad0')
 const dark=palette('10132b 1c2040 232f50 354566 506381 8599ae')
 const jade=palette('0a2334 0e374b 094a5e 097176 17abaa 68f1d8')
 const light=palette('243451 40637d 80a6b0 bde1d8 ecf8e6 fffde3')
@@ -109,13 +115,31 @@ const gold=palette('572536 9e472a d78535 f6b84e ffe986 fff7ce')
 const skin=palette('642e3d 9a4942 d08164 f4b38b ffdeae fff3c7')
 const silver=palette('21365e 357798 6fc8ce bbfff1 f2fffe ffffff')
 const steel=palette('16152a 393046 62516a 99848a d5bb9a fff0b4')
+const moon=palette('374369 6d7fab 98b2d6 c3dbee edfaff ffffff')
+const chestnut=palette('1e1326 322032 492f3a 744650 b47368 f1ac81')
+const peach=palette('a3585c c37a73 eba394 f7c2aa ffdbc9 fff0d9')
+const linen=palette('292435 49444a 6f6865 948b80 bbb4a4 ece4cb')
 function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
+ // Both rigs use a double-density pixel grid in the same gameplay units.
+ const lady=style>=18
+ const {W,H,X,Y,resolution:R}=stage(style)
+ if(style>20&&style<=34)style-=20 // female variants of hairstyles sold in the atelier
+ const starter=style>=15,ice=style===16||style===19||style===35
+
+ const hair=style===36?palette('141524 232435 353646 555765 717785 afc7d3'):
+  style===37?palette('100f1a 201d29 302b37 453e4d 686578 9999af'):
+  style===38?palette('160e18 271922 39252c 51363c 744e50 b38a77'):
+  style===39?palette('100c18 1c1723 2b202e 422e37 654851 a37574'):
+  style===35?palette('47466b 797ca1 9ea4c6 cdd0e4 ebedfb ffffff'):ice?moon:style===18?chestnut:black
  const group=new Uint8Array(W*H)
  let part=0
  const rgba=Buffer.alloc(W*H*4),depth=new Float32Array(W*H).fill(-999),color=new Uint32Array(W*H)
  const pitch=.33,co=cos(pitch),si=sin(pitch),sun=unit([-.48,.80,.35])
  const view=v=>spin(v,a)
- function project(p){let [x,y,z]=view(p);return [X+x,Y-co*y+si*z,si*y+co*z]}
+ // Head ornaments, hair cap and facial features share one local scale.
+ const skull=lady?.78:.84
+ let headLayer=false
+ function project(p){let [x,y,z]=view(headLayer?lerp(head,p,skull):p);return [(X+x)*R,(Y-co*y+si*z)*R,si*y+co*z]}
  function put(x,y,z,c){
   x=round(x);y=round(y)
   if(x<0||x>=W||y<0||y>=H)throw Error('cropped '+[action,a,t,x,y])
@@ -155,10 +179,12 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  // Softly rounded pieces use an orthographic ray/sphere depth, snapped to each pixel.
  function bead(p,r,m,g=0){
   let [x,y,z]=project(p),[w,h]=Array.isArray(r)?r:[r,r]
+  const pixels=headLayer?R*skull:R
+  w*=pixels;h*=pixels
   for(let j=Math.ceil(y-h);j<=y+h;j++)for(let i=Math.ceil(x-w);i<=x+w;i++){
    let u=(i-x)/w,v=(j-y)/h,d=1-u*u-v*v
    if(d<0)continue
-   put(i,j,z+sqrt(d)*w,m[max(0,min(5,round(2.1+2.55*(-.52*u-.8*v+.31*sqrt(d))+g)))])
+   put(i,j,z+sqrt(d)*w/R,m[max(0,min(5,round(2.1+2.55*(-.52*u-.8*v+.31*sqrt(d))+g)))])
   }
  }
  function ribbon(points,widths,pal,roll=0){
@@ -179,40 +205,50 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  const raise=smo(0,.27,t),hit=smo(.27,.66,t),rest=1-smo(.7,1,t),release=raise*rest
  const extension=(thrust||sky||plant?hit*rest:0)
  const growth=weapon==='none'?0:smo(0,.22,t)*(1-smo(.73,1,t))
- const legHeight=seat?9:34
+ const legHeight=seat?9:lady&&!ride?44:34
+ const poised=lady&&action===0
  const phase=t*T,step=moving?sin(phase):0,stride=moving?cos(phase):0
  const gather=attack?smo(0,.28,t):0,cut=attack?smo(.25,.61,t):0,reset=attack?smo(.61,1.,t):0
  const load=gather*(1-cut),follow=cut*(1-reset),drive=attack?sin(PI*cut):0
  const recoil=dodge?sin(PI*t)**2:0,evade=dodge?sin(T*t)*recoil:0
  const wind=(running?1:walking?.24:0)+recoil+.75*drive
- const rise=action===0?.64*sin(phase):walking?1.1-1.65*abs(stride):running?2.25-3.65*abs(stride):-2.2*load-4.5*follow-10*recoil
+ const rise=action===0?.64*sin(phase):walking?1.1-1.65*abs(stride):running?1.15*stride**2-1.7:-2.2*load-4.5*follow-10*recoil
  const torsoYaw=.073+(walking?.12:.28)*stride-.56*load+.72*follow+.75*evade
- const pelvis=[-5*recoil,legHeight+rise-3*extension,5.8*follow-5*recoil+extension*3]
+ const pelvis=[poised?1.65+.23*sin(phase): -5*recoil,legHeight+rise-3*extension,5.8*follow-5*recoil+extension*3]
  const bend=wind*5+follow*3.6-2*load+extension*5-2.8*release*(sky||spell?1:0)
- const body=([x,y,z])=>add(add(pelvis,[0,y,bend*y/20]),spin([x,0,z],torsoYaw))
- const root=body([0,1,0]),neck=body([0,22,0]),head=body([0,31,1.1])
+ const body=([x,y,z])=>add(add(pelvis,[poised?-y*.09:0,lady?y*1.087:y,bend*y/20]),spin([x,0,z],torsoYaw))
+ const root=body([0,1,0]),neck=body([0,22,0]),head=body([0,lady?28.45:30.65,lady?.32:.58])
  const sides=[-1,1]
  const legs=sides.map(s=>{
-  let hip=add(pelvis,[s*4,0,0])
+  let hip=add(pelvis,[s*(lady?3.2:4),0,0])
   if(seat)return {hip,knee:[s*16,6,5],ankle:[-s*4,5+s*2,11],toe:[-s*10,5+s*2,9]}
   if(ride)return {hip,knee:[s*10,23,9],ankle:[s*9,11,3],toe:[s*9,10,8]}
   let lift=moving?max(0,-s*step+.13)*(walking?.46:1):0
-  let ankle=[s*(7.3+recoil*6),4+lift*8.1, moving?s*stride*(walking?9:16)-2-lift*5:-s*(5+8*follow+7*recoil)]
-  let knee=ik(hip,ankle,[s*.34,0,1],16,17)
-  let toe=add(ankle,[s*1.66,-1.6,5.2])
+  let ankle=[s*((lady?4.4:7.3)+recoil*6),4+lift*8.1, moving?s*stride*(walking?9:16)-2-lift*5:-s*((lady?3.6:5)+8*follow+7*recoil)]
+  // Fold the heel after toe-off, then bring the knee through before landing.
+  const recovery=running?max(0,-s*step):0
+  if(running){
+   ankle[1]+=recovery*(3.6-1.5*s*stride)+1.85*stride**6
+   ankle[2]-=recovery*(1.6-2.4*s*stride)
+  }
+  if(poised)ankle=[s>0?2.6:-3.4,4,s>0?-2:5.7]
+  let knee=ik(hip,ankle,[poised?-.06:s*.34,0,1],lady?19.8:16,lady?20.35:17)
+  let toe=add(ankle,[s*1.66,-1.6-1.6*recovery,5.2-.75*recovery])
   return {hip,knee,ankle,toe}
  })
  const arms=sides.map(s=>{
-  let right=s===-1,shoulder=body([s*8,18,0])
-  let hand=body([s*(right?14:12.3),right?3.6:1.6,right?9:4])
-  if(action===0||walking){
+  let right=s===-1,shoulder=body([s*(lady?6.1:7.65),18,0])
+  let hand=body([s*(lady?9.4:right?14:12.3),right?3.6:1.6,right?9:4])
+  if(action===0||moving){
    // Pendulum swing opposite the stepping leg. Keep the elbow slightly soft.
-   const swing=walking?-s*6.3*stride:.36*sin(phase+s*.4)
-   const forwardReach=2.3+swing
-   const drop=sqrt(21.45**2-4.1**2-forwardReach**2)
-   hand=add(shoulder,spin([s*4.1,-drop,forwardReach],torsoYaw))
+   const swing=moving?-s*(running?9.2:5.6)*stride:.36*sin(phase+s*.4)
+   const forwardReach=(running?3.4:walking?1.65:2.3)+swing
+   const spread=lady?2.9:4.1
+   const reach=running?20.35-.35*stride**2:walking?21.8-.12*stride**2:21.45
+   const drop=sqrt(reach**2-spread**2-forwardReach**2)
+   hand=add(shoulder,spin([s*spread,-drop,forwardReach],torsoYaw))
   }
-  if(running)hand=body([s*13,7+4*abs(stride),5-s*11*stride])
+  if(poised)hand=body(right?[-11.3,-1.4,5.5]:[5.95,3.7,4.75])
   if(attack){
    const guard=body(right?[-13,25,14]:[12,13,9])
    const extended=body(right?[3,13,19]:[15,5,-9])
@@ -234,7 +270,10 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
   if(seat)hand=body([s*2,5+.7*sin(phase),11])
   if(ride)hand=body([s*4,9,15])
   if(norm(sub(hand,shoulder))>21.8)hand=add(shoulder,mul(unit(sub(hand,shoulder)),21.8))
+  if(walking)assert(shoulder[1]-hand[1]>=19 && norm(sub(hand,shoulder))>=21.65,"Relax the walking arm")
+  if(running)assert(shoulder[1]-hand[1]>=14 && shoulder[1]-hand[1]<=20.5,"Bend the running arm below the chest")
   let elbow=ik(shoulder,hand,spin([s*.39,-.78,-.82],torsoYaw),11,11)
+  if(poised)elbow=body(right?[-9.4,8.4,1.8]:[13.25,10.9,.2])
   return {shoulder,elbow,hand}
  })
  let axis=unit([-.95,-.68,.32])
@@ -251,13 +290,34 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  if(spell)axis=unit([-.45,.83,.34])
  const hand=arms[0].hand,edge=l=>add(hand,mul(axis,l*growth)),tip=edge(43)
  function boot({hip,knee,ankle,toe},s){
-  pipe(hip,knee,4.9,4,dark)
-  bead(knee,4,dark)
-  pipe(knee,ankle,3.9,2.5,dark)
-  pipe(lerp(knee,ankle,.19),lerp(knee,ankle,.42),4,3.85,hair)
-  pipe(lerp(knee,ankle,.26),lerp(knee,ankle,.35),4.2,4,gold)
+  if(lady){
+   // The opaque inner shorts follow each hip even during a leap.
+   const hem=lerp(hip,knee,seat?.72:ride?.64:.41)
+   pipe(hip,hem,3.85,3.54,dark)
+   part=0
+   const calf=lerp(knee,ankle,.36)
+   pipe(hem,knee,3.4,2.24,peach,12,.56)
+   bead(knee,2.28,peach,.65)
+   pipe(knee,calf,2.22,2.5,peach,12,.77)
+   pipe(calf,ankle,2.5,1.58,peach,12,.55)
+   part=2
+   const cuff=lerp(knee,ankle,.43)
+   pipe(calf,cuff,2.66,2.71,linen)
+   pipe(cuff,ankle,2.65,1.72,black)
+   pipe(lerp(cuff,ankle,.16),lerp(cuff,ankle,.24),2.69,2.6,linen)
+   const heel=add(ankle,[0,-1.7,-1]),point=add(toe,[-s*.85,-.8,0])
+   pipe(heel,point,1.92,1.43,dark)
+   bead(point,[1.46,1.35],black)
+   seam(add(ankle,[s*.75,1,1.1]),add(point,[0,1,1]),linen[4],.53)
+   return
+  }
+  pipe(hip,knee,4.45,3.5,dark)
+  bead(knee,3.5,dark)
+  pipe(knee,ankle,3.51,2.34,dark)
+  pipe(lerp(knee,ankle,.19),lerp(knee,ankle,.42),4,3.85,black)
+  pipe(lerp(knee,ankle,.26),lerp(knee,ankle,.35),4.2,4,starter?linen:gold)
   let heel=add(ankle,[0,-1,-1])
-  pipe(heel,toe,2.75,2.2,hair)
+  pipe(heel,toe,2.75,2.2,black)
   bead(toe,[2.2,2.1],dark)
   pipe(add(heel,[0,-1.05,0]),add(toe,[0,-.74,0]),2.43,2.03,dark,9,-1)
   seam(add(ankle,[s*1,1,2]),add(toe,[0,1.8,1]),gold[3],.94)
@@ -273,6 +333,16 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
   if(ride)return add(pelvis,[sin(theta)*(7+4*k),-16*k,cos(theta)*(5+6*k)-6*k])
   const spread=sin(theta),front=cos(theta),wave=sin(theta*5+phase)*.93+cos(theta*9)*.87
   const side=spread>0?1:0,leg=legs[side]
+  if(lady){
+   // Continuous short pleated skirt. Lift and swing with the advancing knee.
+   const sidePanel=spread**4,pleat=cos(theta*10+.4*wave)
+   const drop=11.4+2.7*sidePanel+2.1*(1-front)+.55*wave
+   const width=7.6+k*(3.43+pleat*.48+1.6*wind)+1.05*sin(PI*k)
+   const sweep=max(0,leg.knee[2]-2)*max(front,0)*.72
+   const flare=front*(5.55+k*(3.1+.55*pleat))-(1-front)*sin(PI*k)*.92+k*sweep-k*k*(1-front)*wind*3
+   return add(pelvis,spin([spread*width+k*k*sin(phase+theta)*.86,
+    1-k*(drop-min(2.2,wind*1.8)),flare],torsoYaw*.54*(1-k)))
+  }
   const y=-k*(24+2.3*wave-3.5*front-10.3*wind)
   const drape=wind*(1-front)*k*k
   let z=front*(5+k*6.5)-k*2-drape*8
@@ -282,11 +352,11 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  }
  const rim=[0,.23,.63,.81,.87,.96,1]
  for(let j=0;j<30;j++){
-  let arc=(i,k)=>.13+.48*k+i*(T-.26-.96*k)/30
+  let arc=(i,k)=>lady?i*T/30:.13+.48*k+i*(T-.26-.96*k)/30
   for(let i=1;i<rim.length;i++){
    let u=rim[i-1],v=rim[i],ang=arc(j,v)
    let r0=spinSkirt(arc(j,u),u),r1=spinSkirt(arc(j+1,u),u),r2=spinSkirt(arc(j+1,v),v),r3=spinSkirt(arc(j,v),v)
-   let pal=(j==0||j==29||i==4)?gold:i==6?dark:(j<5||j>24||j>11&&j<18)?jade:dark
+   let pal=lady?(i==4?light:i==6?dark:j%3==0?dark:jade):(j==0||j==29||i==4)?gold:i==6?dark:(j<5||j>24||j>11&&j<18)?jade:dark
    let col=shade(pal,[sin(ang),.11,cos(ang)],sin(ang*6)*.9)
    quad(r0,r1,r2,r3,col)
    if(j%5==2&&i==3)seam(r0,r3,jade[3])
@@ -295,9 +365,14 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  // Overlapping ivory lapels with an asymmetrical jade shoulder mantle.
  for(let j=0;j<16;j++){
   let angle=j*T/16
-  for(let i=0;i<3;i++){
-   let h=[0,10,17,21],r=[7.35,8,9.55,5.5],b=[5,5.5,5.5,3.9]
-   let point=(u,l)=>body([r[l]*sin(u),h[l],b[l]*cos(u)])
+  for(let i=0;i<(lady?7:3);i++){
+   const h=lady?[0,4,7,11,13,15.5,18,21]:[0,10,17,21]
+   const r=lady?[7.7,5.3,4.25,5.3,6.92,7.72,7.05,3.7]:[7.35,8,9.55,5.5]
+   const b=lady?[5.6,4,3.32,4.25,5.42,6.55,4.62,3]:[5,5.5,5.5,3.9]
+   let point=(u,l)=>{
+    const c=cos(u),curve=lady&&c>0&&l>=4&&l<=5?1.28*sin(2*u)**2:0
+    return body([r[l]*sin(u),h[l],b[l]*c+curve])
+   }
    let tone=shade(j<2||j>13?light:jade,spin([sin(angle),i==2?.85:.04,cos(angle)],torsoYaw))
    quad(point(angle,i),point(angle+T/16,i),point(angle+T/16,i+1),point(angle,i+1),tone)
   }
@@ -310,16 +385,45 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
    seam(p,s,gold[3]);seam(q,r,gold[4])
   }
  }
+ if(lady){
+  // Open collar. Skin is outside the material mask for every costume.
+  part=0
+  pipe(body([0,19,0]),body([0,25.75,0]),2.32,1.97,peach,12,.58)
+  pipe(body([0,22.7,0]),body([0,25.5,0]),2.06,2.08,peach,12,-.6)
+  bead(body([0,20.4,0]),[3.46,1.54],peach,.56)
+  for(const s of sides){
+   const a=body([0,21,3.25]),b=body([s*4.5,20,2.97])
+   const c=body([s*3.62,17,4.55]),d=body([0,17,5.18]),e=body([0,14,5.15])
+   quad(a,b,c,d,peach[4],.15)
+   tri(project(c),project(d),project(e),peach[4],.12)
+   seam(body([s*.88,18.66,4.22]),body([s*3,19.06,3.7]),peach[3],.18)
+  }
+  part=1
+  brocade([[-4.7,20,3.23,.82],[-3.6,17,5.65,.8],[-1.85,15.45,6.98,.89],[.3,13.2,5.8,1],[3,7,3.1,.8]],light[2])
+  brocade([[4.7,20,3.23,.82],[3.6,17,5.65,.8],[1.85,15.45,6.98,.89],[0,13,5.85,1.08],[-3,7,3.15,.8]],jade[2])
+ }else{
  brocade([[-6,20,4,2],[0,12,5.6,2],[6,3,4,2]],dark[2])
  brocade([[5,20,4,2.2],[0,11,5.9,2.6],[-5,4,4.8,2]],jade[2])
- if(!seat&&!ride)brocade([[0,1,6,3.2],[-.4,-11+3*wind,12.5,3.9],[-2+2*sin(phase),-17+4*wind,14,3],[-2+2*sin(phase),-21+4*wind,14,0]],jade[2])
- if(!seat&&!ride)for(let k=0;k<2;k++){
+ if(!starter&&!seat&&!ride)brocade([[0,1,6,3.2],[-.4,-11+3*wind,12.5,3.9],[-2+2*sin(phase),-17+4*wind,14,3],[-2+2*sin(phase),-21+4*wind,14,0]],jade[2])
+ if(!starter&&!seat&&!ride)for(let k=0;k<2;k++){
   let y=-11.4+3*wind+k*4
   seam(body([-2,y,13.1]),body([0,y-2,14.1]),k?jade[4]:gold[4])
   seam(body([0,y-2,14.1]),body([2,y,13.1]),k?jade[4]:gold[4])
  }
+ }
+ if(lady){
+  pipe(body([0,2.8,0]),body([0,7.6,0]),5.95,4.41,dark)
+  pipe(body([0,4.6,0]),body([0,5.8,0]),5.36,5.08,linen)
+ }else{
  pipe(body([0,1,0]),body([0,5.5,0]),8.2,8.2,dark)
  pipe(body([0,2.5,0]),body([0,4.6,0]),8.4,8.4,crimson)
+ }
+ if(starter||lady){
+  // Rough tied sash, one folded end and a shorter loose end.
+  let knot=body(lady?[2,4,5.8]:[3,3,8])
+  bead(knot,[2.2,1.7],linen)
+  for(let s of sides)pipe(knot,add(knot,[s*2+sin(phase),-6+s*2,3]),1.3,.66,linen)
+ }else{
  bead(body([0,3.6,8.1]),[3.3,2.65],gold)
  bead(body([0,3.6,10.1]),1.43,jade,1)
  // Embroidered diamond at the shoulder blades.
@@ -332,21 +436,39 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  bead(add(charm,[1,-7,3]),1.7,gold)
  pipe(add(charm,[1,-8,3]),add(charm,[1.5+sin(phase),-14,4.7]),.75,1.27,crimson)
  }
+ }
  // The hand, forearm and hip are always drawn in full. No solid sheath remains.
   arms.forEach(({shoulder,elbow,hand},i)=>{
   let upper=k=>lerp(shoulder,elbow,k),fore=k=>lerp(elbow,hand,k)
-  bead(shoulder,4.45,jade)
-  pipe(shoulder,elbow,4.25,5.15,jade)
-  pipe(upper(.76),upper(.91),5.2,5.39,light)
-  pipe(upper(.93),fore(.24),5.3,4.4,dark)
-  pipe(upper(.91),upper(1),5.27,5.33,gold)
+  if(lady){
+   bead(shoulder,2.92,jade)
+   pipe(shoulder,elbow,2.94,3.28,jade)
+   pipe(upper(.78),upper(.91),3.38,3.52,light)
+   pipe(upper(.91),fore(.34),3.45,2.81,dark)
+   let fold=add(elbow,[0,-7,-2.5-wind*3])
+   pipe(elbow,fold,3.3,.38,jade)
+   pipe(fore(.22),hand,2.6,1.48,dark)
+   pipe(fore(.72),fore(.84),2.04,1.93,light)
+   part=0
+   bead(hand,[1.65,2.14],skin,1)
+   bead(add(hand,[-sides[i]*1.23,.38,1]),.78,skin,1)
+   part=1
+   return
+  }
+  bead(shoulder,3.78,jade)
+  pipe(shoulder,elbow,3.8,4.55,jade)
+  pipe(upper(.76),upper(.91),4.58,4.8,light)
+  pipe(upper(.93),fore(.24),4.75,3.95,dark)
+  pipe(upper(.91),upper(1),4.68,4.79,gold)
   let corner=add(elbow,[0,-5.9,-1.4-wind*3.5])
   pipe(elbow,corner,4.4,.64,jade)
   pipe(fore(.17),hand,3.61,2.2,dark)
   for(let k of [.39,.8])pipe(fore(k),fore(k+.136),3.83-k,3.68-k,gold)
-  bead(hand,2.74,skin)
+  if(starter||lady)part=0
+  bead(hand,[2.21,2.57],peach,.58)
+  part=1
   // Single gold pauldron on the sword arm identifies the right side.
-  if(i===0){
+  if(!starter&&i===0){
    let pad=add(shoulder,[0,1,0])
    bead(pad,[5.78,4.48],gold)
    bead(add(pad,[0,-1.91,0]),[5.74,3.07],dark)
@@ -360,7 +482,7 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  let side=unit(cross(axis,[0,0,1]))
  if(norm(side)<.01)side=[1,0,0]
  let flat=unit(cross(axis,side))
- pipe(edge(-6.2),edge(4.25),1.21,1.18,hair)
+ pipe(edge(-6.2),edge(4.25),1.21,1.18,black)
  bead(edge(-6.4),1.8,gold)
  const corner=(l,w)=>add(edge(l),mul(side,w*growth))
  if(weapon==='axe'){
@@ -394,27 +516,116 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  ribbon([knot,add(knot,[-2,-3,-2]),add(knot,[-2+sin(phase),-7,-4-wind*4]),add(knot,[-4+2*cos(phase),-10,-6-wind*5])],[.44,1.22,1.38,0],crimson)
  }
  part=0
- // Hair tied high, ribbons respond to gait and the turn of the shoulders.
- const crown=add(head,[-1.2,10,-4.4]),tail=[crown]
- for(let j=1;j<=9;j++){
-  let k=j/9
-  let loc=add(crown,[(-6.8+4*sin(phase-4*k)-10*follow)*k,1.6*sin(k*PI)-32*k**1.42+wind*11*k+sin(phase-3*k)*1.7*k,-3*sin(PI*k)-12*k-wind*k*17-4*sin(phase-k*3)*k])
-  if(style){
-   const len=[1,.14,.84,1.26,.08,.57,.92,.28,1.1,.68,1.12,.55,.86,.4,1.25][style]
-   loc=lerp(crown,loc,len)
-   if([3,6,8,10,14].includes(style)){
-    for(let side of [-1,1]){
-     const strand=add(loc,[side*(4+6*k),-1,-2])
-     const base=add(tail.at(-1),[side*(4+6*(k-1/9)),-1,-2])
-     pipe(base,strand,3.8-k,3.5-2.7*k,hair)
-     if(style>6)seam(base,strand,style===10?crimson[3]:gold[3])
+ // Back layer. Each lock is a single continuous, tapered volume. Roots
+ // overlap the skull. Only the tips inherit the full lag of turns and wind.
+ const crown=add(head,[-.75,9,-3.25])
+ function lock(root,side,length,spread,radius,lag){
+  const count=12,facets=12
+  let prev
+  for(let j=0;j<=count;j++){
+   const u=j/count,delay=phase-3.3*u+lag,wave=sin(PI*u),end=u*u
+   const lift=wind*min(13,length*.38)
+   const curl=1.95
+   const x=side*(spread*(u+.28*wave)+curl*sin(u*PI*2.38)*u)+(3.6*sin(delay)-8.4*follow)*end
+   const at=add(root,[x,-length*u+lift*end+1.18*sin(delay)*u,-3.1*wave-u*5-(wind*16+2.1*cos(delay))*end])
+   const width=radius*(1+.17*sin(PI*1.8*u))*(1-u**2.35)
+   const ring=[]
+   for(let i=0;i<facets;i++){
+    const angle=i*T/facets
+    ring.push(add(at,[width*sin(angle),.45*width*cos(angle)*wind,-width*.69*cos(angle)]))
+   }
+   if(prev)for(let i=0;i<facets;i++){
+    const next=(i+1)%facets,theta=(i+.5)*T/facets
+    const n=view([sin(theta),0,-cos(theta)])
+    const rim=n[0]<-.78,lit=n[0]<-.08
+    let tone=rim?4:lit?3:2
+    if(j<4||n[0]>.75)tone--
+    if(j>9&&lit)tone++
+    const col=hair[max(0,min(5,tone))]
+    quad(prev[i],prev[next],ring[next],ring[i],col)
+   }
+   prev=ring
+  }
+ }
+ headLayer=true
+ const nape=add(head,[0,.25,-4.9])
+ // Underpaint the back of the head and neck even when the wind lifts the cape.
+ bead(nape,lady?[7.12,7.4]:[8.8,9.2],hair,-1)
+ if(lady){
+  headLayer=false
+  require('./mantle.cjs')({head,style,phase,torsoYaw,follow,wind,seat,ride,walking,running,attack,dodge,spell,
+   spin,add,view,quad,hair,crimson,bead,pipe,ribbon})
+  headLayer=true
+  if(style>=36){
+   const at=(x,y,z)=>add(head,spin([x,y,z],torsoYaw*.67))
+   if(style<39){
+    const bun=style===36?at(0,8,-2):style===37?at(0,7.25,-3.8):at(0,9.3,-2)
+    bead(bun,style===36?[5.3,5]:style===37?[4.8,3.45]:[4.4,4.9],hair)
+   }
+   for(const s of sides){
+    if(style===39){
+     pipe(at(s*7,6,-1),at(s*9.7,8,-1),3.6,3.8,hair)
+     bead(at(s*9.4,6,-1),[3.9,5.3],hair)
+     const pin=at(s*10,5,2)
+     const tilt=sin(phase+s)*1.5
+     ribbon([pin,add(pin,[2*s,-5,-1]),add(pin,[s*2+tilt,-13,-2-wind*4]),add(pin,[s*3+tilt,-21,-3-wind*10])],[.5,1.1,.85,.43],crimson,phase)
+     bead(pin,1.4,crimson)
+    }
+    if(style===36){
+     bead(at(s*6,2,0),[2.9,5.1],hair)
+     pipe(at(s*5,6,0),at(s*10,5,0),.42,.29,gold)
+    }
+    if(style===37)bead(at(s*6,3,-1),[2.27,4.76],hair)
+    if(style===38){
+     pipe(at(s*6,1,-4),at(s*7,-9,-5),.23,.2,gold)
+     bead(at(s*7,-9,-5),.64,crimson)
+    }
+   }
+   if(style===38){
+    for(let j=0;j<3;j++){
+     const b=at(-5-j*1.43,12.5-j*.68,0)
+     pipe(at(-3,8,0),b,.38,.23,gold)
+     bead(b,.73,j===1?crimson:gold)
     }
    }
   }
-  pipe(tail.at(-1),loc,4.85-3.5*k,4.56-4.38*k,hair)
-  seam(add(tail.at(-1),[0,1,-2]),add(loc,[0,1,-2]),hair[3])
-  tail.push(loc)
+  if(style===35){
+   const bun=add(head,[-.3,9.8,-1.4])
+   bead(bun,[5.08,5.15],hair,.58)
+   pipe(add(bun,[-8.5,-1,0]),add(bun,[8.5,1.7,0]),.44,.36,silver)
+   bead(add(bun,[-8.5,-1,0]),1.14,silver)
+  }
+  if(style===18||style===20)for(const side of sides){
+   const root=add(head,spin([side*6.6,style===20?7.2:4,-3],torsoYaw*.67))
+   bead(root,style===20?4.1:3.15,hair)
+   const pin=add(root,[side*3,-1,1])
+   bead(pin,1.85,style===20?jade:crimson)
+   pipe(pin,add(pin,[side*4,4,0]),1,.4,gold)
+  }
+ }else if(ice){
+  lock(nape,-1,31,3,8.1,0)
+  lock(add(nape,[-4.5,-1,0]),-1,28.83,8,4.5,-.56)
+  lock(add(nape,[5,1,0]),1,25.11,7,4.1,.48)
+ }else if(style===15){
+  lock(crown,-1,37,14,5.1,0)
+  bead(crown,[5.3,5.4],hair)
+  pipe(add(crown,[0,-3,0]),add(crown,[0,-1,0]),5.1,5.2,crimson)
+  pipe(add(crown,[-8,-1,0]),add(crown,[8,1,0]),.64,.4,gold)
+ }else if(!starter){
+  const len=[1,.14,.84,1.26,.08,.57,.92,.28,1.1,.68,1.12,.55,.86,.4,1.25][style]
+  lock(crown,-1,32*len,7*len,5,0)
+  if([3,6,8,10,14].includes(style))for(const s of sides){
+   lock(add(crown,[s*4,-1,-2]),s,29*len,s<0?9:6,3.55,.56*s)
+  }
  }
+ if(starter&&!lady){
+  part=0
+  pipe(body([0,20,0]),body([0,26,0]),3.58,2.61,peach,12,.15)
+  part=1
+  bead(neck,[5.36,1.59],linen)
+  part=0
+ }
+ if(!starter){
  part=3
  if(style>=7){
   const material=[gold,jade,crimson,silver,gold,jade,silver,crimson][style-7]
@@ -432,7 +643,7 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
  pipe(add(pin,[-7,0,0]),add(pin,[7,.9,0]),.54,.63,gold)
  bead(add(pin,[7,1,0]),1.2,crimson)
  part=0
- for(let j=0;j<2;j++){
+ if(!lady)for(let j=0;j<2;j++){
   let end=[add(neck,[0,-1,-4])],widths=[1.6]
   for(let i=1;i<=9;i++){
    let k=i/9
@@ -441,17 +652,23 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
   }
   ribbon(end,widths,crimson,phase+j)
  }
- bead(neck,[8.75,4.79],crimson)
- pipe(add(neck,[0,-2.3,0]),add(neck,[0,.73,0]),8.5,7.72,crimson)
+ if(!lady)bead(neck,[8.75,4.79],crimson)
+ if(!lady)pipe(add(neck,[0,-2.3,0]),add(neck,[0,.73,0]),8.5,7.72,crimson)
 
 
+ }
+ headLayer=false
  // Faces are painted at pixel scale over the projected skull. Eye spacing,
  // side lock and ear exposure follow the head's yaw, even between compass steps.
  const [cx,cy,cz]=project(head)
- const look=a+torsoYaw*.26-.04,sign=sin(look)<0?-1:1
- const sideFace=abs(sin(look)),front=cos(look),profile=sideFace>.86
- let layer=cz+7.7
- const px=([x,y])=>[round(cx)+sign*x,round(cy)+y,layer]
+ const look=a+torsoYaw*.67-.035
+ // Keep the part on the same side through a front-facing stride.
+ const straight=abs(sin(look))<.33
+ const sideFace=straight?0:abs(sin(look)),front=cos(look),profile=sideFace>.86
+ const sign=straight?-1:sin(look)<0?-1:1
+ let layer=cz+7.7*skull
+ const faceScale=lady?.94*skull:skull
+ const px=([x,y])=>[round(cx)+sign*round(x*faceScale*(lady?.92:1)),round(cy)+round(y*faceScale*(lady?1.07:1)),layer]
  function mark(c,...v){
   layer+=.022
   for(let i=1;i<v.length;i++)line(px(v[i-1]),px(v[i]),c)
@@ -470,81 +687,8 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
   }
   mark(c,...v,v[0])
  }
- fill(hair[0],[-10,-3],[-9,-7],[-5,-10],[3,-10],[8,-7],[10,-3],[9,6],[6,10],[2,11],[-5,10],[-9,7])
- fill(hair[1],[-9,-4],[-6,-8],[4,-9],[9,-5],[8,5],[2,9],[-7,6])
- fill(hair[2],[-8,-6],[-4,-9],[3,-9],[7,-6],[1,-6],[-4,-2])
- mark(hair[4],[-7,-6],[-4,-8],[0,-8])
- mark(hair[3],[-8,-4],[-4,-6],[-2,-6])
- if(front>-.42){
-  let v=round(sideFace*(profile?6:4.4)),l=-7+v,r=profile?9:8+round(sideFace*1.3),chin=v+round(sideFace)
-  fill(skin[1],[l,-3],[r-1,-3],[r,4],[r-1,7],[chin,11],[chin-2,11],[l,6])
-  fill(skin[3],[l+1,-1],[r,-1],[r,5],[r-2,8],[chin,10],[chin-2,9],[l+1,5])
-  fill(skin[4],[l+3,0],[r-1,0],[r,4],[r-2,7],[chin,9],[chin-1,8],[l+2,5])
-  fill(skin[2],[l-2,1],[l+1,2],[l+2,5],[l,6],[l-2,4])
-  mark(skin[4],[l-2,2],[l,2],[l+1,4])
-  let eye=(x,y,s,w)=>{
-   mark(hair[0],[x-s*w,y-2],[x+s,y-1])
-   mark(ink,[x-s*w,y],[x+s,y])
-   if(!seat&&(action||t<.73||t>.82)){
-    mark(light[5],[x-s*w,y+1],[x+s,y+1])
-    mark(hair[0],[x,y],[x,y+2])
-    mark(jade[3],[x,y+2],[x+s,y+2])
-    mark(hair[1],[x+s,y],[x+s,y+1])
-   }
-  }
-  let near=v-3+(profile?2:0)
-  eye(near,3,1,profile?2:3)
-  if(!profile)eye(min(7,v+4),3,-1,v?1:2)
-  let nose=profile?10:v+1
-  mark(skin[3],[nose-1,5],[nose,5],[nose,6])
-  mark(skin[2],[nose-1,6],[nose,6])
-  mark(skin[1],[nose-(profile?2:3),8],[nose,8])
-  fill(hair[1],[l-3,-4],[v+1,-6],[v-2,0],[l+2,2],[l,7],[l,1],[l-2,0])
-  fill(hair[2],[l-2,-4],[v,-7],[l+4,-1],[l,0])
-  mark(hair[3],[l-1,-3],[v-2,-6],[v,-6])
-  fill(hair[0],[v,-5],[v+3,-3],[v+1,1],[v,3],[v+1,-1])
-  if(!profile){
-   fill(hair[1],[v+1,-5],[r,-4],[r,2],[v+4,-1])
-   mark(hair[3],[v+2,-5],[r-1,-2],[r,0])
-   mark(hair[0],[r,-1],[r,5],[r-2,10])
-  }else mark(hair[0],[6,-5],[10,-2],[9,1])
-  fill(hair[0],[l,-1],[l+2,0],[l+1,8],[l-1,13],[l,7])
-  mark(hair[3],[l+1,1],[l+1,4],[l,8])
-  mark(gold[4],[l-2,6],[l-2,7])
-  mark(jade[4],[l-2,8],[l-2,10])
-  mark(hair[0],[l-3,-1],[l-4,3],[l-5,6])
-  mark(hair[2],[l,-5],[l-2,-2],[l-2,1])
-  mark(hair[3],[v-1,-6],[v-4,-4],[l+2,-2])
-  if(profile)mark(hair[1],[7,-5],[10,-3],[11,-1])
-  else mark(hair[2],[v+2,-5],[v+4,-3],[v+5,1])
- }else{
-  for(let i=0;i<4;i++)mark(hair[2],[-6+4*i,-4],[-8+5*i,2],[-5+4*i,7])
-  if(sideFace>.38){
-   fill(skin[2],[7,2],[9,1],[9,4],[7,6])
-   mark(gold[4],[8,6],[8,7]);mark(jade[4],[8,8],[8,10])
-   mark(hair[0],[9,0],[10,5],[9,10])
-  }
- }
- part=3
- if(front>-.42){
-  let dx=round(-3*sideFace)
-  mark(crimson[2],[dx-5,-10],[dx,-11],[dx+5,-10])
-  mark(gold[3],[dx-4,-11],[dx,-12],[dx+4,-11])
-  mark(gold[4],[dx-2,-12],[dx,-14],[dx+2,-12])
-  mark(crimson[4],[dx,-12],[dx,-11])
-  mark(gold[4],[dx-6,-12],[dx-3,-12])
- }
- part=0
- if(front<-.12){
-  const point=p=>add(p,spin([0,0,6.6],-a))
-  for(let j=0;j<5;j++){
-   const p=point(tail[j]),q=point(tail[j+1])
-   pipe(p,q,4.4-.27*j,4.1-.27*j,hair)
-  }
-  bead(point(crown),4.8,hair)
-  pipe(point(add(crown,[0,-3,0])),point(add(crown,[0,-1.5,0])),4.45,4.9,crimson)
-  bead(point(add(crown,[0,-2,-4])),1.4,gold)
- }
+ require('./muse.cjs')({raise:()=>{layer=cz+14.6*skull},mark,fill,hair,front,profile,sideFace,style,phase,sign,lady,
+  closed:seat||(!action&&t>=.73&&t<=.82)})
  // Ink only at silhouette and depth discontinuities. No antialiasing.
  for(let i=0;i<color.length;i++){
   let pixel=color[i],next=[i-1,i+1,i-W,i+W]
@@ -576,8 +720,8 @@ function draw(action,a,t,weapon=action===2?'sword':'none',style=0){
    spark(tip,0,k,abs(k)>1?silver[3]:silver[5])
   }
  }
- let joints=[root,neck,head,...legs.flatMap(l=>[l.hip,l.knee,l.ankle,l.toe]),...arms.flatMap(b=>[b.shoulder,b.elbow,b.hand]),edge(-6),tip].map(p=>project(p).map(v=>+v.toFixed(2)))
- return {rgba,joints,group,growth,look,hand:'right'}
+ let joints=[root,neck,head,...legs.flatMap(l=>[l.hip,l.knee,l.ankle,l.toe]),...arms.flatMap(b=>[b.shoulder,b.elbow,b.hand]),edge(-6),tip].map(p=>project(p).map((v,i)=>+(i<2?v/R:v).toFixed(2)))
+ return {rgba,joints,group,growth,look,hand:'right',W,H,resolution:R}
 }
 if(require.main===module)main()
-module.exports={draw,check,png,W,H,X,Y,N}
+module.exports={draw,check,png,W,H,X,Y,N,stage}

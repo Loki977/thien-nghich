@@ -52,6 +52,9 @@ func interact():
 	elif entry[2]!="wood":board.advance()
 
 func _input(event):
+	if awakening.visible:
+		awakening.handle(event)
+		return
 	if (knocked_down() or fox.charmed) and panel=="" and not customizer.opened():
 		if not (event is InputEventKey and event.keycode in [KEY_ESCAPE,KEY_F11]):return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_F8,KEY_F9] and panel=="" and warp<0 and not law.locked() and not casting() and not trial.active and not customizer.opened():

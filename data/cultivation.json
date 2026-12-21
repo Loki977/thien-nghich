@@ -16,32 +16,11 @@
       "name_zh": "凡人",
       "world_tier": "Phàm giới",
       "substage_count": 1,
-      "next_realm_id": 2
-    },
-    {
-      "id": 2,
-      "name_vi": "Luyện Thể",
-      "name_zh": "炼体",
-      "world_tier": "Phàm giới",
-      "substage_count": 6,
-      "next_realm_id": 3
-    },
-    {
-      "id": 3,
-      "name_vi": "Hậu Thiên",
-      "name_zh": "后天",
-      "world_tier": "Phàm giới",
-      "substage_count": 6,
-      "next_realm_id": 4
-    },
-    {
-      "id": 4,
-      "name_vi": "Tiên Thiên",
-      "name_zh": "先天",
-      "world_tier": "Phàm giới",
-      "substage_count": 6,
       "next_realm_id": 5
     },
+    null,
+    null,
+    null,
     {
       "id": 5,
       "name_vi": "Luyện Khí",
@@ -460,21 +439,9 @@
       0,
       "Thiên đạo ảm đạm. Giữa ngàn người, mấy ai còn cảm được linh khí?"
     ],
-    [
-      40,
-      6,
-      "Giữ hơi thở đều. Dẫn chân khí qua từng thớ cơ để rèn thân."
-    ],
-    [
-      70,
-      8,
-      "Gom khí huyết về đan điền. Một dòng nội lực bắt đầu lưu chuyển."
-    ],
-    [
-      100,
-      10,
-      "Ngũ hành tương sinh. Dẫn Khí Quyết giúp năm luồng khí hòa làm một."
-    ],
+    null,
+    null,
+    null,
     [
       150,
       15,

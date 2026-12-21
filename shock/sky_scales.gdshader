@@ -6,7 +6,7 @@ uniform float seconds;
 
 void fragment(){
 	// Atlas plates and crown only. Keep the eyes and ink strokes intact.
-	if (TEXTURE_PIXEL_SIZE.x < .001) {
+	if (abs(TEXTURE_PIXEL_SIZE.x - 1.0/86.0)<.00001 || abs(TEXTURE_PIXEL_SIZE.x - 1.0/42.0)<.00001) {
 		vec3 pigment=COLOR.rgb;
 		float light=dot(pigment,vec3(.54,.32,.14));
 		float band=floor(light*8.)/8.;

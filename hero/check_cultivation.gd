@@ -13,7 +13,7 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	var g=load("res://village.tscn").instantiate()
+	var g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.set_process(false)
 	g.initiation=5
@@ -41,7 +41,7 @@ func run():
 	g.toggle_meditation()
 	check(g.hero.meditating,"sit")
 	c.meditate(g,1.5)
-	check(g.hp>12 and g.qi>10 and c.energy==1,"healing")
+	check(g.hp>12 and g.qi>10 and c.energy==7,"healing and village training bonus")
 	g.iframe=0.
 	g.hurt(1)
 	check(not g.hero.meditating,"damage interrupts")
@@ -50,9 +50,9 @@ func run():
 	check(not g.hero.meditating,"airborne")
 	g.flight_level=0
 	c.act(g,"advance")
-	check(c.realm==1,"energy gate")
+	check(c.realm==1 and not g.awakening.visible,"energy gate")
 	for i in 3:c.defeat(g,{"k":0})
-	check(c.stones==1 and c.cores==3 and c.energy==31,"drops")
+	check(c.stones==1 and c.cores==3 and c.energy==37,"drops")
 	g.flowers=1
 	g.stage=5
 	g.initiation=4
@@ -62,11 +62,14 @@ func run():
 	c.act(g,"gather")
 	check(c.gather==1 and g.flowers==0 and c.cores==1,"craft")
 	c.act(g,"use")
-	check(c.gather==0 and c.energy==151,"consume")
+	check(c.gather==0 and c.energy==157,"consume")
 	var bonus={"hp":0,"mana":0,"atk":0,"skill":0,"def":0}
-	c.played=43199.
+	c.played=35999.
 	c.energy=10000
-	for i in 31:c.act(g,"advance")
+	for i in 13:
+		c.act(g,"advance")
+		check(g.awakening.visible==(i==0),"only first breakthrough")
+		g.awakening.finish()
 	c.act(g,"advance")
 	check(c.realm==5 and c.step==13 and not c.complete(),"pill gate")
 	g.flowers=3
@@ -76,8 +79,8 @@ func run():
 	g.qi=g.maxqi()
 	g.hp=g.maxhp()
 	c.act(g,"advance")
-	check(not g.trial.active and c.foundation==1,"12 hour gate")
-	c.played=43200.
+	check(not g.trial.active and c.foundation==1,"10 hour gate")
+	c.played=36000.
 	c.act(g,"advance")
 	check(g.trial.active,"trial launched")
 	c.act(g,"advance")

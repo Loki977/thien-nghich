@@ -12,9 +12,7 @@ static func sprite(key:String) -> ImageTexture:
 	return textures[key]
 
 # Decode once at map entry, before combat or the mid-fight change of form.
-static func enter_map(area,owns_pet):
-	if owns_pet:
-		prepare("moon")
+static func enter_map(area,_owns_pet):
 	if area==8:prepare("maiden")
 	else:sets.erase("maiden")
 	var lord={2:"guard",6:"simian",7:"selene",8:"deva"}.get(area,"")
@@ -58,7 +56,10 @@ static func shard(key,direction,rng):
 
 static func portrait(canvas,dragon,y):
 	var n=canvas.g.boutique.shop.atelier.breed(canvas.g.boutique.shop.state(canvas.g))
-	var key="moon" if n==0 else "cub"+str(n)
+	if n==0:
+		preload("res://hero/kitten.gd").portrait(canvas,y)
+		return
+	var key="cub"+str(n)
 	prepare(key)
 	canvas.draw_texture_rect(textures[key+"_face"],Rect2(29,y+1,56,52),false)
 

@@ -42,11 +42,6 @@ func motes(center,radius,count,tint):
 		light(p,9.*zoom,c)
 
 func treasures(g):
-	if g.chest_pos!=Vector2.ZERO and g.p.distance_to(g.chest_pos)<1500.:
-		var p=w.pin(g.chest_pos)
-		draw_polyline(arc_at(g.chest_pos,57.+sin(t*4.)*4.),GOLD,1.75,true)
-		light(p-Vector2(0,30)*zoom,83.*zoom,Color(GOLD,.55))
-		motes(p,42.,26,GOLD)
 	if g.secret_pos!=Vector2.ZERO and g.p.distance_to(g.secret_pos)<190.:
 		var p=w.pin(g.secret_pos)
 		light(p-Vector2(0,26)*zoom,37.*zoom,Color(ICE,.41))
@@ -109,66 +104,46 @@ func scorch(scar):
 	if age<4.:motes(center,58.,18,Color("ffc46e"))
 
 func beam():
-	var mouth=w.region.mouth_screen()
-	var target=w.pin(battle.target)
+	var tail=w.region.mouth_screen()
 	var sec=battle.elapsed
-	var side=battle.direction.orthogonal()*Battle.PLANE*Battle.BEAM_RADIUS
-	if sec<0.:
-		var progress=1.+sec/Battle.WINDUP[Battle.FIRE]
-		var area=[w.pin(battle.origin-side),w.pin(battle.target-side),w.pin(battle.target+side),w.pin(battle.origin+side)]
-		if battle.origin.distance_to(battle.target)>1.:
-			draw_colored_polygon(Geometry2D.convex_hull(area),Color(RED,.23))
-			draw_line(area[0],area[1],GOLD,2.,true)
-			draw_line(area[2],area[3],GOLD,2.,true)
-		warn(battle.target,Battle.BURN_RADIUS,progress,RED)
-		draw_dashed_line(mouth,target,Color(ICE,.74),1.8,9.,true)
-		light(mouth,(34.+progress*54.)*zoom,ICE)
-		for i in 22:
-			var u=fposmod(i*.618+t*1.6,1.)
-			var p=mouth+Vector2.from_angle(i*2.4+t)*(1.-u)*94.*zoom
-			draw_line(p,p.lerp(mouth,.18),Color(Color.WHITE,u),2.,true)
-		draw_circle(mouth,(3.+progress*7.)*zoom,Color.WHITE)
-		return
-	var across=mouth.direction_to(target).orthogonal()
-	var power=(1.-smoothstep(1.12,1.36,sec))*(.94+.06*sin(sec*38.))
-	var width=zoom*power
-	if mouth.distance_to(target)<1. or width<.01:return
-	var flare=mouth.lerp(target,.24)
-	for band in [[112.,"4c6cff44"],[86.,"41dfff77"],[67.,"9defffcc"],[48.,"fffee4"],[34.,"ffffff"]]:
-		var v=across*width*band[0]*.5
-		var c=Color(band[1])
-		c.a*=power
-		draw_colored_polygon([mouth+v*.24,flare+v,target+v,target-v,flare-v,mouth-v*.24],c)
-	for j in [-1.,1.]:
-		var edge=PackedVector2Array()
-		for i in 43:
-			var u=i/42.
-			var offset=23.+absf(sin(t*12.-u*24.)*9.)+sin(u*103.-t*53.)*4.
-			edge.append(mouth.lerp(target,u)+across*offset*j*width*minf(1.,.24+u*3.17))
-		draw_polyline(edge,Color(Color.WHITE,.94*power),maxf(.1,4.*width),true)
-		for i in range(11,41,2):
-			var flicker=fposmod(t*3.+i*.618+j*.25,1.)
-			var tail=edge[i]+(across*j*18.+Vector2(0,-34.))*width*sin(flicker*PI)
-			# The wisps flatten as the beam fades. Draw triangles directly to
-			# avoid triangulating near-collinear points at large map coordinates.
-			var spark=Color(ICE,.64*power)
-			draw_primitive([edge[i-1],tail,edge[i+1]],[spark,spark,spark],[])
-			draw_line(edge[i],tail.lerp(edge[i],.25),Color(Color.WHITE,power),2.*width,true)
-	for i in 68:
-		var u=fposmod(i*.618+t*2.25,1.)
-		var dir=1. if i%2 else -1.
-		var p=mouth.lerp(target,u)+across*dir*width*(22.+25.*absf(sin(i*26.+t*4.)))*minf(1.,u*4.)
-		var tip=p+mouth.direction_to(target)*width*(7.+i%6*4.)+Vector2(0,-11)*width
-		draw_line(p,tip,Color(Color.WHITE,power),1.8,true)
-		light(p,13.*zoom,Color(ICE,power))
-	light(mouth,65.*zoom,Color(ICE,power))
-	light(target,153.*zoom,Color("fff6bb",power))
-	motes(target,99.,47,Color.WHITE)
+	var charge=clampf(sec+1.,0.,1.)
+	light(tail,(34.+charge*72.)*zoom,ICE)
+	draw_circle(tail,4.+charge*6.,Color.WHITE)
+	for i in battle.cuts.size():
+		var u=sec/Battle.CUT_TIME-i
+		if (i>0 and u< -1.) or u>1.68:continue
+		var a=battle.cuts[i][0]
+		var b=battle.cuts[i][1]
+		var side=((b-a)/Battle.PLANE).normalized().orthogonal()*Battle.PLANE*Battle.BEAM_RADIUS
+		if u<1.:
+			var head=battle.tip(i,u)
+			var hull=Geometry2D.convex_hull([w.pin(head-side),w.pin(b-side),w.pin(b+side),w.pin(head+side)])
+			if hull.size()>3:
+				draw_colored_polygon(hull,Color("ff20322d"))
+				draw_polyline(hull,Color("ff495592"),1.6,true)
+			draw_line(w.pin(head),w.pin(b),Color("ff1b38"),3.,true)
+		if u<0.:continue
+		var tip=w.pin(battle.tip(i,u))
+		var fade=1.-smoothstep(1.,1.68,u)
+		var stroke=PackedVector2Array()
+		for j in 13:stroke.append(w.pin(battle.tip(i,minf(u,1.)*j/12.)))
+		for layer in [[28.,Color("405fff55")],[12.,Color("4ddcffad")],[3.6,Color("f6ffff")]]:
+			var c=layer[1]
+			c.a*=fade
+			draw_polyline(stroke,c,layer[0]*zoom,true)
+			if u<=1.:draw_line(tail,tip,c,layer[0]*zoom,true)
+		if u<=1.:
+			light(tip,124.*zoom,Color("83ebffff"))
+			draw_polyline(arc_at(battle.tip(i,u),Battle.BEAM_RADIUS),Color("99ffff9a"),2.,true)
+			for k in 12:
+				var r=fposmod(t*5.+k*.618,1.)
+				var v=Vector2.from_angle(k*2.4)*zoom
+				draw_line(tip+v*r*47.,tip+v*r*74.,Color(ICE,1.-r),2.,true)
 
 func _draw():
 	var g=w.g
 	t=g.clock
-	zoom=w.region.zoom
+	zoom=w.region.lens_zoom
 	treasures(g)
 	battle=g.guardian
 	if not battle:return

@@ -3,16 +3,21 @@ extends RefCounted
 # the tick when an attack ends. The camera has already rotated model.direction.
 const PATH="res://tools/CanhSac/Pixel/"
 const SCALE=1.5
+# Shared by body, wardrobe, wrist and sword. Includes the tallest hair ornaments.
+const FEMALE_SCALE=.81
+static var figure_scale=1.
 const DYE=preload("res://tools/CanhSac/Pixel/dye.gdshader")
 static var clips:Dictionary={}
 static var atlas:ImageTexture
 static var avatar:ImageTexture
 static var hair=0
+const DENSITY=2.
 static var jewels:ImageTexture
 const DYES=["169878","e73d63","458ee0","e8aa35"]
 static func switch_hair(n):
 	if n==hair:return
 	hair=n
+	figure_scale=FEMALE_SCALE if hair>=18 else 1.
 	atlas=null
 	prepare()
 const Couture=preload("res://tools/CanhSac/Pixel/couture.gd")
@@ -30,7 +35,13 @@ static func prepare():
 	if not jewels:jewels=ImageTexture.create_from_image(Image.load_from_file(PATH+"Jewels.png"))
 	# Isolate the face before scaling so the HUD samples no adjacent frames.
 	var idle=clips.idle[1][0]
-	var face=image.get_region(Rect2i(idle[0]-idle[4]-16,idle[1]-idle[5]-76,32,32))
+	var eye=Vector2(idle[0],idle[1])+DENSITY*Vector2(idle[11]-idle[4],idle[12]-idle[5])
+	var radius=21 if hair>=18 else 24
+	var crop=Rect2i(Vector2i(eye)-Vector2i(radius,radius+1),Vector2i.ONE*radius*2)
+	var frame=Rect2i(idle[0],idle[1],idle[2],idle[3])
+	var piece=crop.intersection(frame)
+	var face=Image.create(crop.size.x,crop.size.y,false,image.get_format())
+	face.blit_rect(image,piece,piece.position-crop.position)
 	face.resize(256,256,Image.INTERPOLATE_NEAREST)
 	avatar=ImageTexture.create_from_image(face)
 	atlas=ImageTexture.create_from_image(image)
@@ -46,9 +57,9 @@ func select(clip:String,d:int,u:float):
 	var frames=clips[clip][d]
 	var index=clampi(floori(u*frames.size()),0,frames.size()-1)
 	row=frames[index]
-	joints=Couture.anchors[clip][d][index]
-	grip=Vector2(row[6],row[7])*SCALE
-	tip=Vector2(row[8],row[9])*SCALE
+	joints=(Couture.female_anchors if hair>=18 else Couture.anchors)[clip][d][index]
+	grip=Vector2(row[6],row[7])*SCALE*figure_scale
+	tip=Vector2(row[8],row[9])*SCALE*figure_scale
 
 func sample(p):
 	var m=p.model
@@ -98,7 +109,8 @@ func action(p,d,u):
 
 func dye(p):
 	var m=p.model
-	var key=hash(m.wardrobe)+(m.coat_skin+1)*4096+m.coat_grade+8*m.pants_grade+64*m.crown_grade+512*m.blade_grade
+	var homespun=m.realm<5 and m.coat_skin<0 and hair>=15 and not m.wardrobe.has("top")
+	var key=hash(m.wardrobe)+int(homespun)*65536+(m.coat_skin+1)*4096+m.coat_grade+8*m.pants_grade+64*m.crown_grade+512*m.blade_grade
 	if key==colors:return
 	if p.material==null:
 		p.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
@@ -106,6 +118,7 @@ func dye(p):
 		p.material.shader=DYE
 	colors=key
 	p.material.set_shader_parameter("silk",m.coat_skin+1)
+	p.material.set_shader_parameter("homespun",homespun)
 	for i in 4:
 		var grade=[m.coat_grade,m.pants_grade,m.crown_grade,m.blade_grade][i]
 		var color=p.DYES[grade] if grade else Color.TRANSPARENT
@@ -116,7 +129,7 @@ func dye(p):
 
 func paint(p,base=Vector2.ZERO):
 	dye(p)
-	if p.model.coat_skin>=0:p.material.set_shader_parameter("pivot",Vector2(row[0]-row[4],row[1]-row[5]))
+	if p.model.coat_skin>=0 or hair>=15:p.material.set_shader_parameter("pivot",Vector2(row[0]-row[4]*DENSITY,row[1]-row[5]*DENSITY))
 	var style=p.model.wardrobe
 	var glow=int(style.get("aura",0))
 	if glow and not p.portrait:
@@ -131,18 +144,18 @@ func paint(p,base=Vector2.ZERO):
 			p.draw_circle(spot,1.8,Color(tint,sin(u*PI)))
 		if glow==4 or (glow==5 and p.model.meditating):
 			var ghost=clips.sit[0][0]
-			var zoom=.55 if glow==4 else 2.2
+			var zoom=(.55 if glow==4 else 2.2)*figure_scale
 			var offset=Vector2(37,-68+3*sin(p.t*4.)) if glow==4 else Vector2(0,-18)
-			p.draw_texture_rect_region(atlas,Rect2(offset+Vector2(ghost[4],ghost[5])*zoom,Vector2(ghost[2],ghost[3])*zoom),Rect2(ghost[0],ghost[1],ghost[2],ghost[3]),Color(tint,.48))
-	p.draw_set_transform(base,0.,Vector2.ONE*SCALE)
+			p.draw_texture_rect_region(atlas,Rect2(offset+Vector2(ghost[4],ghost[5])*zoom,Vector2(ghost[2],ghost[3])*zoom/DENSITY),Rect2(ghost[0],ghost[1],ghost[2],ghost[3]),Color(tint,.48))
+	p.draw_set_transform(base,0.,Vector2.ONE*SCALE*figure_scale)
 	if p.model.coat_skin>=0:Couture.layers(p,joints,true)
 	var size=Vector2(row[2],row[3])
-	p.draw_texture_rect_region(atlas,Rect2(Vector2(row[4],row[5]),size),Rect2(Vector2(row[0],row[1]),size))
+	p.draw_texture_rect_region(atlas,Rect2(Vector2(row[4],row[5]),size/DENSITY),Rect2(Vector2(row[0],row[1]),size))
 	if p.model.coat_skin>=0:Couture.layers(p,joints,false)
 	var mask=int(style.get("mask",0))
 	if mask and row.size()>=15 and row[14]>-42:
-		var face=Vector2(row[11]+row[13]*.055,row[12]+2)
-		var w=17. if absf(row[13])<85 else 10.
+		var face=Vector2(row[11]+row[13]*(.041 if hair>=18 else .055),row[12]+2)
+		var w=(17. if absf(row[13])<85 else 10.)*(.69 if hair>=18 else 1.)
 		if mask==1:
 			p.draw_colored_polygon([face+Vector2(-w*.42,2),face+Vector2(w*.42,2),face+Vector2(0,10)],Color("214258"))
 			p.draw_line(face+Vector2(-w*.42,2),face+Vector2(w*.42,2),Color("50c4bd"))
@@ -183,4 +196,4 @@ func mount(p):
 	p.draw_texture_rect_region(Pixel.sets[key].texture,r,Rect2(pose[0],pose[1],pose[2],pose[3]),tint)
 	if i==6:Pixel.fox_fire(p,pose,scale,p.t)
 	select("ride",d,fposmod(p.t/1.5,1.))
-	paint(p,seat+Vector2(0,46))
+	paint(p,seat+Vector2(0,46*figure_scale))

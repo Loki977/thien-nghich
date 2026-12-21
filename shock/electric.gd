@@ -28,48 +28,48 @@ func sheet(tex,pos,size,col,u=0.0,nx=1,ny=1,angle=0.0):
 func _draw():
 	if g==null:return
 	var tick=g.clock
-	var cyan=Color("65eaff")
-	for gate in g.z.gates:
-		var a=g.scene.pin(gate.p)
-		if a.distance_to(g.p)>1240:continue
-		sheet(FACE,a,Vector2(138,72),Color(cyan,0.66))
-		sheet(ARC,a-Vector2(0,68),Vector2(119,124),Color(cyan,0.82),fmod(tick*2.3,1),2,2,tick)
+	var hero_scale=g.scene.region.pixel_scale(g.p)
+	var hero_screen=g.scene.camera.unproject_position(g.scene.region.player[0].global_position)+g.cam
 	if g.gear.guard>0:
-		sheet(SHOCK,g.scene.pin(g.p)-Vector2(0,37),Vector2(180,173),Color("87ffda"),fmod(tick*1.6,0.76),3,3)
+		sheet(SHOCK,hero_screen-Vector2(0,37)*hero_scale,Vector2(180,173)*hero_scale,Color("87ffda"),fmod(tick*1.6,0.76),3,3)
 	if g.gear.kit.boost[0]>=5 and not g.casting():
 		var h=g.hero
-		var at=g.scene.pin(g.p)+Vector2(h.facing*15,-37)
+		var at=hero_screen+Vector2(h.facing*15,-37)*hero_scale
 		var c=Color(["59f9ff","ffcb43","ff5872"][min(2,g.gear.kit.boost[0]/5-1)])
-		sheet(SPINE,at,Vector2(31,112),c,fmod(tick*3.5,1),4,1,h.facing*0.82)
+		sheet(SPINE,at,Vector2(31,112)*hero_scale,c,fmod(tick*3.5,1),4,1,h.facing*0.82)
 	for f in g.fx:
 		if f.kind not in ["shock","bolt","loot","pillar","sigil","array","arc","wave","slash"]: continue
 		var u=clampf(f.t/f.life,0,1)
 		var a=g.scene.effect_origin(f)
-		var r=f.r*g.scene.view_scale()
+		var magnify=g.scene.region.pixel_scale(f.p)
+		var r=f.r*magnify
 		var aim=g.scene.screen_vector(f.v) if f.kind in ["slash","wave","arc"] else f.v
 		if f.kind=="arc": aim=g.scene.pin(f.p+f.v)-a
 		var c=Color(f.color,min(1,(1-u)*1.75))
 		match f.kind:
 			"shock":
-				sheet(SHOCK,a-Vector2(0,22),Vector2(2.9,1.92)*r,c,u,3,3)
+				sheet(SHOCK,a-Vector2(0,22)*magnify,Vector2(2.9,1.92)*r,c,u,3,3)
 				sheet(IMPACT,a,Vector2(2.8,1.74)*r,Color(c,.63*(1-u)))
 			"bolt","loot":
-				var size=550 if f.kind=="bolt" else 132
+				var size=(550. if f.kind=="bolt" else 132.)*magnify
+				if f.kind=="bolt" and f.r>=200.:
+					if not Rect2(g.cam-Vector2(230,100),Vector2(1900,1460)).has_point(a):continue
+					size*=1.45
 				sheet(STORM,a-Vector2(0,size*0.5),Vector2(size*0.59,size),c,0,1,1,PI if int(u*22)%2 else 0)
-				sheet(FLASH,a,Vector2.ONE*(174 if size==550 else 66),c,u,4,4)
+				sheet(FLASH,a,Vector2.ONE*(maxf(174.*magnify,r*1.6) if f.kind=="bolt" else 66.*magnify),c,u,4,4)
 			"pillar":
-				sheet(SPINE,a-Vector2(0,146),Vector2(146,292),c,fmod(u*2,1),4,1)
+				sheet(SPINE,a-Vector2(0,146)*magnify,Vector2(146,292)*magnify,c,fmod(u*2,1),4,1)
 			"sigil","array":
 				sheet(FACE,a,Vector2(2.0,1.27)*r,c)
 				sheet(ARC,a,Vector2(2.4,1.55)*r,c,fmod(u*4,1),2,2)
 			"arc":
-				sheet(BEAM,a+aim/2,Vector2(aim.length()*1.16,105),c,u,3,3,aim.angle())
-				sheet(CHAIN,a+aim/2,Vector2(aim.length(),66),c,fmod(u*3,1),1,2,aim.angle())
-				sheet(FLASH,a+aim,Vector2.ONE*102,c,u,4,4)
+				sheet(BEAM,a+aim/2,Vector2(aim.length()*1.16,105*magnify),c,u,3,3,aim.angle())
+				sheet(CHAIN,a+aim/2,Vector2(aim.length(),66*magnify),c,fmod(u*3,1),1,2,aim.angle())
+				sheet(FLASH,a+aim,Vector2.ONE*102*magnify,c,u,4,4)
 			"wave":
 				var d=g.scene.wave_delta(f,u)
-				sheet(BEAM,a+d/2,Vector2(d.length()+77,174),c,u,3,3,d.angle())
-				sheet(SHOCK,a+d,Vector2.ONE*224,c,u,3,3)
+				sheet(BEAM,a+d/2,Vector2(d.length()+77*magnify,174*magnify),c,u,3,3,d.angle())
+				sheet(SHOCK,a+d,Vector2.ONE*224*magnify,c,u,3,3)
 			"slash":
 				sheet(BLADE,a+aim*r*0.55,Vector2.ONE*r*1.72,Color(c,c.a*0.69),u,3,4,aim.angle())
 				sheet(ARC,a,Vector2.ONE*r*2.27,c,u,2,2,aim.angle())

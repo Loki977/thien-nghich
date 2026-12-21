@@ -1,0 +1,189 @@
+extends SceneTree
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	if not "test" in OS.get_cmdline_user_args():quit(1);return
+	var gate=load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	root.add_child(gate)
+	assert(gate.buttons.size()==2 and gate.slots.is_empty())
+	assert(gate.buttons[0].get_theme_font("font").antialiasing==TextServer.FONT_ANTIALIASING_NONE)
+	gate.buttons[0].pressed.emit()
+	gate.username.text="test"
+	gate.remember.button_pressed=true
+	gate.password.text="wrong"
+	await gate.submit()
+	assert(not gate.message.is_empty() and gate.slots.is_empty())
+	assert(not FileAccess.file_exists(gate.ticket))
+	gate.password.text="123"
+	await gate.submit()
+	assert(FileAccess.file_exists(gate.ticket))
+	var again=load("res://hero/entry.tscn").instantiate()
+	root.add_child(again)
+	while again.busy:await process_frame
+	assert(again.account=="test" and again.screen=="servers")
+	again.queue_free()
+	assert(gate.slots.size()==3 and gate.account=="test")
+	gate.slots[0]={"hunts":{"hero_name":"Vân Trì"},"lv":12}
+	assert(gate.summary_for(0)=="Vân Trì   Lv.12")
+	assert(gate.path_for(0)=="user://canh_sac_01.json")
+	gate.logout()
+	assert(gate.slots.is_empty() and not FileAccess.file_exists(gate.ticket))
+	var corrupt=FileAccess.open(gate.ticket,FileAccess.WRITE)
+	corrupt.store_string("broken")
+	corrupt.close()
+	var fallback=load("res://hero/entry.tscn").instantiate()
+	root.add_child(fallback)
+	while fallback.busy:await process_frame
+	assert(fallback.screen=="login" and not fallback.account and not FileAccess.file_exists(gate.ticket))
+	fallback.queue_free()
+	gate.buttons[1].pressed.emit()
+	gate.username.text="test"
+	gate.password.text="123"
+	gate.repeat_password.text="123"
+	await gate.submit()
+	assert(gate.slots.is_empty())
+	var new_id="check_"+str(Time.get_ticks_usec())
+	gate.username.text=new_id
+	gate.password.text="sample"
+	gate.repeat_password.text="other"
+	await gate.submit()
+	assert(gate.slots.is_empty())
+	gate.repeat_password.text="sample"
+	await gate.submit()
+	assert(gate.account==new_id and gate.slots.size()==3)
+	var profile=gate.path_for(0)
+	assert(profile!="user://canh_sac_01.json" and not FileAccess.file_exists(profile))
+	var sample=FileAccess.open(profile,FileAccess.WRITE)
+	sample.store_string(JSON.stringify({"hunts":{"hero_name":"Lục Dao"},"lv":7,"tree":[],"farm":[],"saved":1,"discovered":[]}))
+	sample.close()
+	gate.logout()
+	gate.buttons[0].pressed.emit()
+	gate.username.text=new_id
+	gate.password.text="other"
+	await gate.submit()
+	assert(gate.slots.is_empty() and not gate.message.is_empty())
+	gate.password.text="sample"
+	await gate.submit()
+	assert(gate.account==new_id and gate.path_for(0)==profile)
+	assert(gate.summary_for(0)=="Lục Dao   Lv.7" and gate.slots[1].is_empty())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(gate.accounts.file_for(new_id)))
+	gate.logout()
+	gate.buttons[0].pressed.emit()
+	gate.username.text="test"
+	gate.password.text="123"
+	await gate.submit()
+	gate.buttons[2].pressed.emit()
+	assert(gate.selected==2)
+	assert(gate.page==1)
+	assert(gate.PATHS==["Tu Tiên","Tu Thần"])
+	gate.sex(1)
+	for id in [36,37,38,39,18]:
+		assert(gate.hair_id()==id)
+		gate.cycle_hair(1)
+	assert(gate.hair_id()==19)
+	for i in 8:gate.rotate_preview(1)
+	assert(gate.heading==0 and gate.puppet.model.direction.is_equal_approx(Vector2.DOWN))
+	gate.pick(1)
+	gate.field.text="Tuyết Nhi"
+	await gate.enter()
+	var g=current_scene
+	assert(g.hunts.starter_hair==19)
+	var pixel=preload("res://tools/CanhSac/Pixel/actor.gd")
+	assert(pixel.hair==19 and g.hero.coat_skin==-1)
+	assert(pixel.atlas.get_width()==4096)
+	assert(g.gear.stats.skill==g.gear.calculate_stats().skill)
+	g.hunts.market.style.hair=6
+	g.boutique.shop.update(g)
+	assert(pixel.atlas.get_width()==4096)
+	g.hunts.market.style.erase("hair")
+	g.boutique.shop.update(g)
+	assert(pixel.hair==19)
+	g.cultivation.realm=5
+	g.boutique.shop.update(g)
+	assert(g.hero.coat_skin==12)
+	g.hunts.market.coat=2
+	g.boutique.shop.update(g)
+	assert(g.hero.coat_skin==2)
+	g.hunts.market.coat=-1
+	g.cultivation.realm=1
+	g.boutique.shop.update(g)
+	assert(g.hero.coat_skin==-1)
+	assert(g.test and g.hero.female and g.hero_name()=="Tuyết Nhi" and g.story.dao==1)
+	assert(g.get_script().resource_path=="res://tools/CanhSac/east_game.gd")
+	assert(g.save_path=="user://canh_sac_03.json")
+	assert(g.z.bounds.x>1000*g.z.s)
+	g.set_process(false)
+	var pr=g.gear
+	var kit=pr.kit
+	g.stage=2
+	pr.starter()
+	assert(g.cultivation.next_title()=="Luyện Khí")
+	for i in [1,5,6,7,8]:
+		g.cultivation.realm=i
+		assert(g.titles.realm_word(g.cultivation)=={1:"Nhân",5:"Khí",6:"Cơ",7:"Đan",8:"Anh"}[i])
+	g.cultivation.realm=1
+	assert(g.titles.realm_ink(5)==Color.WHITE)
+	assert(g.titles.realm_ink(6)!=g.titles.realm_ink(7))
+	for n in [1,31,61,91,121]:
+		assert(g.titles.level_ink(n)==g.titles.level_ink(n+29))
+		assert(g.titles.level_ink(n)!=g.titles.level_ink(n+30))
+	assert(g.ui.font==load("res://hero/VT323-Regular.ttf"))
+	var old=kit.worn(0)
+	var best=Vector2i(0,kit.pack(5,1))
+	var locked=Vector2i(0,kit.pack(6,50))
+	kit.add(best)
+	kit.add(locked)
+	var before=pr.journey.total
+	assert(pr.quick_equip()>0 and kit.worn(0)==best and kit.bag.has(old) and kit.bag.has(locked))
+	assert(pr.journey.total>before and pr.quick_equip()==0)
+	assert(not g.titles.choose(g,3))
+	g.stage=8
+	assert(g.titles.choose(g,3))
+	g.stage=2
+	assert(g.titles.current(g)==3)
+	g.save_path="user://check_entry_%s.json"%Time.get_ticks_usec()
+	g.estate.state.time=3001.
+	g.settings.moonlight=2
+	g.cultivation.root_grade=1
+	g.cultivation.breath=16.
+	g.test=false
+	g.save_state()
+	g.estate.state.time=0.
+	g.settings.moonlight=0
+	g.cultivation.breath=0.
+	g.hunts={}
+	g.story.dao=-1
+	g.load_state()
+	assert(g.cultivation.breath==16. and g.cultivation.breath_seconds()==25.)
+	assert(g.settings.moonlight==2 and g.estate.is_night() and g.estate.clock_text()=="02:00")
+	assert(g.hunts.starter_hair==19)
+	assert(g.titles.current(g)==3 and g.hero_name()=="Tuyết Nhi" and g.story.dao==1)
+	g.test=true
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
+	g.stage=11
+	g.cultivation.realm=8
+	g.cultivation.kills=100
+	g.estate.state.sect=true
+	g.story.pos=g.story.rows.size()
+	g.story.ending=1
+	g.story.wins=10
+	assert(not g.titles.moon_title(g))
+	g.hunts.market={"owned":{"midnight":true}}
+	assert(g.titles.sync(g)==4095)
+	var cat=load("res://hero/kitten.gd")
+	var a=cat.tail(Vector2.ZERO,0.,0.,false)
+	var b=cat.tail(Vector2.ZERO,.3,0.,false)
+	assert(a.size()==17 and a[0]==b[0] and a[-1].distance_to(b[-1])>1.)
+	for i in 16:assert(is_equal_approx(a[i].distance_to(a[i+1]),4.7))
+	var returning=load("res://hero/entry.tscn").instantiate()
+	root.add_child(returning)
+	returning.account="test"
+	returning.read_servers()
+	returning.slots[1]={"hunts":{"hero_name":"Vân Trì"},"lv":12}
+	await returning.select_slot(1)
+	assert(current_scene!=g and current_scene.identity.is_empty() and current_scene.save_path=="user://canh_sac_02.json")
+	print("ENTRY_PASS")
+	quit()

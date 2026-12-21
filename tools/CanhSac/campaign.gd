@@ -106,6 +106,7 @@ var arts=preload("res://tools/CanhSac/arts.gd").new()
 func _ready():
 	arts.g=self
 	super()
+	boutique.shop.update(self)
 	add_child(arts)
 	arts.setup()
 
@@ -115,6 +116,30 @@ func access_zone(dest):
 
 func boss_unlocked(area):
 	return (customizer.sandbox and area==customizer.arena) or super(area)
+
+func camp_band(area,x):
+	return BANDS.get(roundi(x),1) if area==1 else clampi(int(x/134.),0,4)
+
+func camp_level(area,band,role,elite):
+	return [1,2,3,5,7][band]+int(role==5)+int(elite)+(7 if area==2 else 0)
+
+func camp_rating(realm,level,elite):
+	return Power.total(245+realm*78+level*48,realm)*(4 if elite else 1)
+
+func threat(to):
+	if not Zones.BOSS_SITES.has(to):return 0
+	if to>=6:
+		var level=18+(to-6)*10+int(Zones.BOSS_SITES[to].x/640.*7)
+		return Power.total(1200+level*65+340*14,to+1)
+	var peak=0
+	if boss_unlocked(to):
+		var realm=7 if to==1 else 5
+		peak=Power.total(245+realm*78+(10 if to==1 else 9)*48+350,realm)
+	for camp in Zones.FIELD_CAMPS[to]:
+		var elite=hunts.get("%d_%d_%d"%[to,camp[0],camp[1]],{}).get("elite",false)
+		var level=camp_level(to,camp_band(to,camp[0]),camp[2],elite)
+		peak=maxi(peak,camp_rating(Zones.REALM[to]+int(to==2 and camp[2]==5),level,elite))
+	return peak
 
 func gate_hint(to=2):
 	var need=Zones.REALM.get(to,1)
@@ -163,13 +188,13 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 		return
 	if pack==null or z.id not in [1,2]:return
 	var center=pack.center/z.s
-	var band=BANDS.get(roundi(center.x),1) if z.id==1 else clampi(int(center.x/134.),0,4)
+	var band=camp_band(z.id,center.x)
 	e.band=band
-	e.level=[1,2,3,5,7][band]+int(k==5)+int(elite)+(7 if z.id==2 else 0)
+	e.level=camp_level(z.id,band,k,elite)
 	e.cap=roundi(e.cap*[1.15,1.35,1.6,1.90,2.15][band])
 	e.hp=e.cap
 	e.defense=e.level*2+e.realm
-	e.rating=Power.total(245+e.realm*78+e.level*48,e.realm)*(4 if elite else 1)
+	e.rating=camp_rating(e.realm,e.level,elite)
 	var base=(12 if k==4 else 15)+e.level*2+e.realm
 	e.damage=roundi(base*[1.08,1.18,1.32,1.5,1.65][band]*(2.45 if elite else 1.))
 

@@ -2,7 +2,7 @@ extends "res://tools/CanhSac/play.gd"
 
 # Headless, isolated from the campaign save. Run with -- test offline.
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var g=load("res://tools/CanhSac/east_game.gd").new()

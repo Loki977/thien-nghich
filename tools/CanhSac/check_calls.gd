@@ -1,6 +1,6 @@
 extends "res://tools/CanhSac/play.gd"
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var g=load("res://tools/CanhSac/east_game.gd").new()

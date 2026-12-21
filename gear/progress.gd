@@ -25,8 +25,8 @@ func _init():
 	kit.rules.items.catalog=[0,7,8,1,9,2,10,3,4,5]
 
 # The two requirements are cumulative. Training ahead cannot bypass the story.
-const LESSONS=["","","Luyện Thể · Mở túi gấm","Hậu Thiên · Cứu mẹ A Đào","Tiên Thiên · Trừ tà Hỏa hồ","Luyện Khí · Nhận ấn Lyra","Trúc Cơ"]
-const GIFTS=["","","Kiếm khí [Q], lướt [Shift], Nguyệt Trảm","Hậu Thiên · L học chiêu chủ lực","Vạn Kiếm [R]","Luyện Khí · L xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · L xem Kiếm Trận"]
+const LESSONS=["","","Mở túi gấm","Cứu mẹ A Đào","Trừ tà Hỏa hồ","Luyện Khí · Nhận ấn Lyra","Trúc Cơ"]
+const GIFTS=["","","Kiếm khí [Q], lướt [Shift], Nguyệt Trảm","L học chiêu chủ lực","Vạn Kiếm [R]","Luyện Khí · L xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · L xem Kiếm Trận"]
 const TIERS=[2,3,4,5,2,2,3,4,2,3,3,4,2,3,3,4,4,5,2,3,3,4,3,4,4,5,5,6,3,4,5]
 const SPECIAL={100:2,101:4,114:3,115:5,300:2,301:4,302:3,303:5}
 var dormant={}
@@ -41,7 +41,7 @@ const LESSON=["Túi gấm","Cứu A Đào","Trừ Hỏa hồ","Gặp Lyra","Hạ
 # ID -> loại MP, bậc tính từ 0, mốc học
 const BOOK={
 	18:[0,0,0],19:[1,0,1],20:[1,1,2],21:[2,1,2],22:[1,0,1],
-	23:[2,2,3],24:[1,2,3],25:[1,1,2],26:[2,2,3],27:[2,2,3],
+	23:[2,2,3],24:[1,2,3],25:[1,1,2],26:[2,2,2],27:[2,2,3],
 	100:[1,0,1],101:[2,2,3],114:[1,1,2],115:[2,2,3],
 	400:[3,3,4],401:[3,3,4]}
 var learned={}
@@ -71,6 +71,7 @@ func study(id):
 	g.save_state()
 
 func requirement(id):
+	if id==26:return 4
 	if id>=400:return id-395
 	return SPECIAL[id] if id>=100 else TIERS[id]
 
@@ -92,7 +93,8 @@ func open_arts():
 	tier=6 if g.customizer.skills else mini(g.cultivation.realm,story)
 	for i in 31:
 		sync_rank(kit.ranks[0] if i<12 else kit.leaves[0],i if i<12 else i-12,i)
-	for i in 4:sync_rank(g.tree,i,300+i)
+	for i in [0,2,3]:sync_rank(g.tree,i,300+i)
+	g.tree[1]=kit.rank(26)
 	for key in ["0","7"]:
 		var pair=kit.mastery.get(key,[0,0])
 		for i in 2:sync_rank(pair,i,100+2*int(key)+i)
@@ -114,6 +116,7 @@ func starter():
 	open_arts()
 
 func refresh():
+	g.tree[1]=kit.rank(26)
 	g.hero.equip(kit)
 	old_cp=journey.total
 	journey.level=g.lv
@@ -126,6 +129,44 @@ func refresh():
 	g.qi=min(g.qi,stats.mana)
 
 func calculate_stats():
+	# Use the original realm conversion rate for the additional gear budget.
+	var baseline=0
+	var gear_base=0
+	var weight=0.
+	var weighted=0.
+	if kit.boost.max()>0:
+		kit.journal.classic=true
+		for slot in kit.gear.size():
+			if kit.gear[slot]<=0:continue
+			var plus=kit.boost[slot]
+			var share=kit.journal.cfg.cp_weight[slot]*kit.factor(kit.gear[slot],kit.levels[slot])
+			weight+=share
+			weighted+=share*kit.journal.tier_scale(plus)
+		raw_stats()
+		baseline=journey.total
+		gear_base=journey.rating[1]
+		kit.journal.classic=false
+	var values=raw_stats()
+	# Weight mixed sets by the original slot, quality, level and enhancement budget.
+	if weight>0.:
+		var corrected=roundi(gear_base*weighted/weight)
+		journey.total+=corrected-journey.rating[1]
+		journey.rating[1]=corrected
+	var power=preload("res://gear/realm_power.gd")
+	if baseline>0 and g.cultivation.realm>=7:
+		var extra=journey.total-baseline
+		journey.total=baseline
+		journey.rating[1]-=extra
+		power.apply(journey,g.cultivation.realm)
+		var gain=roundi(extra*float(journey.total-power.floor_power(g.cultivation.realm))/baseline)
+		journey.rating[1]+=gain
+		journey.total+=gain
+	else:
+		power.apply(journey,g.cultivation.realm)
+	g.customizer.apply_power(journey)
+	return values
+
+func raw_stats():
 	var values=journey.build(kit)
 	var before=journey.score(values)
 	values.hp+=g.tree[2]*24
@@ -133,12 +174,12 @@ func calculate_stats():
 	values.skill+=g.tree[0]*6
 	g.cultivation.apply_stats(values)
 	g.story.stats(values)
+	g.boutique.shop.apply(g,values)
+	g.relics.stats(g,values)
 	g.customizer.apply_stats(values)
 	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
 	journey.total+=bonus
 	journey.rating[2]+=bonus
-	preload("res://gear/realm_power.gd").apply(journey,g.cultivation.realm)
-	g.customizer.apply_power(journey)
 	return values
 
 # Use the combat calculation for the prospective loadout without changing HP or MP.
@@ -154,6 +195,26 @@ func compare(it):
 	journey.total=total
 	journey.rating=rating
 	return {"old":old,"values":values,"delta":delta}
+
+func quick_equip():
+	var changed=0
+	for dest in 9:
+		var best=-1
+		var gain=0
+		var score=journey.score(stats)+journey.pet_score(stats)
+		for i in kit.bag.size():
+			var item=kit.bag[i]
+			if kit.slot_for(item.x)!=dest or not kit.wearable(item):continue
+			var preview=compare(item)
+			if preview.delta<=gain:continue
+			if journey.score(preview.values)+journey.pet_score(preview.values)<=score:continue
+			best=i
+			gain=preview.delta
+		if best>=0:
+			kit.use(best)
+			refresh()
+			changed+=1
+	return changed
 
 func serialize():
 	var bag=[]
@@ -195,6 +256,11 @@ func restore(d):
 	stance=int(d.stance)
 	journey.pending=d.pending
 	learned=d.get("learned",{})
+	var legacy=maxi(int(g.tree[1]),int(dormant.get("301",0)))
+	if legacy>0:
+		learned["26"]=true
+		kit.leaves[0][14]=maxi(legacy,kit.rank(26))
+	dormant.erase("301")
 	mp_wait=float(d.get("mp_wait",0))
 	if not d.has("learned"):
 		for id in BOOK:
@@ -234,14 +300,18 @@ func tick(dt):
 	if potion_time<=0: potion=0
 
 func resist(index):
-	return min(85,stats.resist[index]+(strength*50 if potion==index+13 else 0))
+	return min(85,stats.resist[index]+(strength*50 if index<7 and potion==index+13 else 0))
 
 const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Chấn Địa",115:"Bão Rìu"}
 
 func art_name(id):
 	return WEAPON_NAMES[id] if id>=100 else ARTS[id]
 
+func remaining(slot):
+	return g.cooldown[2] if slots[slot]==26 else timers[slot]
+
 func spell(id):
+	if id in g.arts.IDS:return g.arts.spec(id)
 	var move=id>=100
 	var entry=kit.move((id-100)/2,id%2) if move else kit.node(id)
 	var rank=kit.move_rank((id-100)/2,id%2) if move else kit.rank(id)
@@ -262,6 +332,9 @@ func spell(id):
 func cast(slot):
 	if g.casting() or g.dash>0 or g.warp>=0 or g.warp_t>0 or g.panel!="" or g.hp<=0: return
 	var id=slots[slot]
+	if id in g.arts.IDS:
+		g.arts.request(id,slot)
+		return
 	if tier<2:
 		g.say(LESSONS[2])
 		return
@@ -276,8 +349,7 @@ func cast(slot):
 	if g.qi<a.mp:
 		g.say("Cần %d linh lực"%a.mp)
 		return
-	if g.land_for_attack(cast.bind(slot)):return
-	if g.law.offend():return
+	if g.knocked_down():return
 	g.hero.meditating=false
 	var enemy=g.nearest_enemy(500)
 	var aim=g.p.direction_to(enemy.p) if enemy else g.face
@@ -299,6 +371,7 @@ func cast(slot):
 		_: g.hero.begin(&"cut",.39,aim)
 	if id>=100: g.hero.spirit_weapon=(id-100)/2
 	g.music.attack(slot,g.hero.action!=&"summon")
+	g.music.calls.say(id)
 	g.music.play("cast",-5,1.12)
 	g.shake=4
 	g.path.clear()

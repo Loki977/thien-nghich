@@ -3,7 +3,7 @@ extends "res://tools/CanhSac/play.gd"
 # Rebuild the two atlas rows per field species from the actual Godot rig.
 # The pixel size, feet and horizontal pivot match the 2x combat viewport.
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var actor=load("res://actors.gd")

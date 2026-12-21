@@ -30,6 +30,7 @@ func update(ui,show):
 	for i in strips.size():
 		var strip=strips[i]
 		var refresh=all or i==cursor or ui.get_process_delta_time()>.023
+		if i==1 and (strip.compass.chart*g.p).distance_squared_to(strip.compass.CENTER)>1.:refresh=true
 		if i==0 and int(previous_hp)!=int(g.hp):refresh=true
 		if i==2 and previous_aim!=g.aiming:refresh=true
 		if not refresh and strip.over!=ui.over:

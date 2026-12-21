@@ -1,6 +1,6 @@
 extends "res://tools/CanhSac/play.gd"
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var g=load("res://tools/CanhSac/east_game.gd").new()
@@ -12,11 +12,10 @@ func start():
 	g.panel=""
 	g.discovered.fill(true)
 	assert(not g.access_zone(1))
-	for i in 19:
-		c.energy=0
-		assert(c.missing_time()=="")
-		c.meditate(g,c.cost()+1.)
-		c.act(g,"advance")
+	c.energy=0
+	assert(c.missing_time()=="" and c.next_title()=="Luyện Khí")
+	c.meditate(g,c.cost()+1.)
+	c.act(g,"advance")
 	assert(c.realm==5 and g.access_zone(1))
 	g.stage=6
 	g.flowers=10
@@ -51,10 +50,10 @@ func start():
 	assert(shop.trade(g,"egg2",1).contains("ấp"))
 	assert(shop.trade(g,"egg2",1).contains("đầy"))
 	assert(a.change(g,d,"hatch",0).contains("đang ấp"))
-	c.played+=720
+	c.played+=1800
 	a.change(g,d,"hatch",0)
 	assert(d.pets.size()==1 and d.eggs.size()==1)
-	c.played+=720
+	c.played+=1800
 	a.change(g,d,"hatch",0)
 	assert(d.pets.size()==2)
 	g.gear.tier=5
@@ -98,7 +97,7 @@ func start():
 	print(shop.arts.forge(g,d,0))
 	assert(k.boost[0]==1)
 	assert(d.fields.size()==1 and d.charges[0]==9)
-	c.played+=361
+	c.played+=901
 	print(shop.arts.collect(g,d,0,true))
 	assert(d.fields.is_empty())
 	g.story.dao=0

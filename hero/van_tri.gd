@@ -2,7 +2,10 @@ extends Node2D
 # Native 256 x 192 pixel stage, pivot at (128,136). The feet, sleeves, hair
 # and weapon have separate pivots so turns and attacks keep their footing.
 var model
+var pixel_actor=preload("res://tools/CanhSac/Pixel/actor.gd").new()
 var meditation_preview=false
+var cinematic_time=-1.
+var dragons=preload("res://hero/qi_dragon.gd").new()
 var portrait=false
 var separate_ring=false
 var ring_only=false
@@ -156,7 +159,17 @@ func headdress():
 	orb(gem,0,-24,2.8)
 	pix(MILK,-1,-26,2,2)
 
+func blossom():
+	if not model or not model.female:return
+	for i in 5:
+		var p=Vector2.from_angle(i*TAU/5.)*3.3
+		orb(Color("ff88ab"),-16+p.x,-18+p.y,2.8)
+	orb(SUN,-16,-18,2.4)
+	line(GOLD,1.,[-20,-18,-23,-13,-23,-5])
+	orb(CORAL,-23,-4,2.)
+
 func hairpin():
+	blossom()
 	# Topknot and the openwork gold coronet.
 	orb(INK,-4,-23,10.5)
 	orb(HAIR,-4,-24,9.)
@@ -572,80 +585,7 @@ func weapon(hand):
 func pose():
 	t=model.phase
 	mirror=model.facing
-	yaw=model.side
-	var run=model.stride
-	gait_weight=model.gait.amount if articulated and not (model.mounted or portrait or model.action in [&"sunder",&"formation"]) else 0.
-	var local_dir=Vector2(mirror,1.)
-	trailing_hair=model.hair_tip*local_dir if articulated else Vector2.ZERO
-	trailing_hem=model.hem*local_dir if articulated else Vector2.ZERO
-	var track=model.gait.right
-	step=sin(model.cycle)*run
-	step=lerpf(step,clampf(track[Track.FORWARD]*6.,-1.,1.),gait_weight)
-	var u=1.-model.swing
-	var attack=smoothstep(0.,.11,u)*(1.-smoothstep(.54,1.,u))
-	cut=attack if model.action==&"cut" else 0.
-	rising=attack if model.action==&"rise" else 0.
-	cast=attack if model.action==&"summon" else 0.
-	rush=attack if model.action==&"dash" else 0.
-	reach=attack if model.action==&"thrust" else 0.
-	twirl=attack if model.action==&"spin" else 0.
-	drive=maxf(maxf(cut,rising),maxf(maxf(cast,rush),maxf(reach,twirl)))
-	sway=sin(t*3.8)*.64+step*.4
-	flow=model.drift
-	back=model.rear
-	axial=model.straight
-	var spin=TAU*smoothstep(.05,.79,u) if model.action==&"spin" else 0.
-	if cos(spin)<-.25: back=not back
-	var recoil=sin(PI*clampf(model.flash/.18,0.,1.))
-	var brake=sin(PI*model.stop/.14)
-	var hop=run*(1.8-1.8*cos(model.cycle*2.+.55))
-	hop=lerpf(hop,track[Track.RISE]-.65*model.gait.blend,gait_weight)
-	var weight=sin(PI*model.landing/.24)*4.2+model.turn_weight*2.5
-	var inhale=sin(t*1.83+.26*sin(t*.74))
-	var gather=sin(PI*clampf(u/.22,0.,1.))*(cut+rising+reach)
-	var lunge=sin(PI*smoothstep(.06,.73,u))*drive
-	var body_x=run*3.+rush*11.+lunge*6.+cos(spin)*twirl*4.-4.*recoil-3.*gather
-	var body_y=-68.+inhale*1.27+weight+gather*2.3-hop+brake*2.+rush*8.-cast*4.+recoil*2.
-	pivot=Vector2(body_x,body_y)
-	tilt=.163*run+.046*step-.105*gather+.056*model.turn_weight+.4*rush+lunge*.18-.16*recoil-.09*cast
-	nod=tilt*.34+.033*sin(t*1.85-.48)-.022*step-cast*.21
-	var swing=smoothstep(.19,.51,u)
-	var aim=atan2(model.direction.y,absf(model.direction.x))
-	var hand=Vector2(15.+step*5.,24.+sin(t*2.))
-	var rest=-.57+.05*sin(t*3.)+.14*run+.06*step
-	angle=rest
-	if cut+rising>0.:
-		var edge=1. if cut else -1.
-		var delta=(lerpf(-1.41,.76,swing)-.29*gather)*edge+aim*.67
-		angle=lerpf(rest,delta,drive)
-		hand=hand.lerp(Vector2(14.+lunge*13.,4.+sin(delta)*14.),drive)
-	elif twirl:
-		angle=rest+spin
-		hand=hand.lerp(Vector2(7.+cos(spin)*19.,8.+sin(spin)*8.),twirl)
-	elif reach:
-		hand=hand.lerp(Vector2(10.+swing*22.,2.+sin(aim)*14.),reach)
-		angle=lerpf(rest,aim,reach)
-	elif cast:
-		angle=lerpf(rest,-1.67+.2*sin(PI*u),cast)
-		hand=hand.lerp(Vector2(25.,-19.+swing*7.),cast)
-	elif rush:
-		angle=lerpf(rest,-3.32,rush)
-		hand=hand.lerp(Vector2(-13.,13.),rush)
-	if axial:
-		var free=1.-drive
-		var dir=-1. if back else 1.
-		pivot.x=lerpf(pivot.x,step*1.55,free)
-		tilt=lerpf(tilt,step*.059+.016*inhale,free)
-		nod=lerpf(nod,.012*sin(t*2.3)+.04*step,free)
-		var neutral_angle=(-.65 if back else .54)+step*.12+.038*sin(t*3.14)
-		hand=hand.lerp(Vector2(17.-absf(step),26.-dir*step*6.),free)
-		angle=lerpf(angle,neutral_angle,free)
-	wrist=hand
-	plant=false
-	seal=0.
-	if model.action==&"sunder": sky_pose(u*model.duration)
-	if model.action==&"formation": ritual_pose(u*model.duration)
-	apply_spine(track)
+	pixel_actor.sample(self)
 
 func apply_spine(track):
 	# Layer the captured spine over locomotion and give the existing skill
@@ -693,9 +633,7 @@ func ritual_pose(sec):
 		return
 	var join=smoothstep(2.,2.24,sec)
 	var focus=join*(1.-smoothstep(RITUAL.BEAM-.16,RITUAL.HIT,sec))
-	var chant=0.
-	for i in 4:
-		chant=maxf(chant,sin(PI*clampf((sec-RITUAL.WORD-i*RITUAL.BEAT+.085)/.39,0.,1.)))
+	var chant=sin(PI*smoothstep(RITUAL.SEALED,RITUAL.BEAM,sec))
 	var send=smoothstep(RITUAL.FOCUS-.52,RITUAL.BEAM-.2,sec)*focus
 	var point=smoothstep(RITUAL.BEAM-.05,RITUAL.HIT+.07,sec)*(1.-smoothstep(RITUAL.HIT+.65,RITUAL.RELEASE,sec))
 	seal=focus
@@ -726,9 +664,7 @@ func sky_pose(sec):
 	angle=lerpf(angle,-PI*.5+.024*sin(sec*7.),up*settle)
 	angle=lerpf(angle,.48+model.direction.y*.38,slam)
 
-func blade_tip():
-	var grip=pivot+wrist.rotated(tilt)
-	return (grip+Vector2.from_angle(angle)*53.)*Vector2(mirror,1.)
+func blade_tip():return pixel_actor.tip
 
 func flying_blade():
 	var k=smoothstep(0.,9.,model.lift)
@@ -763,22 +699,35 @@ func qi_path(s,u,breath):
 	return Vector2(0.,-6.).bezier_interpolate(Vector2(-36.*s,8.),Vector2(-44.*s,-22.),center,(u-.77)/.23)
 
 func circulation(front):
+	if cinematic_time>=0.:return
+	if model.heavenly_root and texture_filter!=TEXTURE_FILTER_NEAREST_WITH_MIPMAPS:
+		texture_filter=TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	var breath=sin(t*1.75)*1.3
 	for s in [-1.,1.]:
 		for strand in 3:
 			var head=fposmod(t*.235+strand/3.+s*.076,1.)
 			var last=Vector2.ZERO
 			var visible_last=false
+			var dragon=PackedVector2Array()
+			var stream=strand+(3 if s>0 else 0)
 			for j in 24:
 				var u=fposmod(head-(23-j)*.009,1.)
 				var is_front=u<.19 or u>.77
 				if is_front!=front or (u>.68 and u<.77):
+					if dragon.size():
+						dragons.draw(self,dragon,j-dragon.size(),24,2.72,Color("87daff",.84),t,false,stream)
+						dragon.clear()
 					visible_last=false
 					continue
 				var at=qi_path(s,u,breath)
 				var taper=sin(PI*(j+.1)/24.)
 				var fade=minf(1.,minf(u,absf(u-.68))*24.)
 				at+=Vector2(sin(t*3.1+u*23.),cos(u*32.+s*t*1.4))*taper*2.1
+				if model.heavenly_root:
+					dragon.append(at)
+					if j==23:
+						dragons.draw(self,dragon,24-dragon.size(),24,2.72,Color("95e2ff",.91),t,true,stream)
+					continue
 				if visible_last:
 					var glow=Color("86ffe5") if s>0 else Color("88dfff")
 					draw_line(last,at,Color(glow,taper*fade*.16),6.1*taper+.6,true)
@@ -805,49 +754,7 @@ func seated():
 		draw_line(v*37.,v.rotated(.05)*43.,SUN,1.4)
 	frame(Vector2.ZERO)
 	circulation(false)
-	face_frame(Vector2(0,-57+breath))
-	front_hair()
-	# Folded lap under the sash. The second ankle crosses over the first.
-	for side in [-1.,1.]:
-		frame(Vector2.ZERO)
-		poly(INK,[0,-17,side*15,-24,side*31,-21,side*38,-13,side*37,-5,side*29,0,side*9,3,0,1])
-		poly(shade,[0,-15,side*16,-22,side*30,-19,side*36,-12,side*34,-6,side*20,-1,0,0])
-		poly(fold,[side*10,-15,side*24,-21,side*31,-18,side*17,-12])
-		line(lining,2.,[side*34,-13,side*24,-10,side*16,-9])
-	for side in [-1.,1.]:
-		var h=side*1.5
-		poly(INK,[-side*17,-11+h,side*29,-16+h,side*34,-10+h,side*28,-4+h,side*7,2+h,-side*12,-3+h])
-		poly(trouser,[-side*13,-10+h,side*28,-14+h,side*32,-10+h,side*27,-6+h,side*7,h,-side*10,-5+h])
-		line(braid,1.5,[side*30,-10+h,side*20,-6+h,side*7,-3+h,-side*7,-6+h])
-		line(facing_trim,.93,[side*29,-8+h,side*18,-4+h,side*9,-2+h])
-		poly(INK,[-side*10,-12+h,-side*19,-15+h,-side*23,-12+h,-side*20,-8+h,-side*9,-5+h])
-		line(GOLD,1.4,[-side*20,-12+h,-side*17,-10+h,-side*11,-9+h])
-	frame(Vector2(0,-38+breath))
-	poly(INK,[-6,-12,6,-12,6,0,-6,0])
-	poly(SKIN,[-5,-12,5,-12,5,0,-5,0])
-	poly(INK,[-17,1,-10,-6,0,-1,10,-6,17,1,13,17,0,21,-13,17])
-	poly(satin,[-15,1,-9,-4,0,1,9,-4,15,1,11,15,0,19,-11,15])
-	poly(lining,[-10,-4,0,0,9,-5,6,6,-2,14,-6,7])
-	poly(SKIN,[-6,-7,6,-7,5,-2,0,4,-5,-2])
-	line(braid,3.,[-10,-4,1,8])
-	line(HEM,4.,[9,-4,-5,13])
-	line(facing_trim,1.3,[10,-4,-4,13])
-	line(GOLD,1.,[-12,12,0,16,12,12])
-	for s in [-1.,1.]:
-		poly(INK,[s*10,-5,s*18,-1,s*25,11,s*29,16,s*23,22,s*9,24,s*5,18,s*12,10])
-		poly(fold,[s*11,-3,s*17,0,s*23,11,s*26,16,s*22,20,s*10,22,s*7,18,s*14,10])
-		poly(satin,[s*13,-2,s*18,4,s*20,11,s*16,8])
-		line(shade,1.5,[s*21,8,s*18,12,s*11,14])
-		line(braid,2.,[s*25,16,s*19,20,s*10,21])
-		line(facing_trim,1.1,[s*17,0,s*22,11,s*26,15])
-		poly(INK,[s*15,10,s*7,11,s*4,18,s*8,22,s*13,21])
-		line(GOLD,1.4,[s*14,11,s*11,20])
-		poly(SKIN,[s*10,13,s*5,13,0,10,0,14,s*4,18,s*9,18])
-		poly(PEACH,[s*9,14,s*5,14,s,12,s*3,15,s*8,17])
-		line(INK,.85,[s*8,18,s*4,18,0,16])
-		star(facing_trim,s*15,3,2.)
-	face_frame(Vector2(0,-57+breath),.014*sway)
-	front_head()
+	pixel_actor.meditate(self)
 	frame(Vector2.ZERO)
 	circulation(true)
 	orb(Color("72fff537"),0,-22+breath,5.+sway)
@@ -863,7 +770,7 @@ func dress():
 	trouser=DYES[pants].darkened(.46) if pants else DEEP
 	if coat==model.coat_grade:return
 	coat=model.coat_grade
-	braid=DYES[coat]
+	braid=Color("dd6099") if model.female and not coat else DYES[coat]
 	lining=braid.darkened(.48) if coat else JADE
 	satin=braid.lightened(.49) if coat else MILK
 	shade=braid.darkened(.29) if coat else CLOUD
@@ -879,6 +786,7 @@ func _draw():
 	if model:dress()
 	if meditation_preview or (model and model.meditating):
 		t=Time.get_ticks_msec()*.001 if meditation_preview else model.phase
+		if cinematic_time>=0.:t=cinematic_time
 		seated()
 		return
 	if not model: return
@@ -892,48 +800,8 @@ func _draw():
 		orb(Color("10172c49"),0,0,24)
 		orb(Color("10162364"),0,0,16)
 	if not separate_ring or model.realm>=7:celestial(false)
-	mantle(false)
-	if axial:
-		draw_axial()
-		if model.realm>=8:celestial(true)
-		skeleton_overlay()
-		draw_set_transform(Vector2.ZERO)
-		return
-	frame(Vector2.ZERO)
-	for i in [-1,1]: boot(i)
-	var neck=pivot+Vector2(0,-22.).rotated(tilt*.72+nod*.25)
-	if not back:
-		face_frame(neck,nod)
-		ponytail()
-	var rear_wrist=Vector2(-13.-step*7.-drive*6.,22.+step*3.-cast*18.)
-	rear_wrist=rear_wrist.lerp(captured_hand(model.gait.left,-1),gait_weight*(1.-drive))
-	sleeve(Vector2(-8,0),rear_wrist,false)
-	if not back: belt_ribbons()
-	var sword_point=pivot+wrist.rotated(tilt)
-	if back:
-		sleeve(Vector2(7,1),wrist,true)
-		weapon(sword_point)
-	if model.weapon>=0 and model.weapon!=7 and not back: scabbard()
-	collar()
-	skirt_frame()
-	skirt()
-	robe_frame()
-	jacket()
-	if back:
-		belt_ribbons()
-		mantle(true)
-		frame(pivot,tilt)
-		shoulder_guard(-1)
-	if model.weapon>=0 and model.weapon!=7 and back: scabbard()
-	face_frame(neck,nod)
-	head()
-	if back:
-		ponytail()
-	else:
-		sleeve(Vector2(8,3),wrist,true)
-		frame(pivot,tilt)
-		shoulder_guard(1)
-		weapon(sword_point)
+	pixel_actor.paint(self)
+
 	if model.realm>=8:celestial(true)
 	skeleton_overlay()
 	draw_set_transform(Vector2.ZERO)
@@ -941,6 +809,7 @@ func _draw():
 # Direct front/back views share a bun, with separate facial planes,
 # collar embroidery, ankle motion and the correct side for the scabbard.
 func axial_crown():
+	blossom()
 	orb(INK,0,-23,10.6)
 	orb(HAIR,0,-24,9.)
 	poly(LILAC,[-8,-25,-6,-30,-1,-32,5,-30,7,-27,3,-29,-1,-29,-5,-27])
@@ -1379,57 +1248,5 @@ func celestial(foreground):
 
 
 func draw_mount():
-	var gait=model.stride
-	var cycle=model.cycle
-	var bob=absf(sin(cycle))*gait*4.+sin(t*2.6)*.8
-	frame(Vector2.ZERO)
-	draw_set_transform(Vector2(0,-2),0,Vector2(1,.18))
-	orb(Color("18233665"),0,0,43)
-	frame(Vector2.ZERO)
-	for i in 4:
-		var s=1 if i%2 else -1
-		var ph=cycle+PI*float(i in [1,2])
-		var hip=Vector2(s*21,-39.-bob)
-		var hoof=Vector2(s*23.+sin(ph)*gait*15.,-3.-maxf(0.,cos(ph))*gait*14.)
-		var knee=hip.lerp(hoof,.55)+Vector2(-s*5.,0)
-		var fur=Color("a4c1bc") if i<2 else Color("fbebce")
-		draw_line(hip,knee,fur,7.,true)
-		draw_line(knee,hoof,fur,4.,true)
-		draw_circle(hoof,3,INK)
-		draw_circle(knee,3,SUN)
-	frame(Vector2(0,-bob))
-	line(Color("d2eee1"),7,[-24,-46,-34,-49,-43,-42+sin(t*5.)*4])
-	poly(Color("f5e3bf"),[-31,-45,-23,-56,19,-56,29,-43,21,-32,-10,-29,-27,-34])
-	poly(Color("aad8d1"),[-28,-43,-15,-35,22,-39,19,-32,-13,-29,-27,-34])
-	for j in 5:orb(Color.WHITE,-24+j*4,-46+(j%2)*3,1.5)
-	poly(DEEP,[-17,-56,15,-56,14,-34,1,-28,-14,-36])
-	line(GOLD,2,[-17,-52,-13,-37,1,-30,13,-36])
-	pivot=Vector2(0,-85.-bob)
-	tilt=.09*gait
-	step=0.
-	back=false
-	axial=false
-	face_frame(pivot+Vector2(0,-22.))
-	ponytail()
-	collar()
-	frame(Vector2.ZERO)
-	line(INK,8,[-4,-57,9,-49,5,-32])
-	line(GOLD,2,[1,-34,9,-34])
-	jacket()
-	face_frame(pivot+Vector2(0,-22.))
-	head()
-	frame(Vector2(0,-bob))
-	poly(Color("fff2d4"),[13,-50,28,-76,40,-73,32,-51,27,-37,18,-36])
-	for s in [-1,1]:
-		var x=34+s*5
-		line(GOLD,2.3,[x,-73,x-7,-86,x-6,-99,x-3,-102])
-		line(SUN,1.4,[x-6,-89,x-13,-93,x-14,-99])
-	poly(Color("fff4d8"),[25,-72,20,-82,31,-78,40,-79,55,-67,51,-62,31,-65])
-	orb(INK,39,-72,2.2)
-	orb(INK,53,-66,2.4)
-	line(RED,2,[29,-67,36,-60,45,-63])
-	orb(SUN,35,-59,3)
-	line(GOLD,1.4,[41,-66,23,-60,11,-66])
-	frame(pivot,tilt)
-	sleeve(Vector2(6,1),Vector2(13,20),true)
+	pixel_actor.mount(self)
 	draw_set_transform(Vector2.ZERO)

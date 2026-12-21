@@ -6,13 +6,13 @@ const PLANE=preload("res://shock/sunder.gd").PLANE
 const REBIRTH=3.35
 const GATHER=1.65
 const CONE_ANGLE=1.02
-const CONE_RANGE=505.
-const BEAM_RADIUS=56.
-const BURN_RADIUS=86.
-const STOMP_RADIUS=158.
+const CONE_RANGE=1515.
+const BEAM_RADIUS=168.
+const BURN_RADIUS=258.
+const STOMP_RADIUS=474.
 const SKILLS=["Thạch Thứ","Quy Hống","Địa Trấn","Hư Hỏa"]
-const WINDUP=[1.05,1.16,1.27,1.52]
-const ACTIVE=[.76,.83,1.98,1.36]
+const WINDUP=[1.05,1.16,1.27,1.0]
+const ACTIVE=[.76,.83,1.98,1.6]
 enum { SPIKE, ROAR, STOMP, FIRE }
 
 var home:Vector2
@@ -34,7 +34,34 @@ var pet_impulse=Vector2.ZERO
 var loose_ore=[]
 var roar_hit=false
 var pet_hit=false
-var next_pulse=0.
+const CUT_TIME=.32
+var cuts=[]
+func prepare_cuts():
+	cuts.clear()
+	var rng=RandomNumberGenerator.new()
+	rng.seed=hash([cycle,origin,target])
+	for i in 5:
+		var axis=direction.rotated(rng.randf_range(-.46,.46)+i*2.12)
+		var pivot=target+axis.orthogonal()*PLANE*(0. if i==0 else rng.randf_range(-280.,280.))
+		var reach=axis*PLANE*rng.randf_range(465.,610.)
+		cuts.append([pivot-reach,pivot+reach])
+
+func tip(i,u):
+	return cuts[i][0].lerp(cuts[i][1],clampf(u,0.,1.))
+
+func sweep(before):
+	for i in cuts.size():
+		var start=i*CUT_TIME
+		if before>=start+CUT_TIME or elapsed<start:continue
+		var a=tip(i,(before-start)/CUT_TIME)/PLANE
+		var b=tip(i,(elapsed-start)/CUT_TIME)/PLANE
+		if on_beam(g.p,a,b):hit_player(.88)
+		if g.pet.live() and on_beam(g.pet.p,a,b):hit_pet(.88)
+		if elapsed>=start+CUT_TIME:
+			g.field_magic.impact(g,cuts[i][0],b*PLANE,2,3,BEAM_RADIUS)
+			g.field_magic.impact(g,origin,cuts[i][0].lerp(b*PLANE,.5),2,3,BURN_RADIUS,false)
+			g.burst(b*PLANE,7,"acfcff",145.)
+			if i==cuts.size()-1:burns.append({"p":b*PLANE,"age":0.,"next":1.62})
 var growl_time=5.
 var pace=0.
 var contacts=[2.,2.,2.,2.]
@@ -53,7 +80,7 @@ func arm(enemy):
 	boss.pack.center=home
 	boss.pack.radius=515.
 	boss.pack.alert=false
-	boss.body_radius=84. if second else 62.
+	boss.body_radius=252. if second else 186.
 	pace=0.
 	contacts.fill(2.)
 	travel_axis=Vector2.RIGHT
@@ -67,7 +94,10 @@ func face_target():
 	var delta=g.scene.screen_vector(target-boss.p)
 	if absf(delta.x)>20.:boss.a.facing=signf(delta.x)
 
+var previous_hits={}
+
 func shatter():
+	previous_hits=boss.get("damage_rows",{})
 	origin=boss.p
 	g.foes.erase(boss)
 	g.packs.erase(boss.pack)
@@ -94,6 +124,8 @@ func rebirth(dt):
 	second=true
 	g.add_foe(6,origin,g.Zones.TWIN)
 	arm(g.foes.back())
+	boss.damage_rows=previous_hits
+	previous_hits={}
 	cooldown=1.14
 	cycle=0
 	growl_time=5.
@@ -121,7 +153,7 @@ func start_cast():
 	pace=0.
 	match skill:
 		SPIKE:
-			spikes.append({"p":target,"radius":94.,"age":elapsed})
+			spikes.append({"p":target,"radius":282.,"age":elapsed})
 			g.music.play("quy_stone",-6.,.83)
 		ROAR:
 			roar_hit=false
@@ -135,22 +167,26 @@ func start_cast():
 				add_spike(origin+direction*lerpf(distance,84.,float(i)/lead)*PLANE)
 			add_spike(target)
 			for i in range(1,7-lead):
-				if not add_spike(target+direction*(i*78.)*PLANE):break
+				if not add_spike(target+direction*(i*234.)*PLANE):break
 			if spikes.size()<4:
 				for i in [1,-1,2,-2,3,-3]:
 					if spikes.size()>=4:break
-					add_spike(target+direction.orthogonal()*(i*78.)*PLANE)
+					add_spike(target+direction.orthogonal()*(i*234.)*PLANE)
 			g.music.play("quy_growl",-6.,.88)
 		FIRE:
-			next_pulse=0.
+			prepare_cuts()
 			g.music.play("quy_charge",-4.)
 
 func add_spike(point):
 	if not g.z.valid(point):return false
-	spikes.append({"p":point,"radius":79.,"age":elapsed-.16-spikes.size()*.18})
+	spikes.append({"p":point,"radius":237.,"age":elapsed-.16-spikes.size()*.18})
 	return true
 
 func impact():
+	if skill==ROAR:
+		for j in range(-2,3):
+			g.field_magic.impact(g,origin,origin+direction.rotated(j*.28)*PLANE*304.,4,1,92.,j==0)
+	if skill==STOMP:g.field_magic.impact(g,origin,origin,2,2,STOMP_RADIUS)
 	match skill:
 		ROAR:
 			g.music.play("quy_roar",-1.)
@@ -161,7 +197,7 @@ func impact():
 					loose_ore.append({"p":ore,"speed":outward(ore)*650.,"delay":delay})
 			var axis=direction*Vector2(1.,PLANE.y/g.scene.region.D)
 			var start=origin/PLANE/g.scene.region.L.S
-			g.scene.region.destroy_line(start,start+axis*104.,19.)
+			g.scene.region.destroy_line(start,start+axis*312.,57.)
 			for i in 28:
 				var ray=direction.rotated(randf_range(-CONE_ANGLE,CONE_ANGLE))
 				g.effect("stone",origin,.68,"dbb791",ray*PLANE*randf_range(180.,520.),randf_range(2.,7.))
@@ -175,14 +211,12 @@ func impact():
 		FIRE:
 			g.shake=9.
 			g.music.play("quy_fire",-2.)
-			burns.append({"p":target,"age":0.,"next":1.62})
-			g.burst(target,48,"fff8ca",263.)
 
 func hit_player(power):
 	g.hurt(boss.damage*power,boss)
 
 func hit_pet(power):
-	g.pet.hurt(boss.damage*power*g.enemy_scale(boss,0.,g.gear.resist(2)))
+	g.pet.hurt(boss.damage*power*g.enemy_scale(boss,0.,g.gear.resist(g.enemy_element(boss))))
 
 func hit_circle(point,radius,power):
 	if ((g.p-point)/PLANE).length()<=radius:hit_player(power)
@@ -241,15 +275,17 @@ func displace(dt):
 		ore.p=dest
 		ore.speed*=exp(-5.*dt)
 
-func on_beam(point):
-	var nearest=Geometry2D.get_closest_point_to_segment(point/PLANE,origin/PLANE,target/PLANE)
-	return nearest.distance_to(point/PLANE)<=BEAM_RADIUS or ((point-target)/PLANE).length()<=BURN_RADIUS
+func on_beam(point,a,b):
+	var q=point/PLANE
+	var nearest=a if a.is_equal_approx(b) else Geometry2D.get_closest_point_to_segment(q,a,b)
+	return nearest.distance_squared_to(q)<=BEAM_RADIUS*BEAM_RADIUS
 
 func tick_ground(dt):
 	for spike in spikes.duplicate():
 		var before=spike.age
 		spike.age+=dt
 		if before<0. and spike.age>=0.:
+			g.field_magic.impact(g,origin,spike.p,4 if not second else 2,skill,spike.radius)
 			hit_circle(spike.p,spike.radius,1. if skill==SPIKE else .86)
 			g.shake=maxf(g.shake,7.)
 			g.burst(spike.p,16,"ffb96e",166.)
@@ -324,11 +360,8 @@ func tick(dt):
 		if before<0. and elapsed>=0.:impact()
 		if elapsed>=0.:
 			if skill==ROAR and before<.55:roar()
-			if skill==FIRE and elapsed>=next_pulse:
-				if on_beam(g.p):hit_player(.88)
-				if g.pet.live() and on_beam(g.pet.p):hit_pet(.88)
-				next_pulse+=.64
-		if elapsed>=ACTIVE[skill]:
+			if skill==FIRE:sweep(before)
+		if elapsed+.000001>=ACTIVE[skill]:
 			skill=-1
 			cooldown=1.05 if second else 1.32
 		return

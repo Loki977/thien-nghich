@@ -9,9 +9,7 @@ var moving=false
 var beat=0.
 var last=-1.
 
-func pose(pet):
-	var n=pet.g.boutique.shop.atelier.breed(pet.g.boutique.shop.state(pet.g))
-	var key="moon" if n==0 else "cub"+str(n)
+func pose(pet,key):
 	var speed=Pixel.bearing(pet.g.scene,pet.speed)
 	var dt=clampf(pet.phase-last,0.,.1) if last>=0. else 0.
 	last=pet.phase
@@ -25,6 +23,7 @@ func pose(pet):
 	elif pet.focus!=null and pet.aggro>0.:
 		look=Pixel.bearing(pet.g.scene,pet.focus.p-pet.p)
 	direction=Pixel.heading(look,direction)
+	if key=="moon":return
 	match pet.mode:
 		&"spit",&"bite":
 			clip="spit"
@@ -50,7 +49,10 @@ func paint(c):
 	var pet=c.pet
 	var n=pet.g.boutique.shop.atelier.breed(pet.g.boutique.shop.state(pet.g))
 	var key="moon" if n==0 else "cub"+str(n)
-	pose(pet)
+	pose(pet,key)
+	if n==0:
+		c.Kitten.paint(c,direction)
+		return
 	var tint=EMBER if pet.dragon else PEARL
 	var t=c.clock
 	# Fit the transformation overshoot inside the existing world billboard.

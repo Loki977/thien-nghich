@@ -5,7 +5,7 @@ var region={"D":1.,"yaw":0.,"pitch_sine":1.}
 func screen_vector(v):return v
 
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var stage=SubViewport.new()

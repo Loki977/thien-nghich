@@ -209,6 +209,7 @@ func _draw():
 		var pt=g.scene.camera.unproject_position(region.world_point(spot,52.)/8.)
 		if not Rect2(170,89,1100,552).has_point(pt):continue
 		var w=g.ui.bold.get_string_size(d[4],0,-1,17).x+34.
+		if g.ui.player_labels().intersects(Rect2(pt.x-w*.5,pt.y-22,w,31)):continue
 		g.ui.box(pt.x-w*.5,pt.y-22,w,31,.91,Color("bf9457"),Color("241c20"),self)
 		g.ui.tx(pt.x,pt.y,d[4],17,Color("ffe8af"),1,g.ui.bold,self)
 	if not speaker or line=="":return
@@ -231,6 +232,10 @@ func _draw():
 	var height=rows.size()*23.+14.
 	var x=clampf(pt.x,342.+width*.5,1098.-width*.5)
 	var y=clampf(pt.y-height-16.,100.,594.-height)
+	var plate=g.ui.player_labels().grow(9.)
+	if Rect2(x-width*.5,y,width,height).intersects(plate):
+		if plate.position.y>=height+68.:y=plate.position.y-height
+		else:y=plate.end.y
 	var edge=Color("9fd7bf") if speaker.kid else Color("d2aa69")
 	g.ui.box(x-width*.5,y,width,height,.94,edge,Color("14252c"),self)
 	var arrow=clampf(pt.x,x-width*.5+16.,x+width*.5-16.)

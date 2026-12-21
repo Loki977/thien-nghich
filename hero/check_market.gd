@@ -12,7 +12,7 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	var g=load("res://village.tscn").instantiate()
+	var g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.set_process(false)
 	var k=g.gear.kit
@@ -129,7 +129,8 @@ func run():
 		var mp_price=pr.spell(id).mp
 		h.run("bind"+str(i))
 		h.run("study")
-		check(h.canopy.level(h,id)==2 and pr.spell(id).mp==mp_price,"upgraded move at fixed MP")
+		var price=roundi(mp_price*1.15) if id in g.arts.IDS else mp_price
+		check(h.canopy.level(h,id)==2 and pr.spell(id).mp==price,"rank two move MP")
 	var serialized=JSON.parse_string(JSON.stringify(pr.serialize()))
 	pr.restore(serialized)
 	check(pr.slots==[100,101,114,115],"bindings after load")

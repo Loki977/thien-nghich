@@ -8,7 +8,7 @@ const MIST=Color("a1b1b3")
 const PAGES=[
 	[18,100,19,20,22,114,21,23,24,101,25,26,115,27,0,1,2,3,400,401],
 	[4,5,6,7,8,9,10,11,12,13,14,15,16,17],
-	[300,301,302,303,28,29,30],
+	[300,302,303,28,29,30],
 	[400,401]]
 const GROUPS=["Chiêu thức","Nội công","Tâm pháp","Tuyệt kỹ"]
 var textures={}
@@ -39,7 +39,7 @@ func paint(v,id,mid,size,rank):
 				v.draw_circle(p,size*.027,Color.WHITE)
 	v.draw_texture_rect(icon(id),Rect2(mid-Vector2.ONE*size*.5,Vector2.ONE*size),false,Color.WHITE if rank>0 else Color(.42,.46,.51,.59))
 
-const TALENTS=["+6 công và thuật mỗi bậc","Mở phím R, tăng sát thương","+24 sinh lực mỗi bậc","Giảm hồi chiêu R 0,9 giây"]
+const TALENTS=["+6 công và thuật mỗi bậc","Vạn Kiếm phòng hộ [R]","+24 sinh lực mỗi bậc","Giảm hồi chiêu R 0,9 giây"]
 const NOTES=["Quét quanh người","Chém chéo hai lần","Hồi máu và đỡ đòn trong 3,5 giây","Kiếm xoay quanh người","Xé đất dọc đường kiếm","Hút máu khi xuất chiêu","Truy kích nhiều mục tiêu","Làm choáng trong 2 giây","Kiếm rơi liên tiếp","Bùng nổ diện rộng"]
 const WEAPONS={100:"Phóng kiếm khí xuyên hàng địch",101:"Nhật thực bùng nổ quanh thân",114:"Bổ rìu gây choáng 1 giây",115:"Ba đợt hỏa diễm quanh thân"}
 func level(h,id):
@@ -48,7 +48,7 @@ func level(h,id):
 
 func opened(h,id):
 	if not h.pr.permitted(id):return false
-	if id>=300: return id!=303 or level(h,301)>0
+	if id>=300: return id!=303 or level(h,26)>0
 	if id>=100: return id%2==0 or level(h,id-1)>0
 	return h.k.unlocked(id)
 
@@ -156,7 +156,7 @@ func draw(h):
 	var time=Time.get_ticks_msec()*.001
 	background(v)
 	v.tx(64,79,"Võ học",34,GOLD,0,v.serif)
-	h.tx(212,74,"Vân Trì     /     "+h.g.cultivation.title(),17,PAPER,0)
+	h.tx(212,74,h.g.hero_name()+"     /     "+h.g.cultivation.title(),17,PAPER,0)
 	h.tx(1038,74,"%d xu     ·     %d Điểm kỹ năng"%[h.g.coins,h.g.points],16,GOLD,2)
 	h.btn(1060,46,96,40,"Túi đồ","bag")
 	h.btn(1165,46,61,40,"×","close")
@@ -191,6 +191,7 @@ func details(h):
 	var category="Tuyệt kỹ" if ult else ("Chiêu chủ động" if active else ("Tâm pháp" if talent else ("Tư thế" if stance else "Nội công")))
 	var lv=int(known) if ult else level(h,id)
 	var maxlv=1 if ult else (3 if talent else (int(k.progression.max_rank) if id>=100 else k.rank_limit(0,id)))
+	if id in h.g.arts.IDS:maxlv=4
 	v.draw_rect(Rect2(732,133,3,67),GOLD)
 	v.tx(751,162,name_of(h,id),30,PAPER,0,v.serif)
 	h.tx(752,194,"%s    ·    Cấp %d / %d"%[category,lv,maxlv],17,JADE,0)
@@ -204,6 +205,8 @@ func details(h):
 		var art=h.g.sunder if id==400 else h.g.formation
 		lines=["Nhấn F, ngắm hướng rồi nhấp trái để xuất kiếm.","Kiếm khí xé đất, mở đường qua chướng ngại."] if id==400 else ["Giữ V, nhấp trái đặt trận rồi thả khi sao khép kín.","Ngũ kiếm giam địch, thiên lôi giáng xuống trận."]
 		lines.append("%d linh lực     ·     Hồi %.1f giây"%[art.MANA,art.RECHARGE])
+	elif id in h.g.arts.IDS:
+		lines=h.g.arts.describe(id)
 	elif active:
 		var a=pr.spell(id)
 		lines=[(WEAPONS[id] if id>=100 else NOTES[id-18])+".","Mỗi đòn gây %d%% sát thương thuật   ·   %d đòn"%[roundi(a.damage*100),a.hits],"%d linh lực     ·     Hồi %.1f giây"%[a.mp,a.cool]]
@@ -220,7 +223,7 @@ func details(h):
 	if pr.BOOK.has(id):
 		var row=pr.BOOK[id]
 		var step=row[2]
-		h.tx(735,433,"Bậc %s   ·   %d MP   ·   Cấp %d   ·   %s"%[["I","II","III","IV"][row[1]],pr.fee(id),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
+		h.tx(735,433,"Phẩm %s   ·   %d MP   ·   Cấp %d   ·   %s"%[["I","II","III","IV"][row[1]],(pr.spell(id).mp if id in h.g.arts.IDS else pr.fee(id)),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
 		if not known:
 			h.tx(735,468,pr.LESSONS[tier],16,JADE if pr.tier>=tier else MIST,0)
 			var ready_sp=pr.can_study(id)

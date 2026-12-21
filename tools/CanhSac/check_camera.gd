@@ -1,7 +1,7 @@
 extends "res://tools/CanhSac/play.gd"
 
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var g=load("res://tools/CanhSac/east_game.gd").new()
@@ -65,6 +65,29 @@ func start():
 		if zone!=0:g.change_zone(zone)
 		assert(g.z.id==zone)
 		r=g.scene.region
+		if zone!=0:
+			assert(r.tower_bases.size()=={1:2,2:2,5:1,6:2,7:3,8:4}[zone])
+			for base in r.tower_bases:
+				var key=Vector2i(roundi(base.x),roundi(base.y))
+				var site=r.structures.filter(func(s):return s.id==key).front()
+				assert(site.bounds.position.y<=r.terrain_height(base.x,base.y),"Floating tower")
+		if zone==2:
+			var spawn=g.p
+			assert(r.has_node("BambooGrove"))
+			var scout=g.foes[0]
+			g.p=scout.pack.center
+			g.tick_foes(.05)
+			assert(scout.a.air_weight==0.)
+			g.p=scout.pack.center+Vector2(850,0)
+			var walked=0.
+			for frame in 80:
+				var before=scout.p
+				g.clock+=.05
+				g.tick_foes(.05)
+				walked+=scout.p.distance_to(before)
+				assert(g.z.valid(scout.p) and scout.p.distance_to(scout.pack.center)<=scout.pack.radius)
+			assert(scout.has("patrol") and walked>60.)
+			g.p=spawn
 		if zone in [0,1]:
 			g.p=g.z.xy(305,g.z.crossing(305,1)) if zone==1 else g.z.xy(553,224)
 			g.hero.position=g.p
@@ -74,6 +97,10 @@ func start():
 			r.target_zoom=z
 			r.set_view(2.)
 			assert(r.cam.basis.is_equal_approx(facing))
+			var plate=g.ui.player_labels()
+			var factor=r.pixel_scale(g.p)
+			assert(is_equal_approx(plate.size.x,304.*factor),"Nameplate must scale with the player")
+			assert(plate.end.is_equal_approx(g.boutique.anchor(g)+Vector2(152,7)*factor))
 			var offsets=[Vector2.ZERO,Vector2(105,50),Vector2(-80,-65)]
 			if zone==0:offsets=[Vector2.ZERO,Vector2(105,35),Vector2(-80,-42)]
 			for offset in offsets:
@@ -97,7 +124,19 @@ func start():
 		g.ui.queue_redraw()
 		await process_frame
 		await process_frame
-		assert(g.ui.layers.strips[1].compass.last_region==r)
+		var inset=g.ui.layers.strips[1].compass
+		assert(inset.last_region==r)
+		assert((inset.chart*g.p).distance_to(Vector2(1317,143))<.1,"minimap must follow player")
+		assert(r.get_node("PortalRings").get_child_count()==2*g.z.gates.size())
+		assert(g.dangerous(6) and not g.dangerous(0) and not g.dangerous(5))
+		if zone>=6:assert(g.threat(zone)==g.lair.rating)
+	g.travel(7)
+	g.ui.queue_redraw()
+	await process_frame
+	await process_frame
+	assert(g.panel=="danger" and g.warp<0)
+	g.ui.press(Vector2(592,485))
+	assert(g.panel=="" and g.warp<0)
 	if g.lair:
 		g.p=g.lair.p+Vector2(-214,99)
 		g.hero.position=g.p
@@ -113,5 +152,11 @@ func start():
 			var at=g.scene.pin(g.p)+g.scene.position
 			assert(at.y<700. and g.scene.from_screen(at).distance_to(g.p)<.5)
 	assert(error<.5,"Picking drift %s"%error)
+	g.travel(7)
+	var confirm=InputEventKey.new()
+	confirm.pressed=true
+	confirm.keycode=KEY_ENTER
+	g._input(confirm)
+	assert(g.warp==7 and g.panel=="")
 	print("FIXED_CAMERA_PASS ",g.Zones.REALM.size()," zones, max pick error ",error)
 	g.close_game()

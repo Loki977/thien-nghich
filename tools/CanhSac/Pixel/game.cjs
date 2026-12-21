@@ -1,8 +1,9 @@
 // Bake the playable skin. Coordinates are relative to the feet in each camera view.
-const {draw,check,png,W,H,X,Y,N}=require('./bake.cjs')
+const {draw,check,png,stage,N}=require('./bake.cjs')
 const fs=require('node:fs'), assert=require('node:assert/strict')
 const style=Number(process.argv[2]||0), name=style?'Style'+style:'VanTri'
-const width=2048, frames=[], clips={}
+const {W,H,X,Y,resolution}=stage(style)
+const width=2048*resolution, frames=[], clips={}
 function clip(name,action,weapon='none',directions=8){
  const rows=clips[name]=[]
  for(let i=0;i<directions;i++){
@@ -10,6 +11,7 @@ function clip(name,action,weapon='none',directions=8){
   for(let j=0;j<N;j++){
    const f=draw(action,i*Math.PI/4,j/N,weapon,style)
    check(f)
+   assert.equal(f.resolution,resolution)
    const armed=f.group.includes(4)
    if(weapon==='none'||!j)assert(!armed)
    let l=W,r=0,t=H,b=0
@@ -22,8 +24,8 @@ function clip(name,action,weapon='none',directions=8){
    const w=r-l+1,h=b-t+1
    const data=Buffer.alloc(w*h*4)
    for(let y=0;y<h;y++)f.rgba.copy(data,y*w*4,((t+y)*W+l)*4,((t+y)*W+l+w)*4)
-   const point=k=>[Math.round(f.joints[k][0])-X,Math.round(f.joints[k][1])-Y]
-   const record=[0,0,w,h,l-X,t-Y,...point(13),...point(18),Math.round(f.growth*100),...point(2),Math.round(Math.sin(f.look)*100),Math.round(Math.cos(f.look)*100)]
+   const point=k=>[Math.round(f.joints[k][0]*resolution)/resolution-X,Math.round(f.joints[k][1]*resolution)/resolution-Y]
+   const record=[0,0,w,h,l/resolution-X,t/resolution-Y,...point(13),...point(18),Math.round(f.growth*100),...point(2),Math.round(Math.sin(f.look)*100),Math.round(Math.cos(f.look)*100)]
    row.push(record)
    frames.push({w,h,record,data})
   }
@@ -44,7 +46,7 @@ for(const frame of frames.sort((a,b)=>b.h-a.h)){
  x+=frame.w+2
 }
 const height=y+rowHeight+1
-assert(height<=4096)
+assert(height<=4096*resolution)
 const atlas=Buffer.alloc(width*height*4)
 for(const {record,w,h,data} of frames){
  const [x,y]=record

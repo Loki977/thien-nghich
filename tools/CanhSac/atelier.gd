@@ -131,7 +131,7 @@ func change(g,d,op,i):
 		"repair":
 			if d.wear[slot]>=100:return "Trang bị còn nguyên vẹn"
 			var fee=ceili((100-d.wear[slot])*maxi(1,g.gear.kit.gear[slot])*.5)
-			if g.coins<fee:return "Thiếu Ngân Lượng"
+			if g.coins<fee:return "Thiếu Xu"
 			d.wear[slot]=100
 			g.coins-=fee
 			return "Đã sửa "+SLOT[slot]
@@ -167,7 +167,7 @@ func validate(g,d,a):
 			if a.n in [125,127] and g.z.id==0:return "Đã ở trong thôn"
 		"dress":
 			if a.n==4 and a.slot in ["top","legs","crown"] and d.rep.get("6",0)<500:return "Danh vọng Y Phục bậc 3"
-			if a.n==4 and a.slot=="blade" and g.story.dao!=0:return "Cần Kiếm Tu"
+			if a.n==4 and a.slot=="blade" and g.story.dao!=0:return "Cần Tu Tiên"
 	return ""
 
 func targets(g):
@@ -225,7 +225,7 @@ func grant(g,d,a,count):
 				125,127:
 					if scale>1:d.buffs.wind=maxf(now,d.buffs.get("wind",0))+10*scale
 					g.travel(0)
-				126:d.buffs.peace=maxf(now,d.buffs.get("peace",0))+60*scale
+				126:d.buffs.peace=maxf(now,d.buffs.get("peace",0))+g.estate.HOUR_SECONDS*scale
 	return ""
 
 func invoke(g,d):

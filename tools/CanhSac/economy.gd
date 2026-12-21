@@ -3,7 +3,7 @@ var arts=preload("res://tools/CanhSac/manuals.gd").new()
 var atelier=preload("res://tools/CanhSac/atelier.gd").new()
 const MOUNTS=["Truy Phong Mã","Bạch Lộc","Thanh Ngưu","Linh Hạc","Hỏa Phượng Câu","Thanh Loan","Cửu Vỹ Hồ Yêu"]
 const SPEED=[1.5,1.6,1.45,2.1,2.5,2.9,2.9]
-const COATS=["29988f","e6f5ff","302845","eb3651","45acdc","f2b337","ab65fe","2943ad","95dbea","423051","ffc357"]
+const COATS=["29988f","e6f5ff","302845","eb3651","45acdc","f2b337","ab65fe","2943ad","95dbea","423051","ffc357","568ec3","412438"]
 const UNIQUE=["bond","kiln","formula","dress","secret","relic","bag","coat","trail","mount","book","sword","title"]
 const RANK=[0,100,500,1500,4000]
 const UNITS={"NL":1,"Hạ":1,"Trung":100,"Cực":1000000,"Thượng":10000,"Ngọc":1,"Cống":1}
@@ -67,14 +67,26 @@ func _init():
 			index[row.key]=row
 
 func state(g):
-	if not g.hunts.has("market"):
+	if not g.hunts.has("market") or not g.hunts.market.has("version"):
+		var previous=g.hunts.get("market",{})
 		g.hunts.market={"version":1,"day":-1,"owned":{},"fav":{},"rep":{},"back":[],"jade":0,"merit":0,"auction":{},"buffs":{},"poison":0,"mount":1,"sword":0,"coat":-1,"revision":0}
-	return arts.init(atelier.init(g.hunts.market))
+		g.hunts.market.merge(previous,true)
+	var market=g.hunts.market
+	if not market.has("gold"):market.gold=0
+	if not market.has("spent"):market.spent=0
+	if not market.has("cards"):market.cards=0
+	return arts.init(atelier.init(market))
 
 func update(g):
 	var d=state(g)
 	var c=g.cultivation
 	var day=int(c.played/db.day_seconds)
+	# Legacy auctions store the day number on the old 24-minute clock.
+	if not d.has("day_seconds"):
+		if d.day>=0:
+			for bid in d.auction.values():bid.end+=day-int(d.day)
+			d.day=day
+		d.day_seconds=db.day_seconds
 	if not d.has("bank"):d.bank={"Trung":0,"Thượng":0,"Cực":0}
 	if not d.has("sales"):d.sales={}
 	if d.day!=day:
@@ -88,14 +100,24 @@ func update(g):
 			if b.end>day:continue
 			if b.price>=b.rival:
 				g.gear.treasury.grant(g,Vector2i(6,g.gear.kit.pack(index[key].n,g.lv)),"Bách Bảo Các")
+				if b.get("unit","")=="Vàng":d.spent+=b.paid
 				note="Trúng đấu giá · "+index[key].name
 			else:
-				c.stones+=int(b.price)
-				note="Trả lại %d Hạ · NPC đã vượt giá"%b.price
+				var refund=int(b.get("paid",b.price))
+				pay(g,b.get("unit","Hạ"),-refund)
+				note="Trả lại %d %s · NPC đã vượt giá"%[refund,b.get("unit","Hạ")]
 			d.auction.erase(key)
 		d.visitor=posmod(hash("merchant"+str(day)),100)<15 or posmod(hash("merchant"+str(day-1)),100)<15
+	if g.lv>d.get("reward_lv",1):
+		d.jade+=(g.lv-int(d.get("reward_lv",1)))*3
+		d.reward_lv=g.lv
+	if d.visitor and day>d.get("visit_reward",-1):
+		d.visit_reward=day
+		d.jade+=5
+		note="Lữ thương ghé thăm · +5 Ngọc"
 	var milestone=g.stage*60+g.story.pos*30
 	if milestone>d.get("story",0):
+		d.jade+=int((milestone-int(d.get("story",0)))/6)
 		d.merit+=milestone-int(d.get("story",0))
 		d.story=milestone
 	if c.realm>d.get("realm",4):
@@ -107,7 +129,10 @@ func update(g):
 	g.gear.kit.rules.items.slots+=40*int(d.owned.has("ring195"))+30*int(d.owned.has("bag110"))
 	g.gear.kit.rules.items.slots=mini(200,int(g.gear.kit.rules.items.slots)+int(d.get("extra_space",0)))
 	g.hero.wardrobe=d.style
-	preload("res://tools/CanhSac/Pixel/actor.gd").switch_hair(int(d.style.get("hair",0)))
+	var look=int(d.style.get("hair",g.hunts.get("starter_hair",6 if g.hero.female else 0)))
+	# Wardrobe IDs remain stable. The same item has a separate female rig.
+	if g.hero.female and look in range(1,15):look+=20
+	preload("res://tools/CanhSac/Pixel/actor.gd").switch_hair(look)
 	g.gear.kit.condition=d.wear
 	if last_mount!=int(d.mount):
 		var pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")
@@ -116,6 +141,9 @@ func update(g):
 		last_mount=int(d.mount)
 	g.hero.mount_id=int(d.mount)
 	g.hero.coat_skin=int(d.coat)
+	# New disciples receive a school robe. An equipped cosmetic always wins.
+	if g.hero.coat_skin<0 and c.realm>=5 and g.hunts.has("starter_hair") and g.story.dao>=0:
+		g.hero.coat_skin=11+g.story.dao
 	var changed=false
 	for k in d.buffs.keys():
 		if d.buffs[k]<=c.played:
@@ -141,8 +169,9 @@ func reward(g,e):
 			d[id]=progress+1
 		elif e.k==6 and progress==quest[2]:
 			d[id]=progress+1
+			d.jade+=30
 			d.merit+=quest[3]
-			g.show_text(g.p-Vector2(0,125),quest[0]+" · +%d Cống"%quest[3],"ffe686")
+			g.show_text(g.p-Vector2(0,125),quest[0]+" · +30 Ngọc · +%d danh vọng"%quest[3],"ffe686")
 	if e.k!=6:return
 	if e.get("lives",-1)==0:d.owned.mount169=true
 	arts.reward(g,d,e)
@@ -152,8 +181,8 @@ func reward(g,e):
 		d.jade+=80
 		d.merit+=200
 	var tier=clampi(g.Zones.REALM[g.z.id]-5,0,4)
-	if g.story.dao in [0,1,2] and randf()<.18:
-		var id=tier*5+g.story.dao*2+1+(randi_range(0,1) if g.story.dao<2 else 0)
+	if g.story.dao in [0,1] and randf()<.18:
+		var id=tier*5+[1+2*g.story.dao,2+2*g.story.dao,5].pick_random()
 		var token="bond"+str(id)
 		if not d.owned.has(token):
 			d.owned[token]=true
@@ -179,7 +208,7 @@ func apply(g,v):
 	atelier.stats(g,d,v)
 	var o=d.owned
 	var weapon=index.get("bond"+str(int(d.get("bond",0))))
-	if weapon and weapon.dao==g.story.dao and o.has(weapon.key) and g.cultivation.realm*10>=weapon.gate:
+	if weapon and (weapon.dao==g.story.dao or weapon.dao==2) and o.has(weapon.key) and g.cultivation.realm*10>=weapon.gate:
 		var factor=1.+weapon.bonus*.01
 		match weapon.dao:
 			0:v.atk*=factor
@@ -200,7 +229,7 @@ func apply(g,v):
 		if o.has("book140"):
 			v.skill*=1.22
 			v.mp_regen*=1.15
-	if g.story.dao==2:
+	if g.story.dao>=0:
 		if o.has("book138"):
 			v.hp*=1.15
 			v.def*=1.08
@@ -227,7 +256,7 @@ func active(g,a):
 		"mount":return d.mount==a.n
 		"coat":return d.coat==a.n
 		"sword":return d.sword==a.n
-		"title":return g.hunts.has("title")
+		"title":return g.hunts.get("title","")==a.name and not g.hunts.get("hide_title",false)
 		"trail":return g.boutique.active(g)==a.n
 	return true
 
@@ -239,7 +268,7 @@ func rank(d,s):
 func lock(g,a):
 	var d=state(g)
 	var c=g.cultivation
-	if a.effect=="bond" and g.story.dao!=a.dao:return "Cần "+g.story.PATHS[a.dao]
+	if a.effect=="bond" and a.dao!=2 and g.story.dao!=a.dao:return "Cần "+g.story.PATHS[a.dao]
 	if owned(g,a):
 		if a.effect in ["book","bag","formula"]:return "Đã sở hữu"
 		if a.effect=="mount" and g.mounted:return "Xuống thú trước khi đổi"
@@ -267,7 +296,7 @@ func lock(g,a):
 	if a.key=="coat220" and g.estate.season()!=3:return "Chỉ có vào mùa đông"
 	if a.key=="coat215" and rank(d,6)<2:return "Danh vọng y phục bậc 3"
 	if a.key=="qi48" and not d.owned.has("book134"):return "Nhận Tụ Khí Quyết"
-	if a.effect=="book" and a.n>=136 and (a.n-136)%3!=g.story.dao:return "Cần "+g.story.PATHS[(a.n-136)%3]
+	if a.effect=="book" and a.n>=136 and (a.n-136)%3!=2 and (a.n-136)%3!=g.story.dao:return "Cần "+g.story.PATHS[(a.n-136)%3]
 	if c.realm*10+mini(9,c.step)<a.gate:
 		return "Cần "+c.data.realms[a.gate/10-1].name_vi.get_slice(" (",0)+(" · tầng %d"%(a.gate%10) if a.gate%10 else "")
 	if a.effect=="bid" and d.auction.has(a.key):return ""
@@ -277,13 +306,22 @@ func lock(g,a):
 func currency(a):
 	var unit=a.cost.split(" ")[1]
 	if a.effect in ["deposit","withdraw"]:return unit
-	return unit if unit in ["NL","Cống","Ngọc"] else "Hạ"
+	if a.key=="coat221":return "Vàng"
+	return "Xu" if unit in ["NL","Hạ"] and a.effect!="bid" else "Ngọc"
+
+func quote(g,a,count,method=""):
+	var unit=currency(a)
+	var total=price(g,a)*count
+	if method=="Ngọc" and unit=="Xu":return ["Ngọc",ceili(total/100.)]
+	if method=="Vàng" and unit in ["Xu","Ngọc"]:return ["Vàng",ceili(total/(200. if unit=="Xu" else 2.))]
+	return [unit,total]
 
 func price(g,a):
 	if owned(g,a):return 0
 	var d=state(g)
 	if a.effect in ["deposit","withdraw"]:return int(a.cost.get_slice(" ",0))
 	var base=int(a.cost.get_slice(" ",0))*UNITS[a.cost.split(" ")[1]]
+	if currency(a)=="Ngọc" and a.cost.get_slice(" ",1)!="Ngọc":base=maxi(1,ceili(sqrt(float(base))*2.))
 	if a.effect=="bid":
 		if d.auction.has(a.key):return ceili(d.auction[a.key].price*1.05)
 		return base
@@ -300,7 +338,8 @@ func item(g,a):
 func wallet(g,unit):
 	if unit in ["Trung","Thượng","Cực"]:return state(g).bank[unit]
 	match unit:
-		"NL":return g.coins
+		"Xu","NL":return g.coins
+		"Vàng":return state(g).gold
 		"Hạ":return g.cultivation.stones
 		"Ngọc":return state(g).jade
 	return state(g).merit
@@ -308,12 +347,16 @@ func wallet(g,unit):
 func pay(g,unit,total):
 	if unit in ["Trung","Thượng","Cực"]:state(g).bank[unit]-=total
 	match unit:
-		"NL":g.coins-=total
+		"Xu","NL":g.coins-=total
+		"Vàng":
+			var d=state(g)
+			d.gold-=total
+			d.spent+=maxi(0,total)
 		"Hạ":g.cultivation.stones-=total
 		"Ngọc":state(g).jade-=total
 		"Cống":state(g).merit-=total
 
-func trade(g,key,count):
+func trade(g,key,count,method=""):
 	if g.panel!="boutique" or not index.has(key) or count<1 or count>99:return "Giao dịch không hợp lệ"
 	update(g)
 	var a=index[key]
@@ -326,9 +369,13 @@ func trade(g,key,count):
 	var bid=kind=="bid" and d.auction.has(key)
 	if count>1 and not kind in ["flowers","ore","pills","seeds","stones","cores","qi","gear","chest","deposit","withdraw","gem"]:return "Chọn một món"
 	if not repeat and not bid and a.limit and d.stock.get(key,0)+count>a.limit:return "Vượt hạn mức"
-	var unit=currency(a)
+	var payment=quote(g,a,count,method)
+	var unit=payment[0]
 	var total=price(g,a)*count
-	var due=total-int(d.auction[key].price) if bid else total
+	var due=payment[1]
+	if bid:
+		if unit!=d.auction[key].get("unit","Hạ"):return "Giữ nguyên loại tiền đặt giá"
+		due-=int(d.auction[key].get("paid",d.auction[key].price))
 	if wallet(g,unit)<due:return "Thiếu %d %s"%[due-wallet(g,unit),unit]
 	if kind=="arm" and not g.gear.kit.add(item(g,a)):return "Hành trang đã đầy"
 	if kind=="heal" and g.hp>=g.maxhp() and g.qi>=g.maxqi():return "Đã hồi đầy"
@@ -368,17 +415,24 @@ func trade(g,key,count):
 		"coat":d.coat=-1 if active(g,a) else a.n
 		"title":
 			if active(g,a):g.hunts.erase("title")
-			else:g.hunts.title=a.name
+			else:
+				g.hunts.title=a.name
+				g.hunts.hide_title=false
 		"bid":
 			if bid:d.auction[key].price=total
 			else:d.auction[key]={"price":total,"end":d.day+3,"rival":roundi(total*randf_range(.95,1.35))}
 		"flowers","ore","pills","seeds","stones","cores":g.gear.treasury.change(g,kind,a.n*count)
-	pay(g,unit,due)
+	if kind=="bid":
+		d.auction[key].unit=unit
+		d.auction[key].paid=payment[1]
+		if unit=="Vàng":d.gold-=due
+		else:pay(g,unit,due)
+	else:pay(g,unit,due)
 	var receipt=atelier.grant(g,d,a,count)
 	if not receipt:receipt=arts.plant(g,d,a)
 	if kind in UNIQUE:d.owned[key]=true
 	if not repeat and not bid:d.stock[key]=int(d.stock.get(key,0))+count
-	d.rep[str(a.s)]=int(d.rep.get(str(a.s),0))+(due/100 if unit=="NL" else due)
+	d.rep[str(a.s)]=int(d.rep.get(str(a.s),0))+(due/100 if unit=="Xu" else due)
 	commit(g)
 	if receipt:return receipt
 	return "Đã đặt giá · kết phiên ngày %d"%(d.auction[key].end+1) if kind=="bid" else "Đã nhận · "+a.name

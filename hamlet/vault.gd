@@ -4,12 +4,11 @@ var frozen=false
 var copper
 var steel
 var gem
-var hidden_chest
 var chest
 var turtle=[]
 var debris
 var spikes=[]
-const Body=preload("res://hero/son_quy.gd")
+const Body=preload("res://tools/CanhSac/Pixel/guardian.gd")
 
 # Relics and battle props share the outdoor terrain, camera and cached region.
 func nature():
@@ -22,14 +21,12 @@ func nature():
 	for offset in [Vector2(-36,-24),Vector2(29,-32),Vector2(42,16)]:
 		var q=site_coords+offset
 		begin_site(q.x,q.y,10.,10.,0.,unit)
-		tower(pt(q.x,q.y),rng.randf_range(29.,51.))
+		tower(Vector3(q.x*unit,terrain_height(q.x,q.y),q.y*unit/D),rng.randf_range(29.,51.))
 		end_site()
 	build_chest()
-	hidden_chest=chest.duplicate()
-	add_child(hidden_chest)
 	if frozen:
 		turtle=billboard(Body.new(),Vector2i(680,540),471,Body.PIXELS)
-		turtle[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		turtle[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		build_spikes()
 
 func set_active(on):
@@ -93,7 +90,7 @@ func build_spikes():
 func break_shell(at):
 	debris=preload("res://hamlet/quy_debris.gd").new()
 	add_child(debris)
-	debris.scatter(self,at,turtle[1].side)
+	debris.scatter(self,at,turtle[1].direction)
 
 func turtle_scale():
 	var distance=maxf(.1,-cam.to_local(turtle[0].global_position).z)
@@ -121,24 +118,23 @@ func update_guardian():
 		if not node.visible:continue
 		var spike=battle.spikes[i]
 		var height=smoothstep(0.,.095,spike.age)*(1.-smoothstep(.39,.72,spike.age))
-		node.position=world_point(spike.p)
+		node.position=actor_point(spike.p,0.)
 		node.rotation.y=spike.p.x*.53
 		node.scale=Vector3(1.,maxf(.001,height),1.)*(spike.radius/78.)
 	if not alive:return
 	var boss=battle.boss
-	turtle[0].position=actor_point(boss.p,.64)+cam.basis.z*1.12
+	turtle[0].position=actor_point(boss.p,.12)+cam.basis.z*1.12
 	turtle[0].modulate=boss.a.modulate
 	var center=cam.unproject_position(turtle[0].global_position)
 	var offset=(cam.unproject_position(player[0].global_position)-center)/turtle_scale()
 	var behind=cam.to_local(player[0].global_position).z<cam.to_local(turtle[0].global_position).z
 	turtle[1].reveal=offset-Vector2(0,78) if behind else Vector2.INF
-	var aim=(project_at(battle.target)-w.g.cam-center)/turtle_scale()
-	aim.x=aim.x*boss.a.facing+68.
-	aim.y+=306.
-	turtle[1].pose(battle,g.clock,aim.angle())
+	turtle[1].pose(battle,g.clock)
+	boss_floor(turtle,turtle[1].key,Body.PIXELS)
 
 func tower(p,h):
 	origin=Transform3D(Basis.IDENTITY,p)
+	box(0,-2.,0,23.,5.,23.,steel)
 	for i in 4:
 		box(0,i*1.96,0,22-i*2.5,2.45,22-i*2.5,vary(copper if i==2 else steel))
 	if frozen:
@@ -174,13 +170,8 @@ func crystal(a,b,r):
 
 func set_view(dt):
 	super.set_view(dt)
-	if chest:
-		chest.visible=w.g.chest_pos!=Vector2.ZERO
-		if chest.visible:
-			chest.position=world_point(w.g.chest_pos,.44)
-			chest.rotation.y=yaw-.24
 	if turtle:update_guardian()
-	hidden_chest.visible=w.g.secret_pos!=Vector2.ZERO and w.g.p.distance_to(w.g.secret_pos)<195.
-	if hidden_chest.visible:
-		hidden_chest.position=world_point(w.g.secret_pos,.44)
-		hidden_chest.rotation.y=yaw-.24
+	chest.visible=w.g.secret_pos!=Vector2.ZERO and w.g.p.distance_to(w.g.secret_pos)<195.
+	if chest.visible:
+		chest.position=world_point(w.g.secret_pos,.44)
+		chest.rotation.y=yaw-.24

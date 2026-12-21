@@ -71,6 +71,7 @@ var skins := [0,0,0]
 var wearing := [-1,-1,-1]
 
 var journal := preload("res://src/stage/journal.gd").new()
+var condition=[]
 var boost := [0,0,0,0,0,0,0,0,0]
 
 # Each enhancement step adds 2000, retaining the legacy low digits.
@@ -126,6 +127,11 @@ func base(id: int) -> int:
 
 func potion(id: int) -> bool:
 	return id>=11 and id<=22
+
+# One-based visual rank, independent of the item atlas frame.
+func quality_rank(id: int, rank: int) -> int:
+	if potion(id):return [1,2,3,5][clampi(rank-1,0,3)]
+	return clampi(rank,1,tiers.size())
 
 func slot_for(id: int) -> int:
 	if id>=26:
@@ -222,7 +228,7 @@ func specials(s: Dictionary):
 	for i in gear.size():
 		if gear[i]>0 and types[i] in range(23,26):
 			var entry: Dictionary = field.store.special[types[i]-23]
-			s[entry.bonus] += special_value(types[i]-23,gear[i])
+			s[entry.bonus] += special_value(types[i]-23,gear[i])*journal.upgrade_scale(boost[i])
 
 func purchase(g,category: int,index: int,epoch := -1) -> bool:
 	if category not in [1,2,3] or not reached(canopy.path.shop[category]) or (category==2 and epoch>=0 and period()!=epoch):
@@ -292,15 +298,17 @@ func stats(level := 1,equipped := true) -> Dictionary:
 	s.pet_hp = rules.pet.hp
 	s.pet_atk = rules.pet.atk
 	s.pet_def = 0
-	s.resist = [0,0,0,0,0,0,0]
+	s.resist = [0,0,0,0,0,0,0,0]
 	if not equipped:
 		return s
 	for i in gear.size():
+		if i<condition.size() and condition[i]<=0:continue
 		var id := base(types[i])
 		s[rules.items.stats[id]] += gear_bonus(id,gear[i],levels[i])*journal.multiplier(boost[i])
 		var el: int = rules.items.protection[id]
 		if i<6:
 			s.resist[el] = mini(rules.items.resist_cap,s.resist[el]+gear[i]*rules.items.resist_per_rank)
+	s.resist[7] = mini(rules.items.resist_cap,roundi((gear[1]+gear[4])*.5*rules.items.resist_per_rank))
 	s.resist[6] = mini(rules.items.resist_cap,gear[5]*rules.items.resist_per_rank)
 	return s
 
@@ -361,17 +369,18 @@ func open_many(item: Vector2i,amount: int,j) -> Dictionary:
 			j.pending.append([prize.x,prize.y,rewards[prize]])
 	return rewards
 
-func use(i: int):
-	if i<0 or i>=bag.size():
-		return
-	var item: Vector2i = bag[i]
+func wearable(item: Vector2i) -> bool:
 	if (slot_for(item.x)>=6 and not potion(item.x) and not access("pet")) or level_of(item.y)>hero_level or item.x==6 or potion(item.x) or not compatible(item.x) or (slot_for(item.x)==5 and cleared<canopy.pendant):
-		return
-	clear_forge()
+		return false
+	var old := worn(slot_for(item.x))
+	return old!=item and (old.y==0 or count(item)<=1 or fits(old))
+
+func use(i: int):
+	if i<0 or i>=bag.size() or not wearable(bag[i]):return
+	var item: Vector2i = bag[i]
 	var slot := slot_for(item.x)
 	var old := worn(slot)
-	if old==item or (old.y>0 and count(item)>1 and not fits(old)):
-		return
+	clear_forge()
 	take(item)
 	set_worn(slot,item)
 	if old.y>0:
@@ -552,7 +561,8 @@ func affixes(item: Vector2i) -> Dictionary:
 		out[recovery] = out.get(recovery,0.)+values[recovery]*scale
 	if rank>=4 or lv>=relic.extra_line:
 		var percent := "mana_pct" if primary=="mana" else "vitality_pct"
-		out[percent] = out.get(percent,0.)+values[percent]*scale
+		# These multiply an already enhanced pool. Apply enhancement once.
+		out[percent] = out.get(percent,0.)+values[percent]*scale/journal.upgrade_scale(item.y/2000)
 	if (rank>=4 or lv>=relic.extra_line) and slot in [0,2,5]:
 		out.lifesteal = out.get("lifesteal",0.)+values.lifesteal*scale
 	if rank>=5 or lv>relic.step:
@@ -665,7 +675,7 @@ func move_price(id: int,slot: int) -> int:
 func learn(id: int,slot: int,journey) -> bool:
 	if not profession().weapons.has(float(id)) or slot not in [0,1] or not skill_open(100+slot):
 		return false
-	if move_rank(id,slot)>=progression.max_rank or (slot==1 and not move_rank(id,0)):
+	if move_rank(id,slot)>=(4 if 100+id*2+slot in [101,114,115] else int(progression.max_rank)) or (slot==1 and not move_rank(id,0)):
 		return false
 	var price := move_price(id,slot)
 	if journey.coins<price:
@@ -677,6 +687,7 @@ func learn(id: int,slot: int,journey) -> bool:
 	return true
 
 func rank_limit(id: int,index: int) -> int:
+	if index in [18,21,23,24,25,26,27]:return 4
 	if index>=12:
 		return progression.max_rank
 	var info: Dictionary = progression.classes[id].tree[index/4][index%4]

@@ -5,6 +5,9 @@ const kind=0
 const CYCLE_LENGTH=123.
 const Track=preload("res://hero/gait_data.gd")
 var gait=preload("res://hero/gait.gd").new()
+const ROBES=[0,4]
+var path_dye=0
+var female=false
 var weapon=-1
 var blade_grade=0
 var crown_grade=0
@@ -15,8 +18,13 @@ var spirit_weapon=-1
 var elevation=0.
 var lift=0.
 var mounted=false
+var mount_id=1
+var ride_axis=Vector2.ZERO
+var coat_skin=-1
+var wardrobe={}
 var ride=0.
 var meditating=false
+var heavenly_root=false
 var enhancement=0
 var phase=0.
 var stride=0.
@@ -76,6 +84,7 @@ func cloth(dt,velocity):
 
 
 func reset_motion():
+	spell_motion=-1
 	meditating=false
 	gait.reset()
 	hair_root=Vector2.ZERO
@@ -106,10 +115,12 @@ func equip(kit):
 	enhancement=kit.boost[0]
 	blade_grade=kit.gear[0]
 	crown_grade=kit.gear[1]
-	coat_grade=kit.gear[2]
+	coat_grade=kit.gear[2] if kit.gear[2] else path_dye
 	pants_grade=kit.gear[3]
 
+var spell_motion=-1
 func begin(style,seconds,dir):
+	spell_motion=-1
 	spirit_weapon=0 if style==&"sunder" else -1
 	aim=dir.normalized()
 	action=style
@@ -140,10 +151,11 @@ func step(dt,displacement,back,scene):
 	if lift>1.: run=0.
 	# During braking the input can already point the other way. Turn with
 	# the actual displacement until the velocity crosses zero.
-	var moving=displacement if run>.04 and not mounted else back
+	var moving=displacement if run>.04 else back
 	var target=aim if swing>.18 else moving
 	var previous=direction
 	turn(scene.screen_vector(target),dt)
+	if mounted:ride_axis=(moving/Vector2(1.,scene.region.D)).rotated(scene.region.yaw)
 	turn_weight=move_toward(turn_weight,0.,dt*5.)
 	if stride>.25 and previous.dot(direction)<.25:turn_weight=1.
 	landing=maxf(0.,landing-dt)

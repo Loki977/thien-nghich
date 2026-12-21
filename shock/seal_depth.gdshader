@@ -7,7 +7,7 @@ uniform vec2 feet;
 uniform float pixels;
 void fragment(){
 	vec2 p=(SCREEN_UV*vec2(1440.,810.)-feet)/max(pixels,.01);
-	vec2 sample_at=(p+vec2(128.,136.))/vec2(256.,192.);
+	vec2 sample_at=(p+vec2(128.,168.))/vec2(256.,224.);
 	if(all(greaterThanEqual(sample_at,vec2(0.))) && all(lessThanEqual(sample_at,vec2(1.)))){
 		COLOR.a*=1.-texture(silhouette,sample_at).a;
 	}

@@ -1,0 +1,57 @@
+# Godot — AI Game Dev (Claude Code, Codex, Cursor and Gemini CLI)
+
+Teach your AI coding agent — **Claude Code**, **OpenAI Codex**, **Cursor** or **Gemini CLI** — to drive **Godot** end to end
+through the [`godot-cli`](https://www.npmjs.com/package/godot-cli) npm package, so you can build a
+game in Godot by just asking. Part of the
+[`ai-game-dev-plugin`](https://github.com/IvanMurzak/ai-game-dev-plugin) marketplace and a front
+door to [ai-game.dev](https://ai-game.dev).
+
+## What it does
+
+Ships one **skill** that fires when you ask the agent to create, set up or open a Godot project with AI:
+
+✅ **Create** — scaffolds a C# (.NET) project<br>
+✅ **Install** — adds the Godot-MCP addon<br>
+✅ **Sign in** — once per machine to ai-game.dev, with a browser code<br>
+✅ **Open and verify** — the editor opens in Cloud mode; success only once it is connected<br>
+✅ **Wire MCP** — registers the project's tools with your agent
+
+## Prerequisites
+
+- **Node.js 20.19+ or 22.12+**
+- **Godot 4.3+ (.NET / Mono build)** and the **.NET SDK** installed
+- A **free [ai-game.dev](https://ai-game.dev) account**
+
+## Install
+
+**Claude Code:**
+
+```text
+/plugin marketplace add IvanMurzak/ai-game-dev-plugin
+/plugin install godot-mcp@ai-game-dev-plugin
+```
+
+**Codex CLI:**
+
+```bash
+codex plugin marketplace add IvanMurzak/ai-game-dev-plugin
+codex plugin add godot-mcp@ai-game-dev-plugin
+```
+
+**Cursor:** open **Customize**, choose **From GitHub Repository**, enter
+`https://github.com/IvanMurzak/ai-game-dev-plugin` and install `godot-mcp`.
+
+**Gemini CLI** (one extension with all three engines):
+
+```bash
+gemini extensions install https://github.com/IvanMurzak/ai-game-dev-plugin
+```
+
+## Try it
+
+Ask something like *"Set up a new Godot game with AI."* The full flow, with every command and check, is the
+skill's runbook: [`skills/godot-game-dev/SKILL.md`](skills/godot-game-dev/SKILL.md).
+
+Learn more at **[ai-game.dev](https://ai-game.dev)**. Licensed Apache-2.0.
+
+[![Stand with Ukraine](https://raw.githubusercontent.com/IvanMurzak/IvanMurzak/main/images/ukraine/flag-badge.svg)](https://stand-with-ukraine.pp.ua)

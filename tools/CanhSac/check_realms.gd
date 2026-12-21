@@ -1,6 +1,6 @@
 extends "res://tools/CanhSac/play.gd"
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var g=load("res://tools/CanhSac/east_game.gd").new()
@@ -8,15 +8,30 @@ func start():
 	current_scene=g
 	g.set_process(false)
 	var c=g.cultivation
+	var a=g.estate
+	var time_before=c.played
+	a.state.day=0
+	a.state.time=0.
+	a.tick(g,1800.)
+	assert(a.hour()==18. and a.is_night() and a.state.day==0)
+	a.tick(g,900.)
+	assert(a.darkness()==1. and a.hour()==0.)
+	a.tick(g,901.)
+	assert(a.state.day==1 and is_equal_approx(a.state.time,1.) and not a.is_night())
+	g.configure("dawn")
+	assert(a.state.day==1)
+	a.state.time=2600.
+	g.configure("dawn")
+	assert(a.state.day==2 and a.hour()==6. and c.played==time_before)
+	assert(not a.is_night() and a.darkness()==0.)
 	g.initiation=3
 	g.panel=""
 	g.discovered.fill(true)
 	assert(not g.access_zone(1))
-	for i in 19:
-		c.energy=0
-		assert(c.missing_time()=="")
-		c.meditate(g,c.cost()+1.)
-		c.act(g,"advance")
+	c.energy=0
+	assert(c.missing_time()=="" and c.next_title()=="Luyện Khí")
+	c.meditate(g,c.cost()+1.)
+	c.act(g,"advance")
 	assert(c.realm==5 and g.access_zone(1))
 	g.stage=6
 	g.flowers=10
@@ -46,6 +61,7 @@ func start():
 	shop.update(g)
 	var d=shop.state(g)
 	d.merit=100000
+	d.jade=100000 # bulk purchase fixture for the three-currency shop
 	var old=c.stones
 	for i in 3:
 		assert(shop.trade(g,"up"+str(i),1).contains("Đã nhận"))
@@ -58,12 +74,15 @@ func start():
 	for key in ["mount163","mount164","mount165","mount166","mount167","mount168","sword105","light2","bag","vault","bank","bid1","coat213","book134","qi48","kit0","buff64"]:
 		print(key," ",shop.trade(g,key,1))
 	for i in 3:
-		g.story.dao=i
+		g.story.dao=i%2
 		print(shop.trade(g,"book"+str(136+i),1))
 		print(shop.trade(g,"book"+str(139+i),1))
 	assert(g.boutique.active(g)==2)
 	assert(d.auction.size()==1)
-	g.cultivation.played+=4500
+	g.cultivation.played+=7200
+	shop.update(g)
+	assert(d.auction.size()==1)
+	g.cultivation.played+=3600
 	shop.update(g)
 	assert(d.auction.is_empty())
 	g.panel=""

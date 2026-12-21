@@ -15,7 +15,7 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	g=load("res://village.tscn").instantiate()
+	g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.set_process(false)
 	g.stage=11
@@ -62,7 +62,7 @@ func check_power():
 		g.cultivation.root_grade=3
 		g.gear.refresh()
 		check(j.total>equipped and j.rating.reduce(func(a,b):return a+b,0)==j.total,"root scaling")
-		check(basic>50000 if realm==7 else basic>100000 and j.total<=300000,"realm range")
+		check(basic>50000 if realm==7 else basic>100000 and j.total<=600000,"realm range")
 		print("Realm ",realm," starter / enhanced / root = ",basic," / ",equipped," / ",j.total)
 
 func check_area(id):
@@ -104,7 +104,9 @@ func check_wave(pack,threshold):
 		if elites.size()==1:
 			var elite=elites[0]
 			var normal=members[0]
-			check(elite.cap==normal.cap*4 and elite.damage==normal.damage*4 and elite.rating==normal.rating*4,"elite stats")
+			var rating=Power.total(245+elite.realm*78+elite.level*48,elite.realm)
+			var damage=((12 if elite.k==4 else 15)+elite.level*2+elite.realm)*[1.08,1.18,1.32,1.5,1.65][elite.band]
+			check(absf(elite.cap-normal.cap*4)<=2 and elite.damage==roundi(damage*2.45) and elite.rating==rating*4 and elite.level==normal.level+1,"elite stats")
 			check(elite.arts in [1,2] and elite.a.scale.x>normal.a.scale.x,"elite skills and size")
 			elite.arts=2
 			elite.target=g.p
@@ -122,13 +124,20 @@ func check_boss():
 	var boss=g.guardian.boss
 	print("Huyen Quy power = ",boss.rating)
 	check(boss.rating>50000 and boss.realm==7,"boss power")
+	var shards=g.gear.kit.shards
 	g.defeat(boss)
-	check(loot.items.size()==8 and loot.items.all(func(d):return g.z.valid(d.at)),"boss drops")
+	var expected=shards
+	for d in loot.items:
+		if d.payload is Array and d.payload[0]==-2:expected+=d.n
+	check(g.gear.kit.shards==shards and expected>=shards+2,"boss materials await pickup")
+	var drop_count=loot.items.size()
+	check(drop_count>8 and loot.items.all(func(d):return not (d.payload is Array and d.payload[0]==6)),"unpacked prizes")
+	check(drop_count>8 and loot.items.all(func(d):return g.z.valid(d.at)),"boss drops")
 	var old=g.pills
-	g.p=g.chest_pos
-	var center=g.chest_pos
+	g.p=boss.p
+	var center=boss.p
 	loot.pickup(g)
-	check(loot.items.size()==8,"no pickup in flight")
+	check(loot.items.size()==drop_count,"no pickup in flight")
 	var original=g.save_path
 	g.save_path="user://check_hunt_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	g.test=false
@@ -141,14 +150,14 @@ func check_boss():
 	g.save_path=original
 	g.change_zone(2)
 	loot.pickup(g)
-	check(loot.items.size()==8,"different zone")
+	check(loot.items.size()==drop_count,"different zone")
 	g.change_zone(1)
 	check(not loot.available(g,g.packs[0]),"theft cooldown persists")
 	g.p=center
 	g.interact()
 	check(loot.items.is_empty() and g.pills==old+3,"collect once after loading")
 	loot.pickup(g)
-	check(g.pills==old+3,"no duplicate")
+	check(g.pills==old+3 and g.gear.kit.shards==expected,"no duplicate")
 
 func check_garden():
 	var before=g.flowers

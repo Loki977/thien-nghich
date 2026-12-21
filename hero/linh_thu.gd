@@ -55,7 +55,10 @@ var aggro=0.
 
 func owned(): return g.gear.tier>=2 and g.gear.kit.pet.count>0
 func live(): return owned() and down<=0.
-func name_of_form(): return FORMS[int(dragon)]
+func name_of_form():
+	if dragon:return FORMS[1]
+	var shop=g.boutique.shop
+	return shop.atelier.BREEDS[shop.atelier.breed(shop.state(g))]
 func max_hp(): return maxf(1.,g.gear.stats.pet_hp)
 func hp(): return max_hp()*health
 func power():
@@ -162,7 +165,7 @@ func confirm(owner,cursor):
 		return
 	var hit=resolve(cursor)
 	if not hit.valid: return
-	if g.law.offend():return
+	if g.knocked_down():return
 	g.aiming=null
 	foe=hit.enemy
 	focus=foe
@@ -235,7 +238,7 @@ func home():
 	return g.p+offset.rotated(-g.scene.region.yaw)*PLANE
 
 func ai(dt):
-	focus=null if g.airborne() or g.hero.meditating else choose_foe()
+	focus=null if g.hero.meditating else choose_foe()
 	var goal=home()
 	var can_fight=focus!=null and not g.casting() and g.aiming!=self and health>.17
 	if can_fight:

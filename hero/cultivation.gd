@@ -9,8 +9,7 @@ var played=0.
 
 # Accumulated foreground play, never the accelerated farm calendar.
 func next_hours():
-	if realm==4:return [0.,.4,.8,1.2,1.6,2.][step-1]
-	if realm==5:return 2.+10.*step/13.
+	if realm==5:return 10.*step/13.
 	return 0.
 
 func missing_time():
@@ -36,12 +35,12 @@ var notice_time=0.
 var root_grade=0
 var root_element=0
 var root_day=""
-const ROOT_NAMES=["Hạ phẩm","Trung phẩm","Thượng phẩm","Cực phẩm","Thiên phẩm"]
+const ROOT_NAMES=["Hạ phẩm","Trung phẩm","Thượng phẩm","Cực phẩm","Thiên phẩm","Tiên phẩm","Thần phẩm","Thánh phẩm","Đạo phẩm"]
 const ROOT_ELEMENTS=["Kim","Mộc","Thủy","Hỏa","Thổ"]
-const ROOT_COLORS=["e5cba2","81e7bb","83d8ff","c3a4ff","ffcf64"]
+const ROOT_COLORS=["e5cba2","81e7bb","83d8ff","c3a4ff","ffcf64","7dfff6","ff8e87","ff9ede","fff8bc"]
 const ROOT_CHANCES=[550,300,120,27,3] # out of 1000
-const ROOT_STATS=[0,4,8,14,22]
-const ROOT_SPEED=[0,10,22,38,60]
+const ROOT_STATS=[0,4,8,14,22,32,44,58,74]
+const ROOT_SPEED=[0,10,22,38,60,85,115,150,190]
 const FIELDS=["realm","step","energy","stones","cores","gather","foundation","kills","reserve"]
 
 func serialize():
@@ -59,12 +58,16 @@ func serialize():
 func restore(record,offline):
 	for field in FIELDS:set(field,maxi(0,int(record.get(field,1 if field in ["realm","step"] else 0))))
 	realm=clampi(realm,1,int(data.cap))
+	# IDs 2–4 are retired. Preserve later IDs in saves, encounters and loot.
+	if realm in [2,3,4]:
+		realm=5
+		step=1
 	step=clampi(step,1,limit())
 	played=maxf(0.,float(record.get("played",7200. if realm>=5 else 0.)))
 	fraction=clampf(float(record.get("fraction",0.)),0.,.999999)
-	breath=clampf(float(record.get("breath",0)),0.,5.)
 	seconds=maxf(0.,float(record.get("seconds",0)))
-	root_grade=clampi(int(record.get("root_grade",0)),0,ROOT_NAMES.size()-1)
+	root_grade=clampi(int(record.get("root_grade",0)),0,4+world_index())
+	breath=clampf(float(record.get("breath",0)),0.,breath_seconds())
 	root_element=clampi(int(record.get("root_element",0)),0,ROOT_ELEMENTS.size()-1)
 	root_day=str(record.get("root_day",""))
 	last_offline=maxi(0,int(offline))
@@ -88,11 +91,20 @@ func root_rate():
 func can_roll():
 	return root_day<Time.get_date_string_from_system()
 
+const WORLD_START=[1,14,25,36,46]
+func world_index():
+	return WORLD_START.bsearch(realm,false)-1
+
+func chance(i):
+	if i>4+world_index():return 0
+	if i==0:return ROOT_CHANCES[0]-world_index()*10
+	return ROOT_CHANCES[i] if i<5 else 10
+
 func grade_from_draw(draw):
-	for grade in ROOT_CHANCES.size():
-		if draw<ROOT_CHANCES[grade]:return grade
-		draw-=ROOT_CHANCES[grade]
-	return ROOT_NAMES.size()-1
+	for grade in 5+world_index():
+		if draw<chance(grade):return grade
+		draw-=chance(grade)
+	return 4+world_index()
 
 func roll_root():
 	var day=Time.get_date_string_from_system()
@@ -122,7 +134,7 @@ func title():
 
 func next_title():
 	if maximum():return "Đã viên mãn"
-	if step==limit():return data.realms[realm].name_vi
+	if step==limit():return data.realms[int(data.realms[realm-1].next_realm_id)-1].name_vi
 	return "Tầng %d"%(step+1) if realm==5 else data.minor[step]
 
 func complete():
@@ -141,19 +153,24 @@ func trial_spec():
 	return spec
 
 func eligible(g):
-	return missing_time()=="" and requires_trial() and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=10))
+	return missing_time()=="" and requires_trial() and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=8))
 
 func ascend(g):
 	if realm==5 and step==limit():foundation-=1
 	energy-=cost()
 	if step==limit():
-		realm+=1
+		realm=int(data.realms[realm-1].next_realm_id)
+		if realm in WORLD_START:
+			page=world_index()
+			g.say("Mở Tiên lộ   ·   "+data.realms[realm-1].world_tier+"   ·   Linh căn "+ROOT_NAMES[4+page])
 		step=1
 	else:step+=1
 	var old_tier=g.gear.tier
 	g.gear.open_arts()
 	g.burst(g.p,27,"80fbe6",172.)
-	if realm==5 and step==1:g.say("Mở Gia viên Thanh Vân · Nhấn I")
+	if realm==5 and step==1:
+		g.say("Mở Gia viên Thanh Vân · Nhấn I")
+		g.awakening.start(g,true)
 	report("Lĩnh ngộ   ·   "+g.gear.GIFTS[g.gear.tier] if g.gear.tier>old_tier else "Đột phá thành công   ·   "+title())
 
 func cost():
@@ -161,8 +178,10 @@ func cost():
 	return int(row[0]+(step-1)*row[1])
 
 func rank_points():
-	var count=step-1
-	for i in realm-1:count+=int(data.realms[i].substage_count)
+	# Fold the retired stages into the first breakthrough to preserve existing stats.
+	var count=step-1+(18 if realm>=5 else 0)
+	for i in realm-1:
+		if data.realms[i]!=null:count+=int(data.realms[i].substage_count)
 	return count
 
 func apply_stats(stats):
@@ -182,18 +201,33 @@ func rate():
 func rate_label():
 	return str(snappedf(rate(),.01)).replace(".",",")
 
+func heavenly():
+	return root_grade>=4
+
+func breath_seconds():
+	return 30.-mini(4,root_grade)*5.
+
+# This duration belongs to the story, never the world's clock.
+func breath_span():
+	return ["1 tháng","21 ngày","14 ngày","7 ngày","1 ngày"][mini(4,root_grade)]
+
+func breath_progress():
+	return clampf(breath/breath_seconds(),0.,1.)
+
 func meditate(g,dt):
 	g.hp=minf(g.maxhp(),g.hp+dt*cfg.hp_per_second*g.maxhp())
 	g.qi=minf(g.maxqi(),g.qi+dt*cfg.mp_per_second*g.maxqi())
 	if g.initiation<2:return
+	g.hero.heavenly_root=heavenly()
 	if g.initiation==2:
-		breath+=dt
-		if breath>=5.:
+		breath=minf(breath+dt,breath_seconds())
+		if breath>=breath_seconds():
 			g.initiation=3
 			energy+=30
+			g.awakening.start(g,false)
 			g.say("Dẫn khí nhập thể   ·   +30 linh khí   ·   U đột phá")
 			g.save_state()
-	fraction+=dt*rate()
+	fraction+=dt*rate()*g.boutique.shop.training(g)
 	var gain=floori(fraction)
 	energy+=gain
 	fraction-=gain
@@ -227,7 +261,7 @@ func act(g,cmd):
 		notice_time=0.
 		return
 	if cmd in ["prev","next"]:
-		page=clampi(page+(1 if cmd=="next" else -1),0,5)
+		page=clampi(page+(1 if cmd=="next" else -1),0,world_index())
 		return
 	match cmd:
 		"claim":
@@ -242,10 +276,10 @@ func act(g,cmd):
 		"advance":
 			if maximum():return
 			if g.initiation<3:
-				report("Gặp Tạ Vân trắc linh căn, học Dẫn Khí Quyết rồi thiền đủ 5 giây.")
+				report("Học Dẫn Khí Quyết từ Tạ Vân rồi nhấn N để dẫn khí nhập thể.")
 				return
-			if realm==5 and step==limit() and g.stage<10:
-				report("Hãy thu hồi mảnh sao ở Trúc Hải trước khi lập đạo cơ.")
+			if realm==5 and step==limit() and g.stage<8:
+				report("Hoàn thành nhiệm vụ Hỏa hồ ở Đồng Kim Diệp.")
 				return
 			if missing_time()!="":
 				report(missing_time())
@@ -275,6 +309,9 @@ func act(g,cmd):
 		_:
 			for raw in data.recipes:
 				if cmd!=raw.id:continue
+				if cmd=="foundation" and g.stage<8:
+					report("Hoàn thành nhiệm vụ Hỏa hồ trước.")
+					return
 				var recipe=ingredients(g,raw)
 				if g.flowers<recipe.herbs or cores<recipe.cores or g.ore<recipe.ore:
 					report("Chưa đủ nguyên liệu. Hái thảo, săn quái và phá mạch quặng.")
@@ -285,13 +322,14 @@ func act(g,cmd):
 				g.flowers-=int(recipe.herbs)
 				g.ore-=int(recipe.ore)
 				cores-=int(recipe.cores)
-				if cmd=="gather":gather+=1
+				var output=g.boutique.shop.batch(g,cmd) if cmd!="foundation" else 1
+				if cmd=="gather":gather+=output
 				elif cmd=="foundation":foundation+=1
 				else:
-					g.pills+=2
+					g.pills+=output
 					if g.stage==5:g.initiation=5
 				if cmd in ["spring","gather"]:g.story.event(g,"heal" if cmd=="spring" else "brew")
-				report("Đã luyện "+recipe.name+(" ×2" if cmd=="spring" else " ×1"))
+				report("Đã luyện "+recipe.name+(" ×%d"%output))
 				break
 			if not cmd in ["gather","foundation","spring"]:return
 	g.music.play("ring" if cmd=="advance" else "pick",-7.)

@@ -1,21 +1,27 @@
 shader_type spatial;
+uniform vec3 daylight=vec3(1.);
 render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 uniform int family;
+uniform int season;
+uniform vec3 biome=vec3(1.0);
+uniform float map_unit;
 uniform sampler2D shade_map : filter_linear, repeat_disable;
 uniform vec3 hero;
 uniform vec3 rider;
 uniform vec2 travel;
 uniform vec3 gust;
+uniform vec4 skill_blast;
 uniform float riding;
 uniform vec3 pulse_at;
 uniform vec3 pulse;
+uniform vec4 white_fire;
 uniform float clock;
 uniform vec4 fault;
 uniform vec4 pit;
 uniform float fault_time=-1.;
 uniform float fault_length=28.6;
 uniform float focus_depth;
-uniform vec3 haze=vec3(.54,.745,.81);
+uniform vec3 haze=vec3(.72,.79,.84);
 uniform vec2 shade_scale=vec2(.0125,.0116);
 varying vec3 wp;
 varying float seed;
@@ -30,6 +36,17 @@ void vertex(){
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	seed=hash(MODEL_MATRIX[3].xyz);
 	paint=mix(COLOR.rgb,sqrt(COLOR.rgb),.14);
+	if(family==9){
+		float phase=fract(seed*9.7+clock*(.11+.063*seed));
+		float a=clock*2.6+seed*119.;
+		float spin=sin(a)*1.38;
+		VERTEX*=smoothstep(.0,.09,phase)*(1.-smoothstep(.89,1.,phase));
+		vec3 leaf=(MODEL_MATRIX*vec4(VERTEX,0.)).xyz;
+		leaf.yz=mat2(vec2(cos(spin),sin(spin)),vec2(-sin(spin),cos(spin)))*leaf.yz;
+		vec3 drift=vec3(phase*1.73+.46*cos(a),3.9*(1.-phase)+.12*sin(a),.57*sin(a*.64));
+		VERTEX=(inverse(MODEL_MATRIX)*vec4(leaf+drift,0.)).xyz;
+		wp=MODEL_MATRIX[3].xyz+drift;
+	}
 	if(family==7){
 		float t=fract(clock*(.92+seed*.42)+seed*3.7);
 		VERTEX*=.94-.73*t;
@@ -37,30 +54,33 @@ void vertex(){
 		VERTEX+=(inverse(MODEL_MATRIX)*vec4(arc,0.)).xyz;
 	}
 	if(family==1 || family==2 || family==5){
-		float b=family==1?.23:(family==5?.045:.09);
+		float b=family==1?.071:(family==5?.084:.052);
 		float wind=sin(clock*1.53+wp.x*.41+wp.z*.34)+.39*sin(clock*2.96+wp.z*.71+wp.x*.57);
 		float strength=(family==2 ? UV.y : 1.);
+		wind+=.48*sin(wp.x*1.63+wp.z*.81-clock*3.1);
 		vec3 displacement=vec3(b*wind,.14*b*sin(3.12*clock+wp.z),b*wind*.32)*strength;
 		if(family==2){
 			// All petals on a stem use its root so they stay attached.
-			vec2 root=UV2*.125;
+			vec2 root=UV2*map_unit;
 			vec2 delta=root-hero.xz;
 			float pace=clamp(length(travel),0.,1.);
 			vec2 dir=travel/max(.001,length(travel));
 			vec2 side=vec2(-dir.y,dir.x);
 			float behind=clamp(-dot(delta,dir),0.,3.8);
 			vec2 away=delta+dir*behind;
-			float thrust=(1.-smoothstep(.14,1.28+.7*riding,length(away)))*(1.-smoothstep(.1,3.8,behind));
+			float thrust=(1.-smoothstep(.4,1.75,abs(wp.y-hero.y)))*(1.-smoothstep(.14,1.28+.7*riding,length(away)))*(1.-smoothstep(.1,3.8,behind));
 			// A bounded curve keeps distant stems finite on GL Compatibility.
 			float lateral=2.*smoothstep(-.20,.20,dot(delta,side))-1.;
 			vec2 part=mix(normalize(delta+vec2(.001)),side*lateral,pace);
 			vec2 surge=root-gust.xy;
 			float blade=gust.z*(1.-smoothstep(.12,2.65,length(surge)));
-			float force=thrust*(.49+.32*pace+.44*riding)+blade;
+			float impact=skill_blast.w*(1.-smoothstep(.05,max(.1,skill_blast.z),length(root-skill_blast.xy)));
+			float force=impact+thrust*(.29+.22*pace+.32*riding)+blade;
 			vec2 push=part*thrust*(.5+.38*pace+.47*riding)+normalize(surge+vec2(.001))*blade;
+			push+=normalize(root-skill_blast.xy+vec2(.001))*impact*1.8;
 			push+=side*sin(clock*19.+behind*2.5)*(.18*thrust*riding+.19*blade);
-			displacement.xz+=strength*push/max(1.,length(push));
-			displacement.y-=strength*.54*min(1.,force);
+			displacement.xz+=.47*strength*push/max(1.,length(push));
+			displacement.y-=strength*.23*min(1.,force);
 		}
 		VERTEX+=(inverse(MODEL_MATRIX)*vec4(displacement,0.)).xyz;
 	}
@@ -115,10 +135,10 @@ float brush(vec2 p){
 
 void fragment(){
 	// Dither only foreground branches over the rider, preserving depth elsewhere.
-	if((family==1 || family==5 || family==0) && VERTEX.z>rider.z+.1){
+	if(hero.y<50. && (family==1 || family==5 || (family==0 && wp.y>hero.y+1.)) && VERTEX.z>rider.z+.1){
 		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
-		float fade=1.-smoothstep(.92,2.8,length(rel*vec2(1.,.74)));
-		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy/2.),1.))<fade*.88)discard;
+		float fade=1.-smoothstep(.54,1.24,length(rel*vec2(1.,.78)));
+		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*.99)discard;
 	}
 	if(pit.z>0. && wp.y<pit.w+1.95 && distance(wp.xz,pit.xy)<pit.z) discard;
 	float g=hash(floor(wp*18.));
@@ -127,7 +147,7 @@ void fragment(){
 	if(family==1 || family==5){
 		float fleck=hash(floor(wp*8.));
 		float mottling=brush(wp.xz*3.1+wp.y*2.);
-		base=paint*(.77+.077*g+.10*patches+.06*fleck+.26*mottling);
+		base=paint*(.76+.051*g+.08*patches+.045*fleck+.26*smoothstep(.38,.71,mottling));
 		if(paint.r>paint.g*1.25 && paint.r>.44){
 			float bloom=smoothstep(.69,.98,fleck+.13*g);
 			base=mix(base,vec3(1.,.78,.66),bloom*.16);
@@ -152,6 +172,12 @@ void fragment(){
 		float cloud=brush(p*.072+vec2(clock*.034,clock*.022));
 		base*=mix(vec3(.79,.87,.95),vec3(1.02,1.,.96),smoothstep(.22,.64,cloud));
 	}
+	if(family==6){
+		float stratum=brush(vec2(wp.x+wp.z,wp.y*2.1)+brush(wp.xz*2.3));
+		float moss=brush(wp.xz*1.9+wp.y*.53);
+		base*=.72+.32*smoothstep(.25,.64,stratum)+.13*patches;
+		base=mix(base,vec3(.33,.42,.26),.51*smoothstep(.57,.75,moss));
+	}
 	if(family==3){
 		float grain=hash(floor(wp*vec3(5.,16.,5.)));
 		vec2 p=wp.xz;
@@ -160,22 +186,67 @@ void fragment(){
 		base*=.95+grain*.09;
 	}
 	float from_focus=-VERTEX.z-focus_depth;
-	float mist=smoothstep(9.,80.,from_focus)*.78;
-	if(family==6) mist=max(mist,.14);
+	float mist=smoothstep(3.,48.,from_focus)*.83;
+	if(family==6) mist=max(mist,.22);
 	if(family!=4 && family!=6){
 		float ao=texture(shade_map,wp.xz*shade_scale).r;
 		float visibility=family==8 ? mix(ao,1.,.12) : mix(ao,1.,smoothstep(.3,3.7,wp.y));
 		base*=mix(vec3(.38,.48,.72),vec3(1.),visibility);
 	}
+	if(family!=4 && family!=7){
+		float cloud=brush(wp.xz*.119+vec2(clock*.02,clock*.011))+.14*sin(wp.z*.53);
+		float sun=smoothstep(.31,.72,cloud+.1*(patches-.5));
+		base*=mix(vec3(.67,.77,.91),vec3(1.09,1.035,.91),sun);
+		if(family==1 || family==2 || family==5 || family==8) {
+			float spots=brush(wp.xz*1.45+.27*wp.y+vec2(.09*clock,.0));
+			base+=vec3(.108,.077,.022)*smoothstep(.59,.85,spots)*sun;
+		}
+	}
+	if(family==1 || family==2 || family==5 || family==8){
+		base*=biome;
+		if(season==0) {
+			base*=vec3(1.04,1.12,.99);
+			if(family==1 && paint.r>paint.g)base=mix(base,vec3(.97,.57,.71),.34);
+		}
+		if(season==1)base*=vec3(.87,1.05,.97);
+		if(season==2){
+			float leaf=family==8?.16:.57;
+			base=mix(base,vec3(1.18,.58,.16)*max(base.g,base.r)*1.36,leaf*(.63+patches*.44));
+		}
+	}
+	if(season==3 && family!=4 && family!=7 && family!=9){
+		float up=clamp((INV_VIEW_MATRIX*vec4(NORMAL,0.)).y,0.,1.);
+		float cover=brush(wp.xz*.82+wp.y*.32)*.52+.27*patches+.21*g;
+		float frost=smoothstep(.45,.87,cover+.16*up)*smoothstep(.04,.66,up);
+		if(family==1 || family==5)frost=max(frost,smoothstep(.65,.84,cover)*.65);
+		if(family==8)frost*=.52+.48*smoothstep(5.,9.,UV.x);
+		base=mix(base*vec3(.74,.86,1.05),vec3(.71,.82,.95)+.12*cover,.73*frost);
+	}
+	if(white_fire.w>0. && (family==8 || family==2 || family==0 || family==3)){
+		float d=distance(wp.xz,white_fire.xy);
+		float ash=1.-smoothstep(white_fire.z*.66,white_fire.z,d+patches*1.85+g*.7);
+		vec3 coal=vec3(.04,.032,.055)+.09*patches+.048*g;
+		base=mix(base,coal,ash*.93);
+		if(family==2)base*=1.-ash*.67;
+	}
 	float luminance=dot(base,vec3(.22,.68,.10));
-	base=mix(base,vec3(luminance),.105);
-	base=mix(base,vec3(.31,.45,.50),.045);
+	base=mix(base,vec3(luminance),.137);
+	base=mix(base,vec3(.34,.40,.52),.087);
 	ALBEDO=base*(1.-mist);
-	EMISSION=ALBEDO*vec3(.49,.54,.61);
-	if(family==1 || family==2 || family==5) EMISSION+=ALBEDO*.095;
+	EMISSION=ALBEDO*vec3(.51,.53,.6);
+	if(family==1 || family==2 || family==5) EMISSION+=ALBEDO*.062;
 	if(family==4) EMISSION=paint*1.34;
 	if(family==7) EMISSION=paint*.82;
+	if(family==9) EMISSION=paint*.71*(1.-mist);
 	EMISSION+=mix(haze,vec3(.98,.88,.74),smoothstep(4.,31.,wp.y))*mist;
+	// Keep lit paper, petals and windowpanes luminous after sunset.
+	if(family!=4){
+		ALBEDO*=daylight;
+		EMISSION*=daylight;
+	}
+	if(family==2 && UV.x>.5){
+		EMISSION+=paint*(.16+.41*(1.-daylight.r));
+	}
 	vec3 diff=wp-pulse_at;
 	EMISSION+=pulse*exp(-dot(diff,diff)*.036);
 	if(fault_time>=0. && (family==3 || family==0 || family==8) && wp.y<4.6){
@@ -185,5 +256,5 @@ void fragment(){
 void light(){
 	float a=max(.0,dot(NORMAL,LIGHT));
 	float soft=(family==1 || family==2 || family==5) ? .29+.65*a : .07+.93*a;
-	DIFFUSE_LIGHT+=ALBEDO*soft*ATTENUATION*vec3(.70,.635,.53);
+	DIFFUSE_LIGHT+=ALBEDO*soft*ATTENUATION*vec3(.63,.595,.51);
 }

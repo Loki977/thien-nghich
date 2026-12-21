@@ -4,11 +4,12 @@ Từ thư mục gốc, chạy `.\tools\index_game.cmd --check`. Nếu danh sách
 
 | Việc cần tìm | Điểm bắt đầu và đường đi |
 | --- | --- |
-| Khởi động | `project.godot` → `village.tscn` → `game.gd` |
+| Khởi động | `project.godot`, `village.tscn` và `Choi Van Khe 2.5D.bat` → `hero/entry.tscn` → `hero/entry.gd` → `tools/CanhSac/east_game.gd`. `game.gd` → `tools/CanhSac/campaign.gd` → `tools/CanhSac/east_game.gd` (2.5D). |
+| Hồ sơ và danh hiệu | `hero/entry.gd` → `hero/local_accounts.gd` (tài khoản cục bộ) → chọn máy chủ và nhân vật. `game.gd` lưu tên, giới tính và danh hiệu trong hunts, phái trong story.dao. F5 mở `hero/titles.gd`. |
 | Cập nhật từng khung hình | `game.gd::_process` điều phối chuyển vùng, di chuyển, chiến đấu. Kiểm tra các nhánh thoát sớm khi mở bảng, độ kiếp hoặc hitstop. |
 | Trang bị và phần thưởng | `game.gd` → `gear/progress.gd` → `src/stage/loadout.gd` → `loot_service.gd`, `journal.gd`, `companion.gd` trong cùng thư mục |
 | Tu luyện | `hero/cultivation.gd` đọc `data/cultivation.json`. Xem thêm `hero/cultivation_panel.gd` và `hero/tribulation.gd`. |
-| Linh thú | `game.gd` khởi tạo `hero/linh_thu.gd`. Phân biệt phần hiển thị `hero/companion.gd` và dữ liệu đồng hành `src/stage/companion.gd`. |
+| Linh thú | `game.gd` khởi tạo `hero/linh_thu.gd`. Đuôi mèo 16 đốt dùng `hero/kitten.gd`. Phân biệt phần hiển thị `hero/companion.gd` và dữ liệu đồng hành `src/stage/companion.gd`. |
 | Thế giới và giao diện | Từ `game.gd` theo các bí danh Zones, World, Actor, Interface đến `zones.gd`, `world.gd`, `actors.gd`, `hud.gd`. |
 | Kiểm thử | Các tệp `TEST*.cmd` và các script `hero/test_*.gd`, `hero/check_*.gd`. Các tham chiếu từ test cũng được tính trong đồ thị. |
 

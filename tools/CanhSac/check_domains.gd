@@ -1,6 +1,6 @@
 extends "res://tools/CanhSac/play.gd"
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	var g=load("res://tools/CanhSac/east_game.gd").new()
@@ -13,11 +13,10 @@ func start():
 	g.panel=""
 	g.discovered.fill(true)
 	assert(not g.access_zone(1))
-	for i in 19:
-		c.energy=0
-		assert(c.missing_time()=="")
-		c.meditate(g,c.cost()+1.)
-		c.act(g,"advance")
+	c.energy=0
+	assert(c.missing_time()=="" and c.next_title()=="Luyện Khí")
+	c.meditate(g,c.cost()+1.)
+	c.act(g,"advance")
 	assert(c.realm==5 and g.access_zone(1))
 	g.stage=6
 	g.flowers=10
@@ -51,6 +50,15 @@ func start():
 		g.change_zone(i)
 		g.title_t=0.
 		g.note_t=0.
+		var view=g.scene.region
+		assert(view.torches.size()>=4 and view.blooms.size()>=20)
+		for torch in view.torches:
+			var q=Vector2(torch.x,torch.z*view.D)/view.unit
+			assert(view.road_distance(q)>=9. and q.distance_to(g.z.BOSS_SITES[i])>48.)
+			assert(view.water_margin(q.x,q.y)>2. and g.z.valid(q*g.z.s))
+		for bloom in view.blooms:
+			var q=Vector2(bloom.x,bloom.z*view.D)/view.unit
+			assert(view.road_distance(q)>6. and q.distance_to(g.z.BOSS_SITES[i])>44.)
 		var e=g.lair
 		assert(e!=null)
 		assert(g.enemy_element(e)=={1:4,2:0,6:3,7:7,8:6}[i])
@@ -91,7 +99,10 @@ func start():
 			print("STELE ",i," legal=",g.z.valid(entry*g.z.s)," road=",snappedf(g.scene.region.road_distance(entry),.1)," distance=",e.pack.center.distance_to(entry*g.z.s))
 			assert(g.z.valid(entry*g.z.s) and e.pack.center.distance_to(entry*g.z.s)>e.pack.radius)
 			assert(g.scene.region.road_distance(entry)>=7. and g.scene.region.road_distance(entry)<19.)
-			if i>=6:assert(is_equal_approx(e.a.guard_pose.sky,0. if battle else 1.))
+			if i==8:
+				assert(e.a.guard_pose.human==(not battle) and is_zero_approx(e.a.guard_pose.sky))
+			elif i>=6:
+				assert(is_equal_approx(e.a.guard_pose.sky,0. if battle else 1.))
 			root.get_texture().get_image().save_png(OS.get_environment("TEMP")+"/tnDomain"+str(i)+str(int(battle))+".png")
 		if i==1:
 			g.guardian.shatter()

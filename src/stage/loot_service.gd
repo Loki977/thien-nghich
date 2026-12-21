@@ -58,7 +58,7 @@ func odds(kit,grade: int) -> Array:
 	total += weights[4]
 	return weights.map(func(value):return value*100./total)
 
-func boss_rewards(kit,j,rewards: Dictionary,lv: int):
+func boss_rewards(kit,j,rewards: Dictionary,lv: int,defer_credit=false):
 	var b: Dictionary = kit.relic.boss
 	for i in int(b.rolls):
 		var item := upgrade(kit.rules.items.catalog,weighted(b.weights)-1)
@@ -71,20 +71,21 @@ func boss_rewards(kit,j,rewards: Dictionary,lv: int):
 		var receipt := Vector2i(-1-i,1)
 		var quantity=[1,int(b.shards),int(b.coins)*j.mob_coins()][i]
 		rewards[receipt] = rewards.get(receipt,0)+quantity
+		if defer_credit:continue
 		match i:
 			0: kit.blood += 1
 			1: kit.shards += quantity
 			2: j.coins += quantity
 
-func materials(journal,grade: int,receipts: Dictionary):
+func materials(journal,grade: int,receipts: Dictionary,defer_credit=false):
 	var cfg: Dictionary = journal.cfg
 	if rng.randf()<cfg.stone_rates[grade-1]:
 		var n := int(cfg.stone_amount[grade-1])
-		journal.state.stones += n
+		if not defer_credit:journal.state.stones += n
 		var stone := Vector2i(-4,1)
 		receipts[stone] = receipts.get(stone,0)+n
 	if grade==6 and rng.randf()<cfg.seed_rate:
-		journal.state.seeds += 1
+		if not defer_credit:journal.state.seeds += 1
 		var seed_item := Vector2i(-5,1)
 		receipts[seed_item] = receipts.get(seed_item,0)+1
 

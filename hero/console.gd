@@ -10,7 +10,7 @@ const FIELDS=[
 	["atk","Công",1,999999],["skill","Thuật",1,999999],["def","Phòng thủ",0,999999],
 	["crit","Chí mạng (%)",0,100],["lifesteal","Hút máu (%)",0,100],["haste","Giảm hồi chiêu (%)",0,90],
 	["hp_regen","Hồi máu / giây",0,99999],["mp_regen","Hồi linh / giây",0,99999],["speed","Tốc độ",1,20],
-	["resist","Kháng mọi hệ (%)",0,85],["root","Linh căn (1–5)",1,5],["points","Điểm kỹ năng",0,9999],
+	["resist","Kháng mọi hệ (%)",0,85],["root","Linh căn (1–9)",1,9],["points","Điểm kỹ năng",0,9999],
 	["energy","Linh khí",0,999999999],["stones","Linh Thạch",0,99999999],["coins","Xu",0,99999999]]
 const PERCENT=["crit","lifesteal","haste"]
 var g
@@ -97,6 +97,7 @@ func setup(game):
 	editor.add_theme_stylebox_override("panel",style("071821fc","c5a066"))
 	editor.hide()
 	label(editor,"Thiên cơ  /  Tùy chỉnh nhân vật",36,17,720,56,GOLD,30)
+	button(editor,"10.000 Vàng thử",734,24,234,trial_gold)
 	button(editor,"Đóng   F11",984,24,150,close)
 	label(editor,"Phiên thử riêng   ·   Thay đổi có hiệu lực đến khi mở lại game. Chỉ ô đã sửa được ghi đè.",38,78,1100,30,JADE)
 	button(editor,"Mở khóa tất cả",36,124,212,unlock_all,true)
@@ -174,7 +175,7 @@ func submit(msg):
 		show_editor()
 		return
 	if value!="":
-		messages.append("Vân Trì   ·   "+value)
+		messages.append(g.hero_name()+"   ·   "+value)
 		if messages.size()>50:messages.pop_front()
 		history.text="\n".join(messages)
 	line.grab_focus()
@@ -194,10 +195,16 @@ func sync_ui(msg=""):
 		inputs[key].text=shown[key]
 	status.text=(msg+"    ·    " if msg else "")+c.title()+"   ·   "+c.ROOT_NAMES[c.root_grade]+"   ·   LC "+("tùy chỉnh" if fixed_cp else "tự tính")
 
+func trial_gold():
+	begin()
+	g.boutique.shop.state(g).gold=10000
+	sync_ui("Ví thử có 10.000 Vàng")
+
 func begin():
 	if sandbox:return
 	g.save_state()
 	sandbox=true
+	g.boutique.shop.state(g).gold=10000
 	badge.show()
 
 func restore_game():
@@ -207,7 +214,17 @@ func restore_game():
 	if g.get_tree().current_scene!=g:
 		status.text="Mở lại bản thử để khôi phục."
 		return
-	g.get_tree().reload_current_scene.call_deferred()
+	restart.call_deferred()
+
+func restart():
+	var tree=get_tree()
+	var fresh=g.get_script().new()
+	fresh.name=g.name
+	fresh.save_path=g.save_path
+	tree.root.remove_child(g)
+	g.queue_free()
+	tree.root.add_child(fresh)
+	tree.current_scene=fresh
 
 func apply_stats(values):
 	for k in overrides:
@@ -251,9 +268,11 @@ func apply_fields():
 		match k:
 			"lv","points","coins":g.set(k,v)
 			"realm","step","energy","stones":c.set(k,v)
-			"root":c.root_grade=v-1
+			"root":c.root_grade=mini(v-1,4+c.world_index())
 			"cp":fixed_cp=v
 			_:overrides[k]=v/100. if k in PERCENT else v
+	if c.realm in [2,3,4]:c.realm=5
+	c.root_grade=mini(c.root_grade,4+c.world_index())
 	c.step=clampi(c.step,1,c.limit())
 	if changes.has("lv"):g.xp=0
 	refresh("Đã áp dụng")

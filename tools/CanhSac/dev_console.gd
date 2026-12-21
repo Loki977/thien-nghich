@@ -125,20 +125,3 @@ func ride(i):
 	g.boutique.shop.state(g).mount=i
 	g.toggle_mount()
 	close()
-
-# play.gd creates the scene from a script, so reload_current_scene has no .tscn.
-func restore_game():
-	if not sandbox:
-		close()
-		return
-	if get_tree().current_scene==g:restart.call_deferred()
-
-func restart():
-	var tree=get_tree()
-	var fresh=g.get_script().new()
-	fresh.name=g.name
-	fresh.save_path=g.save_path
-	tree.root.remove_child(g)
-	g.queue_free()
-	tree.root.add_child(fresh)
-	tree.current_scene=fresh

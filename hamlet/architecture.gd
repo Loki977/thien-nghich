@@ -1,5 +1,8 @@
 extends "res://hamlet/builder.gd"
 
+var torches=PackedVector3Array()
+var blooms=PackedVector3Array()
+
 func lantern(x,y,z,r=2.5):
 	var p=Vector3(x,y,z)
 	post(p+Vector3.UP*r,p+Vector3.UP*r*2.65,.21,DARK)
@@ -213,15 +216,43 @@ func hall(spec):
 func pagoda(x,z,y,floors,k,unit_scale=1.):
 	begin_site(x/unit_scale,z/unit_scale,32.*k,27.*k,0.,unit_scale)
 	anchor(x,z,y)
-	var h=0.
+	# A buried plinth supports both uphill and downhill edges.
+	box(0,-4*k,0,65*k,17*k,53*k,"536165")
+	for j in 10:
+		var a=Vector3(j*6.45-32.25,-4,26.56)*k
+		var across=Vector3.RIGHT*6.19*k
+		var up=Vector3.UP*6.86*k
+		quad(a,a+across,a+across+up,a+up,["677877","768581","697978"][j%3])
+	box(0,4*k,0,67*k,2*k,55*k,"9eaa97")
+	box(0,6*k,0,61*k,2*k,49*k,"76796b")
+	for j in 5:
+		box(0,(5-j*1.65)*k, (26+2*j)*k,(19+j)*k,4*k,3*k,"a89b82")
+	for side in [-1,1]:
+		lantern(side*21*k,22*k,23*k,1.55*k)
+	var h=7.*k
 	for i in floors:
 		var w=(52-i*5)*k
-		box(0,h+9*k,0,w,19*k,w*.82,RED)
-		for j in 5:
-			box((j-2)*w*.18,h+9*k,w*.416,w*.129,10*k,1,GLOW,0,4)
-		roof(w*1.56,w*1.29,h+17*k,10*k,0,false)
-		h+=21*k
-	post(Vector3(0,h,0),Vector3(0,h+32*k,0),2,GOLD,0,true)
+		var front=w*.41
+		box(0,h+10*k,0,w,20*k,w*.82,"642f28")
+		box(0,h+1*k,0,w*1.15,2*k,w*.96,"9d6240")
+		box(0,h+17*k,0,w*1.1,2*k,w*.92,"b57a43")
+		for side in [-1,1]:
+			for column in [-.49,-.18,.18,.49]:
+				box(column*w,h+9*k,front*side,1.8*k,17*k,2*k,"ab4930")
+			window(side*w*.34,h+9*k,front, w*.23,10*k,1,i%2==0)
+		if i==0:
+			box(0,h+8*k,front,15*k,16*k,1.5*k,DARK)
+			for side in [-1,1]:
+				box(side*3.4*k,h+7*k,front+k,6*k,14*k,k,WOOD)
+				box(side*k,h+7*k,front+1.7*k,k,k,k,GOLD)
+		else:window(0,h+9*k,front,w*.27,10*k,1,i%2==1)
+		roof(w*1.56,w*1.29,h+18*k,10*k,3,false)
+		h+=22*k
+	post(Vector3(0,h,0),Vector3(0,h+26*k,0),1.4*k,GOLD,0,true)
+	for j in 4:
+		var r=(4.4-j*.82)*k
+		box(0,h+(8+j*3)*k,0,r*2,k,r*2,"c48b46",PI*.25)
+	orb(Vector3(0,h+24*k,0),Vector3(1.8,2.6,1.8)*k,"ffda82",4)
 	origin=Transform3D.IDENTITY
 	end_site()
 
@@ -284,9 +315,7 @@ func portico():
 
 func inscribe(title,at,spacing):
 	var label=Label3D.new()
-	var font=SystemFont.new()
-	font.font_names=["Palatino Linotype","Times New Roman"]
-	font.font_weight=700
+	var font=preload("res://hero/VT323-Regular.ttf")
 	label.text=title
 	label.font=font
 	label.font_size=41

@@ -21,7 +21,7 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	g=load("res://village.tscn").instantiate()
+	g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	var c=g.customizer
 	await process_frame

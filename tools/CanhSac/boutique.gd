@@ -94,21 +94,3 @@ func anchor(g):
 	var at=g.scene.camera.unproject_position(region.player[0].global_position).round()
 	at.y-=roundf((119. if g.mounted else 82.)*region.pixel_scale(g.p))
 	return at
-
-func nameplate(h):
-	var g=h.g
-	var at=anchor(g)
-	if g.arts.solar or at.y<65.:return
-	var path=g.story.PATHS[g.story.dao] if g.story.dao>=0 else "Tán Tu"
-	var realm=g.cultivation.data.realms[g.cultivation.realm-1].name_vi.get_slice(" (",0)
-	var name=g.hunts.get("hero_name","Vân Trì")
-	var default_title=["Lữ khách","Đệ tử Vân Khê","Đạo hữu Thanh Vân","Chân nhân","Chân quân","Thần quân"][clampi(g.cultivation.realm-4,1 if g.stage>=1 else 0,5)]
-	var title=g.hunts.get("title",default_title)
-	var lines=["◇  "+title+"  ◇",name+"  ·  Lv."+str(g.lv),path+"  ·  "+realm+" "+str(g.cultivation.step)]
-	h.draw_rect(Rect2(at-Vector2(66,46),Vector2(132,51)),Color("06182172"))
-	for j in 3:
-		var f=h.bold
-		var size=[13,16,12][j]
-		var pos=at+Vector2(-roundf(f.get_string_size(lines[j],0,-1,size).x*.5),j*16-32)
-		h.draw_string_outline(f,pos,lines[j],0,-1,size,4,Color("091622"))
-		h.draw_string(f,pos,lines[j],0,-1,size,[Color("ffd784"),Color.WHITE,Color("99f5e5")][j])

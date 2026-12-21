@@ -5,11 +5,13 @@ uniform vec4 pants:source_color;
 uniform vec4 crown:source_color;
 uniform vec4 weapon:source_color;
 uniform int silk;
+uniform bool homespun;
 uniform vec2 pivot;
 
 void fragment(){
 	// Leave the aura, mount and flight trails drawn by the same Node2D alone.
-	if(TEXTURE_PIXEL_SIZE.x==1.0/2048.0){
+	if(TEXTURE_PIXEL_SIZE.x==1.0/2048.0 || TEXTURE_PIXEL_SIZE.x==1.0/4096.0){
+		float density=1.0/(2048.0*TEXTURE_PIXEL_SIZE.x);
 		vec4 raw=texture(TEXTURE,UV);
 		int part=int(round((1.-raw.a)*255.));
 		if(part>=1 && part<=4){
@@ -20,8 +22,17 @@ void fragment(){
 			if(part!=3)amount*=1.-metal;
 			vec3 tint=mix(dye.rgb*value,vec3(1.),smoothstep(.76,1.,value)*.68);
 			COLOR.rgb*=mix(vec3(1.),tint/max(raw.rgb,vec3(.012)),amount*dye.a*.81);
+			if(homespun && part<=2){
+				// Preserve the baked folds. Quantize to undyed wool and hemp.
+				float linen=dot(raw.rgb,vec3(.26,.58,.16));
+				vec2 thread=floor(UV/TEXTURE_PIXEL_SIZE)-pivot;
+				float fiber=step(.75,fract((thread.x+thread.y*3.)*.2));
+				float v=.105+floor((linen+.07)*7.)*.11;
+				if(part==2)v*=.74;
+				COLOR.rgb=mix(vec3(.08,.09,.14),vec3(.92,.89,.82),v+fiber*.029);
+			}
 			if(silk>0 && part==1 && amount>.12){
-				vec2 q=floor(UV/TEXTURE_PIXEL_SIZE)-pivot;
+				vec2 q=(floor(UV/TEXTURE_PIXEL_SIZE)-pivot)/density;
 				float x=abs(q.x);
 				float y=-q.y;
 				float z=abs(fract((x*.5+y)*.09)-.5);

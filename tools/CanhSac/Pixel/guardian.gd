@@ -126,7 +126,7 @@ func foot_dust(i):
 
 
 func _draw():
-	if frame.is_empty():return
+	if frame.is_empty() or not Pixel.sets.has(key):return
 	mantle(false)
 	Pixel.paint(self,key,frame)
 	mantle(true)

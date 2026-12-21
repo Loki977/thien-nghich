@@ -5,7 +5,7 @@ func demo():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	var g=load("res://village.tscn").instantiate()
+	var g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.stage=10
 	g.initiation=5

@@ -84,10 +84,11 @@ func choose(i):
 		if i!=0:return
 		var reward=JOBS[active].reward
 		g.coins+=reward
+		g.boutique.shop.state(g).jade+=5
 		done|=1<<active
 		active=-1
 		step=0
-		g.say("Đã lĩnh thưởng   +%d xu"%reward)
+		g.say("Đã lĩnh thưởng   +%d Xu · +5 Ngọc"%reward)
 	elif active>=0:
 		if i==0:
 			close()
@@ -154,7 +155,7 @@ func _draw():
 				label(378,y+47,"2    Trả lại cáo thị",19)
 				continue
 			label(378,y+32,str(i+1)+"    "+j.name,21,GOLD)
-			label(421,y+61,j.owner+"    ·    "+str(j.reward)+" xu",16)
+			label(421,y+61,j.owner+"    ·    "+str(j.reward)+" Xu · 5 Ngọc",16)
 			var action="Đã xong" if complete else "Nhận việc"
 			if active>=0:action="Lĩnh thưởng" if ready_to_claim() else "Đi đến"
 			label(1055,y+47,action,17,JADE if enabled else Color("a5b1af"),2)

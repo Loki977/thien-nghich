@@ -6,7 +6,7 @@ func run():
 		quit(1)
 		return
 	seed(42)
-	var game=load("res://village.tscn").instantiate()
+	var game=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(game)
 	game.gear.kit.pet.count=1
 	game.gear.refresh()

@@ -11,7 +11,7 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	g=load("res://village.tscn").instantiate()
+	g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.set_process(false)
 	g.stage=10
@@ -155,14 +155,15 @@ func check_wilds():
 	for n in 36:g.tick_foes(.04)
 	check(g.guardian.skill>=0 and first.pack.alert,"proximity attack")
 	g.defeat(first)
-	check(not g.foes.is_empty() and not g.guardian.boss and g.marks==marks and g.chest_pos==Vector2.ZERO,"no reward during rebirth")
+	check(not g.foes.is_empty() and not g.guardian.boss and g.marks==marks and g.loot_center==Vector2.ZERO,"no reward during rebirth")
 	g.iframe=5.
 	for frame in 92:g._process(.04)
 	check(g.guardian.boss.species==g.Zones.TWIN,"second form")
 	g.defeat(g.guardian.boss)
-	check(g.boss_clear and g.marks==marks+1 and g.z.valid(g.chest_pos),"clear reward")
-	g.p=g.chest_pos
+	check(g.boss_clear and g.marks==marks+1 and g.z.valid(g.loot_center),"clear reward")
+	g.p=g.loot_center
+	g.field_loot.tick(3.)
 	g.interact()
 	var history=g.gear.treasury.history.duplicate(true)
 	g.interact()
-	check(g.chest_pos==Vector2.ZERO and g.gear.treasury.history==history,"one clear chest")
+	check(g.loot_center==Vector2.ZERO and g.gear.treasury.history==history,"one boss pickup")

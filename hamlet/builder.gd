@@ -13,6 +13,9 @@ const GLOW="ffbc50"
 const BLUE="25475b"
 var rng=RandomNumberGenerator.new()
 var buckets={}
+var foliage_cell=Vector2(96.,121.)
+var timber=[]
+var current_tree=null
 var materials=[]
 var liquids=[]
 var lamps=[]
@@ -35,9 +38,13 @@ func vary(c,amount=.1):
 
 func instance(shape,tr,c,family):
 	var global=origin*tr
-	var key=Vector4i(shape,family,0,1) if site else Vector4i(shape,family,floori(global.origin.x/96.),floori(global.origin.z/121.))
+	var span=foliage_cell if family in [1,2,3,5,9] else Vector2(96.,121.)
+	var key=Vector4i(shape,family,0,1) if site else Vector4i(shape,family,floori(global.origin.x/span.x),floori(global.origin.z/span.y))
 	if not buckets.has(key): buckets[key]=[[],PackedColorArray()]
 	var b=buckets[key]
+	if current_tree!=null:
+		if not current_tree.parts.has(key):current_tree.parts[key]=[b,b[0].size(),0]
+		current_tree.parts[key][2]+=1
 	b[0].append(global)
 	b[1].append(Color(c))
 
@@ -116,9 +123,24 @@ func shape_library():
 	var cluster=ArrayMesh.new()
 	var arr=[]
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-.67,-.17,0),Vector3(.35,-.32,.43),Vector3(.28,-.23,-.55),Vector3(.06,.58,.2)])
-	arr[Mesh.ARRAY_NORMAL]=PackedVector3Array([Vector3(-.7,.7,0),Vector3(.5,.5,.7),Vector3(.25,.5,-.82),Vector3.UP])
-	arr[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,3,0,3,2,2,3,1,0,2,1])
+	# A spray of folded leaves, shared by all canopy instances.
+	var verts=PackedVector3Array()
+	var normals=PackedVector3Array()
+	var indices=PackedInt32Array()
+	for i in 5:
+		var a=i*2.4
+		var direction=Vector3(cos(a),.34*cos(a*3.),sin(a))
+		var shoulder=direction*.32
+		var width=Vector3(-direction.z,0,direction.x)*.166
+		var start=verts.size()
+		verts.append_array([Vector3.ZERO,shoulder+width,shoulder+Vector3.UP*.105,
+			shoulder-width,direction*.67-Vector3.UP*.08])
+		for j in [0,1,2,0,2,3,2,1,4,2,4,3]:indices.append(start+j)
+		for n in [Vector3.UP,Vector3.UP+width*4.,Vector3.UP,Vector3.UP-width*4.,direction+Vector3.UP]:
+			normals.append(n.normalized())
+	arr[Mesh.ARRAY_VERTEX]=verts
+	arr[Mesh.ARRAY_NORMAL]=normals
+	arr[Mesh.ARRAY_INDEX]=indices
 	cluster.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 	return [cube,sphere,column,tapered,leaf,cluster]
 
@@ -134,11 +156,15 @@ func batches():
 		for i in mm.instance_count:
 			mm.set_instance_transform(i,b[0][i])
 			mm.set_instance_color(i,b[1][i])
+		if not site:b.append(mm)
 		var node=MultiMeshInstance3D.new()
 		node.name="Village_%d_%d_%d_%d"%[key.x,key.y,key.z,key.w]
 		node.multimesh=mm
 		node.material_override=materials[key.y]
-		if key.y in [1,2,4,5,6,7] or key.w<0 or key.w>4: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if key.y==9:node.extra_cull_margin=6.
+		var cell_depth=foliage_cell.y if key.y==3 and not site else 121.
+		if key.y in [1,2,4,5,6,7,9] or key.w<0 or key.w*cell_depth>=605.:
+			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 	buckets.clear()
 
@@ -183,11 +209,13 @@ func end_site():
 
 func prepare():
 	rng.seed=729813
-	scale=Vector3.ONE/8.
-	for i in 8:
+	scale=Vector3.ONE/L.METRE
+	for i in 10:
 		var m=ShaderMaterial.new()
 		m.shader=preload("res://hamlet/surface.gdshader")
 		m.set_shader_parameter("family",i)
+		m.set_shader_parameter("shade_scale",Vector2(1.,D)*L.METRE/Vector2(L.WIDTH,400.))
+		m.set_shader_parameter("map_unit",1./L.METRE)
 		materials.append(m)
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-53,-42,0)
@@ -200,7 +228,7 @@ func prepare():
 	env=WorldEnvironment.new()
 	env.environment=Environment.new()
 	env.environment.background_mode=Environment.BG_COLOR
-	env.environment.background_color=Color("a8d7ea")
+	env.environment.background_color=Color("d6dfdf")
 	env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color=Color("bccae8")
 	add_child(env)
@@ -210,6 +238,9 @@ func water(p,size,falls=false):
 	m.shader=preload("res://hamlet/water.gdshader")
 	m.set_shader_parameter("falls",int(falls))
 	m.set_shader_parameter("extent",size)
+	m.set_shader_parameter("shade_scale",materials[0].get_shader_parameter("shade_scale"))
+	if falls:
+		for mat in liquids: mat.set_shader_parameter("plunge",Vector2(p.x,p.z+6.)/L.METRE)
 	if falls and size.y<145:
 		for i in int(size.x*3):
 			var q=p+Vector3(rng.randf_range(-.5,.5)*size.x,-.46*size.y,rng.randf_range(4.,14.))
@@ -217,8 +248,8 @@ func water(p,size,falls=false):
 	var node=MeshInstance3D.new()
 	var plane=PlaneMesh.new()
 	plane.size=size
-	plane.subdivide_depth=48
-	plane.subdivide_width=42
+	plane.subdivide_depth=48 if falls else 168
+	plane.subdivide_width=42 if falls else 132
 	node.mesh=plane
 	node.position=p
 	if falls: node.rotation.x=PI/2

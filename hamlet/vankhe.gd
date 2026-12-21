@@ -1,20 +1,31 @@
-extends "res://hamlet/garden.gd"
+extends "res://hamlet/east.gd"
 
 const Puppet=preload("res://actors.gd")
+const Beasts=preload("res://tools/CanhSac/Pixel/beasts.gd")
+const FOOTPRINT={"guard":Vector2(72,47),"simian":Vector2(39,28),"selene":Vector2(38,27),
+	"deva":Vector2(42,29),"mountain":Vector2(78,57),"twin":Vector2(84,60)}
 var w
 var actors=[]
+var boss_card=[]
+var field_sprites=preload("res://tools/CanhSac/Pixel/field_flock.gd").new()
 var player=[]
 var seal_ring=[]
 var companion=[]
 var patches=[]
-var yaw=0.
-var target_yaw=0.
+const yaw=0.
+const pitch_sine=.61
+const depth=100.
+const VIEW=Basis(Vector3.RIGHT,-asin(pitch_sine))
 var zoom=1.04
 var target_zoom=1.04
-var pitch_sine=.61
-var target_pitch=.61
-var depth=65.
+var boss_view=0.
+var arena_ratio=1.
+var sanctum=preload("res://tools/CanhSac/sanctum.gd").new()
+var lens_zoom=1.
+var actor_screens={}
+var scales={}
 var wheel
+var crowd
 var active=false
 var cam
 var ripple_pos=Vector3.ZERO
@@ -105,11 +116,11 @@ func furnish():
 
 func backdrop():
 	for row in 3:
-		for i in 18:
+		for i in 23:
 			var x=-480+i*97+rng.randf_range(-31,31)
 			var z=-36-row*100+rng.randf_range(-23,23)
-			var h=rng.randf_range(72,218)+row*29
-			var rad=rng.randf_range(30,64)
+			var h=rng.randf_range(128,264)+row*121
+			var rad=rng.randf_range(39,87)+row*17
 			var col=vary(["497470","386887","518895"][row],.19)
 			for j in 4:
 				var a=Vector3(x+rng.randf_range(-42,42),-27,z/D+rng.randf_range(-41,41))
@@ -118,28 +129,56 @@ func backdrop():
 				orb(b,Vector3(rad*.58,rad*.47,rad*.58),col,6)
 				orb(b+Vector3.UP*rad*.37,Vector3(rad*.44,7,rad*.53),"74a284",6)
 	for i in 22:
-		var x=rng.randf_range(-78,705)
+		var x=rng.randf_range(-78,1060)
 		var z=rng.randf_range(-48,23)
 		tree(x,z,rng.randf_range(.6,1.68),1,false)
 	for i in 12:
 		for side in [-1,1]:
-			var x=320+side*rng.randf_range(320,387)
+			var x=320+side*rng.randf_range(353,424)+(L.WIDTH-640. if side>0 else 0.)
 			var z=i*32
-			orb(Vector3(x,3,z/D),Vector3(46,rng.randf_range(18,66),46),vary("556959",.2),6)
-			tree(x,z,1.65,1,false)
-	pagoda(125,-13,64,5,1.18)
-	pagoda(449,-36,71,6,.99)
-	pagoda(581,64,15,4,.84)
+			var h=rng.randf_range(21,52)
+			var bluff=Vector3(x,1,z/D)
+			orb(bluff,Vector3(38,h,42),vary("655f58",.13),6)
+			var saved=rng.state
+			for k in 8:
+				var ledge=bluff+Vector3(-side*(29.+sin(2.3*k)*6.),2.,(k-3.5)*9.)
+				var r=rng.randf_range(8.,16.)
+				var height=h*rng.randf_range(.24,.81)
+				orb(ledge,Vector3(r,height,r),vary("746d62",.14),3)
+				var moss=ledge+Vector3.UP*height*.86
+				orb(moss,Vector3(.8*r,2.6,.75*r),vary("697f43",.16),1)
+				crown(moss+Vector3.UP*1.8,r*.44,[4,1,1,2][k%4],false)
+				crown(ledge-Vector3.RIGHT*side*(r+2.),r*.79,1,false)
+			rng.state=saved
+			if z<282: tree(x,z,1.1+i*.028,1,false,h*.8)
+	for loc in [[125,-13,5,1.18],[449,-36,6,.99],[621,58,4,.84]]:
+		pagoda(loc[0],loc[1],soil(loc[0],loc[1]).y,loc[2],loc[3])
 	for i in 17:
 		var x=552+rng.randf_range(-92,90)
 		var z=36+rng.randf_range(-14,17)
-		if abs(x-553)<18:continue
+		if abs(x-563)<43:continue
 		var h=rng.randf_range(46,113)
 		orb(Vector3(x,12,z/D),Vector3(27,h,29),vary("566666",.23),6)
 		orb(Vector3(x,14+h,z/D),Vector3(23,8,25),"629149",6)
-	water(Vector3(555,32,92),Vector2(33,91),true)
-	for i in 72:
-		orb(Vector3(555+rng.randf_range(-19,19),-4+rng.randf_range(0,3),96+rng.randf_range(0,18)),Vector3(3,3,5),vary("b3faf3",.13),5)
+		for j in 6:
+			var ledge=Vector3(x+14.*sin(j*4.6),12+h*(.12+.132*j),z/D+24.-j*1.1)
+			orb(ledge,Vector3(10,14,9),"696560",3)
+			orb(ledge+Vector3.UP*11.,Vector3(8,3,7),"697e44",1)
+	# A recessed escarpment behind the lip hides the upstream seam.
+	for i in 9:
+		var x=509+i*10
+		var lip=77.+sin(i*2.1)*1.2
+		post(Vector3(x,-16,72),Vector3(x,lip,76),10.7,"525961",6)
+	for side in [-1,1]:
+		for j in 4:
+			var p=Vector3(563+side*(22+j*5),-12,89+j*6.)
+			var tip=p+Vector3(side*3,93.-j*17.,-4)
+			post(p,tip,9.3,vary("716962",.12),3)
+			orb(tip,Vector3(9.,3.,8.),vary("769448",.12),1)
+			for n in 5:
+				var a=tip+Vector3(n*2.-4.,0,5.)
+				post(a,a+Vector3(-2.,-rng.randf_range(4,15),1.),.6,"526733",5,true)
+	water(Vector3(563,32,94),Vector2(32,91),true)
 
 func create(scene):
 	w=scene
@@ -167,33 +206,65 @@ func create(scene):
 	for spec in L.TREES:
 		tree(spec[0],spec[1],spec[2],spec[3])
 		for i in 6: stone(spec[0]+rng.randf_range(-12,12),spec[1]+rng.randf_range(-6,6),rng.randf_range(1.8,5.7))
-	for coords in [[119,181],[96,112],[235,135],[391,137],[497,189],[496,245],[261,291],[206,91],[116,266],[368,326],[477,101],[327,52],[443,258],[509,87],[153,97],[101,293]]:
+	for coords in [[119,181],[96,112],[235,135],[391,137],[498,183],[489,237],[261,291],[206,91],[116,266],[368,326],[488,101],[327,52],[443,258],[509,87],[153,97],[101,293]]:
 		bamboo(coords[0],coords[1],rng.randf_range(.7,1.2))
+	east_district()
+	crowd=preload("res://tools/CanhSac/Cho/crowd.gd").new()
+	add_child(crowd)
+	crowd.setup(self)
+	woodland()
+	var seed_before=rng.state
+	for loc in [[621,58,4,.84],[651,111,3,.72],[765,98,5,.93],[932,101,4,.82]]:
+		for side in [-1,1]:
+			var p=Vector2(loc[0]+side*35.*loc[3],loc[1]+13.*loc[3])
+			for i in 3:stone(p.x+side*i*3,p.y-i*3,4.-i)
+			for i in 8:
+				var q=p+Vector2.from_angle(i*2.4)*Vector2(7.,4.)+Vector2(0,4)
+				bouquet(q,[1,2,0][i%3],soil(q.x,q.y),.83)
+	rng.state=seed_before
+	finish_patch()
 	backdrop()
 	finish_faces()
 	batches()
 	begin_site(530,117,9.,18.)
 	build_wheel()
 	end_site()
-	for k in [1,2]: make_puppet(k)
+	for k in [1,2]:make_puppet(k)
 	set_active(true)
 
 func build_wheel():
 	wheel=Node3D.new()
-	wheel.position=Vector3(530,11,117/D)
+	wheel.position=Vector3(538,10,117/D)
+	var hub=wheel.position
+	post(hub-Vector3.RIGHT*17.,hub+Vector3.RIGHT*7.,1.32,"514039",3)
+	for side in [-1,1]:
+		var cap=hub+Vector3.RIGHT*side*6.3
+		post(cap,cap+Vector3.RIGHT*side*1.6,2.8,"583826",3)
+		post(cap+Vector3.RIGHT*side*1.6,cap+Vector3.RIGHT*side*2.,1.33,"b18a4d",3)
+	for side in [-1,1]:
+		var foot=Vector3(524,1,117/D+side*11)
+		post(foot,hub-Vector3.RIGHT*12.,1.41,WOOD,3)
+		orb(foot,Vector3(3.7,3.2,3.3),ROCK,3)
+	for i in 19:
+		orb(Vector3(538+rng.randf_range(-5.,5.),-6.2,117/D+6.),Vector3.ONE*.39,"ddf7ff",7)
 	add_child(wheel)
 	var paint=StandardMaterial3D.new()
-	paint.albedo_color=Color("974f29")
+	paint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color=Color("673927")
+	var paddle=paint.duplicate()
+	paddle.albedo_color=Color("a46b47")
 	for i in 16:
 		var rot=Basis(Vector3.RIGHT,i*TAU/16)
 		for k in 4:
+			if k==0 and (i>=8 or i%2):continue
 			var part=MeshInstance3D.new()
 			var cube=BoxMesh.new()
-			cube.size=[Vector3(1.2,35,1.2),Vector3(12,3,3),Vector3(1.6,1.6,7.7),Vector3(1.6,1.6,7.7)][k]
+			cube.size=[Vector3(1.2,34,1.2),Vector3(10.8,1.4,2.55),Vector3(1.35,1.5,6.65),Vector3(1.35,1.5,6.65)][k]
 			part.mesh=cube
 			part.transform=Transform3D(rot,rot*[Vector3.ZERO,Vector3(0,18,0),Vector3(-5,16,0),Vector3(5,16,0)][k])
-			part.material_override=paint
+			part.material_override=paddle if k==1 else paint
 			wheel.add_child(part)
+
 
 func populate():
 	for group in [w.z.rocks,w.z.herbs,w.z.plots]:
@@ -224,6 +295,7 @@ func billboard(painter,size,baseline,scale_px):
 	node.offset.y=baseline-size.y/2
 	node.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	node.alpha_cut=SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.shaded=false
 	node.double_sided=true
 	add_child(node)
@@ -234,28 +306,76 @@ func make_puppet(k):
 	actor.kind=k
 	actors.append(billboard(actor,Vector2i(144,96),82,.466))
 
+func boss_floor(pair,key,pixel_size,sky=0.):
+	var sprite=pair[0]
+	# Render each atlas pixel at exactly 2x, preserving size and joint offsets in world space.
+	var density=2./Beasts.SCALE[key]
+	if not is_equal_approx(pair[1].scale.x,density):
+		pair[1].scale=Vector2.ONE*density
+		sprite.pixel_size=pixel_size/density
+	if not sprite.material_override:
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://tools/CanhSac/Pixel/boss_floor.gdshader")
+		mat.set_shader_parameter("pose",pair[2].get_texture())
+		sprite.material_override=mat
+	var unit=sprite.global_basis.x.length()*pixel_size*Beasts.SCALE[key]
+	sprite.material_override.set_shader_parameter("footprint",FOOTPRINT[key]*unit)
+	sprite.material_override.set_shader_parameter("shade",lerpf(.66,.24,sky))
+
+func draw_boss(src,feet):
+	# Keep the large boss texture separate from the rotating pool of small enemies.
+	var pose=src.guard_pose
+	if boss_card.is_empty():
+		var density=2./Beasts.SCALE[pose.key]
+		var size=Vector2i((Vector2(84,78)*density).ceil())*2
+		boss_card=billboard(Puppet.new(),size,roundi(124*density),.466)
+		boss_card[1].kind=6
+	var sprite=boss_card[0]
+	sprite.visible=true
+	sprite.position=feet
+	sprite.scale=Vector3(src.scale.x,src.scale.y,1.)*3./1.68
+	if pose.key=="deva":
+		# Compare idle silhouettes at equal depth. Never rescale with each step,
+		# breathing frame, flash or spell. The tails foreshorten on rear views.
+		var base_height=80.*preload("res://tools/CanhSac/Pixel/actor.gd").SCALE*player[1].scale.y*player[0].pixel_size
+		var source_height=pose.MAIDEN_HEIGHT if pose.human else [170.,165.,152.,144.,129.,130.,139.,161.][pose.direction]
+		var factor=base_height*(3. if pose.human else 9.)/(.466*Beasts.SCALE[pose.key]*source_height)
+		sprite.scale=Vector3(factor,factor,1.)
+	sprite.modulate=Color.WHITE if pose.key=="deva" else src.modulate
+	boss_floor(boss_card,pose.key,.466,0. if pose.key=="guard" else pose.sky)
+	boss_card[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	var actor=boss_card[1]
+	actor.guard_pose=pose
+	actor.flash=src.flash
+	actor.phase=src.phase
+	actor.wind=src.wind
+	actor.stride=src.stride
+	actor.queue_redraw()
+
 func set_active(on):
+	if on:
+		preload("res://tools/CanhSac/Pixel/beasts.gd").enter_map(w.z.id,w.g.pet.owned())
+	if on and w.z.id in [1,2,6,7,8]:field_sprites.prepare()
 	if on and player.is_empty():
 		var painter=preload("res://hero/van_tri.gd").new()
 		painter.model=w.g.hero
 		painter.separate_ring=true
 		painter.scale=Vector2.ONE*2.
-		var disk=preload("res://hero/van_tri.gd").new()
-		disk.model=w.g.hero
-		disk.ring_only=true
+		var disk=preload("res://tools/CanhSac/Pixel/ground_seal.gd").new()
 		disk.scale=Vector2.ONE*2.
-		seal_ring=billboard(disk,Vector2i(336,336),168,.139)
+		seal_ring=billboard(disk,Vector2i(336,336),168,.12788)
 		seal_ring[0].billboard=BaseMaterial3D.BILLBOARD_DISABLED
 		seal_ring[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		seal_ring[0].alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED
-		player=billboard(painter,Vector2i(512,384),272,.139)
+		player=billboard(painter,Vector2i(512,448),336,.1074)
 		companion=billboard(preload("res://hero/companion.gd").new(),Vector2i(280,280),140,.148)
-		companion[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		companion[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		companion[1].pet=w.g.pet
 		companion[1].glow_tex=w.glow
 
 	active=on
 	visible=on
+	if not on and boss_card:boss_card[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 	if on:
 		if not env.is_inside_tree():add_child(env)
 	else:
@@ -278,7 +398,7 @@ func world_point(pos,lift=0.):
 	return Vector3(q.x,surface(q.x,q.y)+lift,q.y/D)
 
 func project_at(pos):
-	var pt=world_point(pos)/8.
+	var pt=actor_point(pos,0.)/8.
 	# Distant markers behind the near plane must stay on their own side.
 	if cam.is_position_behind(pt):
 		var delta=cam.to_local(pt)
@@ -286,15 +406,30 @@ func project_at(pos):
 	return cam.unproject_position(pt)+w.g.cam
 
 func pixel_scale(pos):
-	var p=cam.to_local(world_point(pos)/8.)
-	return zoom*depth/maxf(depth*.45,-p.z)
+	if not scales.has(pos):scales[pos]=scale_at(actor_point(pos,0.)/8.)
+	return scales[pos]
+
+func scale_at(point):
+	var p=cam.to_local(point)
+	return lens_zoom*depth/maxf(depth*.45,-p.z)
+
+func deck_hint(x,z):
+	if x>=506. and x<=600. and absf(z-224.)<22.:return L.bridge(x)
+	return 0.
 
 func pick(screen):
 	var ray=cam.project_ray_origin(screen)*8.
 	var dir=cam.project_ray_normal(screen)
 	var p=ray-dir*(ray.y/dir.y)
+	# At the back edge of an arch, the y=0 ray can miss the entire deck.
+	# Seed from above, then resolve against the real surface (including ruins).
+	var deck=deck_hint(p.x,p.z*D)
+	if deck>0.:p=ray+dir*((deck-ray.y)/dir.y)
+	var pit=w.g.formation.pit
 	for i in 12:
 		var h=surface(p.x,p.z*D)
+		if is_instance_valid(pit):h-=pit.ground_drop(Vector3(p.x,h,p.z))
+		if absf(h-p.y)<.002:break
 		p=ray+dir*((h-ray.y)/dir.y)
 	return Vector2(p.x,p.z*D)*L.S
 
@@ -315,14 +450,13 @@ func actor_point(pos,height):
 
 func set_view(dt):
 	var g=w.g
-	yaw=lerpf(yaw,target_yaw,1.-exp(-dt*6.))
+	actor_screens.clear()
+	scales.clear()
+	sanctum.sync(self,g)
 	zoom=lerpf(zoom,target_zoom,1.-exp(-dt*9.))
-	pitch_sine=lerpf(pitch_sine,target_pitch,1.-exp(-dt*9.))
+	if absf(zoom-target_zoom)<.0001:zoom=target_zoom
 	var ritual=g.formation.frame_weight()
-	var rot=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-asin(lerpf(pitch_sine,.645,ritual)))
-	cam.basis=rot
-	cam.projection=Camera3D.PROJECTION_PERSPECTIVE
-	cam.fov=22.
+	var rot=VIEW
 	var wide=g.sunder.frame_weight()
 	var framing=lerpf(zoom,minf(zoom,.80),wide)
 	framing=lerpf(framing,.89,ritual)
@@ -330,21 +464,43 @@ func set_view(dt):
 	var change=g.pet.mode==&"change"
 	var plunge=g.pet.mode==&"dive" or g.pet.stun>0.
 	framing=lerpf(framing,1.16 if change else (.765 if plunge else .82),focus)
-	depth=810./(2.*tan(deg_to_rad(cam.fov*.5))*L.S*8*framing)
+	if g.arts.solar and not g.casting():
+		framing=lerpf(framing,minf(framing,1.18),g.arts.sun_height)
+	var near_boss=0.
+	if g.lair and g.lair.hp>0:
+		near_boss=1.-smoothstep(540.,1100.,g.p.distance_to(g.lair.p))
+	boss_view=lerpf(boss_view,near_boss,1.-exp(-dt*4.))
+	var arena_weight=boss_view*(1.-maxf(focus,maxf(ritual,wide)))
+	var arena_zoom=.56 if g.z.id==1 else (.59 if g.z.id>=6 else .74)
+	if g.z.id==8 and g.lair and g.lair.hp>0:
+		arena_zoom=.96 if g.lair.a.guard_pose.human else .52
+	var base_zoom=g.z.default_zoom()
+	arena_ratio=lerpf(arena_ratio,minf(1.,arena_zoom/base_zoom),1.-exp(-dt*6.))
+	# Preserve the zoom control in an arena but leave room for the boss and HUD.
+	var arena_lens=arena_ratio*lerpf(base_zoom,zoom,.25)
+	framing=lerpf(framing,arena_lens,arena_weight)
+	lens_zoom=framing
+	# Keep the camera on a fixed plane. Only the vertical field of view changes.
+	var angle=rad_to_deg(2.*atan(810./(2.*depth*L.S*8.*framing)))
+	if not is_equal_approx(cam.fov,angle):cam.fov=angle
 	var look=world_point(g.cam+Vector2(720,516))/8.
+	if g.lair and g.z.id>=6 and arena_weight>0.:
+		look=look.lerp(world_point(g.lair.p,32.)/8.,.22*arena_weight)
 	if wide>0.:
 		var d=g.sunder.axis
 		look+=Vector3(d.x,0.,d.y)*wide*6.1
 	if ritual>0.:
-		var follow=.52+smoothstep(6.48,7.73,g.formation.time)*.28
+		var follow=.52+smoothstep(g.formation.SEALED,g.formation.HIT,g.formation.time)*.28
 		look=look.lerp(world_point(g.formation.target)/8.,ritual*follow)
 	if focus>0.:
 		look=look.lerp(world_point(g.pet.center)/8.,focus*(.54 if change else .83))
 		look+=rot.y*focus*(2.35 if plunge else .65)
-	var shake=w.position+g.cam
+	var shake=Vector2.from_angle(g.clock*432.)*g.shake
 	look.y+=g.hero.ride/8.*.68
 	if g.trial.active:look.y+=g.hero.elevation/8.*.65
-	cam.position=look+rot.z*depth+rot.y*((111.+shake.y)/(L.S*8*framing))-rot.x*(shake.x/(L.S*8*framing))
+	var offset=lerpf(111.,172./arena_ratio,arena_weight)/base_zoom
+	cam.position=look+rot.z*depth+rot.y*(offset/(L.S*8.))+(rot.y*shake.y-rot.x*shake.x)/(L.S*8.*framing)
+	if crowd:crowd.tick(dt,rot)
 	if wheel: wheel.rotation.x=g.clock*.39
 	for patch in patches:
 		var item=patch[0]
@@ -355,19 +511,26 @@ func set_view(dt):
 		else: item.visible=patch[1] in (g.rocks if patch[3] else g.herbs)
 	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation+g.hero.ride)+rot.z*.98
 	player[0].modulate=g.hero.modulate
+	# Nine tails span up to 141 source pixels on either side of the saddle.
+	var rider_width=672 if g.mounted and g.hero.mount_id==6 else 512
+	if player[2].size.x!=rider_width:
+		player[2].size=Vector2i(rider_width,448)
+		player[1].position.x=rider_width*.5
+	player[0].visible=not g.arts.solar or g.arts.sun_height<.92
+	if g.arts.solar:player[0].position.y+=g.arts.sun_height*68.
 	player[1].queue_redraw()
-	var grounded=g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
+	var grounded=not g.arts.solar and g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
 	seal_ring[0].visible=grounded
 	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if grounded else SubViewport.UPDATE_DISABLED
 	if grounded:
 		var pos=actor_point(g.hero.position,1.82)
-		var along=Vector3(32.,surface(pos.x+16.,pos.z)-surface(pos.x-16.,pos.z),0.)
-		var across=Vector3(0.,surface(pos.x,pos.z-16.)-surface(pos.x,pos.z+16.),-32.)
+		var along=Vector3(32.,surface(pos.x+16.,pos.z*D)-surface(pos.x-16.,pos.z*D),0.)
+		var across=Vector3(0.,surface(pos.x,(pos.z-16.)*D)-surface(pos.x,(pos.z+16.)*D),-32.)
 		seal_ring[0].transform=Transform3D(Basis(along,across,along.cross(across)).orthonormalized(),pos)
 		var rank=g.hero.realm
 		var size=.46+.48*(1.-exp(-rank*.19))+.009*rank
 		seal_ring[0].scale=Vector3.ONE*size
-		seal_ring[1].queue_redraw()
+		seal_ring[1].sync(rank,g.hero.phase)
 	var pet_on=not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
 	companion[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if pet_on else SubViewport.UPDATE_DISABLED
@@ -381,33 +544,48 @@ func set_view(dt):
 		companion[0].modulate=Color(1.,.5,.56) if g.pet.hurt_cd>.62 else Color.WHITE
 		companion[1].queue_redraw()
 	var used=0
+	var boss_visible=false
 	# Enemies of the same kind share the game clock. Draw each distinct
 	# pose once per frame, keeping hit tint, facing and scale per billboard.
 	var poses={}
 	for src in g.actors.get_children():
 		if not src.visible or src==g.hero or src.is_queued_for_deletion() or src.kind>=g.Zones.MOUNTAIN: continue
-		var feet=actor_point(src.position,.64)
-		if cam.is_position_behind(feet/8.) or not Rect2(-145,-125,1730,1170).has_point(cam.unproject_position(feet/8.)): continue
+		var creep=Puppet.is_creep(src.kind)
+		var feet=actor_point(src.position,.14 if creep or src.kind==6 else .64)
+		var limit=Rect2(-360,-180,2160,1500) if src.kind==6 else Rect2(-75,-48,1590,994) if creep else Rect2(-145,-125,1730,1170)
+		var local=cam.to_local(feet/8.)
+		if local.z>=-cam.near:continue
+		var at=cam.unproject_position(feet/8.)
+		if not limit.has_point(at):continue
+		# HUD nameplates use the exact foot projection of the visible billboard.
+		actor_screens[src]=at
+		scales[src.position]=lens_zoom*depth/maxf(depth*.45,-local.z)
+		if src.kind==6:
+			draw_boss(src,feet+rot.z*1.12)
+			boss_visible=true
+			continue
+		if creep and field_sprites.show_pose(self,src,feet+rot.z*1.12):continue
 		if used==actors.size(): make_puppet(src.kind)
 		var pair=actors[used]
 		used+=1
 		var a2=pair[1]
 		# Preserve world size and foot anchor when a pooled slot changes species.
-		var density := 2 if Puppet.is_creep(src.kind) else 1
-		if pair[2].size.x != 144 * density:
-			pair[2].size = Vector2i(144, 96) * density
-			a2.position = Vector2(72, 82) * density
+		var density := 2 if creep else 1
+		var view=Vector2i(144,96)
+		var floor_y=82
+		if pair[2].size != view * density:
+			pair[2].size = view * density
+			a2.position = Vector2(view.x*.5, floor_y) * density
 			a2.scale = Vector2.ONE * density
 			pair[0].pixel_size = .466 / density
-			# Resolve the supersampled billboard once, after nearest-filtered sprite animation.
-			pair[0].texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR if density == 2 else BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			pair[0].offset.y = 34 * density
+			pair[0].texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR if creep else BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			pair[0].offset.y = (floor_y-view.y*.5) * density
 		var was_visible: bool=pair[0].visible
 		pair[0].visible=true
 		pair[0].position=feet+rot.z*1.12
-		pair[0].scale=Vector3(src.scale.x,src.scale.y,1.)/1.68
+		pair[0].scale=Vector3(src.scale.x,src.scale.y,1.)/(1.88 if src.kind in [1,2,3,21,22] else 1.68)
 		pair[0].modulate=src.modulate
-		var enemy=src.kind>=4 and src.kind<21
+		var enemy=creep
 		pair[0].flip_h=enemy and src.facing<0
 		var texture=pair[2].get_texture()
 		if enemy:
@@ -417,12 +595,15 @@ func set_view(dt):
 				pair[0].texture=poses[key]
 				continue
 			poses[key]=texture
-		# Stagger idle sprite refreshes, keeping movement and attack poses
-		# at full frame rate. Always refresh after a viewport was reused.
+		# Keep transforms at display rate. Spread redraws across the frame budget.
 		var stable=was_visible and pair[0].texture==texture and a2.kind==src.kind
 		pair[0].texture=texture
 		var stagger=used*.47
-		if stable and enemy and src.attack==0. and a2.attack==0. and src.stride<.07 and a2.phase>0. and floori(a2.phase*42.+stagger)==floori(src.phase*42.+stagger):
+		# Billboard motion and facing stay at display rate. Sample only the
+		# skeletal deformation at a lower cadence between attacks.
+		var pose_rate=36. if src.attack>0. else (30. if src.stride>=.07 else 22.)
+		var same_phase=(src.attack>0.)==(a2.attack>0.) and (src.kind not in src.AIRBORNE or is_equal_approx(a2.air_weight,src.air_weight))
+		if stable and enemy and same_phase and a2.phase>0. and floori(a2.phase*pose_rate+stagger)==floori(src.phase*pose_rate+stagger):
 			pair[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 			continue
 		pair[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
@@ -430,18 +611,29 @@ func set_view(dt):
 		a2.attack=src.attack
 		a2.phase=src.phase
 		a2.wind=src.wind
+		a2.air_weight=src.air_weight
 		a2.stride=src.stride
 		a2.travel_axis=src.travel_axis
 		a2.follow=src.follow*Vector2(src.facing,1.)
 		a2.rear=src.rear
 		a2.facing=1 if enemy else src.facing
 		a2.queue_redraw()
+	field_sprites.finish()
+	if boss_card and not boss_visible:
+		boss_card[0].visible=false
+		boss_card[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 	for i in range(used,actors.size()):
 		actors[i][0].visible=false
 		actors[i][2].render_target_update_mode=SubViewport.UPDATE_DISABLED
-	var hero_pos=world_point(g.p)/8.
+	var hero_pos=actor_point(g.p,0.)/8.
 	pulse=pulse.lerp(Vector3.ZERO,1.-exp(-dt*8.))
 	var gust=Vector3.ZERO
+	# Project spell illumination onto actual ground, props and foliage.
+	for art in g.arts.events:
+		var glow=g.arts.radiance(art)
+		if glow.length_squared()>pulse.length_squared():
+			ripple_pos=world_point(art.at)/8.
+			pulse=glow
 	for e in g.fx:
 		if not e.kind in ["bolt","wave","slash","pillar","shock"]:continue
 		var pt=e.p+e.v*e.r*minf(e.t/e.life*1.65,1.) if e.kind=="wave" else e.p
@@ -489,6 +681,17 @@ func set_view(dt):
 	materials[2].set_shader_parameter("riding",smoothstep(0.,22.,g.hero.lift))
 	materials[2].set_shader_parameter("gust",gust)
 	var rider=cam.to_local(player[0].global_position+Vector3.UP*1.1)
+	if sanctum.tablet_material and sanctum.root.visible:
+		sanctum.tablet_material.set_shader_parameter("rider",rider)
+	if g.field_magic.flash.length_squared()>.001 and pulse.length_squared()<.01:
+		pulse=g.field_magic.flash
+		ripple_pos=g.field_magic.light_at
+	if g.z.id==8:
+		var burn=Vector4.ZERO
+		if g.lair and g.lair.hp>0:
+			var pos=world_point(g.lair.p)/8.
+			burn=Vector4(pos.x,pos.z,11.2,1.)
+		for mat in materials:mat.set_shader_parameter("white_fire",burn)
 	for mat in materials:
 		mat.set_shader_parameter("rider",rider)
 		mat.set_shader_parameter("clock",g.clock)
@@ -496,15 +699,20 @@ func set_view(dt):
 		mat.set_shader_parameter("focus_depth",depth)
 		mat.set_shader_parameter("pulse",pulse)
 		mat.set_shader_parameter("pulse_at",ripple_pos)
-	for mat in liquids:mat.set_shader_parameter("clock",g.clock)
+	for mat in liquids:
+		mat.set_shader_parameter("clock",g.clock)
+		mat.set_shader_parameter("pulse",pulse)
+		mat.set_shader_parameter("pulse_at",ripple_pos)
+		mat.set_shader_parameter("wake",g.arts.terrain.wake)
+		mat.set_shader_parameter("focus_depth",depth)
 
 func map(h,rect):
 	h.draw_rect(rect,Color("345958"))
 	h.draw_colored_polygon(mapped(rect),Color("8e995f"))
-	var size=rect.size/Vector2(640,400)
+	var size=rect.size/w.z.bounds
 	for i in range(0,320,4):
 		h.draw_line(rect.position+Vector2(L.stream(i),i)*size,rect.position+Vector2(L.stream(i+4),i+4)*size,"6bbab7",38)
-	for a in [[35,212,601,224],[313,58,314,334],[134,157,150,218],[479,145,461,225],[109,80,509,80]]:
+	for a in [[35,212,962,224],[774,123,774,308],[313,58,314,334],[134,157,150,218],[479,145,461,225],[109,80,509,80]]:
 		h.draw_line(rect.position+Vector2(a[0],a[1])*size,rect.position+Vector2(a[2],a[3])*size,"ecd099",10)
 	for s in L.HOMES:
 		if w.z.ruins.has(Vector2i(s[0],s[1])): continue
@@ -515,7 +723,7 @@ func map(h,rect):
 		h.draw_set_transform(Vector2.ZERO)
 	for tree in L.TREES:
 		h.draw_circle(rect.position+Vector2(tree[0],tree[1])*size,8,"d68382" if tree[3]==0 else "426b4a")
-	for q in [[314,137,"Chính điện"],[80,245,"Vườn thuốc"],[319,295,"Bến Vân Khê"],[459,155,"Phố chợ"]]:
+	for q in [[314,137,"Chính điện"],[80,245,"Vườn thuốc"],[319,295,"Bến Vân Khê"],[459,155,"Phố chợ"],[766,167,"Khu Bờ Đông"],[901,247,"Sân võ"],[740,266,"Cáo thị"],[700,200,"Túy Nguyệt"],[819,200,"An Vân"]]:
 		var p=rect.position+Vector2(q[0],q[1])*size
 		h.tx(p.x,p.y,q[2],15,Color("fff4cc"),1,h.bold)
 
@@ -541,6 +749,7 @@ func touches_site(item,start,finish,radius):
 var wrecks=[]
 func destroy_line(start,finish,radius):
 	var g=w.g
+	var previous_ruins=g.z.ruins.size()
 	var axis=start.direction_to(finish)
 	# Detach hanging lanterns and chains if either supporting post was hit.
 	for pass_id in 2:
@@ -563,6 +772,7 @@ func destroy_line(start,finish,radius):
 			g.effect("shock",at,.56,"ff983e",Vector2.ZERO,size)
 			if size>=62.: g.effect("pillar",at,.45,"ffd389",Vector2.ZERO,size*.64)
 			g.burst(at,clampi(int(size*.13),5,21),"ffc55c",size*2.)
+	if g.z.id==0 and g.z.ruins.size()>previous_ruins:g.law.offend()
 	if not g.z.valid(g.p):
 		# A collapsing bridge must not strand the player on an invalid cell.
 		g.p=Vector2(g.z.nearest(g.p))*g.z.STEP

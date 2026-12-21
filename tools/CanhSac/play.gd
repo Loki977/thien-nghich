@@ -1,8 +1,5 @@
 extends SceneTree
-# Apply scoped overrides in memory. Never write into the original campaign.
-const MAP_FILES=["zones.gd","hamlet/vankhe.gd","hamlet/east.gd","hamlet/builder.gd",
-	"hamlet/layout.gd","hamlet/outlands.gd","hamlet/garden.gd",
-	"hamlet/surface.gdshader","hamlet/water.gdshader"]
+const GAME="res://tools/CanhSac/east_game.gd"
 
 func _initialize():
 	var args=OS.get_cmdline_user_args()
@@ -12,70 +9,26 @@ func _initialize():
 		print("Render window ",root.position)
 	start.call_deferred()
 
-func mount_maps():
-	var args=OS.get_cmdline_user_args()
-	var path="user://canh_sac.zip"
-	if "test" in args:path="user://canh_sac_perf.zip" if "bench" in args else "user://canh_sac_test.zip"
-	var pack=ZIPPacker.new()
-	if pack.open(path)!=OK:return false
-	for file in MAP_FILES:
-		var bytes=FileAccess.get_file_as_bytes("res://tools/CanhSac/"+file)
-		if bytes.is_empty() or pack.start_file(file)!=OK:return false
-		if pack.write_file(bytes)!=OK or pack.close_file()!=OK:return false
-	var changes=JSON.parse_string(FileAccess.get_file_as_string("res://tools/CanhSac/campaign.json"))
-	for layer in ["upgrade","realms","view"]:
-		var overrides=JSON.parse_string(FileAccess.get_file_as_string("res://tools/CanhSac/%s.json"%layer))
-		for file in overrides:
-			changes[file]=changes.get(file,[])+overrides[file]
-	for file in changes:
-		var code=FileAccess.get_file_as_string("res://"+file).replace("\r","")
-		for change in changes[file]:
-			if not code.contains(change[0]):
-				push_error("Không khớp phiên bản %s  %s"%[file,change[0]])
-				pack.close()
-				return false
-			if change.size()==3:
-				# Replace a drawing block up to, but not including, its end marker.
-				var start_at=code.find(change[0])
-				var end_at=code.find(change[2],start_at+change[0].length())
-				if end_at<0:
-					push_error("Thiếu điểm cuối trong %s  %s"%[file,change[2]])
-					pack.close()
-					return false
-				code=code.left(start_at)+change[1]+code.substr(end_at)
-			else:
-				code=code.replace(change[0],change[1])
-		code=code.replace("Trúc Hải","Trúc Lâm")
-		if pack.start_file(file)!=OK or pack.write_file(code.to_utf8_buffer())!=OK or pack.close_file()!=OK:return false
-	if pack.close()!=OK:return false
-	return ProjectSettings.load_resource_pack(path,true)
+static func test_game():
+	if not "test" in OS.get_cmdline_user_args():
+		push_error("Không nạp được bản đồ Vân Khê")
+		return null
+	return load(GAME).new()
 
 func start():
-	if not mount_maps():
-		push_error("Không nạp được bản đồ Vân Khê")
-		quit(1)
-		return
-	var g=load("res://tools/CanhSac/east_game.gd").new()
-	g.name="ThienNghich"
 	var args=OS.get_cmdline_user_args()
 	if not "test" in args:
-		var copy="user://canh_sac_01.json"
-		if not FileAccess.file_exists(copy) and FileAccess.file_exists(g.save_path):
-			if DirAccess.copy_absolute(ProjectSettings.globalize_path(g.save_path),ProjectSettings.globalize_path(copy))!=OK:
-				push_error("Không tạo được bản sao tiến độ")
-				g.free()
-				quit(1)
-				return
-		g.save_path=copy
+		change_scene_to_file("res://hero/entry.tscn")
+		return
+	var g=test_game()
+	if not g:
+		quit(1)
+		return
+	g.name="ThienNghich"
 	root.add_child(g)
 	current_scene=g
-	if "test" in args:
-		if "combat" in args:await load("res://tools/CanhSac/check_combat.gd").new().run(g)
-		else:await verify(g)
-	elif "--suoi" in args:
-		g.p=g.z.xy(553,224)
-		g.hero.position=g.p
-		g.cam=g.camera_point()
+	if "combat" in args:await load("res://tools/CanhSac/check_combat.gd").new().run(g)
+	else:await verify(g)
 
 func verify(g):
 	await process_frame
@@ -104,6 +57,12 @@ func verify(g):
 		g.hero.position=g.p
 		assert(g.near()[1]=="gate")
 		g.interact()
+		if area==1:
+			assert(g.panel=="danger" and g.warp<0 and g.danger_dest==area)
+			var confirm=InputEventKey.new()
+			confirm.keycode=KEY_ENTER
+			confirm.pressed=true
+			g._input(confirm)
 		assert(g.warp==area)
 		for frame in 65:g._process(.016)
 		await process_frame

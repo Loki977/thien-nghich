@@ -49,7 +49,6 @@ func aura(v,r,tint,grade):
 			v.draw_circle(pt,1.2,Color.WHITE)
 const GLOW = ["60ffff","ffbe38","ff537b"]
 const MATS = ["ff3974","51cafa","ffd455","b789ff","ffcd59","5beafb"]
-const CHESTS = ["c98957","91d4ff","ffce50","62dbac","bc8fff","fc6644"]
 
 func tile(h,r: Rect2,tint: Color,shine: bool,plus := 0):
 	var accent := tint

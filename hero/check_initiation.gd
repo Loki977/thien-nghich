@@ -12,9 +12,26 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	var g=load("res://village.tscn").instantiate()
+	var dragon=load("res://hero/qi_dragon.gd").new()
+	check(is_zero_approx(dragon.sway(1.,1.2)),"dragon nose follows the exact qi path")
+	check(absf(dragon.sway(.23,1.)-dragon.sway(.23,1.4))>.05,"tail wave")
+	var faint=1.
+	var bright=0.
+	for j in 100:
+		var alpha=dragon.mist(.4,j*.04)
+		faint=minf(alpha,faint)
+		bright=maxf(alpha,bright)
+		dragon.record(0,j*.04,Vector2(j,0))
+	check(faint<.22 and bright>.83,"spirit appears and recedes")
+	check(dragon.wakes[0].size()<=16 and dragon.wakes[0].size()>5,"bounded wake")
+	dragon.record(0,0.,Vector2.ZERO)
+	check(dragon.wakes[0].size()==1,"no trail from an earlier scene")
+	var g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.set_process(false)
+	var stage=g.awakening.stage
+	check(stage.size==Vector2i(720,405) and g.awakening.foreground.get_viewport()==stage and g.awakening.scenery.get_viewport()==stage,"shared pixel grid")
+	check(g.awakening.overlay.get_viewport()!=stage,"native text")
 	check(g.maxqi()==100,"starting MP")
 	check(not g.access_zone(5),"estate locked")
 	check(not g.z.path(g.p,g.z.gates[1].p).is_empty(),"village route")
@@ -50,13 +67,56 @@ func run():
 	g.accept()
 	g.toggle_meditation()
 	check(g.hero.meditating and g.initiation==2,"manual")
-	c.meditate(g,5.01)
+	var grade=c.root_grade
+	var world_time=g.estate.state.time
+	for i in 5:
+		c.root_grade=i
+		var span=30.-5.*i
+		c.breath=0.
+		g.initiation=2
+		check(c.breath_seconds()==span and c.breath_span()==["1 tháng","21 ngày","14 ngày","7 ngày","1 ngày"][i],"root duration")
+		c.meditate(g,span-.1)
+		check(g.initiation==2 and g.estate.state.time==world_time,"no early unlock or calendar jump")
+		var copy=load("res://hero/cultivation.gd").new()
+		copy.restore(c.serialize(),90)
+		check(is_equal_approx(copy.breath,c.breath),"resume without offline breath")
+		c.meditate(g,.11)
+		check(g.initiation==3,"root finish")
+		check(g.awakening.visible and not g.awakening.breakthrough,"first breath scene")
+		check(g.hero.heavenly_root==(i==4),"dragon only for heavenly roots")
+		var before=c.energy
+		g._process(1.5)
+		check(g.awakening.visible and c.energy==before,"cinematic pauses practice")
+		g._process(6.)
+		check(stage.render_target_update_mode==SubViewport.UPDATE_DISABLED,"no rendering after skip")
+		check(not g.awakening.visible and c.energy==before,"cinematic closes without reward")
+		c.meditate(g,.01)
+		check(not g.awakening.visible,"breath only once")
+	c.root_grade=grade
 	check(g.initiation==3 and c.energy>=30,"breath")
+	g.story.sync(g)
+	check(g.story.kind()=="realm" and g.story.amount()==5,"gift locked before breakthrough")
+	g.converse(1)
+	check(g.action=="practice","no early gift")
+	g.menu("")
+	check(c.next_title()=="Luyện Khí","direct path from mortal")
+	g.panel="cultivation"
 	c.act(g,"advance")
+	check(g.awakening.visible and g.awakening.breakthrough,"first breakthrough scene")
+	var skip=InputEventKey.new()
+	skip.keycode=KEY_SPACE
+	skip.pressed=true
+	g._input(skip)
+	check(not g.awakening.visible and g.panel=="cultivation" and c.realm==5 and c.step==1,"skip keeps realm and panel")
+	g.menu("")
+	for rank in [2,3,4]:
+		var legacy=load("res://hero/cultivation.gd").new()
+		legacy.restore({"realm":rank,"step":6,"energy":123},0)
+		check(legacy.realm==5 and legacy.step==1 and legacy.energy==123,"legacy rank")
 	g.interact()
 	g.accept()
 	g.open_gift()
-	check(g.gear.kit.rank(18)==3 and g.stage==2 and c.realm==2 and g.gear.tier==2 and g.gear.slots==[18,-1,-1,-1],"gift")
+	check(g.gear.kit.rank(18)==3 and g.stage==2 and c.realm==5 and g.gear.tier==2 and g.gear.slots==[18,-1,-1,-1],"gift")
 	g.converse(2)
 	g.accept()
 	g.p=g.z.plots[0]
@@ -107,10 +167,11 @@ func run():
 	pr.drink(potion)
 	check(g.qi==100,"cap")
 	pr.stats.mana=cap
-	g.qi=7
+	var basic_mp=pr.spell(18).mp
+	g.qi=basic_mp-1
 	pr.cast(0)
-	check(g.qi==7 and pr.timers[0]==0,"one MP short")
-	g.qi=8
+	check(g.qi==basic_mp-1 and pr.timers[0]==0,"one MP short")
+	g.qi=basic_mp
 	pr.cast(0)
 	pr.cast(0)
 	check(g.qi==0 and pr.timers[0]>0,"cast once")
@@ -136,20 +197,27 @@ func run():
 	g._process(.04)
 	await process_frame
 	await process_frame
+	check(not g.access_zone(2) and not g.boss_unlocked(2),"Truc Lam locked")
+	check(c.missing_time()!="","early layer blocked")
+	g.flowers=3
+	g.ore=2
+	c.cores=8
+	c.act(g,"foundation")
+	check(c.foundation==1,"pill")
+	c.played=36000.
+	c.energy=100000
+	for i in 12:c.act(g,"advance")
+	g.qi=g.maxqi()
+	g.hp=g.maxhp()
+	c.act(g,"advance")
+	while g.trial.active:g.trial.tick(.1)
+	check(c.complete() and g.access_zone(2),"foundation")
 	g.change_zone(2)
 	g.converse(3)
-	check(g.action=="practice","gate")
-	g.menu("")
-	for i in 12:c.act(g,"advance")
-	g.converse(3)
+	check(g.action=="seal","gate")
+	var before_seal=c.energy
 	g.accept()
-	check(g.gear.tier==4 and g.tree[1]>0 and g.stage==9 and c.realm==4,"seal")
-	for i in 6:c.act(g,"advance")
-	check(c.realm==4 and c.missing_time()!="","early qi blocked")
-	c.played=7200.
-	for i in 6:c.act(g,"advance")
-	g.change_height()
-	check(c.realm==5 and g.flight_level==0 and g.gear.tier==5,"qi")
+	check(c.energy==before_seal+900 and g.stage==9,"seal")
 	check(not g.boss_unlocked(2),"charter gate")
 	for n in 3:
 		if n==1:g.change_zone(1)
@@ -190,14 +258,11 @@ func run():
 	var slot=pr.slots.find(24)
 	check(slot>=0,"bound primary")
 	if slot>=0:
-		for i in 3:
-			pr.timers[slot]=0.
-			pr.cast(slot)
-		check(g.qi==16,"3 x 28 MP")
-		for i in 2:
-			pr.timers[0]=0.
-			pr.cast(0)
-		check(g.qi==0,"2 x 8 MP")
+		g.p=g.foes[0].p
+		var cost=pr.spell(24).mp
+		pr.timers[slot]=0.
+		pr.cast(slot)
+		check(g.qi==100-cost,"targeted strike MP")
 	g.qi=100
 	g.begin_aim(g.sunder)
 	check(g.aiming==g.sunder,"aim started")
@@ -206,49 +271,32 @@ func run():
 	g.stage=old_stage
 	g.lv=old_lv
 	g.change_zone(2)
-	check(not g.access_zone(3) and g.z.gates.size()==1,"no arena")
+	check(not g.access_zone(3) and g.z.gates.size()>=1 and g.z.id==2,"no arena")
 	var wing=g.nearest_enemy(INF,6)
 	check(wing and g.goal()==wing.p and not g.z.path(g.p,wing.p).is_empty(),"Dực Vệ outdoors")
+	var reward_energy=c.energy
+	var reward_ore=g.ore
 	g.defeat(wing)
-	check(g.boss_clear and g.foes.size()>0 and g.goal()==g.chest_pos,"reward with live mobs")
-	check(g.stage==10 and g.ore>=2 and c.cores>=8,"star")
-	g.change_zone(1)
-	for herb in g.herbs.duplicate().slice(0,3):
-		g.p=herb
-		g.interact()
-	c.act(g,"foundation")
-	check(c.foundation==1,"pill")
+	check(g.boss_clear and g.foes.size()>0 and g.goal()==g.loot_center,"reward with live mobs")
+	check(g.stage==10 and g.ore==reward_ore+3 and c.energy>=reward_energy+2100,"star")
 	g.change_zone(0)
-	g.p=g.z.xy(319,206)
-	c.played=43200.
-	c.meditate(g,360.)
-	for i in 12:c.act(g,"advance")
-	g.qi=g.maxqi()
-	c.act(g,"advance")
-	while g.trial.active:g.trial.tick(.1)
-	g.change_height()
-	check(c.complete() and g.flight_level==1 and g.gear.tier==6,"foundation")
-	g.change_height()
-	g.change_height()
-	g.interact()
+	g.converse(1)
 	g.accept()
 	check(g.stage==11,"ending")
 	await check_estate(g)
 	g.lv=4
 	g.gear.refresh()
-	g.face=g.p.direction_to(g.z.npcs[0][1])
-	g.cast(0)
-	g.cast(0)
-	check(law.warning_until>0 and not law.locked(),"hold counts once")
+	law.offend()
+	check(law.warning_until>0 and not law.locked(),"first warning")
 	law.warning_until=Time.get_unix_time_from_system()-1.
-	g.cast(1)
+	law.offend()
 	check(not law.locked() and law.warning_until>Time.get_unix_time_from_system(),"expired warning")
 	g.save_path="user://law_test_%d_%d.json"%[OS.get_process_id(),Time.get_ticks_usec()]
 	g.test=false
 	g.save_state()
 	law.warning_until=0.
 	g.load_state()
-	g.cast(1)
+	law.offend()
 	var deadline=law.release_at
 	check(law.locked() and g.lv==3 and absf(deadline-Time.get_unix_time_from_system()-1200)<2,"sentence")
 	for i in 145:law.tick(.05)
@@ -316,7 +364,7 @@ func check_estate(g):
 	a.command(g,"build_3")
 	check(s.sect,"founded")
 	for i in 24:a.advance_day()
-	check(a.season()==1 and s.wine==1,"new season")
+	check(a.season()==int(Time.get_unix_time_from_system()+25200)/86400%4 and s.wine==1,"local season and finished wine")
 	s.bag["2"]=2
 	g.gear.treasury.change(g,"meat",2)
 	for i in 3:a.command(g,"recruit")
@@ -360,7 +408,7 @@ func check_estate(g):
 	check(copy.state.crew==3 and copy.state.day==28 and copy.state.sect,"estate save")
 	for i in 3:
 		for n in 28:copy.advance_day()
-		check(copy.season()==(i+2)%4 and copy.crop/4==copy.season(),"seasonal seeds")
+		check(copy.season()==a.season() and copy.crop/4==copy.season(),"seasonal seeds")
 	g.hero.realm=54
 	g.scene.region.set_view(0.)
 	await process_frame
@@ -371,8 +419,9 @@ func check_estate(g):
 	for n in 3:
 		enemy.rage=n+1
 		enemy.target=g.p
+		enemy.takeoff=enemy.p
 		g.charge_storm(enemy)
-		check(enemy.sites.size()==[6,6,11][n],"storm patterns")
+		check(enemy.sites.size()==[8,2,7][n],"storm patterns")
 		g._process(.04)
 		await process_frame
 		await process_frame

@@ -7,7 +7,7 @@ func preview():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	var game=load("res://village.tscn").instantiate()
+	var game=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(game)
 	root.title="Tạ Vân   ·   Trảm Hồn   ·   Chạy thử, không ghi bản lưu"
 	game.lv=4

@@ -2,7 +2,7 @@ extends Node2D
 # One articulated puppet in the region's depth-tested billboard. Local space
 # pivots at the center of each form's texture. All clips read one game clock.
 const Art=preload("res://hero/linh_thu.gd")
-const WING=Rect2(650,666,588,525)
+const Kitten=preload("res://hero/kitten.gd")
 const SCALE_PLATE=Rect2(109,635,466,598)
 const INK=Color("10081b")
 const VIOLET=Color("b657ff")
@@ -30,43 +30,8 @@ func piece(rect,at,angle,span,tint=Color.WHITE):
 	joint(at,angle)
 	draw_texture_rect_region(Art.PET_ATLAS,Rect2(-span*.5,span),rect,tint)
 
-func wisp():
-	var t=clock
-	var flap=sin(t*6.25)
-	var attack=0.
-	if pet.mode in [&"spit",&"volley"]:
-		attack=sin(PI*clampf(pet.elapsed/.39,0.,1.)) if pet.mode==&"spit" else .55-.43*cos(t*46.)
-	var chest=Vector2(side*4.+sin(t*3.54)*1.8,-4.+sin(t*3.4)*2.)
-	for j in [-1.,1.]:
-		var root=chest+Vector2(j*12.,-9.)
-		var angle=j*(.24*flap+.1+.12*attack)
-		joint(root,angle,Vector2(j*(.98+.05*flap),1.-.15*flap))
-		draw_texture_rect_region(Art.PET_ATLAS,Rect2(-2.,-57.,78.,59.),WING)
-	joint(chest,-.09*side)
-	draw_colored_polygon([Vector2(-14,-24),Vector2(-24,2),Vector2(-15,29),Vector2(-3,42),Vector2(9,36),Vector2(24,28),Vector2(17,-19)],INK)
-	for i in 6:
-		var y=-20+i*9
-		var r=16.-absf(i-2.)*1.5
-		draw_colored_polygon([Vector2(-r,y),Vector2(0,y+9),Vector2(r,y),Vector2(0,y+15)],Color("8f39c1").lerp(Color("481e72"),i/6.))
-	for j in [-1.,1.]:
-		joint(chest+Vector2(18.*j,-7.),-.13*j+.11*sin(t*3.6+j))
-		draw_colored_polygon([Vector2(-7,-6),Vector2(-7,31),Vector2(-4,43),Vector2(-1,37),Vector2(1,45),Vector2(7,33),Vector2(8,3)],INK)
-		draw_polyline([Vector2(-3,15),Vector2(4,23),Vector2(-3,29),Vector2(-3,15)],VIOLET,1.52,true)
-	var head=chest+Vector2(side*(4.+8.*attack),-34.+3.*cos(t*3.8)-4.*attack)
-	var nod=.075*sin(t*2.74)+side*(.075+attack*.21)
-	piece(Art.HEADS[0],head,nod,Vector2(88.,82.))
-	joint(head,nod)
-	for j in [-1.,1.]:
-		light(Vector2(12.*j,26.),16.,VIOLET,.54+.3*attack)
-	light(Vector2(0.,38.),28.,VIOLET,attack)
-	joint(Vector2.ZERO)
-	for i in 3:
-		var angle=t*1.14+TAU*i/3.
-		var pos=Vector2(cos(angle)*67.,sin(angle)*29.+19.)
-		light(pos,19.,VIOLET,.54)
-		draw_circle(pos,6.,INK,true,-1,true)
-		draw_circle(pos,3.1,VIOLET,true,-1,true)
-		draw_circle(pos-Vector2(1,1),1.4,Color("ffeaff"))
+var soft=preload("res://tools/CanhSac/moon.gd").new()
+func wisp():soft.paint(self)
 
 const PARTS=39
 const SEGMENT=400./PARTS

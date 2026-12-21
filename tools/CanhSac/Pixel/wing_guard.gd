@@ -11,7 +11,7 @@ var walking=false
 var walk_cycle=0.
 # One two-step cycle spans 40 source pixels at three times the player's height.
 const MAIDEN_HEIGHT=139.
-const MAIDEN_STRIDE=40.*(3.*25.776/MAIDEN_HEIGHT)*preload("res://tools/CanhSac/hamlet/layout.gd").S
+const MAIDEN_STRIDE=40.*(3.*25.776/MAIDEN_HEIGHT)*preload("res://hamlet/layout.gd").S
 var flourish=0.
 var gaze=0.
 var mouth=Vector2.ZERO

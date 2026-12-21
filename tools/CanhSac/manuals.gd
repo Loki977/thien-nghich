@@ -29,7 +29,7 @@ func reward(g,d,e):
 func check(g,d,a):
 	if a.effect=="secret":
 		var i=a.n-143
-		if i and g.story.dao!=(i-1)/2:return "Cần "+g.story.PATHS[(i-1)/2]
+		if i in [1,2,3,4] and g.story.dao!=(i-1)/2:return "Cần "+g.story.PATHS[(i-1)/2]
 		if d.manuals[i]<(5 if i==2 else 1):return "Hạ boss "+g.Zones.NAMES[[1,2,6,2,6,2,6][i]]+" · "+HINTS[i]+(" ×5" if i==2 else "")
 	if a.effect=="garden" and d.fields.size()>=8:return "Vườn đã đủ 8 luống"
 	if a.effect=="grow" and not d.fields.any(func(f):return f.due>g.cultivation.played):return "Không có cây đang lớn"
@@ -37,7 +37,7 @@ func check(g,d,a):
 
 func plant(g,d,a):
 	if a.effect=="garden":
-		d.fields.append({"id":a.n,"due":g.cultivation.played+[6,8,10,16,36,48,72,96][a.n]*60.})
+		d.fields.append({"id":a.n,"due":g.cultivation.played+[6,8,10,16,36,48,72,96][a.n]*g.estate.HOUR_SECONDS})
 		return "Đã gieo · xem tab Linh điền"
 	if a.effect=="grow":
 		var next_plant=null
@@ -60,9 +60,8 @@ func collect(g,d,i,sell):
 	d.fields.remove_at(i)
 	if sell:
 		var amount=count*[10,15,30,3,50,60,500,3500][id]
-		if id<3:g.coins+=amount
-		else:g.cultivation.stones+=amount
-		return "Đã bán · %d "%amount+("NL" if id<3 else "Hạ")
+		g.coins+=amount
+		return "Đã bán · %d Xu"%amount
 	g.flowers+=count
 	return "Thu hoạch · +%d linh thảo"%count
 

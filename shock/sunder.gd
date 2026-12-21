@@ -46,7 +46,7 @@ func begin(g,target):
 		return
 	var chosen=direction(g.p,target)
 	if chosen==Vector2.ZERO: return
-	if g.law.offend():return
+	if g.knocked_down():return
 	g.aiming=null
 	origin=g.p
 	axis=chosen
@@ -55,6 +55,7 @@ func begin(g,target):
 	damage=g.gear.stats.skill*9.6+g.power()*2.4
 	cooldown=RECHARGE
 	g.qi-=MANA
+	g.music.calls.say(400)
 	g.face=(axis*PLANE).normalized()
 	g.path.clear()
 	g.vel=Vector2.ZERO

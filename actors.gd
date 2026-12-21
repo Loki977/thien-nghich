@@ -1,17 +1,21 @@
 extends Node2D
 # Coordinates are authored in small local units, origin between the feet.
+var guard_pose
 var kind=0:
 	set(value):
 		if kind == value:
 			return
 		kind = value
-		texture_filter = TEXTURE_FILTER_NEAREST if is_creep(kind) else TEXTURE_FILTER_PARENT_NODE
+		if kind==6 and guard_pose==null:guard_pose=preload("res://tools/CanhSac/Pixel/wing_guard.gd").new()
+		texture_filter = TEXTURE_FILTER_NEAREST if is_creep(kind) or kind==6 else TEXTURE_FILTER_PARENT_NODE
 
 static func is_creep(species: int) -> bool:
 	return species >= 4 and species <= 20 and species != 6
 
 var phase=0.0
 var stride=0.0
+var air_weight=0.
+static var foot_gap={}
 var facing=1
 var wind=0.0
 var rear=false
@@ -67,6 +71,9 @@ func _draw():
 	if kind>=23:return # The vault has its own articulated boss billboard.
 	var t=phase
 	var k=kind
+	if k==6:
+		guard_pose.paint(self)
+		return
 	draw_set_transform(Vector2(0,1),0,Vector2(1,0.28))
 	disc(0,0,16,"15203645")
 	disc(0,0,11,"10152867")
@@ -273,6 +280,8 @@ static func pixel_skin(source: Image, box: Array, species: int) -> ImageTexture:
 			elif value > 0.85:
 				color = color.lerp(Color("fff4dc"), 0.11)
 			skin.set_pixel(x, y, color)
+	var blank=height-skin.get_used_rect().end.y
+	foot_gap[species]=float(blank)*SPANS[species-4]/width
 	return ImageTexture.create_from_image(skin)
 
 # Bake once per species. Only the joint positions and aura move each frame.
@@ -366,7 +375,7 @@ func beast_pose_key() -> Vector4i:
 	var gait := floori(fposmod(wind,TAU)*48./TAU) if pace>0 and PAWS.has(kind) else 0
 	var heading := roundi(travel_axis.angle()*6.) if pace>0 else 0
 	var lag := roundi(follow.x*facing*5.)+roundi(follow.y*5.)*64
-	return Vector4i(kind,pace+gait*16,roundi(attack*20.)+heading*32,lag)
+	return Vector4i(kind+roundi(air_weight*10.)*32,pace+gait*16,roundi(attack*20.)+heading*32,lag)
 
 func pose_paws(k: int,cycle: float,count: int,pace: float):
 	paw_offsets.resize(count)
@@ -394,7 +403,7 @@ func yao(t: float,k: int) -> void:
 	var weights: PackedVector4Array=rig[3]
 	var wings: Array=WINGS.get(k,[])
 	var aura: Array=AURAS.get(k,[])
-	var air := k in AIRBORNE
+	var air := k in AIRBORNE and (k==6 or air_weight>0.)
 	var limbs: PackedVector4Array=rig[5]
 	var torso: PackedVector4Array=rig[6]
 	var breath := sin(t*3.2)
@@ -407,7 +416,7 @@ func yao(t: float,k: int) -> void:
 		hinges.append((Vector2(wing.x,wing.y)-Vector2(.5,1.))*span)
 	var cycle: float=wind/TAU if not air or k==6 else stroke/(2.*TAU)
 	var pace: float=stride if not air or k==6 else maxf(.24,stride*.56)
-	var hover: float=(1.-stride) if k==6 else (1. if air else 0.)
+	var hover: float=(1.-stride) if k==6 else (air_weight if air else 0.)
 	var lag: Vector2=follow*Vector2(facing,1.)
 	pose_paws(k,cycle,PAWS[k].size() if PAWS.has(k) else 0,pace)
 	var roll:=sin(cycle*TAU)
@@ -426,7 +435,9 @@ func yao(t: float,k: int) -> void:
 		right_hand.x=Locomotion.sample(cycle+.5,Track.HAND)*.29*pace
 		left_hand.y=(Locomotion.sample(cycle,Track.DROP)-24.)*.4*pace-attack*3.
 		right_hand.y=(Locomotion.sample(cycle+.5,Track.DROP)-24.)*.4*pace-attack*3.
+	var pad=float(foot_gap.get(k,0.))
 	var float_shift:=Vector2(attack*2.,-7.+2.2*breath-(flap*1.16 if not wings.is_empty() else 0.))*hover
+	float_shift.y+=pad*(1.-hover)
 	skin_points.resize(rest.size())
 	for i in rest.size():
 		var base := rest[i]

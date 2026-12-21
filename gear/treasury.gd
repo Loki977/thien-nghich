@@ -116,14 +116,45 @@ func quest(g,to):
 	g.show_text(g.p-Vector2(0,86)," + ".join(names),"ffe686")
 
 func clear_dungeon(g):
-	var key="dungeon_3" if g.z.id==2 else "dungeon_4"
+	var key=("realm_"+str(g.z.id)) if g.z.id>=6 else "dungeon_3" if g.z.id==2 else "dungeon_4"
 	var source=g.z.NAMES[g.z.id]
 	log_entry(source,"Quặng Sao ×3  ·  70 xu")
-	if key in claimed:return
+	if key in claimed:return []
 	claimed.append(key)
 	var id=4 if g.z.id==2 else 9
-	var gift=grant(g,Vector2i(id,g.gear.kit.pack(4,g.lv)),"Lần đầu phá trận")
-	g.show_text(g.p-Vector2(0,125),"Thưởng lần đầu   ·   "+gift,"ddaaff")
+	return [[[id,g.gear.kit.pack(4,g.lv)],1,4]]
+
+func needed(g,index):
+	if g.stage<6 or int(g.estate.state.orders.get(str(index),-1))==int(g.cultivation.played/1800.):return false
+	if not g.estate.tracking(g,index):return false
+	var row=g.estate.JOBS[index]
+	var owned=count(g,row[2])
+	if owned>=row[3]:return false
+	for drop in g.field_loot.items:
+		if drop.payload is String and drop.payload==row[2]:
+			owned+=drop.n
+			if owned>=row[3]:return false
+	return true
+
+# Use the two original grade-six rolls, but grant nothing until pickup.
+func boss_prizes(g):
+	var k=g.gear.kit
+	var prizes={Vector2i(-2,1):1}
+	k.loot.materials(k.journal,6,prizes,true)
+	k.loot.boss_rewards(k,g.gear.journey,prizes,g.lv,true)
+	k.opened+=1
+	var rare=prizes.keys().any(func(it):return it.x>=0 and it.y%10>=5)
+	pity=0 if rare else pity+1
+	if pity>=8:
+		var bonus=k.loot.upgrade(k.rules.items.catalog,4)
+		bonus.y=k.pack(5,g.lv)
+		prizes[bonus]=prizes.get(bonus,0)+1
+		pity=0
+	var rows=[]
+	for it in prizes:
+		var rank=it.y%10 if it.x>=0 else [5,4,2,3,5][-it.x-1]
+		rows.append([[it.x,it.y],prizes[it],rank])
+	return rows
 
 func hunt(g,e):
 	var k=g.gear.kit
@@ -131,7 +162,8 @@ func hunt(g,e):
 	var rewards=[]
 	if e.k==6:
 		var key="ice" if e.species==g.Zones.TWIN else "feather"
-		rewards=[[key,1,5],["soul",1,4],[[6,k.pack(6,g.lv)],1,6],["gather",2,4],["pills",3,2]]
+		rewards=[[key,1,5],["soul",1,4],["gather",2,4],["pills",3,2]]
+		rewards.append_array(boss_prizes(g))
 		for i in 3:
 			var rank=rng.randi_range(4,6) if i==0 else rng.randi_range(2,4)
 			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
@@ -140,19 +172,18 @@ func hunt(g,e):
 		var key="fur"
 		if e.species in [15,18,19,20]:key="bone"
 		elif g.z.id==2 or e.species in [5,9,10,12,16,17]:key="dew"
-		if rng.randf()<.55:rewards.append([key,1,int(data.materials[key][2])])
-		if rng.randf()<.06:rewards.append(["soul",1,4])
-		if rng.randf()<.16:rewards.append(["pills",1,2])
-		if e.elite:rewards.append(["gather",2,4])
-		var roll=rng.randf()
-		var band=clampi(g.z.id,1,3)
-		if roll<.1 or e.elite:
-			var rank=k.loot.weighted([[66,27,6,1],[38,42,17,3],[12,44,36,7,1]][band-1])
-			if e.elite:rank=rng.randi_range(3,5)
+		var objective=(g.stage==6 and g.z.id==1 and e.species==4 and g.score<4) or g.story.kind()=="kill"+str(e.species)
+		if objective or (e.species==4 and needed(g,3)):
+			rewards.append([key,1,int(data.materials[key][2])])
+		if g.stage>=6 and needed(g,0) and rng.randf()<.24:rewards.append(["meat",1,1])
+		if e.elite:
+			rewards.append(["gather",2,4])
+			if rng.randf()<.06:rewards.append(["soul",1,4])
+		var loot_rate=.045*(1.+.1*int(g.boutique.shop.state(g).buffs.has("luck"))+.15*int(g.boutique.shop.arts.inside(g,132,e.p)))
+		if e.elite or rng.randf()<loot_rate:
+			var rank=rng.randi_range(3,5) if e.elite else (2 if rng.randf()<.12 else 1)
 			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
 			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
-		elif roll<minf(.85,.28+k.bonus("chest")):
-			rewards.append([[6,k.pack(band,g.lv)],1,band])
 	g.field_loot.scatter(g,e,rewards)
 
 var drops=[]

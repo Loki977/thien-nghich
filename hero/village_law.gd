@@ -37,20 +37,6 @@ func setup(game):
 func locked():
 	return release_at>0.
 
-func check_attack(slot,aim,mouse):
-	if g.z.id!=0:return false
-	if slot!=0:return offend()
-	if (held_mouse if mouse else held):return true
-	var spin=g.combo_t>0. and g.combo==2
-	for n in g.z.npcs:
-		var d=n[1]-g.p
-		if d.length()>(162. if spin else 135.):continue
-		if not spin and aim.dot(d.normalized())<-.26:continue
-		if mouse:held_mouse=true
-		else:held=true
-		return offend()
-	return false
-
 func offend():
 	if g.z.id!=0:return false
 	if locked():return true
@@ -175,11 +161,11 @@ func _draw():
 				draw_rect(Rect2(0,0,1440,810).grow(-i*4.),Color(1,.04,.01,(1.-i/16.)*(.26+.52*pulse)*f),false,5.)
 			h.box(361,190,718,138,.94,red,Color("260a14"),self)
 			h.tx(720,244,"NGUY HIỂM",40,red,1,h.serif,self)
-			h.tx(720,280,"Tạ Vân   ·   Thu kiếm! Trong thôn cấm thi triển chiêu thức và đánh người.",18,gold,1,h.bold,self)
+			h.tx(720,280,"Tạ Vân   ·   Thu kiếm! Không được phá hoại công trình trong thôn.",18,gold,1,h.bold,self)
 			h.tx(720,309,"Tái phạm trong 5 phút sẽ bị diệt sát, mất 1 cấp và giam hồn 20 phút.",17,Color.WHITE,1,h.font,self)
 		elif warning_until>0. and g.z.id==0 and g.panel=="":
 			h.box(539,123,362,38,.9,red,h.INK,self)
-			h.tx(720,149,"Cấm động võ   ·   "+timer_text(warning_until),18,red,1,h.bold,self)
+			h.tx(720,149,"Cấm phá hoại   ·   "+timer_text(warning_until),18,red,1,h.bold,self)
 		return
 	var at=g.scene.pin(g.p)-g.cam
 	if age<4.95:

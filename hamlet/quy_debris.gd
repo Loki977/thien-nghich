@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 
 const Battle=preload("res://hero/quy_battle.gd")
-const Body=preload("res://hero/son_quy.gd")
+const Body=preload("res://tools/CanhSac/Pixel/guardian.gd")
 const COUNT=216
 const GRAVITY=248.
 var shards=[]
@@ -29,19 +29,13 @@ func fractured_stone():
 
 # Sample opaque texels from each form. The outward blast starts from the
 # old silhouette and the spiral converges on the new head, shell and limbs.
-func sample_body(image,form,side):
-	var box=Body.BOX[form]
-	var p=Vector2.ZERO
-	var tint=Color.TRANSPARENT
-	while tint.a<.8:
-		p=box.position+box.size*Vector2(rng.randf(),rng.randf())
-		tint=image.get_pixelv(Vector2i(p))
-	var v=(p-Vector2(510.,698. if form==0 else 1526.))*(.39 if form==0 else .46)
-	return [Vector3(side*v.x,-v.y,rng.randf_range(-40.,40.))*Body.PIXELS,tint]
+func sample_body(key,direction):
+	var sample=Body.Pixel.shard(key,direction,rng)
+	var v=sample[0]
+	return [Vector3(v.x,-v.y,rng.randf_range(-40.,40.))*Body.PIXELS,sample[1]]
 
-func scatter(region,at,side):
+func scatter(region,at,direction):
 	rng.seed=32182
-	var image=Body.ATLAS.get_image()
 	var center=region.world_point(at)
 	var camera=region.cam.basis
 	multimesh=MultiMesh.new()
@@ -51,8 +45,8 @@ func scatter(region,at,side):
 	multimesh.instance_count=COUNT
 	material_override=region.materials[0]
 	for i in COUNT:
-		var piece=sample_body(image,0,side)
-		var destination=sample_body(image,1,side)
+		var piece=sample_body("mountain",direction)
+		var destination=sample_body("twin",direction)
 		var start=center+camera*piece[0]
 		var angle=i*2.399
 		var scatter_dir=Vector3(cos(angle),0.,sin(angle))

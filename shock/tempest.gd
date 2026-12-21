@@ -2,7 +2,6 @@ extends Node2D
 # Screen-space light is projected from the same anchors used by gameplay.
 # The cloudbank sits below the ink, and the descending column passes above it.
 const Art=preload("res://shock/formation.gd")
-const Brush=preload("res://shock/inscription.gd")
 const GOLD=Color("ffca59")
 const JADE=Color("5dffef")
 const BLUE=Color("84baff")
@@ -14,7 +13,6 @@ var bank=ColorRect.new()
 var pillar=ColorRect.new()
 var ward=MeshInstance3D.new()
 var cloudmap=NoiseTexture2D.new()
-var seals=[]
 var state
 var r
 var t
@@ -22,7 +20,6 @@ var eye
 var foot
 var aim
 var grip
-var glyph_positions=[]
 var flash=0.
 var power=0.
 var vortex=0.
@@ -57,28 +54,11 @@ func _ready():
 	add_child(ward)
 	bank.show_behind_parent=true
 	layer(bank,preload("res://shock/monsoon.gdshader"))
-	var atlas=SubViewport.new()
-	atlas.transparent_bg=true
-	atlas.disable_3d=true
-	atlas.size=Vector2i(Brush.CELL.x*4,Brush.CELL.y)
-	atlas.render_target_update_mode=SubViewport.UPDATE_ONCE
-	add_child(atlas)
-	atlas.add_child(Brush.new())
-	for i in 4:
-		var image=Sprite2D.new()
-		image.texture=atlas.get_texture()
-		image.region_enabled=true
-		image.region_rect=Rect2(Vector2(i*Brush.CELL.x,0),Vector2(Brush.CELL))
-		image.material=ShaderMaterial.new()
-		image.material.shader=preload("res://shock/edict.gdshader")
-		add_child(image)
-		seals.append(image)
 	layer(pillar,preload("res://shock/judgment.gdshader"))
 	cancel()
 
 func cancel():
 	hide()
-	for sprite in seals: sprite.hide()
 	pillar.hide()
 	bank.hide()
 	ward.hide()
@@ -155,7 +135,6 @@ func refresh():
 		grip=r.cam.unproject_position(point)+hand*Vector2(paint.mirror,1.)*scale_px
 		blade_roots.clear()
 		for p in state.points: blade_roots.append(screen(p,.88))
-		update_words()
 	pillar.visible=t>=Art.BEAM and power>.003
 	if pillar.visible:
 		var mat=pillar.material
@@ -166,29 +145,6 @@ func refresh():
 		mat.set_shader_parameter("power",smoothstep(Art.BEAM,Art.BEAM+.065,t)*(1.-smoothstep(Art.HIT+.78,Art.RELEASE-.09,t)))
 		mat.set_shader_parameter("width_px",lerpf(15.,125.,power))
 	queue_redraw()
-
-func update_words():
-	glyph_positions.clear()
-	# FLIGHT is shorter than BEAT. Each invocation must reach the eye
-	# and disappear before the next one can start, even at a low frame rate.
-	for i in 4:
-		var age=t-Art.WORD-i*Art.BEAT
-		var sprite=seals[i]
-		sprite.visible=age>=0. and age<Art.FLIGHT
-		if not sprite.visible: continue
-		var u=clampf(age/Art.FLIGHT,0.,1.)
-		var progress=.44*smoothstep(.0,.4,u)+.18*u+.38*smoothstep(.59,1.,u)
-		var sink=smoothstep(.63,1.,u)
-		var source=foot-Vector2(0.,68.)
-		var side=1. if i%2==0 else -1.
-		var curl=sin(u*PI)*side*44.+sin(sink*PI)*side*31.
-		sprite.position=source.lerp(eye,progress)+Vector2(curl,0.)
-		var size=(.033+.20*smoothstep(0.,.33,u)+.014*sin(PI*u))*(1.-sink)
-		sprite.scale=Vector2.ONE*maxf(.001,size)
-		sprite.rotation=side*(-.12*(1.-u)+sink*.76)
-		sprite.modulate=Color(1.,1.,1.,smoothstep(.0,.065,u)*(1.-smoothstep(.88,1.,u)))
-		sprite.material.set_shader_parameter("gleam",u*1.65-.25)
-		glyph_positions.append([sprite.position,size,age,sink])
 
 func glow(p,rad,col,alpha):
 	if alpha<.005 or rad<.1: return
@@ -339,8 +295,7 @@ func draw_seal():
 	for i in 5: draw_sword(i,fade)
 	if t>2.1 and t<Art.BEAM:
 		var mouth=foot-Vector2(0,47)
-		var pulse=0.
-		for j in 4: pulse+=exp(-abs(t-Art.WORD-j*Art.BEAT)*8.)
+		var pulse=smoothstep(Art.SEALED,Art.FOCUS,t)*(1.-smoothstep(Art.FOCUS,Art.BEAM,t))
 		glow(mouth,47.+58.*pulse,GOLD,.7)
 		star(mouth,12.+27.*pulse,fade)
 
@@ -378,7 +333,7 @@ func sky():
 		var x=eye.x+d*(177.+53.*sin(i*5.))
 		var target=Vector2(x+d*72.,312.+82.*sin(i*4.))
 		var source=Vector2(x-51.*d,eye.y+22.)
-		if i>=6:
+		if Art.BOLTS[i]>=Art.HIT:
 			source=eye+Vector2(147.*d,0.)
 			target=aim+Vector2(82.*d,4.)
 		glow(source,139.,BLUE,alpha*.88)
@@ -405,26 +360,6 @@ func sky():
 		var focus=smoothstep(Art.FOCUS-.3,Art.BEAM,t)*vortex
 		glow(eye,112.,BLUE,focus)
 		star(eye,84.*focus,focus)
-	for glyph in glyph_positions:
-		var p=glyph[0]
-		var a=clampf(glyph[1]*4.2,0.,1.)
-		var phase=glyph[2]
-		var ignition=exp(-abs(phase-.36)*7.)
-		glow(p,105.*a,GOLD,(.22+.34*ignition)*a)
-		var span=63.*a
-		var root=p+Vector2(0,27.*a)
-		for i in 3:
-			var start=root+Vector2(-span,6.+i*2.)
-			var end=root+Vector2(span*(1.-.15*i),-10.+i*2.)
-			draw_colored_polygon([start,root+Vector2(-span*.17,i*3.),end],Color(GOLD,a*.84))
-		var x=sin(phase*2.3)*span
-		star(root+Vector2(x,-x*.077),a*(13.+ignition*32.),a)
-		for n in 25:
-			var f=fposmod(n*.618-phase*.48,1.)
-			var d=Vector2.from_angle(n*2.4)*Vector2(span*1.26,31.*a)
-			var v=p+d+Vector2(-19.*f,32.*f)
-			draw_line(v,v+Vector2(5,-4)*f,Color(GOLD,a*sin(PI*f)),1.6,true)
-
 func ward_sparks():
 	if state.ward_active():
 		var rise=smoothstep(Art.SEALED,Art.SEALED+.32,t)

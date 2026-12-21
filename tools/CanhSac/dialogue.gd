@@ -1,6 +1,6 @@
 extends RefCounted
 
-static var face=FontFile.new()
+const face=preload("res://hero/VT323-Regular.ttf")
 const JADE=Color("83ebd4")
 const GOLD=Color("f6cc85")
 
@@ -19,9 +19,6 @@ static func action(h,x,y,w,label,id,active=false):
 	text(h,x+w*.5,y+22,label,size,GOLD if hover else Color("fff1cf"),true)
 
 static func draw(h):
-	if not face.data.size():
-		face.data=FileAccess.get_file_as_bytes("res://tools/CanhSac/Pixel/VT323-Regular.ttf")
-		face.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
 	var g=h.g
 	var street=g.action in [g.market.SALE,g.market.CHAT]
 	var speaker=g.market.title(g.market.service) if street else g.z.PEOPLE[g.talk_id]
@@ -73,7 +70,9 @@ static func draw(h):
 		text(h,720,746,"Đợi đá trắc linh hiện kết quả",22,JADE,true)
 		return
 	h.portrait(0,Vector2(349,738),15)
-	text(h,376,745,"Vân Trì",22,JADE)
+	var size=22
+	while size>13 and face.get_string_size(g.hero_name(),0,-1,size).x>80:size-=1
+	text(h,372,745,g.hero_name(),size,JADE)
 	action(h,460,722,137,"Rời đi [Esc]","close")
 	var roll=g.talk_id==1 and g.initiation>0 and g.root_result.is_empty()
 	if roll:

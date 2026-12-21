@@ -9,7 +9,7 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	game=load("res://village.tscn").instantiate()
+	game=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(game)
 	game.set_process_input(false)
 	root.window_input.connect(on_key)

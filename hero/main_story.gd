@@ -1,7 +1,7 @@
 extends RefCounted
 const CHAPTERS=["Phàm nhân","Nhập tông môn","Trúc Cơ","Kim Đan","Nguyên Anh","Hóa Thần"]
-const PATHS=["Kiếm tu","Pháp tu","Thể tu","Phù tu"]
-const GIFTS=["Công +12%","Thuật +12%","Máu +18%","Hồi linh +3/s"]
+const PATHS=["Tu Tiên","Tu Thần"]
+const GIFTS=["Công +12%","Thuật +12%"]
 const ENDS=["Thủ Hộ","Cổ Thần Truyền Nhân"]
 var rows=[]
 var index={}
@@ -41,7 +41,9 @@ func restore(d):
 	pos=rows.size() if d.get("id")=="done" else index.get(d.get("id",""),0)
 	step=clampi(int(d.get("step",0)),0,rows[pos].steps.size()-1) if pos<rows.size() else 0
 	count=float(d.get("count",0))
-	dao=int(d.get("dao",-1))
+	# Physical paths (0,2) and spiritual paths (1,3) keep access to their gear.
+	var old=int(d.get("dao",-1))
+	dao=old%2 if old in [0,1,2,3] else -1
 	ending=int(d.get("ending",-1))
 	last=d.get("last","")
 	wins=int(d.get("wins",0))
@@ -57,8 +59,6 @@ func stats(s):
 	match dao:
 		0:s.atk*=1.12
 		1:s.skill*=1.12
-		2:s.hp*=1.18
-		3:s.mp_regen+=3
 	if ending==0:s.def*=1.2
 	if ending==1:
 		s.atk*=1.2
@@ -148,12 +148,15 @@ func tick(g,dt):
 			enemy.damage+=mini(10,wins)*5
 			enemy.realm=maxi(9,g.cultivation.realm)
 			enemy.rating=g.Power.total(2350+100*mini(10,wins),enemy.realm)
+		if g.z.id>=6:
+			enemy.cap*=1+(g.z.id-5)*2
+			enemy.damage*=g.z.id-4
 		enemy.hp=enemy.cap
 		enemy.arts=2
 		enemy.a.scale*=1.26
 
 func duel_site(g):
-	var at=g.z.xy(103,185) if g.z.id==1 else g.z.xy(156,326)
+	var at=g.z.xy(103,185) if g.z.id==1 else (g.z.herbs[1] if g.z.id>=6 else g.z.xy(156,326))
 	return Vector2(g.z.nearest(at))*g.z.STEP
 
 func defeated(g,e):
@@ -168,15 +171,15 @@ func defeated(g,e):
 			g.say(last)
 		else:event(g,"duel")
 	elif kind()=="boss" and e.species==amount():event(g,"boss")
-	elif not e.has("title"):event(g,"kill"+str(e.species))
+	elif not e.has("title") and (pos>=rows.size() or rows[pos].chapter<4 or g.z.id==zone(g)):event(g,"kill"+str(e.species))
 
 func text_for(g,s):
 	var k=s[0]
 	var n=s[1]
 	if k.begins_with("kill"):return "Hạ "+g.z.PEOPLE[int(k.substr(4))]+" ×%d"%n
 	match k:
-		"stage":return {1:"Nhận túi của Tạ Vân",2:"B · Mở túi gấm",3:"Gặp A Đào xin giống",4:"E · Gieo một luống",5:"E · Hái cây đã chín",6:"Giao thuốc cho A Đào",8:"Hạ 4 Hỏa hồ",9:"Nhận ấn từ Lyra",10:"Hạ Dực Vệ tại Trúc Hải",11:"Gặp Tạ Vân nhận Đạo Ấn"}[n]
-		"init":return ["","Trắc linh căn","Học Dẫn Khí Quyết","N · Thiền 5 giây","","U · Luyện Hồi Xuân Đan"][n]
+		"stage":return {1:"Nhận túi của Tạ Vân",2:"B · Mở túi gấm",3:"Gặp A Đào xin giống",4:"E · Gieo một luống",5:"E · Hái cây đã chín",6:"Giao thuốc cho A Đào",8:"Hạ 4 Hỏa hồ",9:"Nhận ấn từ Lyra",10:"Hạ Dực Vệ tại Trúc Lâm",11:"Gặp Tạ Vân nhận Đạo Ấn"}[n]
+		"init":return ["","Trắc linh căn","Học Dẫn Khí Quyết","N · Dẫn khí · "+g.cultivation.breath_span(),"","U · Luyện Hồi Xuân Đan"][n]
 		"realm":return "U · Đạt "+g.cultivation.data.realms[n-1].name_vi.get_slice(" (",0)
 		"survey":return g.estate.SURVEY[n-1][3]
 		"talk":return "Gặp "+g.z.PEOPLE[n]
@@ -189,7 +192,7 @@ func text_for(g,s):
 		"heal":return "U · Hồi Xuân Đan ×%d mẻ"%n
 		"cache":return "E · Rương ẩn "+g.z.NAMES[n]
 		"duel":return "Hạ "+rows[selected].foe
-	return {"fox":"Hạ hai Hỏa hồ","layer":"Luyện Khí tầng 13","foundation":"U · Luyện Trúc Cơ Đan","dao":"F3 · Chọn đạo tu hành","end":"F3 · Định đoạt Cổ Ngọc","harvest":"I · Thu hoạch một vụ","sect":"I · Dựng sơn môn","crew":"I · Mời hai đồng môn","raid":"Thắng Hắc Nham tại Trúc Hải","dragon":"C · Hóa hình linh thú","boss":"Hạ Huyền Quy Hai Đầu"}.get(k,k)
+	return {"fox":"Hạ hai Hỏa hồ","layer":"Luyện Khí tầng 13","foundation":"U · Luyện Trúc Cơ Đan","dao":"F3 · Chọn đạo tu hành","end":"F3 · Định đoạt Cổ Ngọc","harvest":"I · Thu hoạch một vụ","sect":"I · Dựng sơn môn","crew":"I · Mời hai đồng môn","raid":"Thắng Hắc Nham tại Trúc Lâm","dragon":"C · Hóa hình linh thú","boss":"Hạ Huyền Quy Hai Đầu"}.get(k,k)
 
 func active(g):
 	return challenge or pos<rows.size() and (kind()=="dao" or g.stage==11)
@@ -202,8 +205,9 @@ func zone(g):
 		"harvest","sect","crew":return 5
 		"boss":return 1
 		"raid":return 2
-		"skill","herb":return g.z.id if g.z.id in [1,2] else 1
+		"skill","herb":return rows[pos].chapter+2 if rows[pos].chapter>=4 else (g.z.id if g.z.id in [1,2] else 1)
 	if kind().begins_with("kill"):
+		if rows[pos].chapter>=4:return rows[pos].chapter+2
 		return 2 if int(kind().substr(4)) in [15,17,18] else 1
 	return -1
 
@@ -293,11 +297,14 @@ func command(g,id):
 		"pick":
 			if selected!=pos or not kind() in ["dao","end"]:return
 			var paths=kind()=="dao"
-			if n<0 or n>=(4 if paths else 2):return
+			if n<0 or n>=2:return
 			if pending!=n:
 				pending=n
 				return
-			if paths:dao=n
+			if paths:
+				if dao>=0:return
+				dao=n
+				g.hero.path_dye=g.hero.ROBES[n]
 			else:ending=n
 			sync(g)
 			g.gear.refresh()
@@ -345,7 +352,10 @@ func draw(h):
 	h.tx(565,291,r.speaker,18,h.JADE,0,h.bold)
 	var line=""
 	y=326
-	for word in r.text.split(" "):
+	var body=r.text
+	if r.id=="2.4" and dao>=0:
+		body="Trên Cổ Ngọc đã hiện đạo hiệu %s. Con đã chọn con đường của mình. Hãy dùng sở học ấy để giữ lấy linh mạch cho dân Vân Khê."%PATHS[dao]
+	for word in body.split(" "):
 		if h.font.get_string_size(line+word,0,-1,18).x>684:
 			h.tx(565,y,line,18)
 			y+=26
@@ -356,12 +366,13 @@ func draw(h):
 		var done=selected<pos or selected==pos and i<step
 		var current=selected==pos and i==step
 		var label=text_for(g,r.steps[i])
+		if r.steps[i][0]=="dao" and dao>=0:label="Đã chọn "+PATHS[dao]
 		if current and count>0:label+="   (%d)"%int(count)
 		h.tx(569,427+i*34,("✓   " if done else "›   ")+label,18,h.JADE if done else (h.GOLD if current else h.EDGE))
 	if selected>pos and g.customizer.all_features:
 		h.tx(565,551,"Phiên thử · Bỏ qua các chuỗi trước, không nhận thưởng.",16,h.JADE)
 		h.button(565,601,289,"Thử từ chuỗi này","storyskip_"+str(selected),true)
-	elif selected==pos and kind() in ["dao","end"]:
+	elif selected==pos and (kind()=="end" or (kind()=="dao" and dao<0)):
 		var paths=kind()=="dao"
 		var names=PATHS if paths else ["Phong ấn","Hấp thu"]
 		for i in names.size():

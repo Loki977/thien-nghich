@@ -2,12 +2,13 @@
 
 Mở `Choi Van Khe 2.5D.bat` ở thư mục gốc. Bản 2.5D dùng bản lưu riêng `user://canh_sac_01.json`. Khi chưa có bản lưu 2.5D, trình khởi chạy sao chép tiến độ cũ. Kiểm tra cảnh giới mỗi lần đổi bản đồ, kể cả khi nhân vật từng đến đó.
 
-- N để thiền, U để đột phá. Trước Luyện Khí, thiền trong thôn nhanh gấp 5. Sau Hỏa hồ, luyện Trúc Cơ Đan từ 3 linh thảo, 8 yêu đan và 2 quặng. Đến Luyện Khí tầng 13, hồi đầy MP, đủ linh khí và thời gian rồi độ kiếp. Mốc cuối Luyện Khí vẫn yêu cầu tổng cộng 10 giờ chơi.
+- N để thiền, U để đột phá. Khi học Dẫn Khí Quyết, linh căn từ Hạ đến Thiên phẩm cần lần lượt 30, 25, 20, 15 và 10 giây để dẫn khí nhập thể. Thời gian ghi trong truyện không làm đồng hồ thế giới nhảy ngày. Sau Hỏa hồ, luyện Trúc Cơ Đan từ 3 linh thảo, 8 yêu đan và 2 quặng. Đến Luyện Khí tầng 13, hồi đầy MP, đủ linh khí và thời gian rồi độ kiếp. Mốc cuối Luyện Khí vẫn yêu cầu tổng cộng 10 giờ chơi.
 - M mở bản đồ. Đồng Kim Diệp dành cho Luyện Khí, Trúc Lâm cho Trúc Cơ, Xích Vân Cốc cho Kim Đan, Hàn Nguyệt Hồ cho Nguyên Anh và Thiên Khuyết cho Hóa Thần. Ba vùng cuối có nhiệm vụ săn loài chỉ định rồi hạ thủ lĩnh, tự nhận Cống Hiến.
 - F3 chọn Kiếm Tu, Pháp Tu hoặc Thể Tu ở nhiệm vụ 2.4. Nhân vật cũ có Phù Tu giữ đạo đã chọn.
 - F7 mở Vân Các. Chọn món, xem điều kiện và giá, bấm mua rồi xác nhận. Đan và phù dùng ngay. Trả giá có 40% cơ hội thành công. Thất bại làm giá món tăng 3% và khóa trả giá tại tiệm đến hôm sau. Tab mua lại lưu 10 trang bị bán gần nhất tại Vân Các.
 - Y cưỡi hoặc xuống thú. Bạch Lộc được tặng sau Hỏa hồ. Thanh Ngưu mở ở Trúc Cơ tầng 6 vì hệ hiện tại chỉ có sáu tầng Trúc Cơ. Chọn thú khác ở Thú Viên khi đã xuống thú. C hóa hình pet theo điều kiện ban đầu.
-- Mỗi mùa đổi lúc 0 giờ Việt Nam theo đồng hồ hệ thống. Một ngày cửa hàng dài 24 phút tích lũy trong game. Đấu giá NPC giữ tiền trong ba ngày game, trả hàng hoặc hoàn tiền khi chốt.
+- Bấm F6 hoặc đồng hồ dưới bản đồ nhỏ để chỉnh ánh trăng, chờ đến 20:00 hoặc qua đêm tới 06:00. Một ngày dài 60 phút chơi. Chờ không cộng thời gian luyện công, ấp trứng hay giao dịch.
+- Mỗi mùa đổi lúc 0 giờ Việt Nam theo đồng hồ hệ thống. Một ngày cửa hàng dài 60 phút tích lũy trong game. Đấu giá NPC giữ tiền trong ba ngày game, trả hàng hoặc hoàn tiền khi chốt.
 
 ## Dữ liệu và giới hạn
 
@@ -35,7 +36,7 @@ Danh mục hiện có 298 mục, gồm 230 mục gốc, 1 tọa kỵ thưởng, 
 
 ### Ấp trứng và nuôi thú
 
-Vào Thú Viên, chọn Trứng Linh Thú hoặc Trứng Bảo Thú. Mua xong trứng tự vào ổ. Mở tab Ấp trứng sau 12 hoặc 24 phút chơi để bấm Cho nở. Hai ổ ban đầu dùng chung với thú đã nở. Tiên Ngọc mở tối đa tám chỗ. Thú Phàm, Linh, Bảo, Địa cho các mức cộng khác nhau. Dùng Dưỡng Thú Đan để tăng kinh nghiệm. Khi mở khóa linh thú, có thể đổi bạn đồng hành và gọi lại Huyền Nguyệt. Tất cả dùng chiêu của pet gốc và hóa hình Xích Uyên.
+Vào Thú Viên, chọn Trứng Linh Thú hoặc Trứng Bảo Thú. Mua xong trứng tự vào ổ. Mở tab Ấp trứng sau 30 hoặc 60 phút chơi để bấm Cho nở. Hai ổ ban đầu dùng chung với thú đã nở. Tiên Ngọc mở tối đa tám chỗ. Thú Phàm, Linh, Bảo, Địa cho các mức cộng khác nhau. Dùng Dưỡng Thú Đan để tăng kinh nghiệm. Khi mở khóa linh thú, có thể đổi bạn đồng hành và gọi lại Huyền Nguyệt. Tất cả dùng chiêu của pet gốc và hóa hình Xích Uyên.
 
 ### Ngọc, cường hóa, độ bền
 

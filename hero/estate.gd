@@ -1,5 +1,7 @@
 extends RefCounted
 
+const DAY_SECONDS=3600.
+const HOUR_SECONDS=DAY_SECONDS/24.
 const SEASONS=["Xuân","Hạ","Thu","Đông"]
 # Per season: staple, orchard fruit, ornamental flower, herb. Days and sale prices.
 const CROPS=[
@@ -33,10 +35,25 @@ func restore(data):
 	dirty=true
 
 func season():
-	return int(state.day/28)%4
+	return int(Time.get_unix_time_from_system()+25200)/86400%4
+
+# A day starts at 06:00. Only the narrative uses a fictional meditation span.
+func hour():
+	return fposmod(6.+state.time/HOUR_SECONDS,24.)
+
+func is_night():
+	return state.time>=12.*HOUR_SECONDS
+
+func darkness():
+	var h=state.time/HOUR_SECONDS
+	return smoothstep(11.,13.5,h)*(1.-smoothstep(22.,24.,h))
+
+func clock_text():
+	var minutes=floori(state.time*1440./DAY_SECONDS)
+	return "%02d:%02d"%[(minutes/60+6)%24,minutes%60]
 
 func calendar():
-	return "%s · Ngày %02d/28  ·  %02d:%02d"%[SEASONS[season()],state.day%28+1,int(state.time/150+6)%24,int(state.time/2.5)%60]
+	return "%s · Ngày %02d  ·  %s"%[SEASONS[season()],state.day+1,clock_text()]
 
 func advance_day():
 	state.day+=1
@@ -50,8 +67,11 @@ func advance_day():
 
 func tick(g,dt):
 	state.time+=dt
-	if state.time>=3600.:
-		advance_day()
+	if state.time>=DAY_SECONDS:
+		while state.time>=DAY_SECONDS:
+			var remainder=state.time-DAY_SECONDS
+			advance_day()
+			state.time=remainder
 		g.say(calendar())
 		g.save_state()
 	if dirty and g.z.id==5 and g.scene.region:
@@ -140,14 +160,14 @@ func objective(g):
 	if g.stage<11:return ["Trang viên Thanh Vân","I quản lý · M về chính tuyến"]
 	if not state.sect:return ["Khai tông lập phái","I · Dựng sơn môn tại gia viên"]
 	if state.crew<2:return ["Chiêu mộ đồng môn","I · Mời hai người vào tông"]
-	if state.veins==0:return ["Tranh linh mạch","Đánh bại Hắc Nham ở Trúc Hải"]
+	if state.veins==0:return ["Tranh linh mạch","Đánh bại Hắc Nham ở Trúc Lâm"]
 	return ["Tông môn Thanh Vân","I giao sản vật · Giữ linh mạch"]
 
 func journal(g):
 	if g.z.id==5:return "Tây · Linh điền     Bắc · Nhà trúc     Đông · Hầm rượu     Nam · Chợ phiên"
 	if g.stage==11:return objective(g)[1]
-	if g.stage==9:return SURVEY[state.survey][4] if state.survey<3 else "Ba mảnh ghép thành bản đồ. Luyện Khí mở đường đến chỗ Dực Vệ."
-	return ["Tạ Vân nhận dạy Dẫn Khí Quyết.","Tìm hạt giống và giúp A Đào hồi phục vườn thuốc.","Dấu chân Hỏa hồ dẫn tới một linh mạch vô chủ.","Lyra trao ấn truy tìm Dực Vệ. Luyện Khí mở Gia viên.","Mang mảnh sao về, vượt kiếp và nhận Đạo Ấn."][int(g.stage>=2)+int(g.stage>=6)+int(g.stage>=9)+int(g.stage>=10)]
+	if g.stage==9:return SURVEY[state.survey][4] if state.survey<3 else "Ba mảnh ghép thành bản đồ. Vào Trúc Lâm tìm Dực Vệ."
+	return ["Tạ Vân nhận dạy Dẫn Khí Quyết.","Tìm hạt giống và giúp A Đào hồi phục vườn thuốc.","Dấu chân Hỏa hồ dẫn tới một linh mạch vô chủ.","Lyra trao ấn truy tìm Dực Vệ. Luyện Khí mở Gia viên.","Mang mảnh sao về gặp Tạ Vân và nhận Đạo Ấn."][int(g.stage>=2)+int(g.stage>=6)+int(g.stage>=9)+int(g.stage>=10)]
 
 func target(g):
 	if state.harvest==0:
@@ -162,6 +182,7 @@ func target(g):
 
 func overworld_target(g):
 	if state.crew<2 or state.veins>0:return null
+	if g.z.id>=6:return g.z.gates[0].p
 	if g.z.id==2:return g.field_target()
 	return g.z.gates[0 if g.z.id==0 else 1].p
 
@@ -206,7 +227,7 @@ func recruit(g):
 		0:
 			if not consume_kind(2,2):return "Cần hai bông hoa cùng loại."
 		1:
-			if g.gear.treasury.count(g,"meat")<2:return "Cần 2 Thịt thú từ Đồng Kim Diệp hoặc Trúc Hải."
+			if g.gear.treasury.count(g,"meat")<2:return "Cần 2 Thịt thú từ Đồng Kim Diệp hoặc Trúc Lâm."
 			g.gear.treasury.change(g,"meat",-2)
 		2:
 			if state.wine<1:return "Cần 1 vò rượu."
@@ -375,13 +396,13 @@ func draw(h):
 				h.tx(1220,306+i*53,"Đã nhập môn" if i<state.crew else "Chưa mời",15,h.GOLD,2)
 			h.button(535,445,339,"Mời đồng môn kế tiếp","farm_recruit")
 			h.button(888,445,340,"Giao 2 lương thực mỗi ngày","farm_deliver")
-			h.tx(539,541,"Hai đồng môn mở trận tranh linh mạch với Hắc Nham tại Trúc Hải.",16)
+			h.tx(539,541,"Hai đồng môn mở trận tranh linh mạch với Hắc Nham tại Trúc Lâm.",16)
 			h.tx(539,579,"Mỗi người tăng 5%% sát thương lên thủ lĩnh. Thắng %d trận."%state.veins,16,h.JADE)
-	h.tx(712,701,message if message else "Một ngày dài 60 phút chơi   ·   Một mùa 28 ngày   ·   Ngủ không tăng lịch luyện",18,h.GOLD,1,h.bold)
+	h.tx(712,701,message if message else "Một ngày dài 60 phút chơi   ·   Đổi mùa lúc 0 giờ Việt Nam   ·   Ngủ không tăng lịch luyện",18,h.GOLD,1,h.bold)
 
 
 const SURVEY=[
-	[2,360,209,"Bia đá trong rừng","Lyra nhờ tìm dấu chân người lập trận trong Trúc Hải."],
+	[2,360,209,"Bia đá trong rừng","Lyra nhờ tìm dấu chân người lập trận trong Trúc Lâm."],
 	[1,490,163,"Tàn trận Kim Diệp","Bia khắc tên Hắc Nham. Dấu búa hướng về phía đông Đồng Kim Diệp."],
 	[1,165,180,"Cọc ranh vô chủ","Hắc Nham dời cọc ranh. Hãy lấy lại khế ước ở bờ tây."]]
 const JOBS=[
@@ -408,6 +429,16 @@ func survey(g):
 	g.cultivation.energy+=120
 	g.music.play("chime")
 	g.say(journal(g))
+	g.save_state()
+
+func tracking(g,n):
+	return int(g.hunts.get("order_"+str(n),-1))==int(g.cultivation.played/1800.)
+
+func take_order(g,n):
+	if g.panel!="journal" or g.stage<6 or n not in [0,3]:return
+	var period=int(g.cultivation.played/1800.)
+	if int(state.orders.get(str(n),-1))==period:return
+	g.hunts["order_"+str(n)]=-1 if tracking(g,n) else period
 	g.save_state()
 
 func deliver(g,n):
@@ -465,6 +496,8 @@ func journal_panel(h):
 		h.tx(870,y+(26 if gift else 39),"+%d xu   ·   +%d khí"%[row[4],row[5]],16,h.GOLD)
 		if gift:h.tx(870,y+49,g.gear.treasury.CARGO[gift[0]]+" ×%d"%gift[1],15,h.JADE)
 		if not done and owned>=row[3] and g.stage>=6:h.button(1087,y+11,155,"Giao vật tư","commission"+str(i))
+		elif i in [0,3] and not done and g.stage>=6:
+			h.button(1087,y+11,155,"Hủy nhận" if tracking(g,i) else "Nhận đơn","take_order"+str(i),tracking(g,i))
 		else:h.tx(1163,y+39,"Đã giao" if done else ("Sau khi cứu mẹ" if g.stage<6 else "Chưa đủ"),16,h.EDGE,1)
 	h.tx(575,616,"Mỗi 5 đơn tặng 1 Linh Thạch. Ngủ qua ngày không đổi lượt.",16,h.JADE)
 	h.tx(575,657,journal(g),16,h.IVORY)

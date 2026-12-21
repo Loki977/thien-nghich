@@ -48,7 +48,7 @@ func advance(dt: float, screen_delta: Vector2, speed: float, grounded: bool):
 		var target := smoothstep(120., 265., speed)
 		blend = target if starting else lerpf(blend, target, 1.-exp(-dt*18.))
 		distance = lerpf(WALK_DISTANCE, RUN_DISTANCE, blend)
-		phase = fposmod(phase + pixels/distance, 1.)
+		phase = fposmod(phase + pixels/distance * 1.12, 1.)
 		sample_leg(right, phase)
 		sample_leg(left, phase + .5)
 	elif amount < .001:

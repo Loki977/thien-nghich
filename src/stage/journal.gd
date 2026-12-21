@@ -11,7 +11,14 @@ func chance(level: int,n: int) -> float:
 	return snappedf(100.-(100.-rate)*pow(1.-cfg.extra_chance,n-1),.1)
 
 func multiplier(lv: int) -> float:
-	return growth(lv,cfg.stat_base,cfg.stat_accel)
+	return growth(lv,cfg.stat_base,cfg.stat_accel)*upgrade_scale(lv)
+
+var classic=false
+func upgrade_scale(lv:int)->float:
+	return 1. if classic else tier_scale(lv)
+
+func tier_scale(lv:int)->float:
+	return pow(100.,clampf(lv/15.,0.,1.))
 
 func growth(lv: int,base: float,accel: float) -> float:
 	return pow(base,lv)*pow(accel,lv*(lv-1)*.5)
@@ -28,7 +35,10 @@ func lines(k,item: Vector2i) -> Array:
 	var slot: int = k.slot_for(item.x)
 	var owner: int = k.weapon_class(item.x) if slot==0 else -1
 	var branch: int = 3 if slot>=6 else (owner if owner>=0 and item.x!=36 else k.class_id)
-	return cfg.unlocks[branch].slice(0,item.y/10000)
+	var lines=cfg.unlocks[branch].slice(0,item.y/10000,1,true)
+	var scale=upgrade_scale(item.y/2000)
+	for line in lines:line[1]=roundi(line[1]*scale)
+	return lines
 
 func eligible(k,item: Vector2i) -> bool:
 	return item.x>=0 and item.x!=6 and not k.potion(item.x) and item.y>0 and item.y/2000<cfg.chances.size()

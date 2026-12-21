@@ -5,16 +5,16 @@ var elapsed = 0.0
 var beat = 0
 var mix={}
 var forest
-var voice_cooldown=0.
+var calls=preload("res://tools/CanhSac/Vo/calls.gd").new()
 var hit_cooldown=0.
 var pickup_cooldown=0.
-var voice_index=0
 var muted = false:
 	set(value):
 		muted=value
 		if value:
 			for node in get_children():
-				if node is AudioStreamPlayer and node!=forest:node.queue_free()
+				if node is AudioStreamPlayer and node!=forest and node!=calls:node.queue_free()
+			calls.silence()
 		if is_instance_valid(forest):forest.stream_paused=value
 
 func gain(bus):
@@ -28,7 +28,8 @@ func _ready():
 	rng.seed=819
 	for key in ["hit","cut","cast","blink","pick","break","ring","heal","bird"]:
 		banks[key]=synth(key,0.0,0.34 if key in ["hit","cut","break"] else 1.15)
-	var cues=["voice1","voice2","voice3","blade1","blade2","steel","clang","woods","birdsong"]
+	add_child(calls)
+	var cues=["blade1","blade2","steel","clang","woods","birdsong"]
 	for i in 17:cues.append("beast"+str(i+4))
 	for cue in cues:banks[cue]=load("res://audio/"+cue+".mp3")
 	forest=AudioStreamPlayer.new()
@@ -174,10 +175,6 @@ func attack(combo: int,blade=true):
 	if blade:
 		play("blade1" if combo%2 else "blade2",-5.,rng.randf_range(.92,1.15))
 		play("steel" if combo==0 else "clang",-13.,rng.randf_range(.88,1.1))
-	if voice_cooldown<=0.:
-		voice_index=voice_index%3+1
-		play("voice"+str(voice_index),-7.,rng.randf_range(.91,1.04))
-		voice_cooldown=.45
 
 func play(key,db=-6.0,speed=1.0):
 	if muted or not banks.has(key) or DisplayServer.get_name()=="headless": return
@@ -197,7 +194,6 @@ func play(key,db=-6.0,speed=1.0):
 	player.play()
 
 func _process(dt):
-	voice_cooldown-=dt
 	hit_cooldown-=dt
 	pickup_cooldown-=dt
 	forest.volume_db=(-19. if area in [1,2] else -24.)+gain("nature") if area<3 else -80.

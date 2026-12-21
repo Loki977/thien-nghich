@@ -20,6 +20,7 @@ var streams=[]
 var bolts=[]
 var noise_texture
 var strain=0.
+var protection=1.
 var failed=false
 
 func burden(c):
@@ -66,6 +67,11 @@ func begin():
 		sky.material.set_shader_parameter("mist",noise_texture)
 		veil.material.set_shader_parameter("mist",noise_texture)
 	active=true
+	var d=g.boutique.shop.state(g)
+	protection=1.
+	if d.guard_pill==g.cultivation.realm:
+		protection=.75 if d.guard_pill==6 else .8
+		d.guard_pill=0
 	g.mounted=false
 	g.ui.queue_redraw()
 	failed=false
@@ -101,7 +107,7 @@ func tick(dt):
 		g.music.play("thunder",-4.,1.-.04*tier)
 		g.music.play("judgment",-10.,1.25)
 		generate(wave)
-		strain+=g.maxhp()*burden(g.cultivation)/waves
+		strain+=protection*g.maxhp()*burden(g.cultivation)/waves
 		if strain>=g.hp:
 			failed=true
 			finish=age+2.

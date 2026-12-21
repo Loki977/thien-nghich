@@ -73,7 +73,7 @@ static func forge(shop,h,a,d):
 	h.tx(379,353,title+"   ·   %d lỗ tối đa"%cap,18,JADE)
 	h.tx(935,350,"Độ bền %d / 100"%d.wear[a.slot],16,SOFT)
 	var fee=ceili((100-d.wear[a.slot])*maxi(1,k.gear[a.slot])*.5)
-	h.button(1112,324,199,"Sửa · %d NL"%fee,"store_repair/0",false,38)
+	h.button(1112,324,199,"Sửa · %d Xu"%fee,"store_repair/0",false,38)
 	for i in 3:
 		var x=375+i*316
 		var stone=int(row[i]) if i<row.size() else -1

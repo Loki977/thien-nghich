@@ -18,7 +18,7 @@ func demo():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	g=load("res://village.tscn").instantiate()
+	g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.stage=11
 	g.initiation=5
@@ -46,8 +46,8 @@ func demo():
 	display.z_index=4000
 	display.draw.connect(cards)
 	for i in 6:
-		var actor=preload("res://hero/van_tri.gd").new()
-		var m=preload("res://hero/motion.gd").new()
+		var actor=load("res://hero/van_tri.gd").new()
+		var m=load("res://hero/motion.gd").new()
 		actor.add_child(m)
 		actor.model=m
 		m.realm=REALMS[i]

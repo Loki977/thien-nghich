@@ -1,25 +1,59 @@
 extends RefCounted
 
-# The full map and the inset share the same north-up world bounds.
 const PAPER=Color("ffebc0")
 const GOLD=Color("efc67e")
 const INK=Color("0d1b24")
 const AQUA=Color("6cf8d9")
-const FRAME=Rect2(1210,57,214,147)
-const FIELD=Rect2(1218,90,198,106)
+const CENTER=Vector2(1317,143)
+const R=58.
+const RANGE=805.
 var chart=Transform2D.IDENTITY
 var last_region
-var river=PackedVector2Array()
+var rim=PackedVector2Array()
 var water=PackedVector2Array()
-var ground=PackedVector2Array()
 var roads=PackedVector2Array()
-var ground_triangles=PackedInt32Array()
-var water_triangles=PackedInt32Array()
 
-# The shoreline is static. Triangulate it once when entering the zone.
-func terrain(ui,points,indices,tint):
-	if indices.is_empty():return
-	RenderingServer.canvas_item_add_triangle_array(ui.get_canvas_item(),indices,points,PackedColorArray([tint]))
+func _init():
+	for i in 64:rim.append(CENTER+Vector2.from_angle(i*TAU/64.)*R)
+
+func inside(p,margin=4.):
+	return p.distance_squared_to(CENTER)<(R-margin)*(R-margin)
+
+func land(ui,shape,color):
+	for poly in Geometry2D.intersect_polygons(rim,chart*shape):
+		if poly.size()>2 and not Geometry2D.triangulate_polygon(poly).is_empty():
+			ui.draw_colored_polygon(poly,color)
+
+func line(ui,a,b,tint,width):
+	var axis=a.direction_to(b)
+	var d=(CENTER-a).dot(axis)
+	var side=(a-CENTER).cross(axis)
+	var span=R*R-side*side
+	if span<=0.:return
+	var start=maxf(0.,d-sqrt(span))
+	var end=minf(a.distance_to(b),d+sqrt(span))
+	if end>start:ui.draw_line(a+axis*start,a+axis*end,tint,width,true)
+
+func prepare(region,zone):
+	last_region=region
+	water.clear()
+	roads.clear()
+	if zone.id==0:
+		for y in range(64,316,6):water.append(zone.xy(region.L.stream(y),y))
+		for path in [[63,212,947,224],[314,77,314,348],[774,115,774,307]]:
+			roads.append(zone.xy(path[0],path[1]))
+			roads.append(zone.xy(path[2],path[3]))
+	else:
+		for arc in region.arcs:
+			roads.append(arc[0]*zone.s)
+			roads.append(arc[1]*zone.s)
+		if zone.id==1:
+			for side in [-1,1]:
+				for j in range(0,401,5):
+					var y=j if side<0 else 400-j
+					water.append(zone.xy(zone.channel(y)+zone.width_at(y)*side,y))
+		elif zone.id!=5:
+			for i in 48:water.append((zone.basin+Vector2.from_angle(i*TAU/48.)*Vector2(66,53))*zone.s)
 
 func paint(ui):
 	var g=ui.g
@@ -34,82 +68,67 @@ func paint(ui):
 		if (i==1 and g.points>0 and g.gear.tier>=2) or (i==0 and g.stage==1):
 			ui.draw_circle(Vector2(left+66,18),4.,Color("ff6956"))
 	ui.button(1210,210,214,"Cửa hàng  [F7]","boutique",false,32)
-	ui.tx(1317,260,g.estate.SEASONS[maxi(0,g.weather.current)]+"   ·   "+g.cultivation.data.realms[g.z.REALM[zone.id]-1].name_vi.get_slice(" (",0),14,PAPER,1,ui.bold)
+	ui.clock_face(1210,248,214)
+	ui.tx(1317,295,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[g.z.REALM[zone.id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
+	ui.button(1210,368 if zone.id in zone.JOURNEYS else 306,214,"Pháp khí","artifacts",true,34)
 	if zone.id in zone.JOURNEYS:
 		var task=zone.JOURNEYS[zone.id]
 		var n=int(g.boutique.shop.state(g).get("task"+str(zone.id),0))
 		if n<=task[2]:
-			ui.box(1210,273,214,56,.87)
-			ui.tx(1317,295,task[0],15,GOLD,1,ui.bold)
-			ui.tx(1317,317,("Hạ "+zone.BOSS_NAMES[zone.id]) if n==task[2] else "%s   %d / %d"%[zone.PEOPLE[task[1]],n,task[2]],13,PAPER,1,ui.bold)
-	var hovered=ui.add(FRAME,"map")
-	ui.box(FRAME.position.x,FRAME.position.y,FRAME.size.x,FRAME.size.y,.94,GOLD if hovered else Color("968259"),INK)
-	ui.tx(1220,80,zone.NAMES[zone.id],16,PAPER,0,ui.serif)
-	ui.tx(1411,79,"M",13,GOLD,2,ui.bold)
-	ui.draw_rect(FIELD,Color("183845"))
-	chart=Transform2D(0.,FIELD.size/zone.bounds,0.,FIELD.position)
-	if last_region!=region:
-		ground=region.mapped(FIELD)
-		ground_triangles=Geometry2D.triangulate_polygon(ground)
-	terrain(ui,ground,ground_triangles,Color("796b45" if zone.id==1 else "385d50"))
-	var k=FIELD.size*zone.s/zone.bounds
-	if last_region!=region:
-		last_region=region
-		water.clear()
-		river.clear()
-		if zone.id==0:
-			for y in range(64,316,6):river.append(FIELD.position+Vector2(region.L.stream(y),y)*k)
-		elif zone.id==1:
-			for side in [-1,1]:
-				for j in range(0,401,5):
-					var y=j if side<0 else 400-j
-					water.append(FIELD.position+Vector2(zone.channel(y)+zone.width_at(y)*side,y)*k)
-			water_triangles=Geometry2D.triangulate_polygon(water)
-		roads.clear()
-		if zone.id in [1,2,5,6,7,8]:
-			for arc in region.arcs:
-				roads.append(FIELD.position+arc[0]*k)
-				roads.append(FIELD.position+arc[1]*k)
-	if not roads.is_empty():ui.draw_multiline(roads,Color("c5b184ba"),1.45,true)
+			ui.box(1210,306,214,56,.87)
+			ui.tx(1317,328,task[0],15,GOLD,1,ui.bold)
+			ui.tx(1317,350,("Hạ "+zone.BOSS_NAMES[zone.id]) if n==task[2] else "%s   %d / %d"%[zone.PEOPLE[task[1]],n,task[2]],13,PAPER,1,ui.bold)
+	var hovered=ui.add(Rect2(CENTER-Vector2.ONE*64.,Vector2.ONE*128.),"map")
+	ui.tx(CENTER.x,73,zone.NAMES[zone.id]+"  [M]",16,PAPER,1,ui.bold)
+	ui.draw_circle(CENTER,R+6,INK)
+	ui.draw_circle(CENTER,R,Color("122838"))
+	var scale_factor=R/RANGE
+	chart=Transform2D(0.,Vector2.ONE*scale_factor,0.,CENTER-g.p*scale_factor)
+	if last_region!=region:prepare(region,zone)
+	land(ui,zone.outline,Color("796b45" if zone.id==1 else "345b50"))
+	var blue=Color("337b94")
 	if zone.id==0:
-		ui.draw_polyline(river,Color("427f90"),7.,true)
-		for path in [[63,212,947,224],[314,77,314,348],[774,115,774,307]]:
-			ui.draw_line(FIELD.position+Vector2(path[0],path[1])*k,FIELD.position+Vector2(path[2],path[3])*k,Color("b4a476"),2.,true)
+		for i in range(1,water.size()):line(ui,chart*water[i-1],chart*water[i],blue,8.)
 		for house in region.L.HOMES:
 			if zone.ruins.has(Vector2i(house[0],house[1])):continue
-			var size=Vector2(house[2],house[3])*.68*k
-			ui.draw_rect(Rect2(FIELD.position+Vector2(house[0],house[1])*k-size*.5,size),Color("b68b5a"))
-	elif zone.id==1:
-		terrain(ui,water,water_triangles,Color("327383"))
+			var at=chart*zone.xy(house[0],house[1])
+			var size=Vector2(house[2],house[3])*zone.s*scale_factor
+			if inside(at,size.length()*.5):ui.draw_rect(Rect2(at-size*.5,size),Color("bb885a"))
+	elif not water.is_empty():land(ui,water,blue)
+	for i in range(0,roads.size(),2):
+		line(ui,chart*roads[i],chart*roads[i+1],Color("d6be88ba"),2.1)
+	if zone.id==1:
 		for bridge in zone.BRIDGES:
-			ui.draw_line(FIELD.position+Vector2(239,bridge.x)*k,FIELD.position+Vector2(371,bridge.x)*k,GOLD,3.)
-	elif zone.id in [2,6,7,8]:
-		ui.draw_circle(FIELD.position+zone.basin*k,12.,Color("327383"))
-	if zone.id!=0:
-		for landmark in zone.blocks:
-			var center=FIELD.position+Vector2(landmark[0],landmark[1])*k
-			ui.draw_circle(center,maxf(1.,landmark[2]*k.x*.68),Color("14283766"))
+			line(ui,chart*zone.xy(239,bridge.x),chart*zone.xy(371,bridge.x),GOLD,3.)
 	if g.boutique.shop.state(g).buffs.has("sight"):
-		for herb in g.herbs:ui.draw_circle(chart*herb,2.,AQUA)
-		for spot in [g.secret_pos,g.chest_pos]:
-			if spot!=Vector2.ZERO:ui.draw_circle(chart*spot,4.,GOLD)
-	for npc in zone.npcs:ui.draw_circle(chart*npc[1],2.3,GOLD)
+		for herb in g.herbs:
+			if inside(chart*herb):ui.draw_circle(chart*herb,2.,AQUA)
+		if g.secret_pos!=Vector2.ZERO and inside(chart*g.secret_pos):ui.draw_circle(chart*g.secret_pos,3.,GOLD)
+	for drop in g.field_loot.items:
+		if drop.zone==zone.id and drop.age>=g.field_loot.FLIGHT and inside(chart*drop.at):
+			ui.draw_circle(chart*drop.at,1.5,GOLD)
+	for npc in zone.npcs:
+		if inside(chart*npc[1]):ui.draw_circle(chart*npc[1],2.7,GOLD)
 	for e in g.foes:
 		var point=chart*e.p
-		if e.k==6:
-			ui.diamond(point.x,point.y,5.,INK)
-			ui.diamond(point.x,point.y,3.6,Color("ff5845"))
-		elif e.elite:ui.diamond(point.x,point.y,2.5,Color("df91ff"))
-		else:ui.draw_rect(Rect2(point.round()-Vector2.ONE,Vector2.ONE*2),Color("ff8471"))
+		if not inside(point,5.):continue
+		if e.k==6 or e.elite:ui.diamond(point.x,point.y,4. if e.k==6 else 3.,Color("ff5347" if e.k==6 else "df91ff"))
+		else:ui.draw_circle(point,1.7,Color("ff8471"))
 	for gate in zone.gates:
 		var at=chart*gate.p
-		ui.diamond(at.x,at.y,4.,AQUA)
-		ui.diamond(at.x,at.y,2.,INK)
-	if ui.target!=null:ui.draw_arc(chart*ui.target,5.,0.,TAU,24,GOLD,1.6,true)
-	var player=chart*g.p
+		if inside(at,5.):
+			ui.diamond(at.x,at.y,5.,Color(zone.PORTAL[gate.dest]))
+			ui.diamond(at.x,at.y,2.,INK)
+	if ui.target!=null and inside(chart*ui.target,6.):ui.draw_arc(chart*ui.target,5.,0.,TAU,24,GOLD,1.6,true)
+	var player=CENTER
 	var axis=g.face.normalized()
 	if axis.is_zero_approx():axis=Vector2.DOWN
 	var side=axis.orthogonal()
 	ui.draw_circle(player,6.,INK)
 	ui.draw_colored_polygon([player+axis*6.,player-axis*4.+side*4.,player-axis*2.,player-axis*4.-side*4.],Color.WHITE)
-	ui.draw_rect(FIELD,Color("97805d"),false,1.)
+	ui.draw_arc(CENTER,R,0,TAU,96,INK,3.,true)
+	ui.draw_arc(CENTER,R+2,0,TAU,96,AQUA if hovered else GOLD,1.6,true)
+	for i in 32:
+		var dir=Vector2.from_angle(i*TAU/32.)
+		ui.draw_line(CENTER+dir*(53. if i%8==0 else 56.),CENTER+dir*58.,GOLD,1.)
+	ui.diamond(CENTER.x,CENTER.y-R-2,4.,GOLD)

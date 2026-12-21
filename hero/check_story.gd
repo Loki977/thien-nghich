@@ -14,11 +14,17 @@ func run():
 	if not OS.get_cmdline_user_args().has("test"):
 		quit(1)
 		return
-	g=load("res://village.tscn").instantiate()
+	g=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(g)
 	g.set_process(false)
 	var q=g.story
 	check(q.rows.size()==50 and q.index.size()==50,"chain ids")
+	check(q.PATHS==["Tu Tiên","Tu Thần"] and q.GIFTS.size()==2,"two schools")
+	var initial=q.record()
+	for old_id in [0,1,2,3]:
+		q.restore({"dao":old_id})
+		check(q.dao==old_id%2,"legacy path")
+	q.restore(initial)
 	for i in q.rows.size():
 		q.selected=i
 		for s in q.rows[i].steps:
@@ -30,6 +36,8 @@ func run():
 	g.gear.starter()
 	g.menu("journal")
 	check(q.kind()=="dao","old save")
+	q.command(g,"pick_2")
+	check(q.pending==-1,"removed school")
 	q.command(g,"pick_1")
 	check(q.dao==-1,"confirmation required")
 	g.menu("")

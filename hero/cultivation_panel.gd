@@ -57,7 +57,7 @@ func landscape(h,t):
 		var f=fposmod(i*.617+t*.045,1.)
 		var pos=Vector2(142.+fposmod(i*122.3,413.),546.-338.*f)
 		h.draw_circle(pos,1.+i%3*.36,Color(GOLD,sin(PI*f)*.74))
-	h.tx(349,174,"TIÊN TỘC     /     PHÀM GIỚI",15,GOLD,1,h.bold)
+	h.tx(349,174,"Nhân tộc  -  "+h.g.cultivation.data.realms[h.g.cultivation.realm-1].world_tier,15,GOLD,1,h.bold)
 	h.tx(349,579,"Tĩnh tâm nghe một nhịp trời",23,PAPER,1,h.serif)
 
 func draw(h):
@@ -67,11 +67,18 @@ func draw(h):
 	h.draw_rect(Rect2(0,0,1440,810),Color("020914c9"))
 	h.box(96,62,1248,686,.99,Color("c29b63"),DEEP)
 	h.tx(126,108,"Tu luyện",30,GOLD,0,h.serif)
-	h.tx(313,105,"Vân Trì   ·   "+c.title(),19,PAPER,0,h.bold)
+	h.tx(313,105,g.hero_name()+"   ·   "+c.title(),19,PAPER,0,h.bold)
 	h.tx(1235,104,"Linh Thạch   %d"%c.stones,19,JADE,2,h.bold)
 	h.button(1262,79,59,"×","close",false,36)
 	landscape(h,t)
+	preview.model.path_dye=g.hero.path_dye
+	preview.model.heavenly_root=c.heavenly()
 	preview.model.equip(g.gear.kit)
+	preview.model.female=g.hero.female
+	preview.model.realm=g.hero.realm
+	preview.model.wardrobe=g.hero.wardrobe
+	preview.model.coat_skin=g.hero.coat_skin
+	preview.model.meditating=true
 	preview.show()
 	preview.queue_redraw()
 	h.tx(151,619,"HP   %d / %d"%[g.hp,g.maxhp()],16,PAPER,0,h.bold)
@@ -96,9 +103,9 @@ func training(h,c):
 	var threshold=c.requires_trial()
 	var hint="Lập đạo cơ cần 1 Trúc Cơ Đan. Đang có %d viên."%c.foundation if threshold and c.realm==5 else c.data.training[c.realm-1][2]
 	if h.g.initiation<2:hint="Đến sân đình gặp Tạ Vân để trắc linh căn và học Dẫn Khí Quyết."
-	elif h.g.initiation==2:hint="Dẫn Khí Quyết   ·   Ngồi thiền %d / 5 giây"%c.breath
+	elif h.g.initiation==2:hint="Dẫn khí nhập thể   ·   %s   ·   %d%%   [N]"%[c.breath_span(),int(c.breath_progress()*100)]
 	elif h.g.stage==5:hint="Luyện Hồi Xuân Đan rồi mang một viên về cho A Đào."
-	elif threshold and c.realm==5 and h.g.stage<10:hint="Thu hồi mảnh sao ở Trúc Hải để lập đạo cơ."
+	elif threshold and c.realm==5 and h.g.stage<8:hint="Hoàn thành nhiệm vụ Hỏa hồ để lập đạo cơ."
 	elif threshold and (c.realm>5 or c.foundation>0):
 		hint="%s   ·   %d đợt   ·   Đầy MP, HP trên %d%%"%[c.trial_spec()[1],c.trial_spec()[2],ceili(h.g.trial.burden(c)*100)]
 		if h.g.hp<=h.g.maxhp()*h.g.trial.burden(c):hint="Nguy hiểm! Hãy hồi HP trước khi độ kiếp để tránh thất bại."
@@ -148,12 +155,12 @@ func spirit_root(h,c):
 	h.tx(1120,363,"Chỉ số",16,MUTED,2,h.bold)
 	h.tx(1290,363,"Tốc độ tu luyện",16,MUTED,2,h.bold)
 	for i in c.ROOT_NAMES.size():
-		var y=397+i*34.
-		h.draw_line(Vector2(629,y-22),Vector2(1290,y-22),Color("294951"),1.)
+		var y=389+i*22.
+		h.draw_line(Vector2(629,y-17),Vector2(1290,y-17),Color("294951"),1.)
 		var grade_tint=Color(c.ROOT_COLORS[i])
 		h.diamond(637,y-6,4,grade_tint)
 		h.tx(651,y,c.ROOT_NAMES[i],17,grade_tint,0,h.bold)
-		h.tx(940,y,str(c.ROOT_CHANCES[i]/10.).replace(".",",")+"%",17,PAPER,2)
+		h.tx(940,y,(str(c.chance(i)/10.).replace(".",",")+"%" if c.chance(i)>0 else "Khóa · "+c.data.realms[c.WORLD_START[i-4]-1].name_vi.get_slice(" (",0)),17,PAPER,2)
 		h.tx(1120,y,"+%d%%"%c.ROOT_STATS[i],17,PAPER,2)
 		h.tx(1290,y,"+%d%%"%c.ROOT_SPEED[i],17,PAPER,2)
 	h.tx(629,599,"Mỗi ngày có 1 lượt miễn phí, làm mới lúc 00:00 theo giờ trên máy.",17,JADE)
@@ -191,16 +198,23 @@ func alchemy(h,c):
 	h.tx(608,677,"Nhận đan từ nhiệm vụ, quái và thủ lĩnh. Nhấn E giữa bãi để trộm túi thuốc.",15,PAPER)
 
 func realms(h,c):
-	for i in 9:
-		var r=c.data.realms[c.page*9+i]
-		var y=193+i*46
+	c.page=mini(c.page,c.world_index())
+	var start=c.WORLD_START[c.page]
+	var end=c.WORLD_START[c.page+1] if c.page<4 else c.data.cap+1
+	for i in int(end-start)-(3 if start==1 else 0):
+		var n=(start-4 if start>1 else 0)+i
+		var index=n+3 if n else 0
+		if index>=c.data.realms.size():break
+		var r=c.data.realms[index]
+		var y=193+i*38
 		var active=int(r.id)==c.realm
-		if active:h.draw_rect(Rect2(605,y,709,42),Color("1c4949"))
-		h.tx(625,y+28,"%02d"%r.id,16,GOLD,0,h.bold)
+		if active:h.draw_rect(Rect2(605,y,709,37),Color("1c4949"))
+		h.tx(625,y+28,"%02d"%(n+1),16,GOLD,0,h.bold)
 		h.tx(680,y+28,r.name_vi,18,PAPER if r.id<=c.data.cap else MUTED,0,h.bold)
 		var state="Đang tu" if active else ("Đã qua" if r.id<c.realm else ("Tân thủ" if r.id<=6 else "Độ kiếp"))
 		h.tx(1121,y+28,r.world_tier,15,MUTED,2)
 		h.tx(1291,y+28,state,16,JADE if active else MUTED,2,h.bold)
 	h.button(606,621,136,"‹   Trước","tu_prev")
-	h.tx(957,648,"Tiên lộ    %d / 6"%(c.page+1),18,GOLD,1,h.bold)
-	h.button(1177,621,136,"Sau   ›","tu_next")
+	h.tx(957,648,"Tiên lộ    %d / 5"%(c.page+1),18,GOLD,1,h.bold)
+	if c.page<c.world_index():h.button(1177,621,136,"Sau   ›","tu_next")
+	elif c.page<4:h.tx(1310,648,"Khóa · "+c.data.realms[end-1].name_vi.get_slice(" (",0),16,MUTED,2)

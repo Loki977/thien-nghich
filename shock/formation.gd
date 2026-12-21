@@ -17,15 +17,12 @@ const DRAW_DURATION=.86
 const SEALED=TRACE+DRAW_DURATION
 const STORM=2.56
 const EYE=2.98
-const WORD=3.64
-const BEAT=.91
-const FLIGHT=.86
-const FOCUS=WORD+3.*BEAT+FLIGHT
-const BEAM=FOCUS+.27
+const BEAM=SEALED+1.
+const FOCUS=BEAM-.27
 const HIT=BEAM+.26
 const RELEASE=HIT+1.39
 const SCAR=12.
-const BOLTS=[2.96,3.34,4.48,5.37,6.26,7.21,HIT+.075,HIT+.46]
+const BOLTS=[EYE,SEALED+.5,FOCUS+.08,HIT+.075,HIT+.46]
 const PLANE=preload("res://shock/sunder.gd").PLANE
 const UNIT=preload("res://hamlet/layout.gd").S
 var time=-1.
@@ -79,7 +76,10 @@ func interrupt(g):
 	reset()
 	unwind=weight
 	g.tempest.cancel()
+	var height=g.hero.lift
 	g.hero.reset_motion()
+	g.hero.lift=height
+	g.hero.ride=height
 	g.shake=0.
 	g.say("Đã ngắt niệm chú")
 
@@ -93,7 +93,10 @@ func resolve(g,cursor):
 		if e.hp<=0: continue
 		var scale_px=r.pixel_scale(e.p)
 		var half=Vector2(50.,62.) if e.k==6 else Vector2(28.,35.)
-		if e.has("body_radius"):half=Vector2(107.,84.) if e.species==g.Zones.MOUNTAIN else Vector2(134.,104.)
+		if e.k==6:
+			half=Vector2(150.,186.)
+			if e.species==g.Zones.MOUNTAIN:half=Vector2(321.,252.)
+			elif e.species==g.Zones.TWIN:half=Vector2(402.,312.)
 		var feet=g.scene.pin(e.p)-g.cam
 		var center=feet-Vector2(0.,half.y*.84)*scale_px
 		var distance=((cursor-center)/(half*scale_px+Vector2(4.,5.))).length_squared()
@@ -110,7 +113,7 @@ func confirm(g,cursor):
 		return
 	var pick=resolve(g,cursor)
 	if not pick.valid: return
-	if g.law.offend():return
+	if g.knocked_down():return
 	g.aiming=null
 	reset()
 	origin=g.p
@@ -156,11 +159,16 @@ func tick(g,dt):
 	var previous=time
 	# V release cancels until the last edge closes. Charge exactly once,
 	# before crossing the same boundary the renderer uses for the star.
+	# Advance the charging timeline faster, preserving real time after sealing.
+	if channeling():
+		var charge=minf(dt,(SEALED-time)*.60)
+		dt+=charge*(1./.60-1.)
 	if channeling() and time+dt>=SEALED:
 		if g.qi<MANA or g.hp<=0 or g.warp>=0 or cooldown>0.:
 			interrupt(g)
 			return
 		g.qi-=MANA
+		g.music.calls.say(401)
 		cooldown=RECHARGE
 		damage=g.gear.stats.skill*14.+g.power()*3.
 		g.iframe=RELEASE-time+.15
@@ -179,17 +187,11 @@ func tick(g,dt):
 			g.shake=7.
 			g.music.play("pressure",-3.)
 		if previous<TRACE and time>=TRACE: g.music.play("ascend",-7,.88)
-		for i in 4:
-			var at=WORD+BEAT*i
-			if previous<at and time>=at:
-				spoken+=1
-				g.music.play("decree",-3.,[.89,1.,1.12,.747][i])
-				g.shake=3.+i*.65
 		for bolt in BOLTS:
 			if previous<bolt and time>=bolt:
 				g.music.play("thunder",-6. if bolt==BOLTS[0] else -10.,.86+fposmod(bolt,.38))
 		if previous<EYE and time>=EYE: g.music.play("ascend",-6.,1.12)
-		if previous<FOCUS-1.16 and time>=FOCUS-1.16: g.music.play("ascend",-6.,1.03)
+		if previous<FOCUS and time>=FOCUS: g.music.play("ascend",-6.,1.03)
 		if previous<BEAM and time>=BEAM: g.music.play("judgment",-2.)
 		if time>=HIT and not impacted: impact(g)
 		if time<STEP*5.:

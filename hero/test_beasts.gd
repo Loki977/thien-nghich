@@ -16,7 +16,7 @@ func run():
 		quit(1)
 		return
 	seed(42)
-	game=load("res://village.tscn").instantiate()
+	game=preload("res://tools/CanhSac/play.gd").test_game()
 	root.add_child(game)
 	game.stage=9
 	game.initiation=5

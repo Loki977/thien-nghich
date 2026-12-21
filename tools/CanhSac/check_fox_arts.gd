@@ -19,7 +19,7 @@ func check_maiden_heading():
 	print("MAIDEN_HEADING_PASS")
 
 func start():
-	if not "test" in OS.get_cmdline_user_args() or not mount_maps():
+	if not "test" in OS.get_cmdline_user_args():
 		quit(1)
 		return
 	check_maiden_heading()

@@ -25,6 +25,7 @@ const PALETTES = {
 	"normal":["faffff","c2faff","72d7ee","113253"],
 	"crit":["fffde5","ffe651","ff9126","671432"],
 	"hurt":["fff5e7","ff9398","ff505f","4b1329"],
+	"lotus":["fff8fd","ffa5d9","ff4f9b","531637"],
 	"burn":["fff4ad","ffb550","ff6938","53213d"]}
 var digits := {}
 

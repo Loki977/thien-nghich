@@ -9,6 +9,13 @@ var mask
 var routes=[]
 var arcs=[]
 var road_cells={}
+var tower_bases=[]
+const MEADOW={
+	2:["246558","97c760","6198af"],
+	6:["52394a","b79b54","97534a"],
+	7:["28476a","77b9aa","689ec9"],
+	8:["403866","78ae89","8967ac"]
+}
 
 # Bin the curve segments once. Terrain vertices and plants use the same road edge.
 func road_distance(q:Vector2)->float:
@@ -44,6 +51,7 @@ func create(scene):
 	w=scene
 	zone=w.z
 	unit=zone.s/L.S
+	foliage_cell=Vector2(180.,220.)
 	autumn=zone.id==1
 	cam=w.camera
 	prepare()
@@ -53,7 +61,10 @@ func create(scene):
 	if zone.id==5:estate_ground()
 	else:nature()
 	var shade=ImageTexture.create_from_image(mask)
-	for m in materials:
+	for m in liquids:
+		m.set_shader_parameter("field_scale",unit if autumn else 0.)
+		if autumn:m.set_shader_parameter("cascade_base",Vector2(309*unit,52*unit/D+22.)/8.)
+	for m in materials+liquids:
 		m.set_shader_parameter("shade_scale",Vector2(.0125,.0116)/unit)
 		m.set_shader_parameter("shade_map",shade)
 	mask=null
@@ -74,15 +85,20 @@ func channel_edge(x,z):
 	return absf(x-zone.channel(z))-zone.width_at(z)
 
 func bridge_lift(x):
-	var t=clampf((x-239.)/133.,0.,1.)
-	return sin(PI*t)*14.+.7
+	return L.arch_height(x-305.,66.,14.)
+
+func deck_hint(x,z):
+	if autumn and absf(x/unit-305.)<70.:
+		for span in zone.BRIDGES:
+			if absf(z/unit-span.x)<span.y+6.:return bridge_lift(x/unit)
+	return 0.
 
 func walk_height(x,z):
 	if zone.id==5:return 0.
 	if autumn:
-		if x>239 and x<372:
+		if x>239 and x<371:
 			for i in 2:
-				if abs(z-zone.crossing(x,i))<11.4+i:
+				if abs(z-zone.crossing(x,i))<zone.BRIDGES[i].y+.6:
 					return river_y if w.z.ruins.has(Vector2i(305,88 if i==0 else 299)) else bridge_lift(x)
 		var undulations=sin(.038*x+.021*z)*1.6+cos(.052*z-.018*x)*1.2
 		var shelves=8.*(1.-smoothstep(85.,158.,z))+6.*smoothstep(235.,318.,z)
@@ -94,7 +110,7 @@ func walk_height(x,z):
 func water_margin(x,z):
 	if autumn: return channel_edge(x,z)
 	# Pocket lake beneath the cascades to the west of the forest trail.
-	return (Vector2((x-95.)*.80,z-124.).length()-53.)+.025*(x-104.)
+	return (Vector2((x-zone.basin.x)*.80,z-zone.basin.y).length()-53.)+.025*(x-zone.basin.x-9.)
 
 func terrain_height(x,z):
 	var y=walk_height(x,z)
@@ -106,15 +122,52 @@ func terrain_height(x,z):
 	y+=smoothstep(0.,75.,-edge)*(48.+27.*sin(.044*x+.076*z))
 	return lerpf(river_y-15.,y,smoothstep(-12.,.5,bank))
 
+func field_pagoda(x,z,floors,k):
+	tower_bases.append(Vector3(x,z,k))
+	paint_shadow(mask,x+1,z+2,40.*k/unit,30.*k/unit,.78)
+	pagoda(x*unit,z*unit,terrain_height(x,z),floors,k,unit)
+
+func tower_clearance(q):
+	for base in tower_bases:
+		var d=(q-Vector2(base.x,base.y))*unit
+		if absf(d.x)<36.*base.z and absf(d.y)<23.*base.z:return false
+	return true
+
+func tower_gardens():
+	var old=rng.state
+	for tower in tower_bases:
+		var k=tower.z
+		var x=tower.x
+		var z=tower.y
+		var tone={1:3,2:4,5:1,6:5,7:4,8:2}[zone.id]
+		for j in 6:
+			var p=Vector2(x+sin(j*.85)*.72,z+(36.+j*4.8)*D*k/unit)
+			if water_margin(p.x,p.y)<1. or road_distance(p)<5.:break
+			anchor(p.x*unit,p.y*unit,terrain_height(p.x,p.y)-.31,sin(j*4.)*.1)
+			box(0,0,0,(16.-j)*k,1.25,4.1*k,["918978","a5997e","848981"][j%3],0,3)
+		origin=Transform3D.IDENTITY
+		for side in [-1,1]:
+			var center=Vector2(x+side*31.*k/unit,z+29.*D*k/unit)
+			if road_distance(center)<6.:continue
+			var rock=Vector3(center.x*unit,terrain_height(center.x,center.y),center.y*unit/D)
+			orb(rock,Vector3(6.,4.,5.)*k,"465368",3)
+			orb(rock+Vector3.UP*2.7*k,Vector3(5.,1.4,4.)*k,"7e9862",3)
+			for j in 12:
+				var q=center+Vector2.from_angle(j*2.4)*Vector2(1.,D)*(5.+j*.66)*k/unit
+				if road_distance(q)<6.:continue
+				bouquet(q,tone if j%3 else 0,Vector3(q.x*unit,terrain_height(q.x,q.y),q.y*unit/D),k)
+		finish_patch()
+	rng.state=old
+
 func nature():
-	broad_crowns=true
+
 	if autumn:
 		routes=[
-			[[18,186],[72,186],[108,166],[144,136],[194,122],[242,108]],
-			[[80,181],[130,210],[144,243],[149,262],[190,269],[224,288],[243,310]],
+			[[18,186],[72,186],[108,166],[144,136],[194,122],[219,100],[239,88]],
+			[[80,181],[130,210],[144,243],[149,262],[190,269],[224,288],[239,299]],
 			[[148,258],[130,302],[88,315],[37,336]],
-			[[368,108],[394,112],[419,103],[461,95],[503,94],[549,50],[579,32]],
-			[[370,311],[408,300],[444,307],[492,283],[557,271],[590,271]],
+			[[371,88],[394,101],[419,103],[461,95],[503,94],[549,50],[579,32]],
+			[[371,299],[408,300],[444,307],[492,283],[557,271],[590,271]],
 			[[404,292],[402,246],[440,214],[481,193],[526,179],[615,184]],
 			[[144,136],[118,107],[121,77],[154,53]],
 			[[443,307],[483,330],[540,346],[576,315]],
@@ -127,6 +180,8 @@ func nature():
 			[[269,176],[239,145],[254,102],[313,91],[366,107],[391,159]],
 			[[179,229],[144,223],[101,248],[76,300],[85,333]],
 			[[319,321],[361,335],[413,336],[472,325],[501,309],[520,267],[506,220],[488,180]]]
+	if zone.id>=6:routes=zone.roads
+	elif zone.id==2:routes.append([[580,227],[571,215]])
 	for route in routes:add_route(route)
 	ground_mesh()
 	water(Vector3(319*unit,river_y,204*unit/D),Vector2(1100*unit,1290*unit))
@@ -135,13 +190,24 @@ func nature():
 		turtle_basin()
 		for n in 2: river_bridge(n)
 		cascade(309,52,117,98)
-		pagoda(194*unit,28*unit,31,4,1.2,unit)
-		pagoda(445*unit,19*unit,55,6,1.4,unit)
+		field_pagoda(194,28,4,1.2)
+		field_pagoda(445,19,6,1.4)
 	else:
-		cascade(93,114,105,94)
-		pagoda(345*unit,77*unit,54,5,1.,unit)
-		pagoda(515*unit,119*unit,47,4,.82,unit)
-		hermitage()
+		if zone.id>=6:
+			cascade(zone.basin.x,zone.basin.y-11.,86.+zone.id*4.,90.)
+			for n in range(2,zone.id-2):
+				var q=zone.BOSS_SITES[zone.id]+Vector2.from_angle(n*1.6)*65.
+				field_pagoda(q.x,q.y,3+n,.72)
+			if zone.id==6:
+				for b in zone.blocks:
+					if Vector2i(b[0],b[1]) not in zone.RELICS[zone.id]:sword_relic([b[0],b[1],1.16,.35])
+			else:
+				for gate in zone.gates:moon_gate(gate.p.x/zone.s+16.,gate.p.y/zone.s-6.)
+		else:
+			cascade(93,114,105,94)
+			field_pagoda(345,77,5,1.)
+			field_pagoda(515,119,4,.82)
+			hermitage()
 	for b in zone.blocks:
 		outcrop(b)
 	for gate in zone.gates:
@@ -149,12 +215,15 @@ func nature():
 		gateway(q.x,q.y,gate.dest)
 	riverbank()
 	foliage()
+	tower_gardens()
 	if autumn:
+		autumn_banks()
 		for spec in [[448,270,1.25,-.17],[475,263,.87,.22],[525,322,.96,-.09],[431,334,.69,.25]]:
 			sword_relic(spec)
-	else:
+	elif zone.id==2:
 		moon_gate(126,282)
 		moon_gate(259,191)
+		preload("res://hamlet/bamboo_grove.gd").new().plant(self)
 
 # A low, broken ring of basalt scales around Huyen Quy. All the slabs are
 # cosmetic ground cover, leaving the route into the clearing unobstructed.
@@ -252,6 +321,10 @@ func ground_mesh():
 	var indices=PackedInt32Array()
 	var road_uv=PackedVector2Array()
 	var nx=267
+	var tones=MEADOW.get(zone.id,MEADOW[2])
+	var deep=Color(tones[0])
+	var sunlit=Color(tones[1])
+	var clearing=Color(tones[2])
 	var other=Color("b8a250" if autumn else "678648")
 	var base=Color("657f48" if autumn else "276953")
 	for j in 181:
@@ -276,35 +349,50 @@ func ground_mesh():
 					shade=shade.lerp(Color("d2844b"),vein*.45)
 					c=c.lerp(shade,1.-smoothstep(29.,74.,d))
 				else:
-					c=Color("246558").lerp(Color("97c760"),pattern+band)
-					c=c.lerp(Color("6198af"),1.-smoothstep(32.,108.,q.distance_to(zone.BOSS_SITES[2])))
+					c=deep.lerp(sunlit,clampf(pattern+band,0.,1.))
+					c=c.lerp(clearing,1.-smoothstep(32.,108.,q.distance_to(zone.BOSS_SITES[zone.id])))
 				if water_margin(x,z)<1.:c=Color("567e6a")
 				var fade=1.-smoothstep(26.,55.,q.distance_to(zone.BOSS_SITES[1])) if autumn else 0.
 				road_uv.append(Vector2(road_distance(q)+fade*9.,band))
 			cols.append(vary(c,.023))
-			var n=j*nx+i
-			if i and j:
-				indices.append_array([n-nx-1,n-nx,n,n,n-1,n-nx-1])
 	for n in pos.size():
 		var dz=pos[n+nx if n+nx<pos.size() else n]-pos[n-nx if n>=nx else n]
 		var dx=pos[n+1 if (n+1)%nx else n]-pos[n-1 if n%nx else n]
 		normals.append(dz.cross(dx).normalized())
-	arr[Mesh.ARRAY_VERTEX]=pos
-	arr[Mesh.ARRAY_NORMAL]=normals
-	arr[Mesh.ARRAY_COLOR]=cols
-	arr[Mesh.ARRAY_INDEX]=indices
-	if road_uv.size():arr[Mesh.ARRAY_TEX_UV]=road_uv
-	var soil_mesh=MeshInstance3D.new()
-	soil_mesh.mesh=ArrayMesh.new()
-	soil_mesh.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	var meadow=materials[3]
 	if zone.id!=5:
-		var meadow=materials[3].duplicate()
+		meadow=materials[3].duplicate()
 		meadow.set_shader_parameter("family",8)
 		materials.append(meadow)
-		soil_mesh.material_override=meadow
-	else:soil_mesh.material_override=materials[3]
-	soil_mesh.name="RiverValley"
-	add_child(soil_mesh)
+	# 7 x 5 tiles share the same topology and edge normals. Cull off-camera soil.
+	for y in 36:
+		for x in 38:
+			var n=y*39+x
+			indices.append_array([n,n+1,n+40,n+40,n+39,n])
+	arr[Mesh.ARRAY_INDEX]=indices
+	for y in range(0,180,36):
+		for x in range(0,266,38):
+			var v=PackedVector3Array()
+			var ns=PackedVector3Array()
+			var cs=PackedColorArray()
+			var uv=PackedVector2Array()
+			for j in 37:
+				var a=(y+j)*nx+x
+				v.append_array(pos.slice(a,a+39))
+				ns.append_array(normals.slice(a,a+39))
+				cs.append_array(cols.slice(a,a+39))
+				if road_uv.size():uv.append_array(road_uv.slice(a,a+39))
+			arr[Mesh.ARRAY_VERTEX]=v
+			arr[Mesh.ARRAY_NORMAL]=ns
+			arr[Mesh.ARRAY_COLOR]=cs
+			if road_uv.size():arr[Mesh.ARRAY_TEX_UV]=uv
+			var soil_mesh=MeshInstance3D.new()
+			soil_mesh.mesh=ArrayMesh.new()
+			soil_mesh.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+			soil_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			soil_mesh.material_override=meadow
+			soil_mesh.name="RiverValley_%d_%d"%[x,y]
+			add_child(soil_mesh)
 
 func trail(a,b):
 	var width=8.5 if autumn else 10.4
@@ -338,51 +426,9 @@ func trail(a,b):
 			block(pt(p.x,p.y,.63),Vector3(rng.randf_range(.58,2.7),.38,.81),vary("ab824e" if autumn else "67754b",.23),rng.randf()*PI,3)
 
 func river_bridge(n):
-	begin_site(305,88 if n==0 else 299,67.*unit,27.*unit/D,0.,unit)
-	var previous=[]
-	for i in 49:
-		var x=239.+133.*i/48.
-		var z=zone.crossing(x,n)
-		var middle=Vector3(x*unit,bridge_lift(x),z*unit/D)
-		var angle=-atan((.010 if n==0 else .006)*(x-305.)/D)
-		var side=Vector3(sin(angle),0,cos(angle))
-		var span=(21. if n==0 else 23.)*unit/D
-		var raised=Vector3.UP
-		var length=2.94*unit/max(.6,cos(angle))
-		block(middle-raised*.83,Vector3(length,1.7,span+4),vary("935137" if n==0 else "ac7650",.11),angle)
-		for s in [-1,1]:
-			var q=middle+side*span*.47*s
-			block(q+raised*.26,Vector3(1.2,.69,1.12),GOLD,angle)
-		if i%4: continue
-		for s in 2:
-			var q=middle+side*span*.5*(1 if s else -1)
-			post(q-raised*6.,q+raised*11.,1.66,"9b2f1a")
-			post(q+raised*9.8,q+raised*11.2,2.13,GOLD)
-			orb(q+raised*12.,Vector3.ONE*1.44,"ffe59e")
-			if i%8==0:
-				post(q-raised*37.,q,2.59,DARK)
-				post(q-raised*37.,q-raised*8.,3.54,"605361")
-				bar(q-raised*17.,q-side*(1 if s else -1)*13.,2.1,WOOD)
-			if i:
-				for h in [-3.,3.,8.]:
-					bar(previous[s]+raised*h,q+raised*h,3.7 if h<0 else 1.63,"58262a" if h<0 else RED)
-				bar(previous[s]+raised*9.,q+raised*9.,.57,GOLD)
-				for k in range(1,5):
-					var a=previous[s].lerp(q,k*.2)
-					bar(a+raised*2.7,a+raised*8.,.87,CEDAR)
-				previous[s]=q
-			else: previous.append(q)
-		if i==0 or i==48:
-			origin=Transform3D(Basis(Vector3.UP,angle+PI*.5),middle)
-			for s in [-1,1]:
-				post(Vector3(s*span*.5,0,0),Vector3(s*span*.5,34,0),1.9,RED)
-				lantern(s*(span*.5-6),24,0,2.9)
-			box(0,31,0,span+13,1.6,3,GOLD)
-			roof(span+23,21,33,8,1)
-			origin=Transform3D.IDENTITY
-
-
-	end_site()
+	var spec=zone.BRIDGES[n]
+	timber_bridge(305,spec.x,66.*unit,(spec.y+.55)*unit/D,14.,unit,
+		"985431" if n==0 else "b37845","a03925" if n==0 else "26595a",2 if n==0 else 3,true)
 
 func ridges():
 	for i in 110:
@@ -411,6 +457,7 @@ func ridges():
 			var offset=Vector2(321,227).direction_to(q)
 			var f=q+offset*rng.randf_range(14.,31.)
 			if water_margin(f.x,f.y)<2: continue
+			if autumn and (f.distance_to(Vector2(194,28))<29. or f.distance_to(Vector2(445,19))<30.):continue
 			if zone.gates.any(func(gate):return (gate.p/zone.s).distance_to(f)<58.): continue
 			var c=Vector3(f.x*unit,terrain_height(f.x,f.y),f.y*unit/D)
 			var s=rng.randf_range(.49,1.1)
@@ -418,9 +465,9 @@ func ridges():
 				var r=Vector3(9.,6.,8.)*s*unit
 				orb(c,r,vary("605b52" if autumn else "42595a",.14),3)
 				orb(c+Vector3(r.x,.1,r.z*.44),r*.57,vary("938671" if autumn else "5d7667"),3)
-			elif j%3==0: tree(f.x*unit,f.y*unit,s*1.23,[1,0,2,3,1,4][(i+j)%6],false,c.y)
+			elif j%3==0: tree(f.x*unit,f.y*unit,s*1.23,[1,0,2,6,1,4][(i+j)%6],false,c.y)
 			elif autumn: pine(c,s,0)
-			else: bamboo(f.x*unit,f.y*unit,s*1.5,c.y)
+			elif zone.id!=2: bamboo(f.x*unit,f.y*unit,s*1.5,c.y)
 
 func pine(a,k,tone):
 	var color=["3e6541","294e4c","446e6a"][tone]
@@ -436,9 +483,90 @@ func pine(a,k,tone):
 			orb(b+Vector3.UP*r*.21,Vector3(r*.46,r*.16,r*.58),vary("77944d" if not tone else "557e64",.13),5)
 	post(a+Vector3.UP*k*58,a+Vector3.UP*72*k,5*k,color,1,true)
 
+# Batch static stonework with the terrain. Its footprint is already in zone.blocks.
+func ancient_site(x,z,variant):
+	var saved=origin
+	var tint={1:"81766a",2:"6f8379",6:"926958",7:"64768a",8:"80788a"}[zone.id]
+	var patina="71814f" if zone.id in [1,6] else "53705d"
+	var angle=[.13,-.37,.39][variant]
+	space(x,z,-.6,angle)
+	paint_shadow(mask,x+2,z+2,16.,12.,.62)
+	for level in 3:
+		box(0,level*1.5,0,56-level*4,2.,30-level*4,vary(tint,.09),0.,3)
+	# Two courses of displaced masonry and individual flakes around the plinth.
+	for i in 21:
+		var theta=i*2.4
+		var a=Vector3(cos(theta)*(21.+i%6),.45,sin(theta)*16.)
+		block(a,Vector3(3+i%5,1.4+i%3,3.),vary(tint,.15),theta,3)
+		if i%3==1:orb(a+Vector3.UP*1.51,Vector3(3.6,1.3,3.),vary(patina,.11),1)
+	match variant:
+		0:
+			# Crumbling courtyard, a partial tiled lintel and a collapsed second bay.
+			for j in 6:
+				for i in 6:
+					if j>[4,3,1,0,1,3][i]:continue
+					box(-20+i*8+(j%2)*2,5+j*4.,-5,7.8,3.79,6,vary(tint,.13),.03*cos(i+j),3)
+			for side in [-1,1]:
+				var height=34. if side<0 else 19.
+				box(side*19,5,4,10,5,10,"655d57",0.,3)
+				post(Vector3(side*19,7,4),Vector3(side*18,height,4),4.9,"753e35")
+				for y in [7.,height-2.]:box(side*18,y,4,7.,1.2,7.,"ac8654")
+			bar(Vector3(-26,33,4),Vector3(9,28,4),3.6,"4a3030",0,6.)
+			for j in 10:
+				var top=Vector3(-28+j*3.6,39.-j*.45,4.)
+				var toe=top+Vector3(0,-5.+maxf(0.,3.-j),11.-j%3)
+				bar(top,toe,3.43,vary("344554"),0,1.76)
+				post(top+Vector3.UP,toe+Vector3.UP,1.54,"485964")
+				orb(toe,Vector3.ONE*1.05,"947347")
+			bar(Vector3(4,6,-1),Vector3(24,16,6),3.,"55352d")
+		1:
+			# Broken moon gate with exposed keystones.
+			for i in 22:
+				if i in [6,7,8,9,10]:continue
+				var a=PI*(i/16.-.18)
+				var b=a+.187
+				var center=Vector3.UP*13.
+				var u=Vector3(cos(a),sin(a),0.)
+				var v=Vector3(cos(b),sin(b),0.)
+				bar(center+u*21.,center+v*21.,6.,vary(tint,.14),3,8.)
+				bar(center+u*18.,center+v*18.,1.3,"a78964",0,8.3)
+				if i%3==0:orb(center+u*24.,Vector3(3.8,1.9,4.),patina,1)
+			for i in 4:box(i*5,5+i%2*3,6,6,4,6,tint,i*.6,3)
+		2:
+			# Sunken votive tower, a fallen column and an empty censer.
+			for n in 4:
+				var width=26.-n*3.4
+				box(-6+n*.65,7+n*8.,0,width-6,7.7,width-6,vary(tint,.1),n*.06,3)
+				box(-6+n*.65,10+n*8.,0,width,1.8,width,"455650",n*.06,3)
+				for i in 3:
+					box(-10+i*5,7+n*8.,width*.5-2.,1.8,4.,1.4,"323234")
+			post(Vector3(14,5,-9),Vector3(20,8,10),7.8,vary(tint),3)
+			orb(Vector3(-18,6,9),Vector3(5.,3.,5.),"644c3a")
+			box(-18,8,9,9.,.7,9.,"99815d")
+	for j in 6:
+		var p=Vector3(-21.+j*1.8,[31.,25.,21.][variant]-j*.55,6.)
+		if variant==1:p.x+=6.
+		for i in 7+j%4:
+			var q=p+Vector3(.98*sin(i+j),-1.65,1.*cos(i*.72))
+			bar(p,q,.43,patina,1)
+			orb(q+Vector3(1.2 if i%2 else -1.2,0.,0.),Vector3(1.9,1.3,1.4),vary(patina,.14),5)
+			p=q
+	origin=saved
+	for side in [-1,1]:
+		shrub(Vector2(x+side*9.,z-6.),.93,(variant+1)%5)
+	if variant==0:
+		var root=pt(x+10.,z-4.)
+		tree(root.x,root.z*D,.86,5 if zone.id in [2,7] else 6,false,root.y)
+		shrub(Vector2(x-6.,z-10.),1.04,1)
+		shrub(Vector2(x-2.,z-9.),.79,0)
+
 func outcrop(b):
 	var x=b[0]
 	var z=b[1]
+	var relic=zone.RELICS[zone.id].find(Vector2i(x,z))
+	if relic>=0:
+		ancient_site(x,z,relic)
+		return
 	var r=minf(b[2],b[3])*unit
 	var a=pt(x,z,-2.)
 	# Keep the trunk rooted at terrain height. Only one side has stones.
@@ -456,7 +584,9 @@ func outcrop(b):
 	var size=rng.randf_range(.86,1.29)
 	var types=[1,2,4,0,1,3,0,4,2,1,0,2,1,3,4,2,0] if autumn else [0,1,3,1,0,4,3,1,4,3,0,3,1,4]
 	var kind=types[index%types.size()]
-	if not autumn and index%4==1:
+	if index%6==1:kind=5
+	elif index%6==4:kind=6
+	if kind<5 and not autumn and index%4==1:
 		for i in range(-1,2):
 			bamboo(x*unit+i*r*.34,z*unit+sin(i*4)*4.,rng.randf_range(.81,1.28),a.y+2.)
 	else:
@@ -475,7 +605,7 @@ func shrub(q:Vector2,size:float,tone:int):
 	if road_distance(q)<10. or water_margin(q.x,q.y)<1.:return
 	var root=pt(q.x,q.y,-.5)
 	var foliage_colors=["385d55","4f884d","86ab53","abc96c"]
-	var bud=["ff7ca1","fcebb4","f5974e","c9a1fc","9feaff"][tone]
+	var bud=["d68e9c","ebdfbc","cf9165","ac98c6","92c8ca"][tone]
 	paint_shadow(mask,q.x+1.,q.y+1.,10.*size,6.*size,.56)
 	for i in 9:
 		var d=Vector3(cos(2.4*i),0,sin(2.4*i))
@@ -490,13 +620,13 @@ func shrub(q:Vector2,size:float,tone:int):
 			else:instance(5,Transform3D(Basis(Vector3.UP,j+i).scaled(Vector3(5.,3.,5.)*size),pos),foliage_colors[2+j%2],5)
 
 func riverbank():
-	for i in 232:
+	for i in (420 if autumn else 232):
 		var z=rng.randf_range(20,385)
 		var x=zone.channel(z)+(zone.width_at(z)+rng.randf_range(-9.,1.))*(-1 if i%2 else 1)
 		if not autumn:
 			var angle=i*2.4
-			z=124.+sin(angle)*rng.randf_range(42.,58.)
-			x=95.+cos(angle)*rng.randf_range(53.,71.)
+			z=zone.basin.y+sin(angle)*rng.randf_range(42.,58.)
+			x=zone.basin.x+cos(angle)*rng.randf_range(53.,71.)
 		var p=Vector3(x*unit,river_y,z*unit/D)
 		var size=rng.randf_range(1.6,7.)
 		if i%3:
@@ -512,6 +642,34 @@ func riverbank():
 			for j in 7:
 				var a=Vector3(cos(j*.9),1,sin(j*.9))
 				post(p+Vector3.UP*.5,p+a*2.,.82,"ff9fb3" if j%2 else "ffe8cd",5,true)
+
+# Decorate the wet side of the collision boundary. Keep both bridges clear.
+func autumn_banks():
+	for side in [-1.,1.]:
+		for i in 155:
+			var z=51.+i*1.86
+			var x=zone.channel(z)+side*zone.width_at(z)
+			if absf(z-zone.crossing(x,0))<15. or absf(z-zone.crossing(x,1))<16.:continue
+			if Vector2(x,z).distance_to(zone.BOSS_SITES[1])<55.:continue
+			var base=Vector3(x*unit,river_y,z*unit/D)
+			var radius=rng.randf_range(3.,9.)
+			for j in 3:
+				var rock=base+Vector3(side*rng.randf_range(-10.,2.),.6,j*2.75)
+				orb(rock,Vector3(1.26,.69,1.)*radius,vary("515860",.16),3)
+				if j==0:orb(rock+Vector3.UP*radius*.47,Vector3(1.08,.32,.94)*radius,vary("838137"),3)
+				radius*=.69
+			tuft(base+Vector3(side*5.,5.,0),rng.randf_range(3.,8.),i)
+			if i%19==4:
+				tree(x*unit,base.z*D,.56+.21*rng.randf(),2 if i%3 else 1,false,0.)
+				paint_shadow(mask,x,z,9.,6.,.46)
+	for side in [-1.,1.]:
+		for i in 16:
+			var a=Vector3(309*unit+side*(59.+i*5.5),river_y+3.,52*unit/D+28.+sin(i*1.67)*11.)
+			var size=rng.randf_range(9.,21.)
+			orb(a,Vector3(1.23,1.,1.)*size,vary("495459"),3)
+			orb(a+Vector3.UP*size*.72,Vector3(1.,.43,.86)*size,vary("72804b"),3)
+			tuft(a+Vector3.UP*size,6.,i)
+	finish_patch()
 
 func cascade(x,z,height,width):
 	var a=Vector3(x*unit,river_y,z*unit/D)
@@ -582,6 +740,8 @@ func hermitage():
 
 
 func foliage():
+	var wildflowers=preload("res://hamlet/wildflowers.gd").new()
+	wildflowers.prepare(self)
 	var banks=[]
 	for b in zone.blocks:banks.append(Vector2(b[0],b[1]))
 	# Follow the paths in loose groups, with irregular breaks between hedges.
@@ -598,12 +758,12 @@ func foliage():
 	var beds={}
 	for i in range(banks.size()+275):
 		var q=banks[i] if i<banks.size() else Vector2(rng.randf_range(26.,610.),rng.randf_range(31.,369.))
-		var tone=rng.randi_range(0,5)
+		var tone=rng.randi_range(0,8)
 		if q.distance_to(zone.BOSS_SITES[zone.id])<80.:tone=[0,2,4][i%3]
 		for j in rng.randi_range(3,8):
 			var p=q+Vector2.from_angle(j*2.4)*Vector2(1.,.62)*rng.randf_range(5.,18.)
 			if road_distance(p)<7. or water_margin(p.x,p.y)<1.:continue
-			if p.distance_to(zone.BOSS_SITES[zone.id])<32. or (i>=banks.size() and j>3):continue
+			if not tower_clearance(p) or p.distance_to(zone.BOSS_SITES[zone.id])<32. or (i>=banks.size() and j>3):continue
 			if not Geometry2D.is_point_in_polygon(p*zone.s,zone.outline):continue
 			if autumn and absf(p.x-305.)<68. and (p.y<122. or p.y>264.):continue
 			var cell=Vector2i((p/80.).floor())
@@ -612,14 +772,14 @@ func foliage():
 	for row in 5:
 		for column in 8:
 			var cell=Vector2i(column,row)
-			for i in 335:
+			for i in (420 if autumn else 248):
 				var q=(Vector2(cell)+Vector2(rng.randf(),rng.randf()))*80.
 				if road_distance(q)<7. or water_margin(q.x,q.y)<1.:continue
 				if not Geometry2D.is_point_in_polygon(q*zone.s,zone.outline):continue
 				if autumn and absf(q.x-305.)<68. and (q.y<122. or q.y>264.):continue
 				var lush=.5+.25*sin(q.x*.14+q.y*.11)+.24*cos(q.y*.27-q.x*.027)
 				var gold=autumn and q.y>210.+sin(q.x*.057)*36.
-				var tone=Color("ac9a44" if gold else "448450").lerp(Color("ffdf78" if gold else "9dc964"),lush)
+				var tone=Color("91814b" if gold else "3f7654").lerp(Color("dfc680" if gold else "91b578"),lush)
 				if autumn:
 					var basin=((q-zone.BOSS_SITES[1])/Vector2(1.,D)).length()
 					if basin<17.:continue
@@ -634,6 +794,7 @@ func foliage():
 					var side=Vector3(.86,0,sin(angle)*.68)
 					leaf(a-side,peak,a+side,tone.darkened(.29),tone.lightened(.14),Vector2(a.x,a.z))
 			for bed in beds.get(cell,[]):bouquet(bed[0],bed[1],pt(bed[0].x,bed[0].y,-.21))
+			wildflowers.populate(self,cell)
 			finish_patch()
 
 func map(h,rect):
@@ -647,10 +808,10 @@ func map(h,rect):
 			var a=Vector2(zone.channel(i),i)
 			h.draw_line(rect.position+(a-Vector2(zone.width_at(i),0))*f,rect.position+(a+Vector2(zone.width_at(i),0))*f,"30819b",4.)
 		for n in 2:
-			for x in range(239,372,3):
-				h.draw_line(rect.position+Vector2(x,zone.crossing(x,n))*f,rect.position+Vector2(x+3,zone.crossing(x+3,n))*f,"edce99",13.)
-	elif zone.id==2:
-		h.draw_set_transform(rect.position+Vector2(95,124)*f,0,Vector2(66.,53.)*f)
+			var y=zone.BRIDGES[n].x
+			h.draw_line(rect.position+Vector2(239,y)*f,rect.position+Vector2(371,y)*f,"edce99",zone.BRIDGES[n].y*1.6)
+	elif zone.id in [2,6,7,8]:
+		h.draw_set_transform(rect.position+zone.basin*f,0,Vector2(66.,53.)*f)
 		h.draw_circle(Vector2.ZERO,1.,"30819b")
 		h.draw_set_transform(Vector2.ZERO)
 	for b in zone.blocks:
@@ -671,19 +832,44 @@ func estate_ground():
 	for i in 42:
 		var x=4.+i*15.
 		var y=41.+12.*sin(i*1.6)
-		pine(pt(x,y),rng.randf_range(.72,1.3),1)
+		if absf(x-440.)>25.:pine(pt(x,y),rng.randf_range(.72,1.3),1)
 		if i%5==0:
 			var b=pt(x,y-40.)
 			orb(b,Vector3(115.,rng.randf_range(80.,198.),104.),"638783",6)
 	for i in 17:
 		for x in [36,588]:
 			pine(pt(x+rng.randf_range(-12,12),62+i*18),rng.randf_range(.7,1.25),1)
-	pagoda(440*unit,36*unit,50,5,1.1,unit)
+	field_pagoda(440,36,5,1.1)
+	tower_gardens()
 	cascade(93,114,105,94)
 	gateway(320,343,0)
+	for side in [-1,1]:
+		var root=pt(320+side*179,300)
+		tree(root.x,root.z*D,.82,5 if side<0 else 6,true,root.y)
+	# Fine ground cover under each seasonal crown, with gaps at the paths.
+	for i in 23:
+		var x=95+i*20
+		if abs(x-440)<34 or abs(x-320)<20:continue
+		var center=Vector2(x,85+sin(i*.93)*14)
+		paint_shadow(mask,x+1,center.y+2.,14.,8.,.59)
+		for j in 13:
+			var q=center+Vector2.from_angle(j*2.4)*Vector2(1.,.65)*(2.+j*.87)
+			bouquet(q,[4,0,1,2][(i+j)%4],pt(q.x,q.y,-.2),.94)
+	finish_patch()
+	# Low banks of lotus and lilac along the estate perimeter.
+	for side in [-1,1]:
+		for i in 14:
+			var p=Vector2(320+side*(211.+7.*sin(i*1.23)),88.+i*16.)
+			var rock=pt(p.x,p.y,-.8)
+			orb(rock,Vector3(6.,4.,5.),"506477",3)
+			orb(rock+Vector3.UP*2.8,Vector3(5.,1.4,4.),"6c9c73",3)
+			paint_shadow(mask,p.x,p.y,7.,5.,.48)
+			for j in 9:
+				var q=p+Vector2.from_angle(j*2.4)*(3.+j*.67)
+				bouquet(q,[0,4,7,2][(i+j)%4],pt(q.x,q.y),1.13)
 	for i in 54:
 		var q=Vector2(122.+i*7.3,285.+4.*sin(i*1.32))
-		if absf(q.x-320.)>22.:bouquet(q,[0,1,2,4][int(i/6)%4],pt(q.x,q.y),.83)
+		if absf(q.x-320.)>22.:bouquet(q,[0,7,2,8,6][int(i/6)%5],pt(q.x,q.y),.83)
 	finish_patch()
 	for i in 18:
 		var q=w.g.estate.plot(i)
@@ -732,12 +918,18 @@ func refresh_farm():
 			bar(at,tip,.65,"639456")
 			orb(tip,Vector3(1.9,1.34,1.9),vary(tint,.14),2)
 	for i in 23:
-		var base=pt(95+i*20,85+sin(i*.93)*14)
-		post(base,base+Vector3.UP*48,4.2,"604137",1,true)
-		for k in 6:
-			var tip=base+Vector3(cos(2.4*k)*22,35+k*4,sin(2.4*k)*22)
-			bar(base+Vector3.UP*25,tip,2.5,"604137")
-			orb(tip,Vector3(24,15,22),vary(tint,.095),2)
+		var x=95+i*20
+		if abs(x-440)<34 or abs(x-320)<20:continue
+		var base=pt(x,85+sin(i*.93)*14)
+		var trunk=base+Vector3(sin(i)*4,21+sin(i*7.)*4,0)
+		post(base,trunk,2.9,"503339",0,true)
+		for k in 5:
+			var tip=trunk+Vector3(cos(2.4*k)*13,8+k*3,sin(2.4*k)*12)
+			bar(trunk-Vector3.UP*5,tip,1.7,"604137")
+			orb(tip,Vector3(13,7,11),Color(tint).darkened(.38),1)
+			for j in 5:
+				var at=tip+Vector3(sin(j*2.4)*8,3+j,cos(j*2.4)*8)
+				orb(at,Vector3(7.,4.,6.),vary(tint,.16),1)
 	for i in a.NODES.size():
 		if st.taken.has(str(i+22)):continue
 		var q=a.NODES[i]

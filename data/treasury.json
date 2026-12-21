@@ -62,7 +62,7 @@
       "name": "Linh Thảo",
       "price": 24,
       "sell": 4,
-      "realm": 2,
+      "realm": 5,
       "info": "Dược liệu luyện đan. Có thể trồng hoặc hái ngoài thôn."
     },
     {
@@ -71,7 +71,7 @@
       "name": "Quặng Sao",
       "price": 46,
       "sell": 9,
-      "realm": 2,
+      "realm": 5,
       "info": "Phá tinh thể, vượt phó bản hoặc mua tại đây."
     },
     {
@@ -80,7 +80,7 @@
       "name": "Yêu Đan",
       "price": 35,
       "sell": 6,
-      "realm": 2,
+      "realm": 5,
       "info": "Hạ yêu thú để lấy nguyên liệu luyện đan."
     },
     {
@@ -89,7 +89,7 @@
       "name": "Tụ Khí Đan",
       "price": 110,
       "sell": 0,
-      "realm": 3,
+      "realm": 5,
       "info": "Dùng tại Hành công để nhận 120 linh khí."
     },
     {
@@ -98,7 +98,7 @@
       "name": "Linh Thạch",
       "price": 90,
       "sell": 0,
-      "realm": 3,
+      "realm": 5,
       "info": "Nhận thời gian tu luyện vượt quá 5 giờ miễn phí."
     },
     {
@@ -107,7 +107,7 @@
       "id": 0,
       "rank": 2,
       "price": 85,
-      "realm": 2,
+      "realm": 5,
       "info": "Kiếm nhập môn tăng công kích."
     },
     {
@@ -116,7 +116,7 @@
       "id": 2,
       "rank": 2,
       "price": 95,
-      "realm": 2,
+      "realm": 5,
       "info": "Pháp y tăng phòng thủ."
     },
     {
@@ -125,7 +125,7 @@
       "id": 4,
       "rank": 3,
       "price": 170,
-      "realm": 3,
+      "realm": 5,
       "info": "Bộ pháp nhẹ nhàng, tăng tốc chạy."
     },
     {
@@ -134,7 +134,7 @@
       "id": 9,
       "rank": 3,
       "price": 185,
-      "realm": 3,
+      "realm": 5,
       "info": "Giáp hộ thể dành cho linh thú."
     },
     {
@@ -143,7 +143,7 @@
       "id": 7,
       "rank": 4,
       "price": 410,
-      "realm": 4,
+      "realm": 5,
       "info": "Linh binh hệ Hỏa tăng công kích."
     },
     {
@@ -160,7 +160,7 @@
       "key": "gather",
       "id": 0,
       "rank": 0,
-      "realm": 2,
+      "realm": 5,
       "cost": {
         "fur": 3
       },
@@ -172,7 +172,7 @@
       "key": "stones",
       "id": 0,
       "rank": 0,
-      "realm": 2,
+      "realm": 5,
       "cost": {
         "dew": 2
       },
@@ -184,7 +184,7 @@
       "key": "blood",
       "id": 0,
       "rank": 0,
-      "realm": 3,
+      "realm": 5,
       "cost": {
         "bone": 3,
         "soul": 1
@@ -197,7 +197,7 @@
       "key": "gear",
       "id": 8,
       "rank": 4,
-      "realm": 3,
+      "realm": 5,
       "cost": {
         "fur": 5,
         "dew": 3
@@ -223,7 +223,7 @@
       "key": "gear",
       "id": 2,
       "rank": 5,
-      "realm": 4,
+      "realm": 5,
       "cost": {
         "ice": 3,
         "soul": 4
