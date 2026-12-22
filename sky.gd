@@ -42,36 +42,8 @@ func missiles():
 			last=pos
 
 # One soft noise mask for all layers of moving valley mist.
-var veil
 const BORDER=Rect2(-130,-130,1700,1070)
 const MIST={1:"ffd7a1",2:"9cf6ee",6:"ffae9f",7:"9abbff",8:"f3bfff"}
-
-func mist_texture():
-	var noise=FastNoiseLite.new()
-	noise.seed=34512
-	noise.frequency=.021
-	noise.fractal_octaves=4
-	var im=Image.create(320,80,false,Image.FORMAT_LA8)
-	for y in 80:
-		for x in 320:
-			var edge=1.-Vector2(x/160.-1.,y/40.-1.).length_squared()
-			var alpha=smoothstep(0.,.94,edge)*smoothstep(-.49,.45,noise.get_noise_2d(x,y))
-			im.set_pixel(x,y,Color(1.,1.,1.,alpha))
-	return ImageTexture.create_from_image(im)
-
-func haze(id,cam,night):
-	var outside=MIST.has(id)
-	if not outside and night<.03:return
-	if not veil:veil=mist_texture()
-	var hue=Color(MIST.get(id,"96a8fa")).lerp(Color("8baff9"),night*.62)
-	var alpha=(.119 if outside else .0)+night*(.115 if outside else .105)
-	for i in [4,7,10][int(g.settings.detail)]:
-		var s=1.+.29*sin(i*7.12)
-		var offset=Vector2(fposmod(618*i+(8.+i%4*4)*t-cam.x*.24,2760.)-655.,
-			fposmod(273*i+31.*sin(i+.24*t)-cam.y*.28,1030.)-116.)
-		var size=Vector2(945,179)*s
-		var fade=.79+.21*sin(t*.31+i)
-		draw_texture_rect(veil,Rect2(cam+offset-size*.5,size),false,Color(hue,alpha*fade))
 
 func torch(at,scale_factor,seed,night):
 	var k=clampf(scale_factor,.55,1.65)
@@ -100,7 +72,6 @@ func firefly(at,phase,c,power):
 	draw_circle(pos,1.+light,Color("fffddb",light),true,-1.,true)
 
 func moonlight(id,cam,night):
-	haze(id,cam,night)
 	if night<.01:return
 	for q in w.region.torches:
 		if w.camera.is_position_behind(q/8.):continue
@@ -130,9 +101,6 @@ func _draw():
 	var player=w.pin(g.p)
 	g.boutique.ground(self,player)
 	if g.hero.lift>1.:
-		draw_set_transform(player,0.,Vector2(1.,.32))
-		draw_circle(Vector2.ZERO,24.,Color("19263777"))
-		draw_set_transform(Vector2.ZERO)
 		var feet=w.camera.unproject_position(w.region.player[0].global_position)+cam
 		g.boutique.trail(self,feet)
 	for q in w.region.lamps:
@@ -147,20 +115,6 @@ func _draw():
 		for j in 5:
 			var at=Vector2(fmod(t*102+454+260*id,2440)-300-abs(j-2)*73,127+(j-2)*46+sin(t*0.76+j)*14)
 			crane(cam+at-cam*0.12,j)
-	for i in [22,54,92][int(g.settings.detail)]:
-		var u=fmod(i*0.618+t*(0.048+0.004*(i%8)),1.0)
-		var pos=cam+Vector2(fposmod(i*113.7+t*42+sin(i+t)*23-cam.x*0.39,1520)-39,fposmod(u*904-cam.y*0.32,904)-43)
-		var alpha=0.48+0.38*sin(t*3+i)
-		if night>.05 and i%3==1:
-			var base=Vector2(fposmod(i*367.3-cam.x*.56,1540.)-50.,fposmod(i*157.2-cam.y*.56,922.)-56.)
-			firefly(base+cam,i*17.,Color("d2ff76"),night)
-		elif i%3==1:
-			glow(pos,18,Color("ffffaa",alpha))
-			draw_circle(pos,1.6,Color("ffffe3",alpha))
-		else:
-			var c=["ffb1c5","ffda5c","d8f94a","ff604b","98cfff",["ffb7cd","98eec2","f3b452","f3fcff"][g.estate.season()],"ffb996","8cdbff","ffe6aa"][id]
-			var dir=Vector2.from_angle(sin(t*2+i)*1.3)
-			draw_line(pos-dir*(2+i%3),pos+dir*3,Color(c,.82-night*.64),1.8+abs(cos(i+t*4))*2,true)
 	preload("res://tools/CanhSac/dash.gd").paint(self,g,w)
 	missiles()
 	var spark_batch=PackedVector2Array()

@@ -50,9 +50,11 @@ func prepare(v):
 		if groves.size()<18 and v.road_distance(q)>18. and groves.all(func(p):return p.distance_to(q)>53.):
 			groves.append(q)
 			var kind=palette[4] if palette[4]<v.petal_sets.size() else 4
-			var size=rng.randf_range(.5,.91)
-			v.tree(q.x*v.unit,q.y*v.unit,size,kind,false,v.walk_height(q.x,q.y))
-			v.paint_shadow(v.mask,q.x+2.,q.y+3.,9.*size,6.*size,.53)
+			var size=rng.randf_range(.65,1.02)
+			# Alternate the native canopy with the village's green and flowering trees.
+			if groves.size()%3==0:kind=5
+			elif groves.size()%4==0:kind=0
+			v.tree(q.x*v.unit,q.y*v.unit,size,kind,true,v.walk_height(q.x,q.y))
 		else:plant(v,q)
 	# Follow contours in interrupted ribbons, keeping the middle of the road clear.
 	for i in range(0,v.arcs.size(),5):
@@ -68,7 +70,6 @@ func prepare(v):
 			var cell=Vector2i((q/80.).floor())
 			if not drifts.has(cell):drifts[cell]=[]
 			drifts[cell].append([q,(1.-absf(j)*.14)*rng.randf_range(.73,1.16)])
-		v.paint_shadow(v.mask,center.x,center.y,6.,3.,.32)
 		var rock=v.pt(center.x,center.y,-.9)
 		for j in 3:
 			var size=4.7-j*1.35
@@ -117,12 +118,26 @@ func flourish(v,q,k):
 			v.leaf(tip-width*.56,bud,tip+width*.56,light,Color(palette[2]),root,true)
 
 func populate(v,cell):
-	for patch in drifts.get(cell,[]):flourish(v,patch[0],patch[1])
+	var saved=v.rng.state
+	for patch in drifts.get(cell,[]):
+		var pos=patch[0]
+		if int(pos.x+pos.y)%5==0:flourish(v,pos,patch[1]*.77)
+		else:v.bouquet(pos,6+int(pos.x/14.)%3,v.pt(pos.x,pos.y,-.12),patch[1])
+	# Match Van Khe's beds: plumes behind, smaller blossoms and tufts at the edge.
 	for q in beds.get(cell,[]):
-		var k=rng.randf_range(.8,1.46)
+		var kind=int(q.x*.13+q.y*.18)%6
+		for j in 5:
+			var at=q+Vector2.from_angle(j*2.4+q.x)*Vector2(1.,.6)*sqrt(j)*3.25
+			if j and not open_ground(v,at,7.):continue
+			var foot=v.pt(at.x,at.y,-.11)
+			v.tuft(foot,1.7+j*.58,kind+j)
+			if j<3:v.bouquet(at,kind if j<2 else (kind+2)%6,foot,.96-j*.13)
+	v.rng.state=saved
+	for q in beds.get(cell,[]):
+		var k=rng.randf_range(.62,1.05)
 		var phase=rng.randf_range(0.,TAU)
 		var style=(v.zone.id+int(rng.randf()>.72))%3
-		var tint=Color(palette[1]).lerp(Color("fff4df"),rng.randf_range(.0,.29))
+		var tint=Color(palette[1]).lerp(Color("fff4df"),rng.randf_range(.28,.61))
 		for i in rng.randi_range(3,7):
 			var a=phase+i*2.4
 			var loc=q+Vector2(cos(a),sin(a)*.61)*sqrt(i)*rng.randf_range(2.1,3.5)
@@ -169,6 +184,6 @@ func flower(v,p,k,phase,style,tint):
 		var d=Vector3(cos(a),0,sin(a))*k
 		v.leaf(top+d,top+Vector3.UP*1.45*k,top+Vector3(-d.z,0,d.x),heart,Color.WHITE,root,true)
 	# UV.y is wind displacement, UV.x marks only the luminous petals.
-	for n in range(first,v.bends.size()):v.bends[n]=Vector2.ONE
+	for n in range(first,v.bends.size()):v.bends[n]=Vector2(.65,1.)
 	return top
 

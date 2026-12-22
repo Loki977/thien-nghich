@@ -54,20 +54,13 @@ func populate(w):
 			if role==ROCK:base.y=-5.8
 			lift=(24. if role==ROCK else 48.)*.24
 		if perch:perch.position=base
-		var shadow=null
-		if role==-1:
-			shadow=sprite("Shade",SIZE[row]*DENSITY,0.)
-			shadow.position=base
-			shadow.billboard=BaseMaterial3D.BILLBOARD_DISABLED
-			shadow.rotation.x=-PI/2
-			shadow.alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED
 		var s=sprite("Birds",SIZE[row]*DENSITY,21.)
 		s.hframes=24
 		s.vframes=25
 		s.visible=false
 		var index=w.fauna.size()
 		w.fauna.append({"p":p,"home":p,"id":row,"role":role,"base":base,"lift":lift,
-			"node":s,"shadow":shadow,"phase":index*2.39 if row!=10 else index*.42,"due":0.,"flight":-1.,"away":Vector2.ZERO,
+			"node":s,"phase":index*2.39 if row!=10 else index*.42,"due":0.,"flight":-1.,"away":Vector2.ZERO,
 			"bird":true,"dir":Vector2.RIGHT if index%2==0 else Vector2.LEFT})
 	tick(w,0.)
 
@@ -80,7 +73,6 @@ func tick(w,dt):
 		var s=a.node
 		if a.due>w.t:
 			s.visible=false
-			if a.shadow:a.shadow.visible=false
 			continue
 		var phase=a.phase
 		var lift=a.lift
@@ -124,7 +116,6 @@ func tick(w,dt):
 		else:at+=Vector3.UP*lift
 		var visible=not cam.is_position_behind(at/8.) and view.has_point(cam.unproject_position(at/8.))
 		if s.visible!=visible:s.visible=visible
-		if a.shadow:a.shadow.visible=visible and not flying
 		if not visible:continue
 		s.position=at
 		s.flip_h=a.dir.dot(right)<0.

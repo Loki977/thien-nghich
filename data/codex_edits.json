@@ -1,4 +1,11 @@
 {
+  "combat/creep/4": {
+    "skills": {
+      "0": {
+        "wind": 0.8
+      }
+    }
+  },
   "skill/main/100/1": {
     "damage": 1.8
   },

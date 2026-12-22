@@ -5,7 +5,6 @@ uniform int family;
 uniform int season;
 uniform vec3 biome=vec3(1.0);
 uniform float map_unit;
-uniform sampler2D shade_map : filter_linear, repeat_disable;
 uniform vec3 hero;
 uniform vec3 rider;
 uniform vec2 travel;
@@ -14,6 +13,8 @@ uniform vec4 skill_blast;
 uniform float riding;
 uniform vec3 pulse_at;
 uniform vec3 pulse;
+uniform vec3 element_light;
+uniform vec3 element_at;
 uniform vec4 white_fire;
 uniform float clock;
 uniform vec4 fault;
@@ -22,7 +23,6 @@ uniform float fault_time=-1.;
 uniform float fault_length=28.6;
 uniform float focus_depth;
 uniform vec3 haze=vec3(.72,.79,.84);
-uniform vec2 shade_scale=vec2(.0125,.0116);
 varying vec3 wp;
 varying float seed;
 varying vec3 paint;
@@ -190,15 +190,10 @@ void fragment(){
 	float from_focus=-VERTEX.z-focus_depth;
 	float mist=smoothstep(3.,48.,from_focus)*.83;
 	if(family==6) mist=max(mist,.22);
-	if(family!=4 && family!=6){
-		float ao=texture(shade_map,wp.xz*shade_scale).r;
-		float visibility=family==8 ? mix(ao,1.,.12) : mix(ao,1.,smoothstep(.3,3.7,wp.y));
-		base*=mix(vec3(.38,.48,.72),vec3(1.),visibility);
-	}
 	if(family!=4 && family!=7){
 		float cloud=brush(wp.xz*.119+vec2(clock*.02,clock*.011))+.14*sin(wp.z*.53);
 		float sun=smoothstep(.31,.72,cloud+.1*(patches-.5));
-		base*=mix(vec3(.67,.77,.91),vec3(1.09,1.035,.91),sun);
+		base*=vec3(.92,.96,.97)+vec3(.135,.078,.016)*sun;
 		if(family==1 || family==2 || family==5 || family==8) {
 			float spots=brush(wp.xz*1.45+.27*wp.y+vec2(.09*clock,.0));
 			base+=vec3(.108,.077,.022)*smoothstep(.59,.85,spots)*sun;
@@ -250,7 +245,10 @@ void fragment(){
 		EMISSION+=paint*(.16+.41*(1.-daylight.r));
 	}
 	vec3 diff=wp-pulse_at;
-	EMISSION+=pulse*exp(-dot(diff,diff)*.036);
+	// Preserve material texture under overlapping skill and elemental lights.
+	vec3 delta=wp-element_at;
+	vec3 radiance=pulse*exp(-dot(diff,diff)*.019)+element_light*exp(-dot(delta,delta)*.035);
+	EMISSION+=(vec3(1.)-exp(-radiance*1.24))*(.47+base*.64)*clamp(1.05-base*.91,vec3(.35),vec3(1.));
 	if(family==10) {
 		vec2 wall=vec2(wp.x+.54*wp.z,wp.y+.17*wp.z+.14*brush(wp.xz*1.7));
 		float grit=brush(wall*vec2(3.,5.)+patches*.18);

@@ -9,7 +9,7 @@ var played=0.
 
 # Accumulated foreground play, never the accelerated farm calendar.
 func next_hours():
-	if realm==5:return 10.*step/13.
+	if realm==5:return 25./60.*step/13.
 	return 0.
 
 func missing_time():
@@ -46,6 +46,9 @@ const FIELDS=["realm","step","energy","stones","cores","gather","foundation","ki
 func serialize():
 	var result={}
 	for field in FIELDS:result[field]=get(field)
+	result.offline_day=offline_day
+	result.offline_used=offline_used
+	result.deposits=deposits.duplicate(true)
 	result.played=played
 	result.fraction=fraction
 	result.breath=breath
@@ -55,7 +58,7 @@ func serialize():
 	result.root_day=root_day
 	return result
 
-func restore(record,offline):
+func restore(record,offline,now=int(Time.get_unix_time_from_system())):
 	for field in FIELDS:set(field,maxi(0,int(record.get(field,1 if field in ["realm","step"] else 0))))
 	realm=clampi(realm,1,int(data.cap))
 	# IDs 2–4 are retired. Preserve later IDs in saves, encounters and loot.
@@ -70,11 +73,50 @@ func restore(record,offline):
 	breath=clampf(float(record.get("breath",0)),0.,breath_seconds())
 	root_element=clampi(int(record.get("root_element",0)),0,ROOT_ELEMENTS.size()-1)
 	root_day=str(record.get("root_day",""))
+	settle_offline(record,offline,now)
+
+var offline_day=-1
+var offline_used=0
+var offline_exp_seconds=0
+var deposits=[]
+
+func settle_offline(record,offline,now):
 	last_offline=maxi(0,int(offline))
-	var free=mini(last_offline,int(cfg.free_seconds))
-	# Carry incomplete minutes forward. Only the free slice is settled on login.
-	last_free=credit_time(free)
-	reserve+=last_offline-free
+	offline_day=int(record.get("offline_day",-1))
+	offline_used=int(record.get("offline_used",0))
+	deposits=record.get("deposits",[]).duplicate(true)
+	var today=int((now+7200)/86400)
+	if not record.has("deposits") and reserve>0:deposits.append([today,reserve])
+	deposits=deposits.filter(func(row):return int(row[0])>today-7)
+	last_free=0
+	offline_exp_seconds=0
+	var cursor=now-mini(last_offline,259200)
+	while cursor<now:
+		var day=int((cursor+7200)/86400)
+		var end=mini(now,(day+1)*86400-7200)
+		if day>=offline_day:
+			if day!=offline_day:
+				offline_day=day
+				offline_used=0
+			var accepted=clampi(end-cursor,0,maxi(0,28800-offline_used))
+			var free=mini(accepted,maxi(0,int(cfg.free_seconds)-offline_used))
+			offline_used+=accepted
+			offline_exp_seconds+=accepted
+			if free>0:last_free+=credit_time(free)
+			if accepted>free:
+				if not deposits or deposits.back()[0]!=day:deposits.append([day,0])
+				deposits.back()[1]+=accepted-free
+		cursor=end
+	reserve=0
+	for row in deposits:reserve+=int(row[1])
+
+func spend_reserve(span):
+	reserve-=span
+	while span>0 and deposits:
+		var used=mini(span,int(deposits[0][1]))
+		deposits[0][1]-=used
+		span-=used
+		if deposits[0][1]<=0:deposits.pop_front()
 
 func offline_qi(span):
 	return int(snappedf(seconds+span*root_rate(),.01)/int(cfg.offline_seconds_per_qi))
@@ -141,7 +183,7 @@ func complete():
 	return realm>=6
 
 func maximum():
-	return realm>=data.cap and step>=limit()
+	return realm>14 or realm==14 and step>=limit()
 
 func requires_trial():
 	return realm>=5 and step==limit() and not maximum()
@@ -152,10 +194,26 @@ func trial_spec():
 		if realm+1>=row[0]:spec=row
 	return spec
 
+func story_gate(g):
+	if realm>=10 and realm<14 and not g.pilgrimage.won(realm):return "Hoàn thành "+g.pilgrimage.title(realm)+" · F3"
+	if realm==9 and g.story.wins<1:return "Hoàn thành 6.7 và thắng hồi ức đầu tiên · F3"
+	var milestone={6:"3.9",7:"4.8",8:"5.8"}.get(realm,"")
+	if milestone!="" and g.story.pos<=g.story.index[milestone]:
+		return "Hoàn thành nhiệm vụ %s trước khi dẫn lôi · F3"%milestone
+	return ""
+
+func barrier(g):
+	var gate=story_gate(g)
+	if gate!="":return gate
+	if g.lv<g.season.cap(g) or (g.lv==g.season.cap(g) and g.xp<g.need()):
+		return "Cần cấp %d đầy EXP · Hiện cấp %d (%d%%)"%[g.season.cap(g),g.lv,roundi(g.xp_ratio()*100)]
+	return ""
+
 func eligible(g):
-	return missing_time()=="" and requires_trial() and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=8))
+	return missing_time()=="" and requires_trial() and barrier(g)=="" and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=8))
 
 func ascend(g):
+	if maximum():return
 	if realm==5 and step==limit():foundation-=1
 	energy-=cost()
 	if step==limit():
@@ -165,6 +223,7 @@ func ascend(g):
 			g.say("Mở Tiên lộ   ·   "+data.realms[realm-1].world_tier+"   ·   Linh căn "+ROOT_NAMES[4+page])
 		step=1
 	else:step+=1
+	g.season.gain_xp(g,0)
 	var old_tier=g.gear.tier
 	g.gear.open_arts()
 	g.burst(g.p,27,"80fbe6",172.)
@@ -227,7 +286,8 @@ func meditate(g,dt):
 			g.awakening.start(g,false)
 			g.say("Dẫn khí nhập thể   ·   +30 linh khí   ·   U đột phá")
 			g.save_state()
-	fraction+=dt*rate()*g.boutique.shop.training(g)
+	g.season.training(g,dt)
+	fraction+=dt*rate()*g.boutique.shop.training(g)*(1.+g.estate.state.sanctum*.05 if g.z.field_id==5 else 1.)
 	var gain=floori(fraction)
 	energy+=gain
 	fraction-=gain
@@ -270,7 +330,7 @@ func act(g,cmd):
 				report("Chưa đủ Linh Thạch. Hạ 3 quái để nhận 1 viên.")
 				return
 			var span=mini(reserve,int(cfg.paid_seconds))
-			reserve-=span
+			spend_reserve(span)
 			stones-=1
 			report("Nhận %d linh khí  ·  Đã dùng 1 Linh Thạch"%credit_time(span))
 		"advance":
@@ -292,6 +352,9 @@ func act(g,cmd):
 					report("Hãy luyện Trúc Cơ Đan trong Đan phòng.")
 					return
 			if requires_trial():
+				if barrier(g)!="":
+					report(barrier(g))
+					return
 				if not eligible(g):
 					report("Hồi đầy MP rồi dẫn lôi. Có thể ngồi thiền bằng phím N.")
 					return

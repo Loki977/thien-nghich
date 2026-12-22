@@ -95,6 +95,8 @@ func run():
 	c.foundation=1
 	c.realm=5
 	c.step=13
+	g.lv=10
+	g.xp=g.need()
 	g.qi=0.
 	c.act(g,"advance")
 	check(not g.trial.active,"mp gate")
@@ -103,7 +105,11 @@ func run():
 	c.act(g,"advance")
 	while g.trial.active:g.trial.tick(.1)
 	check(c.realm==5 and c.foundation==1 and c.energy==100000000,"failure")
-	for r in range(5,54):
+	g.story.restore({"id":"done","ending":0,"wins":1,"dao":1})
+	for r in range(5,14):
+		g.lv=(r-4)*10
+		g.xp=g.need()
+		if r>=10:g.pilgrimage.cleared|=1<<(r-10)
 		c.step=c.limit()
 		g.gear.refresh()
 		g.qi=g.maxqi()
@@ -112,7 +118,8 @@ func run():
 		check(g.trial.active,"trial %d"%r)
 		while g.trial.active:g.trial.tick(.1)
 		check(c.realm==r+1 and c.step==1,"advance %d"%r)
-	check(c.realm==54 and c.foundation==0,"all realms")
+	c.step=c.limit()
+	check(c.realm==14 and c.maximum() and c.foundation==0,"Nhân Tiên season cap")
 	check_wilds()
 	g.change_zone(1)
 	var size=g.foes.size()

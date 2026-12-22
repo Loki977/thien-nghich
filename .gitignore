@@ -1,4 +1,5 @@
 .godot/
+/saves/
 *.tmp
 
 # Original Unity package and vendor downloads. Game textures live in shock/.

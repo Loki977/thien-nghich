@@ -30,7 +30,6 @@ func paint(band,i):
 	var opacity=.32+.66*level
 	match i:
 		0:
-			band.draw_circle(Vector2.ZERO,72.,Color("201e40",.12+.22*level))
 			for j in (1+int(rank>=3)+int(rank>=6)+int(rank>=12)):
 				var r=[70.,52.,64.,39.][j]
 				band.draw_arc(Vector2.ZERO,r,0,TAU,96,Color(color,.16*opacity),6.,true)

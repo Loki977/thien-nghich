@@ -12,7 +12,8 @@ const PATTERNS={
 }
 func charge_storm(e):
 	if not PATTERNS.has(z.id):return super(e)
-	var dir=e.p.direction_to(p)
+	var aim=e.target if emissary and is_same(e,emissary.boss) else p
+	var dir=e.p.direction_to(aim)
 	if dir==Vector2.ZERO:dir=Vector2.RIGHT
 	var side=dir.orthogonal()
 	var count=PATTERNS[z.id].size()
@@ -31,6 +32,7 @@ func charge_storm(e):
 	var spec=FoeRules.skill(row,index)
 	e.cast_power=spec.get("power",100.)*.01
 	e.art_name=art[0]
+	if emissary and is_same(e,emissary.boss):e.art_name=["Huyết Trảo","Đoạt Phách","Vạn Hồn Kiếp"][slot]
 	e.wind=spec.get("wind",art[1])
 	e.charge=e.wind
 	e.radius=spec.get("radius",art[2])
@@ -45,12 +47,12 @@ func charge_storm(e):
 	match z.id*10+slot:
 		20:
 			for signum in [-1,1]:
-				for i in 4:e.sites.append(p-dir*i*56+side*signum*(28+i*36))
+				for i in 4:e.sites.append(aim-dir*i*56+side*signum*(28+i*36))
 		21:
-			e.sites.append(p)
-			e.sites.append(p+dir*134)
+			e.sites.append(aim)
+			e.sites.append(aim+dir*134)
 		22:
-			for i in range(-3,4):e.sites.append(e.p+dir.rotated(i*.37)*e.p.distance_to(p))
+			for i in range(-3,4):e.sites.append(e.p+dir.rotated(i*.37)*e.p.distance_to(aim))
 		60:
 			for i in range(1,8):e.sites.append(e.p+dir*i*74)
 		61:
@@ -84,6 +86,11 @@ func foe_hit(e):
 	for site in e.sites:
 		hit=hit or FoeRules.inside_circle(p,site,e.radius)
 		companion=companion or FoeRules.inside_circle(pet.p,site,e.radius)
+		if emissary and is_same(e,emissary.boss):
+			emissary.release_time=.42
+			emissary.impact(site,e.radius)
+			effect("shock",site,.48,"ff274d",Vector2.ZERO,e.radius)
+			if site==e.sites[0]:effect("bolt",site,.41,"ff6d86",Vector2.ZERO,e.radius)
 		scene.region.boss_impact(site,e.radius)
 		field_magic.impact(self,e.takeoff,site,enemy_element(e),e.spell,e.radius,site==e.sites[0])
 		burst(site,3,color,98.)
@@ -123,6 +130,7 @@ func _ready():
 	arts.setup()
 
 func access_zone(dest):
+	if dest in pilgrimage.MAPS:return pilgrimage.available(self) and dest<=pilgrimage.zone(self) and (dest==pilgrimage.zone(self) or pilgrimage.won(dest+1))
 	if customizer.sandbox and dest==customizer.arena and dest in Zones.BOSS_SITES:return true
 	return Zones.REALM.has(dest) and cultivation.realm>=Zones.REALM[dest]
 
@@ -177,7 +185,10 @@ const FoeRules=preload("res://foe_rules.gd")
 func add_foe(k,pos,species=6,pack=null,elite=false):
 	super.add_foe(k,pos,species,pack,elite)
 	var e=foes.back()
-	scale_stats(e,z,k,pos,pack,elite)
+	if pack!=null and pack.has("history") and z.field_id>=9:
+		var realm=z.field_id+1
+		field_stats(e,clampi(lv,(realm-5)*10+1,(realm-4)*10),realm,elite,k)
+	else:scale_stats(e,z,k,pos,pack,elite)
 	FoeRules.apply(e,z.id)
 	if k!=6:return
 	if z.id>=6:
@@ -192,7 +203,26 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 		e.rebirth_until=0.
 	e.body_radius=105.
 
+static func field_stats(e,level,realm,elite,role):
+	e.realm=realm
+	e.level=level
+	e.rating=Power.total(1600+level*62,realm)
+	e.defense=roundi(level*.65)
+	e.resist=mini(32,realm*2)
+	var factor=2.8 if elite else (1.12 if role==5 else 1.)
+	e.cap=roundi((200+level*18.5 if level<=50 else 380+level*15)*factor)
+	e.hp=e.cap
+	e.damage=roundi((44+level*1.35)*(1.6 if elite else 1.))
+
 static func scale_stats(e,z,k,pos,pack,elite):
+	if z.field_id>=9 and k!=6 and pack!=null:
+		field_stats(e,(z.field_id-4)*10+1,z.field_id+1,elite,k)
+		return
+	if z.id>=6 and k!=6 and pack!=null:
+		var x=pack.center.x/z.bounds.x
+		var level=21+(z.id-6)*10+clampi(int(x*10.)+int(elite),0,9)
+		field_stats(e,level,z.id+1,elite,k)
+		return
 	zone_stats(e,z,k,pos,pack,elite)
 	if k==6:return
 	e.cap=roundi(e.cap*CREEP_HP)
@@ -263,15 +293,11 @@ func defeat(e):
 	super(e)
 	if first:say("Đã nhận Cửu Vỹ Hồ Yêu  ·  F7 → Thú Viên → Chọn")
 
-func kill_xp(e):
-	if not e.has("band"):return super(e)
-	var goal=mini(85,20+16*(e.level-1))
-	var earned=maxi(4,roundi(float(gear.journey.need(e.level))/goal))
-	earned=mini(earned,ceili(float(need())/16.))
-	return maxi(1,roundi(earned*(3. if e.elite else 1.)*clampf(1.-.16*maxi(0,lv-e.level-1),.2,1.)))
-
 func hurt(n,source=null):
 	if customizer.god or panel=="death":return
+	if iframe>0 and dash>0 and story.dao==0 and source is Dictionary and source.get("k",0)==6:
+		path_arts.counter_until=clock+3.
+		say("Né chuẩn · Phản kiếm trong 3 giây")
 	if iframe>0 or warp>=0 or z.id==5:return
 	if boutique.shop.arts.ward>cultivation.played:n*=.6
 	if source is Dictionary and source.get("k")==4 and boutique.shop.arts.inside(self,130,p):return

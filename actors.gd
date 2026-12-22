@@ -93,9 +93,6 @@ func _draw():
 	if k==6:
 		guard_pose.paint(self)
 		return
-	draw_set_transform(Vector2(0,1),0,Vector2(1,0.28))
-	disc(0,0,16,"15203645")
-	disc(0,0,11,"10152867")
 	draw_set_transform(Vector2(0,-fallen*12),fallen*1.57,Vector2(facing,1))
 	if k in [21,22]:
 		human(0 if k==21 else 2,t)

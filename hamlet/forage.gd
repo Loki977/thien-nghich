@@ -1,6 +1,6 @@
 extends "res://hamlet/builder.gd"
 # Each plant or ore vein owns its mesh, so harvest and destruction remove
-# its geometry, including shadows, without rebuilding the rest of the map.
+# its geometry without rebuilding the rest of the map.
 func build(terrain,ore):
 	materials=terrain.materials
 	rng.seed=1028

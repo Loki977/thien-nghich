@@ -12,12 +12,23 @@ from graphify.exporters.html import to_html
 out = Path("graphify-out")
 out.mkdir(exist_ok=True)
 (out / ".gdignore").touch()
-suffixes = ".gd .gdshader .gdshaderinc .godot .tscn .tres .gdextension .cfg .json .cmd .cjs .js .cs".split()
+suffixes = ".gd .gdshader .gdshaderinc .godot .tscn .tres .gdextension .cfg .json .cmd .cjs .js .cs .ts .mjs .sql".split()
 files = {}
+
+def sources(root):
+    if root.is_file():
+        yield root
+        return
+    for folder, dirs, names in root.walk():
+        dirs[:] = [d for d in dirs if d != "node_modules"]
+        for name in names:
+            if name != "package-lock.json":
+                yield folder / name
+
 for root in sorted(Path(".").iterdir()):
-    if root.name.startswith(".") or root.name in ("tools", "graphify-out", "graphify.cmd", "Sprite Sheet Creator.cmd"):
+    if root.name.startswith(".") or root.name in ("tools", "saves", "graphify-out", "graphify.cmd", "Sprite Sheet Creator.cmd"):
         continue
-    for p in sorted(root.rglob("*")) if root.is_dir() else [root]:
+    for p in sorted(sources(root)):
         if p.suffix.lower() in suffixes and p.is_file():
             files[p.as_posix()] = p.read_text(encoding="utf-8-sig")
 hashes = {f: hashlib.sha256(s.encode()).hexdigest() for f,s in files.items()}
@@ -40,7 +51,7 @@ def link(a,b,rel,f,line,inferred=False):
         confidence_score=0.8 if inferred else 1.0,weight=1))
 
 gd = re.compile(r"^(?:static\s+)?func\s+(\w+)\s*\(")
-other = re.compile(r"^\s*(?:function|void|float|int|bool|vec[234]|mat[234])\s+(\w+)\s*\([^;]*\)\s*\{?")
+other = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?(?:function|void|float|int|bool|vec[234]|mat[234])\s+(\w+)\s*\(")
 binding = re.compile(r'^(?:var|const)\s+(\w+)\s*:?=\s*(?:(?:preload|load)\("res://([^"]+)"\)|(\w+)\.new\()')
 for f,s in files.items():
     node(f,f,f,1,"file")
@@ -48,7 +59,7 @@ for f,s in files.items():
     for i,line in enumerate(s.splitlines(),1):
         if m := binding.match(line):
             aliases[f][m[1]] = m[2] or aliases[f].get(m[3])
-        if f.endswith((".gd",".gdshader",".gdshaderinc",".cjs",".js")) and (m := (gd if f.endswith(".gd") else other).match(line)):
+        if f.endswith((".gd",".gdshader",".gdshaderinc",".cjs",".js",".ts",".mjs")) and (m := (gd if f.endswith(".gd") else other).match(line)):
             key = f+"::"+m[1]
             symbols[f][m[1]] = key
             node(key, key, f, i, "function")
@@ -63,7 +74,7 @@ for f,s in files.items():
             line = line.split("#",1)[0]
         if line and not line[0].isspace():
             scope = f
-        if f.endswith((".gd",".gdshader",".gdshaderinc",".cjs",".js")) and (m := (gd if f.endswith(".gd") else other).match(line)):
+        if f.endswith((".gd",".gdshader",".gdshaderinc",".cjs",".js",".ts",".mjs")) and (m := (gd if f.endswith(".gd") else other).match(line)):
             scope = symbols[f][m[1]]
             line = line[m.end():]
         for path in refs.findall(line):
@@ -71,7 +82,7 @@ for f,s in files.items():
                 link(f,path,"references",f,i)
                 if scope != f:
                     link(scope,path,"loads",f,i)
-        if f.endswith((".gd",".gdshader",".cjs",".js")):
+        if f.endswith((".gd",".gdshader",".cjs",".js",".ts",".mjs")):
             for obj,name in calls.findall(re.sub(r"""("[^"]*"|'[^']*')""","",line)):
                 target = f if obj in ("","self") else aliases[f].get(obj)
                 if name in symbols.get(target,{}):

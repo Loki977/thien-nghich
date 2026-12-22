@@ -18,7 +18,6 @@ var j
 var tab=0
 var selected=Vector2i(-1,0)
 var slot=-1
-var amount=1
 var message=""
 var msg_until=0
 var tip=[]
@@ -190,7 +189,7 @@ func draw(h,arts=false):
 	if arts: skill_book()
 	else:
 		for i in 3:
-			btn(82+169*i,50,160,48,["Trang bị","Linh thú","Lò rèn"][i],"tab"+str(i),i==tab or i==2 and tab in [3,4])
+			btn(82+169*i,50,160,48,["Trang bị","Linh thú","Lò rèn"][i],"tab"+str(i),i==tab or i==2 and tab in [3,4,8])
 		btn(589,48,111,45,"Giao dịch","tab7",tab==7)
 		btn(708,48,119,45,"Chỉ số","tab5",tab==5)
 		btn(836,48,116,45,"Vật tư","tab6",tab==6)
@@ -199,7 +198,7 @@ func draw(h,arts=false):
 		view.box(622,108,590,568,.72,Color("7996ac"))
 		view.box(82,112,502,552,.8,Color("7996ac"),Color("142d44"))
 		if tab==7:market.draw(self)
-		elif tab in [2,3,4]: forge_panel()
+		elif tab in [2,3,4,8]: forge_panel()
 		elif tab==1: pet_panel()
 		else: equipment()
 		if tab!=7:
@@ -280,8 +279,8 @@ func equipment():
 		var r=Rect2(110+360*(i/3),187+135*(i%3),84,84)
 		tile(k.worn(i),r,"w"+str(i),slot==i)
 		tx(r.get_center().x,r.end.y+20,["Vũ khí","Mũ","Giáp","Quần","Giày","Dây chuyền"][i],14,DIM)
-	tx(333,516,"Tu vi   %d / %d"%[g.xp,g.need()],16,IVORY)
-	view.bar(225,529,216,7,float(g.xp)/g.need(),TEAL)
+	tx(333,516,"Tu vi   Viên mãn" if g.lv>=100 else "Tu vi   %d / %d"%[g.xp,g.need()],16,IVORY)
+	view.bar(225,529,216,7,g.xp_ratio(),TEAL)
 	if slot>=0 and slot<6 and k.gear[slot]:
 		btn(231,552,205,40,"Tháo trang bị","off")
 	elif selected.y and k.bag.has(selected):
@@ -344,8 +343,46 @@ func pet_panel():
 
 	tx(333,642,"Giới hạn cấp %d  ·  Hạt linh thú %d"%[k.pet_cap(0),k.journal.state.seeds],15,TEAL)
 
+var piece=0
+var quality=0
+
+func fragments_panel():
+	var t=pr.treasury
+	var n=t.band(g)
+	tx(333,219,"Mảnh Linh Khí · Bộ cấp %d"%maxi(1,10*n),21,GOLD)
+	btn(112,242,71,40,"‹","fragprev",false,n>0)
+	btn(193,242,276,40,"Theo cấp" if t.pinned<0 else "Đã ghim · Bỏ ghim","fragpin",t.pinned>=0)
+	btn(479,242,71,40,"›","fragnext",false,n<g.lv/10)
+	tx(333,318,"Có %d mảnh · Cần %d mảnh"%[t.shards_at(n),t.COSTS[quality]],18,TEAL)
+	btn(122,345,422,44,"Chọn món · "+pr.NAMES[t.TYPES[piece]],"fragkind")
+	btn(122,400,422,44,"Chọn phẩm · "+k.tiers[quality+2].name,"fraggrade")
+	btn(122,462,422,47,"Ghép trang bị","fragmake",true,t.shards_at(n)>=t.COSTS[quality])
+	btn(122,523,422,44,"Đổi 2 mảnh lấy 1 mảnh bộ kế","fragup",false,n<g.lv/10 and t.shards_at(n)>=2)
+	tx(333,602,"Thử thách · Bí cảnh · Boss hoặc giao lương  |  5 mảnh/lượt",15,DIM)
+	tx(333,632,"Tối đa 15 mảnh/ngày · Đặt lại lúc 05:00 giờ Việt Nam",15,TEAL)
+
+func fragment_action(cmd):
+	var t=pr.treasury
+	match cmd:
+		"fragprev":t.pinned=maxi(0,t.band(g)-1)
+		"fragnext":t.pinned=mini(g.lv/10,t.band(g)+1)
+		"fragpin":t.pinned=g.lv/10 if t.pinned<0 else -1
+		"fragkind":piece=(piece+1)%t.TYPES.size()
+		"fraggrade":quality=(quality+1)%4
+		"fragup":
+			if t.convert(g):report("Đã đổi lên bộ cấp %d"%((t.band(g)+1)*10))
+		"fragmake":
+			var result=t.assemble(g,t.TYPES[piece],quality)
+			report(result if result!="" else "Chưa đủ mảnh")
+	if cmd not in ["fragkind","fraggrade"]:g.save_state()
+
 func forge_panel():
-	for i in 3: btn(109+i*151,136,141,43,["Hợp thành","Cường hóa","Phân giải"][i],"tab"+str(2+i),tab==2+i)
+	for i in 4:
+		var page_id=[2,3,4,8][i]
+		btn(97+i*119,136,113,43,["Hợp thành","Cường hóa","Phân giải","Ghép mảnh"][i],"tab"+str(page_id),tab==page_id)
+	if tab==8:
+		fragments_panel()
+		return
 	if tab==2:
 		tx(333,216,"Chọn 3 món cùng phẩm, từ Thiên phẩm cần 4 món.",16)
 		for i in k.inputs.size():
@@ -365,24 +402,19 @@ func forge_panel():
 			tile(selected,Rect2(290,260,86,86),"clear")
 			var phase=Time.get_ticks_msec()*0.001-flash
 			if phase<0.75:
-				for i in 22:
-					var d=Vector2.from_angle(i*2.4)
-					view.draw_line(Vector2(333,302)+d*phase*147,Vector2(333,302)+d*phase*186,Color(GOLD,1-phase/0.75),3)
+				tiles.shimmer(view,Vector2(333,302),Vector2(152,133),GOLD,phase/.75)
 		else: frame(Rect2(290,260,86,86));tx(333,312,"+",28,DIM)
 		tx(333,372,title(selected) if selected.y else "Chọn trang bị đang mặc hoặc trong túi",16,GOLD)
-		tx(333,401,"Đá cường hóa   %d"%k.journal.state.stones,16,TEAL)
-		for i in 5:
-			btn(169+i*68,413,56,54,"+" if i>=amount else "","n"+str(i+1),i<amount)
-			if i<amount:
-				view.draw_set_transform(Vector2(173+i*68,417)*SCALE,0,Vector2.ONE*SCALE*1.45)
-				tiles.material(view,4,Color("b789ff"))
-				view.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*SCALE)
-		var odds=k.journal.chance(cap,amount)
-		tx(333,495,"+%d  →  +%d     %.1f%% thành công"%[cap,cap+1,odds] if cap<15 else "Đạt giới hạn +15",17,TEAL)
-		tx(333,523,"Thất bại giảm 1 bậc, không mất trang bị.",15,DIM)
-		btn(127,543,196,46,"Cường hóa","boost",true,selected.y>0 and odds>0 and amount<=k.journal.state.stones)
+		tx(333,401,"Đá rèn   %d"%k.journal.state.stones,16,TEAL)
+		var limit=k.journal.temper_cap(g.cultivation.realm)
+		var odds=k.journal.odds(selected)
+		var fee=5*(cap+1)
+		tx(333,441,"1 đá rèn · %d xu · Giới hạn +%d"%[fee,limit] if cap<15 else "Đã đạt +15",17,GOLD)
+		tx(333,478,"+%d → +%d   ·   %d%%   ·   Chắc sau tối đa %d lần"%[cap,cap+1,odds,k.journal.attempts_left(selected)] if cap<15 else "Tăng 80% chỉ số gốc",16,TEAL)
+		tx(333,516,"Trượt giữ cấp · Trúc Cơ +5, Kim Đan +10, Nguyên Anh +15",15,DIM)
+		btn(127,543,196,46,"Cường hóa","boost",true,selected.y>0 and cap<limit and g.coins>=fee and k.journal.state.stones>0)
 		btn(337,543,199,46,"Thức tỉnh · 1 huyết","awake",false,slot>=0 and selected.y%10>=6)
-		tx(333,624,"+5  Công +6     +10  Thủ +9     +15  Thuật +24",15,GOLD)
+		tx(333,624,"Cấp 20–99 · Săn 30 và 60 quái mỗi ngày nhận thêm đá",15,GOLD)
 	else:
 		if selected.y: tile(selected,Rect2(280,236,106,106),"clear")
 		else: tx(333,286,"Chọn trang bị trong túi",18,DIM)
@@ -465,7 +497,7 @@ func elevate_button():
 		return
 	var lv=k.level_of(selected.y)
 	var price=level_price(selected)
-	btn(160,616 if tab!=1 else 571,346,38,"Cấp %d → %d   ·   %d xu + 1 quặng"%[lv,lv+1,price] if lv<99 else "Đã đạt cấp 99","elevate",false,lv<99)
+	btn(160,616 if tab!=1 else 571,346,38,"Cấp %d → %d   ·   %d xu + 1 quặng"%[lv,lv+1,price] if lv<100 else "Đã đạt cấp 100","elevate",false,lv<100)
 
 func level_price(it):
 	var next=Vector2i(it.x,it.y+10)
@@ -475,7 +507,7 @@ func elevate():
 	if selected.y<=0 or k.potion(selected.x):return
 	var price=level_price(selected)
 	var lv=k.level_of(selected.y)
-	if lv>=mini(99,g.lv):
+	if lv>=mini(100,g.lv):
 		report("Cấp vật phẩm không được vượt cấp nhân vật.")
 		return
 	if g.coins<price or g.ore<1:
@@ -615,11 +647,15 @@ func press(at):
 	at/=SCALE
 	for t in targets:
 		if t[0].has_point(at):
+			g.music.score.cue("click")
 			run(t[1])
 			break
 	return true
 
 func run(cmd):
+	if cmd.begins_with("frag"):
+		if tab==8:fragment_action(cmd)
+		return
 	if cmd in ["nextpage","prevpage"]:
 		bag_page=posmod(bag_page+(1 if cmd=="nextpage" else -1),maxi(1,ceili(k.rules.items.slots/24.)))
 		return
@@ -720,15 +756,15 @@ func run(cmd):
 		slot=int(cmd.substr(1))
 		selected=k.worn(slot)
 		return
-	if cmd.begins_with("n"):
-		amount=int(cmd.right(1))
-		return
 	j.coins=g.coins
 	var cp=j.total
 	var changed=false
 	if cmd.begins_with("bind"):
 		var idx=int(cmd.right(1))
 		if (current in range(18,28) or current in pr.WEAPON_NAMES) and k.available(current):
+			if not pr.can_change():
+				report("Rời giao tranh và chờ hồi chiêu để đổi ô.")
+				return
 			var other=pr.slots.find(current)
 			if pr.remaining(idx)>0 or (other>=0 and pr.remaining(other)>0):
 				report("Chờ chiêu hồi xong trước khi đổi ô.")
@@ -793,12 +829,13 @@ func run(cmd):
 			"awake": changed=k.awaken(slot)
 			"boost":
 				if Time.get_ticks_msec()*0.001-flash<0.75: return
-				var result=k.journal.enhance(k,selected,slot,amount)
+				var result=k.journal.enhance(k,selected,slot,g.cultivation.realm,j)
 				if result>=0:
 					changed=true
 					flash=Time.get_ticks_msec()*0.001
-					selected.y+=2000 if result else (-2000 if selected.y>=2000 else 0)
-					report(("Thành công   ·   " if result else "Thất bại   ·   ")+title(selected))
+					if result:selected.y+=2000
+					else:report("Giữ nguyên cấp · Còn tối đa %d lần"%k.journal.attempts_left(selected))
+					if result:report("Thành công   ·   "+title(selected))
 					g.music.play("cast",-12,1.3)
 	if not changed:
 		report("Kiểm tra nguyên liệu, cấp, điều kiện học hoặc chỗ trống.")

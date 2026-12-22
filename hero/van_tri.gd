@@ -795,10 +795,6 @@ func _draw():
 		draw_mount()
 		return
 	if model.lift>.1: flying_blade()
-	elif model.elevation<1.:
-		draw_set_transform(Vector2(0,1),0,Vector2(1,.24))
-		orb(Color("10172c49"),0,0,24)
-		orb(Color("10162364"),0,0,16)
 	if not separate_ring or model.realm>=7:celestial(false)
 	pixel_actor.paint(self)
 
@@ -1195,7 +1191,6 @@ func celestial(foreground):
 		var light=color.lerp(SUN,.38)
 		var opacity=.32+.66*level
 		draw_set_transform(Vector2(0,1),0.,Vector2(1.,1. if ring_only else .335)*(.73 if portrait else 1.))
-		draw_circle(Vector2.ZERO,72.,Color("201e40",.12+.22*level))
 		for j in (1+int(rank>=3)+int(rank>=6)+int(rank>=12)):
 			var r=[70.,52.,64.,39.][j]
 			draw_arc(Vector2.ZERO,r,0,TAU,96,Color(color,.16*opacity),6.,true)

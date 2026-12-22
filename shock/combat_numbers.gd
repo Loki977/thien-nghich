@@ -7,8 +7,49 @@ func _ready():
 	for style in ["normal","crit","hurt"]:
 		for i in 12:digit(style,i)
 
+# Two short columns keep simultaneous drops clear of the nameplate and feet.
+const LANES=8
+const LIFE=1.52
+var gains=[]
+func receive(now,label,amount,tint):
+	if amount<=0:return
+	var free_at=[]
+	free_at.resize(LANES)
+	free_at.fill(now)
+	for line in gains:
+		if line.label==label and now-line.start<.22:
+			line.amount+=amount
+			return
+		free_at[line.lane]=maxf(free_at[line.lane],line.start+LIFE)
+	var lane=free_at.find(free_at.min())
+	gains.append({"label":label,"amount":amount,"tint":Color(tint),"lane":lane,"start":free_at[lane]})
+
+func rewards():
+	if gains.is_empty():return
+	var now=game.clock
+	var feet=game.scene.camera.unproject_position(game.scene.region.player[0].global_position)
+	var font=game.ui.bold
+	for i in range(gains.size()-1,-1,-1):
+		var line=gains[i]
+		var u=(now-line.start)/LIFE
+		if u>=1.:
+			gains.remove_at(i)
+			continue
+		if u<0.:continue
+		var text="+%d %s"%[line.amount,line.label]
+		var size=21 if line.label=="EXP" else 19
+		var width=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
+		var x=feet.x+54. if line.lane%2==0 else feet.x-54.-width
+		var y=feet.y-22.-floori(line.lane/2.)*28.-72.*u-19.*u*u
+		var at=Vector2(clampf(x,9.,1431.-width),y).round()
+		var fade=1.-smoothstep(.48,1.,u)
+		draw_texture_rect(game.scene.glow,Rect2(at-Vector2(42,38),Vector2(width+84,59)),false,Color(.025,.045,.08,.86*fade))
+		draw_string_outline(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,5,Color(.035,.061,.093,fade))
+		draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,Color(line.tint,fade))
+
 func _draw():
 	if not game:return
+	rewards()
 	var occupied: Array[Rect2]=[]
 	for e in game.fx:
 		if e.kind in ["damage","critical"]:damage_popup(e,occupied)

@@ -5,12 +5,37 @@ const DEMO="test"
 const ITERATIONS=120000
 const HASH=HashingContext.HASH_SHA256
 
+static func folder():
+	var base=ProjectSettings.globalize_path("res://saves") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join("saves")
+	return base.path_join("test_%d"%OS.get_process_id()) if "test" in OS.get_cmdline_user_args() else base
+
+# Only import once, so logout never recovers a forgotten ticket on restart.
+static func prepare():
+	var root=folder()
+	if DirAccess.make_dir_recursive_absolute(root)!=OK:return false
+	if "test" in OS.get_cmdline_user_args():return true
+	var marker=root.path_join(".gdignore")
+	if FileAccess.file_exists(marker):return true
+	var legacy=ProjectSettings.globalize_path("user://")
+	var allowed=RegEx.create_from_string("^(login[.]dat|van_khe_01[.]json|canh_sac_0[123][.]json|account_[0-9a-f]{64}[.]json|player_[0-9a-f]{64}_0[123][.]json)$")
+	for filename in DirAccess.get_files_at(legacy):
+		if not allowed.search(filename):continue
+		var target=root.path_join(filename)
+		if FileAccess.file_exists(target):continue
+		var source=legacy.path_join(filename)
+		if DirAccess.copy_absolute(source,target+".tmp")!=OK:return false
+		if DirAccess.rename_absolute(target+".tmp",target)!=OK:return false
+	var done=FileAccess.open(marker,FileAccess.WRITE)
+	if not done:return false
+	done.close()
+	return true
+
 func file_for(id):
-	return "user://account_"+id.sha256_text()+".json"
+	return folder().path_join("account_"+id.sha256_text()+".json")
 
 func save_for(id,index):
 	var prefix="canh_sac" if id==DEMO else "player_"+id.sha256_text()
-	return "user://%s_0%d.json"%[prefix,index+1]
+	return folder().path_join("%s_0%d.json"%[prefix,index+1])
 
 # PBKDF2-HMAC-SHA256, one 32-byte block. Run off the rendering thread.
 static func derive(secret,salt,rounds):

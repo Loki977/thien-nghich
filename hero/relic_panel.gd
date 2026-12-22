@@ -174,8 +174,8 @@ func attributes(h):
 	var gear=g.gear
 	var s=gear.stats
 	h.tx(534,236,"Tu vi",21,GOLD)
-	h.tx(1296,236,"%d / %d"%[g.xp,g.need()],20,PALE,2)
-	h.bar(534,248,762,9,float(g.xp)/g.need(),JADE)
+	h.tx(1296,236,"Viên mãn" if g.lv>=100 else "%d / %d"%[g.xp,g.need()],20,PALE,2)
+	h.bar(534,248,762,9,g.xp_ratio(),JADE)
 	var basic=[
 		["Sinh lực",g.maxhp()],["Tấn công",g.power()],
 		["Linh lực",g.maxqi()],["Phòng thủ",g.defense_power()],

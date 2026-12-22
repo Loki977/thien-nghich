@@ -25,20 +25,32 @@ func sheet(tex,pos,size,col,u=0.0,nx=1,ny=1,angle=0.0):
 	draw_texture_rect_region(tex,Rect2(-size*0.5,size),Rect2(corner+Vector2.ONE,step-Vector2.ONE*2),col)
 	draw_set_transform(Vector2.ZERO)
 
+func illuminate(at,radius,tint):
+	var extent=Vector2(1.36,.84)*radius
+	draw_texture_rect(g.scene.glow,Rect2(at-extent,extent*2.),false,tint)
+
 func _draw():
 	if g==null:return
 	var tick=g.clock
+	for mark in g.field_magic.traces:
+		var age=tick-mark[0]
+		if age<0. or age>.62:continue
+		var power=(1.-smoothstep(.02,.62,age))*(.29 if mark[6] else .15)
+		var radius=clampf(mark[5],60.,212.)*g.scene.region.pixel_scale(mark[2])
+		illuminate(g.scene.pin(mark[2]),radius,Color(g.field_magic.INK[mark[3]],power))
+	if g.emissary:g.emissary.lightning(self,g)
 	var hero_scale=g.scene.region.pixel_scale(g.p)
 	var hero_screen=g.scene.camera.unproject_position(g.scene.region.player[0].global_position)+g.cam
+	g.path_arts.wings.light(self,g,hero_screen,hero_scale)
 	if g.gear.guard>0:
-		sheet(SHOCK,hero_screen-Vector2(0,37)*hero_scale,Vector2(180,173)*hero_scale,Color("87ffda"),fmod(tick*1.6,0.76),3,3)
+		sheet(SHOCK,hero_screen-Vector2(0,37)*hero_scale,Vector2(180,173)*hero_scale,Color("ffd676" if g.story.dao==1 else "87ffda"),fmod(tick*1.6,0.76),3,3)
 	if g.gear.kit.boost[0]>=5 and not g.casting():
 		var h=g.hero
 		var at=hero_screen+Vector2(h.facing*15,-37)*hero_scale
 		var c=Color(["59f9ff","ffcb43","ff5872"][min(2,g.gear.kit.boost[0]/5-1)])
 		sheet(SPINE,at,Vector2(31,112)*hero_scale,c,fmod(tick*3.5,1),4,1,h.facing*0.82)
 	for f in g.fx:
-		if f.kind not in ["shock","bolt","loot","pillar","sigil","array","arc","wave","slash"]: continue
+		if f.kind not in ["pickup","shock","bolt","loot","pillar","sigil","array","arc","wave","slash"]: continue
 		var u=clampf(f.t/f.life,0,1)
 		var a=g.scene.effect_origin(f)
 		var magnify=g.scene.region.pixel_scale(f.p)
@@ -46,7 +58,20 @@ func _draw():
 		var aim=g.scene.screen_vector(f.v) if f.kind in ["slash","wave","arc"] else f.v
 		if f.kind=="arc": aim=g.scene.pin(f.p+f.v)-a
 		var c=Color(f.color,min(1,(1-u)*1.75))
+		var center=a
+		if f.kind=="wave":center+=g.scene.wave_delta(f,u)
+		elif f.kind=="slash":center+=aim*r*.55
+		elif f.kind=="arc":center+=aim
+		illuminate(center,clampf(r,68.*magnify,227.*magnify),Color(c,.31*c.a*(1.-u)))
+		c.r*=1.19
+		c.g*=1.19
+		c.b*=1.19
 		match f.kind:
+			"pickup":
+				var lift=Vector2(sin(u*PI)*.18,-u*.62)*r
+				sheet(FLASH,a+lift,Vector2.ONE*r*1.45,c,u,4,4)
+				if g.settings.detail>0:
+					sheet(ARC,a+lift,Vector2.ONE*r,Color(c,.55*(1.-u)),u,2,2)
 			"shock":
 				sheet(SHOCK,a-Vector2(0,22)*magnify,Vector2(2.9,1.92)*r,c,u,3,3)
 				sheet(IMPACT,a,Vector2(2.8,1.74)*r,Color(c,.63*(1-u)))

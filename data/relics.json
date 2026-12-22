@@ -2,7 +2,7 @@
   "four_from": 5,
   "hidden_from": 6,
   "step": 10,
-  "max_level": 99,
+  "max_level": 100,
   "growth": 0.105,
   "late": 0.026,
   "band": 0.1,

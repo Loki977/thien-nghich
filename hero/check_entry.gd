@@ -8,6 +8,12 @@ func run():
 	var gate=load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	root.add_child(gate)
 	assert(gate.buttons.size()==2 and gate.slots.is_empty())
+	assert(gate.score.current==0)
+	gate.toggle_sound()
+	assert(gate.score.muted)
+	gate.toggle_sound()
+	assert(not gate.score.muted)
+	if DisplayServer.get_name()!="headless":assert(gate.score.voices[gate.score.active].playing)
 	assert(gate.buttons[0].get_theme_font("font").antialiasing==TextServer.FONT_ANTIALIASING_NONE)
 	gate.buttons[0].pressed.emit()
 	gate.username.text="test"
@@ -22,12 +28,16 @@ func run():
 	var again=load("res://hero/entry.tscn").instantiate()
 	root.add_child(again)
 	while again.busy:await process_frame
-	assert(again.account=="test" and again.screen=="servers")
+	assert(again.account=="test" and again.screen=="home" and again.slots.is_empty())
+	assert(again.buttons[0].text=="Tiếp tục với test" and again.buttons[1].text=="Đăng xuất")
+	await shot("remembered")
+	again.buttons[0].pressed.emit()
+	assert(again.screen=="servers" and again.slots.size()==3)
 	again.queue_free()
 	assert(gate.slots.size()==3 and gate.account=="test")
 	gate.slots[0]={"hunts":{"hero_name":"Vân Trì"},"lv":12}
 	assert(gate.summary_for(0)=="Vân Trì   Lv.12")
-	assert(gate.path_for(0)=="user://canh_sac_01.json")
+	assert(gate.path_for(0)==gate.accounts.folder().path_join("canh_sac_01.json"))
 	gate.logout()
 	assert(gate.slots.is_empty() and not FileAccess.file_exists(gate.ticket))
 	var corrupt=FileAccess.open(gate.ticket,FileAccess.WRITE)
@@ -54,7 +64,7 @@ func run():
 	await gate.submit()
 	assert(gate.account==new_id and gate.slots.size()==3)
 	var profile=gate.path_for(0)
-	assert(profile!="user://canh_sac_01.json" and not FileAccess.file_exists(profile))
+	assert(profile.get_base_dir()==gate.accounts.folder() and not FileAccess.file_exists(profile))
 	var sample=FileAccess.open(profile,FileAccess.WRITE)
 	sample.store_string(JSON.stringify({"hunts":{"hero_name":"Lục Dao"},"lv":7,"tree":[],"farm":[],"saved":1,"discovered":[]}))
 	sample.close()
@@ -74,10 +84,11 @@ func run():
 	gate.buttons[0].pressed.emit()
 	gate.username.text="test"
 	gate.password.text="123"
+	gate.remember.button_pressed=true
 	await gate.submit()
 	gate.buttons[2].pressed.emit()
 	assert(gate.selected==2)
-	assert(gate.page==1)
+	assert(gate.page==1 and gate.score.current==1)
 	assert(gate.PATHS==["Tu Tiên","Tu Thần"])
 	gate.sex(1)
 	for id in [36,37,38,39,18]:
@@ -88,8 +99,13 @@ func run():
 	assert(gate.heading==0 and gate.puppet.model.direction.is_equal_approx(Vector2.DOWN))
 	gate.pick(1)
 	gate.field.text="Tuyết Nhi"
+	var slot_path=gate.path_for(2)
 	await gate.enter()
 	var g=current_scene
+	assert(g.music.score.current==2)
+	g.music.score.switch_to(3)
+	if DisplayServer.get_name()!="headless":assert(g.music.score.voices[g.music.score.active].playing)
+	g.music.score.switch_to(2)
 	assert(g.hunts.starter_hair==19)
 	var pixel=preload("res://tools/CanhSac/Pixel/actor.gd")
 	assert(pixel.hair==19 and g.hero.coat_skin==-1)
@@ -113,7 +129,7 @@ func run():
 	assert(g.hero.coat_skin==-1)
 	assert(g.test and g.hero.female and g.hero_name()=="Tuyết Nhi" and g.story.dao==1)
 	assert(g.get_script().resource_path=="res://tools/CanhSac/east_game.gd")
-	assert(g.save_path=="user://canh_sac_03.json")
+	assert(g.save_path==slot_path and slot_path.ends_with("/canh_sac_03.json"))
 	assert(g.z.bounds.x>1000*g.z.s)
 	g.set_process(false)
 	var pr=g.gear
@@ -144,7 +160,7 @@ func run():
 	assert(g.titles.choose(g,3))
 	g.stage=2
 	assert(g.titles.current(g)==3)
-	g.save_path="user://check_entry_%s.json"%Time.get_ticks_usec()
+	g.save_path=slot_path
 	g.estate.state.time=3001.
 	g.settings.moonlight=2
 	g.cultivation.root_grade=1
@@ -178,12 +194,37 @@ func run():
 	var b=cat.tail(Vector2.ZERO,.3,0.,false)
 	assert(a.size()==17 and a[0]==b[0] and a[-1].distance_to(b[-1])>1.)
 	for i in 16:assert(is_equal_approx(a[i].distance_to(a[i+1]),4.7))
-	var returning=load("res://hero/entry.tscn").instantiate()
-	root.add_child(returning)
-	returning.account="test"
-	returning.read_servers()
+	g.test=false
+	g.coins=7654
+	g.menu("pause")
+	await shot("esc")
+	var login_button=g.ui.buttons.filter(func(b):return b[1]=="login")
+	assert(login_button.size()==1)
+	g.ui.press(login_button[0][0].get_center())
+	for i in 240:
+		await process_frame
+		if current_scene!=null and current_scene!=g:break
+	var returning=current_scene
+	assert(returning and returning!=g)
+	while returning.busy:await process_frame
+	assert(returning.score.current==0 and not returning.score.muted)
+	assert(returning.screen=="home" and returning.account=="test" and returning.slots.is_empty())
+	var stored=JSON.parse_string(FileAccess.get_file_as_string(returning.path_for(2)))
+	assert(stored.coins==7654)
+	DirAccess.remove_absolute(returning.path_for(2))
+	returning.buttons[0].pressed.emit()
+	assert(returning.screen=="servers")
 	returning.slots[1]={"hunts":{"hero_name":"Vân Trì"},"lv":12}
+	var expected=returning.path_for(1)
+	assert(returning.forget_login())
 	await returning.select_slot(1)
-	assert(current_scene!=g and current_scene.identity.is_empty() and current_scene.save_path=="user://canh_sac_02.json")
+	assert(current_scene.identity.is_empty() and current_scene.save_path==expected)
+	DirAccess.remove_absolute(expected.get_base_dir().path_join("audio.cfg"))
+	DirAccess.remove_absolute(expected.get_base_dir())
 	print("ENTRY_PASS")
 	quit()
+
+func shot(key):
+	if not "shots" in OS.get_cmdline_user_args() or DisplayServer.get_name()=="headless":return
+	for i in 3:await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(OS.get_environment("TEMP")+"/tn-"+key+".png")

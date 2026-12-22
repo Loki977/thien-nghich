@@ -1,0 +1,21 @@
+{
+  "name": "tn-economy",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@embedded-postgres/windows-x64": "^18.7.0-beta.19",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "check": "tsc --noEmit --module nodenext --target esnext --allowImportingTsExtensions --strict src/gateway.ts",
+    "test": "cd ../.. && node --test tests/online/*.test.mjs"
+  }
+}

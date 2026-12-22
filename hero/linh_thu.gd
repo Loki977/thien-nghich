@@ -86,17 +86,59 @@ func name_of_form():
 	return shop.atelier.BREEDS[shop.atelier.breed(shop.state(g))]
 func max_hp(): return maxf(1.,g.gear.stats.pet_hp)
 func hp(): return max_hp()*health
+const ROLES=["Công +12%","Đỡ 20%","Hồi 8%"]
+const ORDERS=["Tấn công","Theo chủ","Giữ chỗ"]
+var role=0
+var directive=0
+var anchor=Vector2.ZERO
+var aid_cd=0.
+
+func trained():
+	return owned() and g.story.pos>=g.story.index["4.6"] and g.cultivation.realm>=7
+
+func command(kind):
+	if not trained():return
+	if kind=="role":
+		if not g.gear.can_change():
+			g.gear.preset_note="Chờ hết giao tranh và hồi chiêu để đổi vai trò."
+			return
+		role=(role+1)%3
+		g.gear.preset_note=["Đòn linh thú tăng 12% sát thương.","Đỡ 20% sát thương mỗi 8 giây khi ở gần.","Hồi 8% sinh lực mỗi 12 giây khi chủ dưới nửa máu."][role]
+		g.save_state()
+	else:
+		directive=(directive+1)%3
+		anchor=p
+
+func support(kind):
+	return role==kind and aid_cd<=0. and live() and stun<=0. and trained() and distance(p,g.p)<310.
+
+func protect(n):
+	if not support(1) or n<5:return n
+	aid_cd=8.
+	g.effect("sigil",g.p,.7,"81dcff",Vector2.ZERO,86.)
+	return n-floori(n*.2)
+
+func nurse():
+	if g.hp>0 and g.hp<g.maxhp()*.5 and support(2):
+		aid_cd=12.
+		g.hp+=g.maxhp()*.08
+		g.effect("sigil",g.p,.9,"9dffca",Vector2.ZERO,92.)
+		g.show_text(g.p,"Linh thú · +8% HP","9dffca")
+
 func power():
 	var rank=g.gear.kit.pet
-	return g.gear.stats.pet_atk+rank.level*1.1+rank.stars*2.
+	return (g.gear.stats.pet_atk+rank.level*1.1+rank.stars*2.)*(1.12 if role==0 and trained() else 1.)
 func index(): return slot+2*int(dragon)
 func radius(): return spec(index()).radius
 func distance(a,b): return ((a-b)/PLANE).length()
 func airborne(): return mode in [&"slam",&"dive"]
 func locked(): return mode in [&"change",&"slam",&"dive",&"volley",&"eclipse"]
 func save():
-	return {"dragon":dragon,"health":health,"daze_length":daze_length,"stun":daze_length if mode==&"dive" else stun,"down":down,"change":change_cd,"cool":ready_in}
+	return {"role":role,"aid_cd":aid_cd,"dragon":dragon,"health":health,"daze_length":daze_length,"stun":daze_length if mode==&"dive" else stun,"down":down,"change":change_cd,"cool":ready_in}
 func restore(d,offline):
+	role=clampi(int(d.get('role',0)),0,2)
+	aid_cd=maxf(0.,d.get('aid_cd',0.)-offline)
+	directive=0
 	dragon=d.get("dragon",false)
 	health=clampf(d.get("health",1.),0.,1.)
 	var sleep_time=maxf(0.,offline)
@@ -110,6 +152,7 @@ func restore(d,offline):
 		ready_in[i]=maxf(0.,stored[i]-sleep_time) if stored.size()==4 else 0.
 
 func enter_map():
+	directive=0
 	if mode==&"dive": stun=daze_length
 	for scar in scars: scar.node.clear()
 	scars.clear()
@@ -186,6 +229,11 @@ func transform():
 	g.title_t=0.
 
 func resolve(cursor):
+	var route=g.pilgrimage
+	if g.z.field_id==10 and route.phase==1 and route.active(g):
+		var seal=route.goal(g)
+		if seal!=null and cursor.distance_to(g.scene.pin(seal)-g.cam)<=48.:
+			return {"point":seal,"enemy":null,"valid":distance(g.p,seal)<=REACH}
 	var hit=g.formation.resolve(g,cursor)
 	hit.valid=distance(g.p,hit.point)<=REACH
 	return hit
@@ -206,6 +254,10 @@ func confirm(owner,cursor):
 	g.qi-=cast_data.mp
 	ready_in[id]=cast_data.cool
 	start_action([&"volley",&"eclipse",&"slam",&"dive"][id],hit.point)
+	g.pilgrimage.cast(g,hit.point,112.,true)
+	if g.story.kind()=="pet_order":
+		g.story.event(g,"pet_order")
+		g.save_state()
 	if id==3:
 		daze_length=cast_data.daze
 		health-=cast_data.health_cost*.01
@@ -266,6 +318,9 @@ func choose_foe():
 	return best
 
 func home():
+	if directive==2:
+		if distance(anchor,g.p)<620.:return anchor
+		directive=1
 	var r=180. if dragon else (148. if g.mounted else 115.)
 	var a=phase*.61+.27*sin(phase*1.53)
 	var x=cos(a)
@@ -273,7 +328,7 @@ func home():
 	return g.p+offset.rotated(-g.scene.region.yaw)*PLANE
 
 func ai(dt):
-	focus=null if g.hero.meditating else choose_foe()
+	focus=null if g.hero.meditating or directive!=0 else choose_foe()
 	var goal=home()
 	var can_fight=focus!=null and not g.casting() and g.aiming!=self and health>.17
 	var auto=spec(5 if dragon else 4) if can_fight else {}
@@ -458,6 +513,8 @@ func act(dt):
 
 func tick(dt):
 	if not owned(): return
+	aid_cd=maxf(0.,aid_cd-dt)
+	if role==2:nurse()
 	phase+=dt
 	var travel=smoothstep(40.,360.,(speed/PLANE).length())
 	glide=lerpf(glide,travel,1.-exp(-5.*dt))

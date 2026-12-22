@@ -22,9 +22,9 @@ func run():
 	c.restore({},59)
 	c.restore(c.serialize(),1)
 	check(c.energy==1 and c.seconds==0,"fractional minute")
-	c.restore({},18000)
+	c.restore({},18000,8640000+36000)
 	check(c.energy==300 and c.reserve==0,"five hours")
-	c.restore({},25200)
+	c.restore({},25200,8640000+36000)
 	c.act(g,"claim")
 	check(c.energy==300 and c.reserve==7200,"no stones")
 	c.stones=3
@@ -32,7 +32,7 @@ func run():
 	c.act(g,"claim")
 	c.act(g,"claim")
 	check(c.reserve==0 and c.energy==420 and c.stones==1,"two payments")
-	c.restore({"stones":1},18001)
+	c.restore({"stones":1},18001,8640000+36000)
 	c.act(g,"claim")
 	check(c.reserve==1 and c.stones==1,"avoid empty payment")
 	c.restore({},0)
@@ -43,7 +43,7 @@ func run():
 	c.meditate(g,1.5)
 	check(g.hp>12 and g.qi>10 and c.energy==7,"healing and village training bonus")
 	g.iframe=0.
-	g.hurt(1)
+	g.hurt(12)
 	check(not g.hero.meditating,"damage interrupts")
 	g.flight_level=1
 	g.toggle_meditation()
@@ -64,7 +64,7 @@ func run():
 	c.act(g,"use")
 	check(c.gather==0 and c.energy==157,"consume")
 	var bonus={"hp":0,"mana":0,"atk":0,"skill":0,"def":0}
-	c.played=35999.
+	c.played=1499.
 	c.energy=10000
 	for i in 13:
 		c.act(g,"advance")
@@ -78,9 +78,13 @@ func run():
 	c.act(g,"foundation")
 	g.qi=g.maxqi()
 	g.hp=g.maxhp()
+	g.lv=10
+	g.xp=g.need()-1
+	check(c.barrier(g)!="","full XP required")
+	g.xp=g.need()
 	c.act(g,"advance")
-	check(not g.trial.active and c.foundation==1,"10 hour gate")
-	c.played=36000.
+	check(not g.trial.active and c.foundation==1 and c.missing_time()!="","25 minute gate")
+	c.played=1500.
 	c.act(g,"advance")
 	check(g.trial.active,"trial launched")
 	c.act(g,"advance")
@@ -109,7 +113,7 @@ func run():
 	g.load_state()
 	g.save_state()
 	g.load_state()
-	check(c.realm==1 and c.energy==300 and c.reserve>=3600 and c.reserve<3610,"legacy login once")
+	check(c.realm==1 and c.energy*60+int(c.seconds)+c.reserve in range(21600,21610),"legacy login once")
 	check(g.tree==[0,0,0,0] and g.gear.kit.rank(18)==0 and g.gear.tier==1,"legacy mortal")
 	g.test=true
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))

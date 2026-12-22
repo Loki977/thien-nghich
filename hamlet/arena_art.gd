@@ -19,9 +19,6 @@ func ground(r,x,z):
 	var p=center+Vector2(x,z*r.D)
 	return Vector3(p.x,r.surface(p.x,p.y),p.y/r.D)
 
-func shadow(r,p,radius):
-	r.paint_shadow(r.mask,p.x/r.unit,p.z*r.D/r.unit,radius/r.unit,radius*r.D/r.unit,.28 if radius<15. else .82)
-
 func caldera(r):
 	var basalt=r.materials.size()
 	var rock=r.materials[0].duplicate()
@@ -31,7 +28,6 @@ func caldera(r):
 	for spec in [[-213,-36,72],[-160,-149,107],[-82,-182,51],[45,-200,85],[166,-126,96],[217,9,69],[-203,109,34],[178,134,33]]:
 		var p=ground(r,spec[0],spec[1])
 		r.begin_site(p.x/r.unit,p.z*r.D/r.unit,38.,38.,0.,r.unit)
-		shadow(r,p,48.)
 		for j in 8:
 			var d=Vector3(cos(j*2.4),0,sin(j*2.4))
 			var root=p if j==0 else p+d*rng.randf_range(13.,29.)
@@ -94,7 +90,6 @@ func ossuary(r):
 	var base=ground(r,-149,-34)
 	r.begin_site(base.x/r.unit,base.z*r.D/r.unit,58.,42.,0.,r.unit)
 	r.site.bones=true
-	shadow(r,base,81.)
 	r.orb(base,Vector3(52.,32.,38.),"50414a")
 	for i in 135:
 		var a=i*2.4
@@ -122,7 +117,6 @@ func ossuary(r):
 		var a=i*2.4
 		var d=rng.randf_range(74.,215.)
 		var p=ground(r,d*cos(a),d*sin(a))
-		shadow(r,p,6.)
 		if i%5==0:skull(r,p+Vector3.UP*3.6,.94,a)
 		else:
 			var axis=Vector3(cos(i*1.7),0,sin(i*1.7))*rng.randf_range(4.,10.)

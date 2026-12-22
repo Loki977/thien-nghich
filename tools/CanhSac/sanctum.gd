@@ -74,29 +74,9 @@ func sync(region,g):
 	var id=-1 if g.z.id==1 and e.species==g.Zones.TWIN else g.z.id
 	var tablet=preload("res://tools/CanhSac/stele.gd").new().build(id)
 	tablet_material=tablet.material_override
-	var shade=SurfaceTool.new()
-	shade.begin(Mesh.PRIMITIVE_TRIANGLES)
 	tablet.position=region.world_point(entry,-.4)
 	tablet.rotation.y=-.24 if g.z.id in [1,6,7] else .16
 	root.add_child(tablet)
-	# Fit the contact shadow to the same slope as the base.
-	for i in 20:
-		for j in [-1,i,i+1]:
-			var v=Vector3.ZERO if j<0 else tablet.basis*Vector3(46*cos(j*PI*.1),0,27*sin(j*PI*.1))
-			v+=tablet.position
-			v.y=region.surface(v.x,v.z*region.D)+.65
-			shade.set_color(Color("101320",.96 if j<0 else 0.))
-			shade.add_vertex(v)
-	var shadow=MeshInstance3D.new()
-	shadow.mesh=shade.commit()
-	var tint=StandardMaterial3D.new()
-	tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	tint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	tint.vertex_color_use_as_albedo=true
-	tint.cull_mode=BaseMaterial3D.CULL_DISABLED
-	shadow.material_override=tint
-	shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(shadow)
 	var item=MeshInstance3D.new()
 	item.mesh=mesh.commit()
 	var mat=StandardMaterial3D.new()

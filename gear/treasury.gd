@@ -62,10 +62,12 @@ var pity=0
 func record():
 	var rows=[]
 	for it in vault:rows.append([it.x,it.y,vault[it]])
-	return {"refinements":refinements,"unlocked":unlocked,"order":order,"vault":rows,"materials":materials,"claimed":claimed,"history":history,"pity":pity}
+	return {"fragments":fragments,"pinned":pinned,"refinements":refinements,"unlocked":unlocked,"order":order,"vault":rows,"materials":materials,"claimed":claimed,"history":history,"pity":pity}
 
 func restore(d):
 	vault.clear()
+	fragments=d.get("fragments",{}).duplicate()
+	pinned=int(d.get("pinned",-1))
 	refinements=d.get("refinements",{}).duplicate()
 	unlocked=d.get("unlocked",false) or not d.get("vault",[]).is_empty()
 	order=d.get("order",[]).duplicate()
@@ -108,6 +110,7 @@ func grant(g,it,source,n=1):
 	if not k.add(it,n):
 		g.gear.journey.pending.append([it.x,it.y,n])
 		label+=" (chờ nhận)"
+	else:g.received(item_name(g,it),n,"aeeaff")
 	log_entry(source,label+" ×%d"%n)
 	return label
 
@@ -116,21 +119,20 @@ func quest(g,to):
 	if not data.quests.has(key) or key in claimed:return
 	claimed.append(key)
 	var source={2:"Nhập môn",5:"Vườn thuốc",6:"Cứu người",8:"Trừ tà",9:"Mở phong ấn",10:"Mảnh sao",11:"Lập đạo cơ"}[to]
-	var names=[]
 	for r in data.quests[key]:
 		if r[0] in ["gear","chest"]:
 			var item=Vector2i(6 if r[0]=="chest" else int(r[1]),g.gear.kit.pack(int(r[1] if r[0]=="chest" else r[2]),g.lv))
-			names.append(grant(g,item,source))
+			grant(g,item,source)
 		else:
 			change(g,r[0],int(r[1]))
 			var label=(data.materials[r[0]][0] if r[0] in data.materials else CARGO[r[0]])+" ×%d"%r[1]
 			log_entry(source,label)
-			names.append(label)
-	g.show_text(g.p-Vector2(0,86)," + ".join(names),"ffe686")
+			g.received(label.get_slice(" ×",0),int(r[1]))
 
 func clear_dungeon(g):
+	award(g,"dungeon")
 	var key=("realm_"+str(g.z.id)) if g.z.id>=6 else "dungeon_3" if g.z.id==2 else "dungeon_4"
-	var source=g.z.NAMES[g.z.id]
+	var source=g.z.field_name()
 	log_entry(source,"Quặng Sao ×3  ·  70 xu")
 	if key in claimed:return []
 	claimed.append(key)
@@ -178,8 +180,59 @@ const FIELD_RATES={
 	6:[[91,8,1],[73,22,4,1],3.],
 	7:[[88,10,2],[68,24,7,1],4.],
 	8:[[85,12,3],[63,26,9,2],5.]}
-const NORMAL_RATE=1.
-const ELITE_RATE=10.
+const COSTS=[20,100,500,2000]
+const TYPES=[0,7,1,2,3,4,5,8,9,10]
+const PPM=[[20000,5000,800,50,2],[0,0,50000,3000,100]]
+var fragments={}
+var pinned=-1
+
+func band(g):
+	return pinned if pinned>=0 and pinned<=g.lv/10 else g.lv/10
+
+func shards_at(n):
+	return int(fragments.get(str(n),0))
+
+func award(g,source):
+	g.season.reset_day(g)
+	var key="shard_"+source
+	if source not in ["trial","dungeon","boss"] or g.season.claims.has(key):return
+	g.season.claims[key]=true
+	var n=band(g)
+	fragments[str(n)]=shards_at(n)+5
+	log_entry("Bộ cấp %d"%maxi(1,n*10),"Mảnh Linh Khí ×5")
+	g.received("Mảnh Linh Khí",5,"ffdc87")
+
+func convert(g):
+	var n=band(g)
+	if n>=g.lv/10 or shards_at(n)<2:return false
+	fragments[str(n)]=shards_at(n)-2
+	fragments[str(n+1)]=shards_at(n+1)+1
+	return true
+
+func assemble(g,kind,quality):
+	var n=band(g)
+	if kind not in TYPES or quality not in range(4) or shards_at(n)<COSTS[quality]:return ""
+	var it=Vector2i(kind,g.gear.kit.pack(quality+3,maxi(1,n*10)))
+	fragments[str(n)]=shards_at(n)-COSTS[quality]
+	return grant(g,it,"Ghép Mảnh Linh Khí")
+
+func field_roll(g,e,rewards,rate,area):
+	if not e.stock_loot or e.get("reward_pct",100)<=0:return
+	var k=g.gear.kit
+	var rng=k.loot.rng
+	var fatigue=g.season.fatigue()[2]
+	if rate>=0:
+		if LootRules.passes(rng,rate*fatigue*.01):
+			var rank=k.loot.weighted(area[int(e.elite)])+int(e.elite)
+			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
+			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
+		return
+	var bonus=100+10*int(g.boutique.shop.state(g).buffs.has("luck"))+15*int(g.boutique.shop.arts.inside(g,132,e.p))
+	var table=PPM[int(e.elite)]
+	for i in table.size():
+		if table[i]==0 or rng.randi_range(0,99999999)>=table[i]*fatigue*bonus/100:continue
+		var item=k.loot.upgrade(k.rules.items.catalog,i)
+		rewards.append([[item.x,k.pack(i+1,maxi(1,g.lv/10*10))],1,i+1])
 
 func hunt(g,e):
 	var k=g.gear.kit
@@ -187,6 +240,7 @@ func hunt(g,e):
 	var rewards=[]
 	var row=e.get("tuning",{})
 	e.stock_loot=LootRules.passes(rng,row.get("stock",100.))
+	if e.k==6 and e.get("reward_pct",100)>0:award(g,"boss")
 	if e.k==6 and e.stock_loot:
 		var key="ice" if e.species==g.Zones.TWIN else "feather"
 		rewards=[[key,1,5],["soul",1,4],["gather",2,4],["pills",3,2]]
@@ -208,14 +262,7 @@ func hunt(g,e):
 			rewards.append(["gather",2,4])
 			if LootRules.passes(rng,area[2]):rewards.append(["soul",1,4])
 		var rate=row.get("elite_rate" if e.elite else "gear_rate",-1.)
-		if rate<0:
-			rate=ELITE_RATE if e.elite else NORMAL_RATE
-			var shop=g.boutique.shop
-			rate*=1.+.1*int(shop.state(g).buffs.has("luck"))+.15*int(shop.arts.inside(g,132,e.p))
-		if e.stock_loot and LootRules.passes(rng,rate):
-			var rank=k.loot.weighted(area[int(e.elite)])+int(e.elite)
-			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
-			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
+		field_roll(g,e,rewards,rate,area)
 	rewards.append_array(LootRules.roll(g,e))
 	g.field_loot.scatter(g,e,rewards)
 

@@ -479,11 +479,6 @@ func dazed():
 func _draw():
 	if not visible or not r:return
 	if pet.live():
-		var ground=screen(pet.p,.6)
-		var shadow=clampf(1.-pet.altitude/142.,.06,1.)
-		draw_set_transform(ground,0.,Vector2(1.,.41))
-		draw_circle(Vector2.ZERO,33. if pet.dragon else 19.,Color("100e25",shadow*.32),true,-1,true)
-		draw_set_transform(Vector2.ZERO)
 		if pet.mode==&"change":awaken()
 		if pet.airborne():ascent()
 		if pet.stun>0.:dazed()

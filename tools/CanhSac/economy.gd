@@ -164,7 +164,7 @@ func tick(g):
 
 func reward(g,e):
 	var d=state(g)
-	if g.z.id in g.Zones.JOURNEYS:
+	if g.z.field_id in g.Zones.JOURNEYS:
 		var quest=g.Zones.JOURNEYS[g.z.id]
 		var id="task"+str(g.z.id)
 		var progress=int(d.get(id,0))

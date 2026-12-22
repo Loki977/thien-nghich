@@ -163,7 +163,7 @@ func batches():
 		node.material_override=materials[key.y]
 		if key.y==9:node.extra_cull_margin=6.
 		var cell_depth=foliage_cell.y if key.y==3 and not site else 121.
-		if key.y in [1,2,4,5,6,7,9] or key.w<0 or key.w*cell_depth>=605.:
+		if key.y in [2,4,6,7,9] or key.w<0 or key.w*cell_depth>=605.:
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 	buckets.clear()
@@ -214,16 +214,16 @@ func prepare():
 		var m=ShaderMaterial.new()
 		m.shader=preload("res://hamlet/surface.gdshader")
 		m.set_shader_parameter("family",i)
-		m.set_shader_parameter("shade_scale",Vector2(1.,D)*L.METRE/Vector2(L.WIDTH,400.))
 		m.set_shader_parameter("map_unit",1./L.METRE)
 		materials.append(m)
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-53,-42,0)
-	sun.shadow_enabled=true
+	sun.shadow_enabled=false
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance=139
+	sun.directional_shadow_max_distance=139.
 	sun.shadow_bias=.026
 	sun.shadow_normal_bias=.65
+	sun.shadow_opacity=.64
 	add_child(sun)
 	env=WorldEnvironment.new()
 	env.environment=Environment.new()
@@ -238,7 +238,6 @@ func water(p,size,falls=false):
 	m.shader=preload("res://hamlet/water.gdshader")
 	m.set_shader_parameter("falls",int(falls))
 	m.set_shader_parameter("extent",size)
-	m.set_shader_parameter("shade_scale",materials[0].get_shader_parameter("shade_scale"))
 	if falls:
 		for mat in liquids: mat.set_shader_parameter("plunge",Vector2(p.x,p.z+6.)/L.METRE)
 	if falls and size.y<145:

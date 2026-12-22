@@ -58,8 +58,13 @@ static func cost(kind,grade):
 static func fee(id):
 	return cost(BOOK[id][0],BOOK[id][1])
 
+func missing_parent(id):
+	if g.story.dao!=1 or not g.path_arts.PARENTS.has(id):return -1
+	var parent=g.path_arts.PARENTS[id]
+	return -1 if permitted(parent) else parent
+
 func can_study(id):
-	if not BOOK.has(id) or permitted(id):return false
+	if not BOOK.has(id) or permitted(id) or missing_parent(id)>=0:return false
 	var step=BOOK[id][2]
 	return tier>=requirement(id) and g.stage>=STORY[step] and g.lv>=LEVEL[step] and g.points>=PRICE[step]
 
@@ -227,7 +232,7 @@ func serialize():
 		var item=kit.worn(i)
 		worn.append([item.x,item.y])
 	for item in kit.bag: bag.append([item.x,item.y,kit.count(item)])
-	return {"learned":learned,"mp_wait":mp_wait,"treasury":treasury.record(),"dormant":dormant,"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
+	return {"presets":presets,"learned":learned,"mp_wait":mp_wait,"treasury":treasury.record(),"dormant":dormant,"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
 
 func restore(d):
 	if d.is_empty():
@@ -257,6 +262,10 @@ func restore(d):
 	for key in d.get("mastery",{}):
 		if key in ["0","7"]: kit.mastery[key]=d.mastery[key].map(ints)
 	slots=d.slots.map(ints)
+	presets=d.get("presets",[{},{}])
+	if not presets is Array or presets.size()!=2:presets=[{},{}]
+	for i in 2:
+		if not presets[i] is Dictionary or not presets[i].has("stance") or presets[i].get("slots",[]).size()!=4:presets[i]={}
 	stance=int(d.stance)
 	journey.pending=d.pending
 	learned=d.get("learned",{})
@@ -276,7 +285,10 @@ func restore(d):
 
 func collect():
 	for a in journey.pending.duplicate():
-		if kit.add(Vector2i(a[0],a[1]),int(a[2])): journey.pending.erase(a)
+		var item=Vector2i(a[0],a[1])
+		if kit.add(item,int(a[2])):
+			journey.pending.erase(a)
+			g.received(treasury.item_name(g,item),int(a[2]),"aeeaff")
 
 func reward(e):
 	treasury.hunt(g,e)
@@ -309,6 +321,9 @@ func resist(index):
 const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Chấn Địa",115:"Bão Rìu"}
 
 func art_name(id):
+	if g and g.story.dao==1:
+		if id in g.path_arts.BOOK:return g.path_arts.BOOK[id][0]
+		if id in g.path_arts.PASSIVE:return g.path_arts.PASSIVE[id]
 	return WEAPON_NAMES[id] if id>=100 else ARTS[id]
 
 func remaining(slot):
@@ -347,6 +362,9 @@ static func base_spell(kit,id,rank):
 func cast(slot):
 	if g.casting() or g.dash>0 or g.warp>=0 or g.warp_t>0 or g.panel!="" or g.hp<=0: return
 	var id=slots[slot]
+	if g.story.dao==1 and id in g.path_arts.BOOK:
+		g.path_arts.cast(g,id,slot)
+		return
 	if id in g.arts.IDS:
 		g.arts.request(id,slot)
 		return
@@ -435,3 +453,75 @@ func impact(h):
 		g.effect("bolt",h.p,0.47,h.color,Vector2.ZERO,h.r)
 		g.effect("crack",h.p,2.4,"432938",Vector2.ZERO,h.r)
 		g.shake=6
+
+const PRESET_NAMES=["Đi đường","Đánh boss"]
+var presets=[{},{}]
+var preset_note=""
+
+func sets_open():
+	return g.story.pos>g.story.index["3.5"]
+
+func can_change():
+	if g.casting() or g.aiming!=null or g.warp>=0 or g.hp<=0 or g.dash>0:return false
+	if g.clock-g.path_arts.last_hit<5. or g.path_arts.events or g.path_arts.wings.active() or g.divine.active or g.arts.events or g.arts.pending>=0 or g.arts.shield>0 or guard>0:return false
+	if timers.max()>0. or g.cooldown[2]>0. or g.cooldown[1]>0. or g.sunder.cooldown>0. or g.formation.cooldown>0.:return false
+	for e in g.foes:
+		if e.pack.alert and (e.k==6 or e.p.distance_to(g.p)<670.):return false
+	return true
+
+func preset(index,save):
+	if not sets_open() or index not in [0,1]:return
+	if save:
+		presets[index]={"slots":slots.duplicate(),"stance":stance}
+		preset_note="Đã lưu "+PRESET_NAMES[index]
+	else:
+		if not can_change():
+			preset_note="Rời giao tranh và chờ các chiêu hồi xong."
+			return
+		var row=presets[index]
+		if row.is_empty():
+			preset_note="Hãy gán chiêu trong L rồi lưu bộ này."
+			return
+		var next=row.slots.map(func(value):return int(value))
+		var posture=int(row.stance)
+		for id in next:
+			if id==-1:continue
+			if id not in BOOK or id>=400 or not permitted(id) or not kit.available(id) or next.count(id)>1 or (id>=100 and g.hero.weapon!=(id-100)/2):
+				preset_note="Kiểm tra chiêu đã học và vũ khí của bộ này."
+				return
+		if next.size()!=4 or (posture!=-1 and (posture not in [28,29,30] or not permitted(posture))):return
+		slots=next
+		stance=posture
+		refresh()
+		preset_note="Đang dùng "+PRESET_NAMES[index]
+	g.save_state()
+
+func draw_presets(h):
+	h.ink.landscape(h,Rect2(140,88,1160,634),.96)
+	h.tx(202,160,"Bộ chiêu   ·   "+g.story.PATHS[g.story.dao],32,h.GOLD,0,h.serif)
+	if g.pet.trained():
+		h.button(605,117,202,"Thú · "+g.pet.ROLES[g.pet.role],"storyrole_0")
+		h.button(818,117,205,g.pet.ORDERS[g.pet.directive],"storyorder_0")
+	h.button(1035,117,185,"Về nhật ký","storysets_0")
+	h.tx(203,210,"Nhấn L để học và gán chiêu. Mỗi bộ lưu bốn ô và một tư thế.",19,h.JADE)
+	for i in 2:
+		var y=272+i*164
+		var row=presets[i]
+		h.tx(204,y,PRESET_NAMES[i],23,h.GOLD,0,h.bold)
+		if not row:
+			h.tx(204,y+59,"Chưa lưu",18,h.EDGE)
+		else:
+			var posture=int(row.stance)
+			h.tx(408,y,"Tư thế · "+(art_name(posture) if posture>=28 and posture<=30 else "Không vận"),17,h.JADE)
+			for j in 4:
+				var id=int(row.slots[j])
+				var x=260+j*183
+				if id in BOOK and id<400:
+					h.pack.canopy.paint(h,id,Vector2(x,y+47),51,1)
+					h.tx(x,y+98,str(j+1)+" · "+art_name(id),17,h.IVORY,1)
+				else:h.tx(x,y+61,str(j+1)+" · Trống",16,h.EDGE,1)
+		h.button(948,y+4,267,"Lưu bộ hiện tại","storysavekit_"+str(i))
+		h.button(948,y+65,267,"Dùng bộ này","storyusekit_"+str(i),not row.is_empty())
+	h.tx(204,624,preset_note if preset_note!="" else "Chỉ đổi bộ ngoài giao tranh khi đã hồi chiêu.",18,h.GOLD)
+	h.tx(204,655,"Q +35% sau 5 lần đánh trúng cách nhau 0,8 giây. Đổi bản đồ mất tích lũy.",17,h.JADE)
+	h.tx(204,686,"Trúng điểm yếu khi boss vỡ giáp · Hồi 6% MP mỗi 5 giây" if g.story.dao==1 else "Né đòn boss · Đòn kế khi boss còn giáp mạnh hơn 25% trong 3 giây",17,h.JADE)

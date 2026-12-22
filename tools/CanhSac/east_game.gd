@@ -77,7 +77,8 @@ func _input(event):
 func cast(i,mouse=false,click_point=null):
 	if knocked_down():return
 	if i==2:
-		arts.request(26,gear.slots.find(26))
+		if story.dao==1:path_arts.cast(self,26)
+		else:arts.request(26,gear.slots.find(26))
 		return
 	if i==0 and not mouse and z.id==0 and board.training() and not airborne() and cooldown[0]<=0.:
 		var target=board.location("wood")
@@ -113,7 +114,7 @@ var dash_path=PackedVector2Array()
 var dash_end=-1.
 var dash_zone
 func move_player(dt):
-	var moving=dash>0.
+	var moving=dash>0. and not path_arts.wings.rushing
 	var from=p
 	super(dt)
 	if moving:

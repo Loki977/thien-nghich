@@ -11,6 +11,7 @@ var pickup_cooldown=0.
 var muted = false:
 	set(value):
 		muted=value
+		score.adjust(value,mix.get("music",65),mix.get("effects",80))
 		if value:
 			for node in get_children():
 				if node is AudioStreamPlayer and node!=forest and node!=calls:node.queue_free()
@@ -21,10 +22,11 @@ func gain(bus):
 	return linear_to_db(maxf(.0001,float(mix.get(bus,100))*.01))
 
 var area = 0
-var melody = [0,-1,2,4,7,-1,9,-1,12,9,7,-1,4,-1,2,-1,4,7,9,14,12,-1,9,-1,7,4,2,-1,0,-1,-1,-1]
+var score=Score.new()
 var rng = RandomNumberGenerator.new()
 
 func _ready():
+	add_child(score)
 	rng.seed=819
 	for key in ["hit","cut","cast","blink","pick","break","ring","heal","bird"]:
 		banks[key]=synth(key,0.0,0.34 if key in ["hit","cut","break"] else 1.15)
@@ -43,6 +45,7 @@ func _ready():
 	banks["ascend"]=synth("ascend",0.,1.61)
 	for effect in ["chime","thunder","decree","judgment"]:
 		banks[effect]=synth(effect,0.,{"chime":.72,"thunder":1.44,"decree":1.23,"judgment":1.75}[effect])
+	banks["wing_rush"]=synth("wing_rush",0.,.39)
 	banks["rupture"]=synth("rupture",0.,1.77)
 	banks["pressure"]=synth("pressure",0.,.74)
 	banks["goat"]=synth("bleat",304.,.68)
@@ -53,9 +56,6 @@ func _ready():
 			"quy_crumble":1.88,"quy_gather":1.73,"quy_charge":1.54,"quy_fire":1.62}
 	for cue in guardian_sounds:
 		banks[cue]=synth(cue,0.,guardian_sounds[cue])
-	for i in [-12,-8,-5,-3,0,2,4,7,9,12,14]:
-		banks[i]=synth("lute",261.63*pow(2.0,i/12.0),2.0)
-
 	banks["claw"]=synth("claw",0.,.29)
 
 func synth(key,hz,duration):
@@ -123,9 +123,6 @@ func synth(key,hz,duration):
 			"bird":
 				var chirp=fmod(t,0.21)
 				v=sin(TAU*(1760+1750*chirp)*chirp+sin(57*t)*6)*sin(PI*chirp/0.21)*exp(-2.5*t)
-			"lute":
-				var w=TAU*hz*t+0.12*sin(24*t)
-				v=(sin(w)+0.32*sin(w*2.005)+0.21*sin(w*3.01)*exp(-8*t)+0.17*sin(w*1.007))*exp(-2.5*t)
 			"hit","break":
 				v=(noise*1.7+sin(610*t+11*(1-exp(-80*t))))*exp(-14*t)
 				if key=="break": v+=noise*sin(t*62)*exp(-5*t)
@@ -135,6 +132,14 @@ func synth(key,hz,duration):
 			"chime":
 				v=(sin(TAU*642.*t)+.63*sin(TAU*1380.*t)+.41*sin(TAU*2646.*t))*exp(-7.*t)
 				v+=noise*1.3*exp(-29.*t)
+			"wing_rush":
+				# Air rush, staggered electric snaps and a falling thunder tail.
+				var crack=exp(-110.*absf(t-.027))+.68*exp(-159.*absf(t-.066))+.42*exp(-170.*absf(t-.115))
+				var sweep=sin(PI*minf(t/.205,1.))
+				v=noise*(3.1*crack+1.42*sweep)
+				v+=.44*sin(TAU*(960.-1220.*t)*t+noise)*sweep
+				v+=.72*sin(TAU*(129.-153.*t)*t)*exp(-6.*t)
+				v+=.21*sin(TAU*1810.*t+sin(112.*t)*2.)*exp(-10.*t)
 			"thunder":
 				var roll=.62+.25*cos(21.*t)+.12*cos(53.*t)
 				v=noise*(exp(-27.*t)*2.1+roll*.97)*exp(-1.75*t)
@@ -209,9 +214,99 @@ func _process(dt):
 	elapsed-=dt
 	if elapsed>0: return
 	elapsed=0.44 if area<2 else 0.32
-	var n=melody[beat%melody.size()]
-	var pitch=[1.0,0.89,0.75,0.67][area]
 	if area<3 and beat%23==5: play("birdsong" if beat%2 else "bird",-18,rng.randf_range(.88,1.18))
-	if beat%4==0: play([-12,-5,-3,-8][int(beat/4)%4],-16,pitch*0.75)
-	if n>=0: play(n,-18,pitch)
 	beat+=1
+
+# Two reusable voices keep the outgoing theme alive during a transition.
+class Score extends Node:
+	const TRACKS=[preload("res://audio/thien_mon.ogg"),preload("res://audio/van_menh.ogg"),preload("res://audio/son_ha.ogg"),preload("res://audio/chien_tran.ogg")]
+	var voices=[]
+	var cues={}
+	var ui_voice=AudioStreamPlayer.new()
+	var current=-1
+	var active=0
+	var quiet=false
+	var muted=false
+	var music_level=65
+	var fx_level=80
+	var next_click=0
+	var config_path=preload("res://hero/local_accounts.gd").folder().path_join("audio.cfg")
+
+	func _ready():
+		for i in 2:
+			var voice=AudioStreamPlayer.new()
+			voice.volume_db=-80.
+			add_child(voice)
+			voices.append(voice)
+		add_child(ui_voice)
+		for row in [["click",[740.]],["open",[440.,660.]],["back",[554.,370.]],["accept",[440.,554.,830.]],["fail",[330.,277.]],["win",[440.,660.,880.,1108.]]]:
+			cues[row[0]]=tone(row[1])
+
+	func tone(notes):
+		var clip=AudioStreamWAV.new()
+		clip.mix_rate=22050
+		clip.format=AudioStreamWAV.FORMAT_16_BITS
+		var span=.17 if notes.size()==1 else .44
+		var data=PackedByteArray()
+		data.resize(2*ceili((span+.088*(notes.size()-1))*clip.mix_rate))
+		for j in notes.size():
+			for i in int(span*clip.mix_rate):
+				var t=float(i)/clip.mix_rate
+				var p=t*TAU*notes[j]
+				var v=(sin(p)+.28*sin(2.01*p)+.13*sin(3.83*p))*minf(1.,t*175.)*exp(-6.*t/span)
+				var at=(i+int(j*.088*clip.mix_rate))*2
+				data.encode_s16(at,data.decode_s16(at)+roundi(9500.*v))
+		clip.data=data
+		return clip
+
+	func cue(key):
+		if muted or fx_level==0 or DisplayServer.get_name()=="headless":return
+		var now=Time.get_ticks_msec()
+		if key=="click" and now<next_click:return
+		next_click=now+85
+		ui_voice.stream=cues[key]
+		ui_voice.volume_db=(-13. if key=="click" else -7.)+linear_to_db(fx_level*.01)
+		ui_voice.pitch_scale=1.+.025*(now%5-2) if key=="click" else 1.
+		ui_voice.play()
+
+	func switch_to(index):
+		if current==index:return
+		current=index
+		if index<0 or DisplayServer.get_name()=="headless":return
+		active=1-active
+		var voice=voices[active]
+		voice.stream=TRACKS[index]
+		voice.stream.loop=true
+		voice.volume_db=-80.
+		voice.play()
+		voice.stream_paused=muted
+
+	func _process(dt):
+		if current<0 and not voices[0].playing and not voices[1].playing:return
+		for i in 2:
+			var voice=voices[i]
+			if not voice.playing:continue
+			var target=music_level*.01*(.12 if quiet else .31) if current>=0 and i==active else 0.
+			var level=move_toward(db_to_linear(voice.volume_db),target,dt*(.75 if current<0 else .26))
+			voice.volume_db=linear_to_db(maxf(.0001,level))
+			if level<.0002 and (i!=active or current<0):voice.stop()
+
+	func adjust(off,music,effects):
+		muted=off
+		music_level=clampi(int(music),0,100)
+		fx_level=clampi(int(effects),0,100)
+		if muted or fx_level==0:ui_voice.stop()
+		for v in voices:v.stream_paused=muted
+
+	func restore():
+		var cfg=ConfigFile.new()
+		if not FileAccess.file_exists(config_path) or cfg.load(config_path)!=OK:return false
+		adjust(cfg.get_value("mix","muted",false),cfg.get_value("mix","music",65),cfg.get_value("mix","effects",80))
+		return true
+
+	func persist():
+		var cfg=ConfigFile.new()
+		cfg.set_value("mix","muted",muted)
+		cfg.set_value("mix","music",music_level)
+		cfg.set_value("mix","effects",fx_level)
+		return cfg.save(config_path)==OK

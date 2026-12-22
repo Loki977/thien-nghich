@@ -204,7 +204,9 @@ func run():
 	c.cores=8
 	c.act(g,"foundation")
 	check(c.foundation==1,"pill")
-	c.played=36000.
+	c.played=1500.
+	g.lv=10
+	g.xp=g.need()
 	c.energy=100000
 	for i in 12:c.act(g,"advance")
 	g.qi=g.maxqi()
@@ -272,6 +274,12 @@ func run():
 	g.lv=old_lv
 	g.change_zone(2)
 	check(not g.access_zone(3) and g.z.gates.size()>=1 and g.z.id==2,"no arena")
+	g.story.sync(g)
+	check(g.story.kind()=="pet_order","pet lesson before Dực Vệ")
+	g.qi=g.maxqi()
+	g.story.guide(g)
+	g.pet.confirm(g,g.scene.pin(g.p)-g.cam)
+	check(g.story.kind()=="stage","pet lesson finished")
 	var wing=g.nearest_enemy(INF,6)
 	check(wing and g.goal()==wing.p and not g.z.path(g.p,wing.p).is_empty(),"Dực Vệ outdoors")
 	var reward_energy=c.energy
@@ -332,7 +340,8 @@ func check_estate(g):
 	s.day=0
 	g.p=a.point(g,0)
 	g.interact()
-	a.crop=1
+	var fruit=a.season()*4+1
+	a.crop=fruit
 	g.interact()
 	check(s.fields.get("0",[]).size()==2,"hoe and seed")
 	g._process(.04)
@@ -352,7 +361,7 @@ func check_estate(g):
 	g.menu("")
 	g.p=a.point(g,0)
 	g.interact()
-	check(a.stock(1)==2,"peaches")
+	check(a.stock(fruit)==2,"seasonal fruit")
 	for i in 12:
 		g.p=a.point(g,i+22)
 		g.interact()
@@ -360,7 +369,7 @@ func check_estate(g):
 	a.open(g,1)
 	a.command(g,"build_1")
 	a.command(g,"brew")
-	check(s.jar==7 and a.stock(1)==0,"wine")
+	check(s.jar==7 and a.stock(fruit)==0,"wine")
 	a.command(g,"build_3")
 	check(s.sect,"founded")
 	for i in 24:a.advance_day()

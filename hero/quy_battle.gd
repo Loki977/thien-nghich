@@ -397,6 +397,10 @@ func tick(dt):
 			if skill==ROAR and before<.55:roar()
 			if skill==FIRE:sweep(before)
 		if elapsed+.000001>=ACTIVE[skill]:
+			if skill==ROAR and not second and not roar_hit:
+				boss.exposed_until=g.clock+3.
+				g.effect("shock",boss.p,.52,"82ffdb",Vector2.ZERO,158.)
+				g.say("Sơn Quy lộ sơ hở · 3 giây phản công")
 			skill=-1
 			cooldown=recovery
 		return

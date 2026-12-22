@@ -111,7 +111,7 @@ static func merge(target,patch):
 
 func balance():
 	var lines=[]
-	for area in Z.BOSS_SITES:
+	for area in Z.BOSS_SITES.keys()+[9,10,11,12,13]:
 		var zone=Z.new()
 		zone.setup(area)
 		for c in zone.camps:
@@ -133,7 +133,7 @@ func sample(zone,k,species,pos,elite,boss=""):
 	if boss in ["twin","mountain"]:
 		if not e.tuning.get("speed",0):e.speed=91 if boss=="twin" else 78
 		if not e.tuning.get("reach",0):e.reach=660
-	return [Z.NAMES[zone.id],Z.REALM[zone.id],id,rows[id].name,"Boss" if boss else ("Tinh anh" if elite else "Thường"),roundi(pos.x),roundi(pos.y),e.realm,e.level,base,e.hp,damage,e.damage,e.speed,e.reach,e.defense,e.rating,e.hp*(9 if boss=="deva" else 1)]
+	return [zone.field_name(),zone.field_id+1 if zone.field_id>=9 else Z.REALM[zone.id],id,rows[id].name,"Boss" if boss else ("Tinh anh" if elite else "Thường"),roundi(pos.x),roundi(pos.y),e.realm,e.level,base,e.hp,damage,e.damage,e.speed,e.reach,e.defense,e.rating,e.hp*(9 if boss=="deva" else 1)]
 
 const HEADER=["Bản đồ","Cảnh giới map","ID","Tên","Loại","X","Y","Cảnh giới","Cấp","HP gốc","HP","Công gốc","Công","Tốc độ","Tầm mở trận","Thủ","Lực chiến game","HP các mạng"]
 func export_csv(path):

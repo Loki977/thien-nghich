@@ -4,21 +4,35 @@ const EMPTY = {"pin":-1,"claimed":0,"stones":0,"seeds":0,"slime":0,"cap":0,"spid
 var state := EMPTY.duplicate()
 var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/journal.json"))
 
-func chance(level: int,n: int) -> float:
-	if level<0 or level>=cfg.chances.size() or n<1 or n>cfg.stone_limit:
-		return 0.
-	var rate: float = cfg.chances[level]
-	return snappedf(100.-(100.-rate)*pow(1.-cfg.extra_chance,n-1),.1)
+const RATE=[100,100,100,90,80,70,60,50,40,30,22,15,10,7,5]
+const LIMIT=[1,1,1,2,3,3,4,5,6,8,10,12,14,15,15]
+const GAIN=[0,3,6,9,12,15,19,23,27,32,37,43,50,58,68,80]
 
-func multiplier(lv: int) -> float:
-	return growth(lv,cfg.stat_base,cfg.stat_accel)*upgrade_scale(lv)
+func temper_cap(realm:int)->int:
+	return clampi((realm-5)*5,0,15)
+
+# Local inventory stacks share a code. Keep the counter when swapping bags or awakening.
+func temper_key(item:Vector2i)->String:
+	return "temper_%d_%d_%d"%[item.x,item.y%1000,item.y/2000]
+
+func attempts_left(item:Vector2i)->int:
+	var level=item.y/2000
+	return maxi(1,LIMIT[level]-int(state.get(temper_key(item),0))) if level in range(15) else 0
+
+func odds(item:Vector2i)->int:
+	var level=item.y/2000
+	if level not in range(15):return 0
+	return 100 if attempts_left(item)==1 else RATE[level]
+
+func multiplier(lv:int)->float:
+	return upgrade_scale(lv)
 
 var classic=false
 func upgrade_scale(lv:int)->float:
 	return 1. if classic else tier_scale(lv)
 
 func tier_scale(lv:int)->float:
-	return pow(100.,clampf(lv/15.,0.,1.))
+	return 1.+GAIN[clampi(lv,0,15)]*.01
 
 func growth(lv: int,base: float,accel: float) -> float:
 	return pow(base,lv)*pow(accel,lv*(lv-1)*.5)
@@ -44,29 +58,30 @@ func eligible(k,item: Vector2i) -> bool:
 	return item.x>=0 and item.x!=6 and not k.potion(item.x) and item.y>0 and item.y/2000<cfg.chances.size()
 
 # -1 invalid, 0 attempted, 1 upgraded. Only split a stack with room for the result.
-func enhance(k,item: Vector2i,slot: int,n: int) -> int:
-	var odds := chance(item.y/2000,n)
-	if not k.access("temper") or not eligible(k,item) or odds<=0 or state.stones<n:
-		return -1
-	var next := item+Vector2i(0,2000)
-	var lower := item-Vector2i(0,2000) if item.y>=2000 else item
+func enhance(k,item:Vector2i,slot:int,realm:int,wallet)->int:
+	var level=item.y/2000
+	var fee=5*(level+1)
+	if not k.access("temper") or not eligible(k,item) or level>=temper_cap(realm):return -1
+	if state.stones<1 or wallet.coins<fee:return -1
+	var next=item+Vector2i(0,2000)
 	if slot==-1:
-		if not k.count(item) or (k.count(item)>1 and (not k.fits(next) or not k.fits(lower))):
-			return -1
-	elif slot<0 or slot>=k.gear.size() or k.worn(slot)!=item:
-		return -1
-	state.stones -= n
-	var success: bool = k.loot.enhance(odds)
+		if not k.count(item) or (k.count(item)>1 and not k.fits(next)):return -1
+	elif slot<0 or slot>=k.gear.size() or k.worn(slot)!=item:return -1
+	var key=temper_key(item)
+	var success=k.loot.rng.randi_range(0,9999)<100*odds(item)
+	state.stones-=1
+	wallet.coins-=fee
 	if not success:
-		next = lower
+		state[key]=int(state.get(key,0))+1
+		return 0
+	state.erase(key)
 	k.clear_forge()
 	if slot==-1:
 		k.take(item)
 		k.add(next)
-	else:
-		k.set_worn(slot,next)
-	state.plus = maxi(state.plus,next.y/2000)
-	return int(success)
+	else:k.set_worn(slot,next)
+	state.plus=maxi(state.plus,level+1)
+	return 1
 
 func progress(g,id: int) -> int:
 	var key: String = cfg.entries[id].metric

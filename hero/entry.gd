@@ -9,7 +9,7 @@ const INK=Color("071623")
 const Story=preload("res://hero/main_story.gd")
 const PATHS=Story.PATHS
 const BOONS=Story.GIFTS
-const LINES=[["Ngự kiếm đón gió","Áp sát, liên trảm"],["Luyện thần ngưng khí","Thi triển pháp thuật"]]
+const LINES=[["Ngự kiếm đón gió","Áp sát, liên trảm"],["Nguyện thành Thần Minh","Thánh quang · Gọi hồn"]]
 const HAIR=[["Mặc Phong","Bạch Vân","Tùng Ảnh"],["Thanh Liên","Hồng Kết","Kim Chi","Song Điệp","Song Bện","Nguyệt Sương","Song Hoàn","Tuyết Liên"]]
 var haircut=0
 var heading=0
@@ -33,6 +33,8 @@ const Dragon=preload("res://hero/qi_dragon.gd")
 const TITLE=preload("res://hero/thien_nghich.png")
 var dragon=Dragon.new()
 var accounts=preload("res://hero/local_accounts.gd").new()
+var score=preload("res://âm.gd").Score.new()
+var sound_button:Button
 var account=""
 var screen="home"
 var username:LineEdit
@@ -41,7 +43,7 @@ var repeat_password:LineEdit
 var worker=Thread.new()
 var busy=false
 var remember:CheckBox
-var ticket="user://login_%d.dat"%OS.get_process_id() if "test" in OS.get_cmdline_user_args() else "user://login.dat"
+var ticket=accounts.folder().path_join("login.dat")
 var skies=[]
 var logo:ImageTexture
 
@@ -49,6 +51,12 @@ func path_for(i):
 	return accounts.save_for(account,i)
 
 func _ready():
+	get_tree().auto_accept_quit=true
+	add_child(score)
+	score.restore()
+	score.switch_to(0)
+	sound_button=button(1256,34,148,50,"Bật âm" if score.muted else "Tắt âm",toggle_sound)
+	buttons.pop_back()
 	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	portal_font.antialiasing=TextServer.FONT_ANTIALIASING_NONE
 	portal_font.subpixel_positioning=TextServer.SUBPIXEL_POSITIONING_DISABLED
@@ -57,9 +65,14 @@ func _ready():
 	image.resize(360,240,Image.INTERPOLATE_LANCZOS)
 	logo=ImageTexture.create_from_image(image)
 	lobby()
+	if not accounts.prepare():
+		message="Không thể mở thư mục saves. Kiểm tra quyền ghi."
+		for b in buttons:b.disabled=true
+		busy=true
+		return
 	if FileAccess.file_exists(ticket):
 		busy=true
-		message="Đang tự đăng nhập..."
+		message="Đang kiểm tra tài khoản đã lưu…"
 		for b in buttons:b.disabled=true
 		if worker.start(accounts.resume_login.bind(ticket))==OK:
 			while worker.is_alive():await get_tree().process_frame
@@ -69,7 +82,7 @@ func _ready():
 			forget_login()
 			auth_form(false)
 			message="Hãy đăng nhập lại."
-		else:read_servers()
+		else:lobby()
 
 func _exit_tree():
 	if worker.is_started():worker.wait_to_finish()
@@ -78,7 +91,7 @@ func read_servers():
 	slots.clear()
 	for i in SERVERS.size():
 		var path=path_for(i)
-		if account==accounts.DEMO and i==0 and not FileAccess.file_exists(path):path="user://van_khe_01.json"
+		if account==accounts.DEMO and i==0 and not FileAccess.file_exists(path):path=accounts.folder().path_join("van_khe_01.json")
 		var record={}
 		if FileAccess.file_exists(path) and not (account==accounts.DEMO and "test" in OS.get_cmdline_user_args()):
 			var data=JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -87,8 +100,16 @@ func read_servers():
 		slots.append(record)
 	servers()
 
+func toggle_sound():
+	if busy or page==2:return
+	score.adjust(not score.muted,score.music_level,score.fx_level)
+	sound_button.text="Bật âm" if score.muted else "Tắt âm"
+	if not score.persist():message="Chưa lưu được tùy chọn âm thanh."
+	score.cue("open")
+
 func clear():
 	for child in get_children():
+		if child==score or child==sound_button:continue
 		child.hide()
 		child.queue_free()
 	username=null
@@ -124,6 +145,7 @@ func button(x,y,w,h,label,action,primary=false):
 		b.add_theme_color_override(key,PALE)
 	b.add_theme_color_override("font_outline_color",Color("071321"))
 	b.add_theme_constant_override("outline_size",0)
+	if action!=toggle_sound:b.pressed.connect(score.cue.bind("click"))
 	b.pressed.connect(action)
 	add_child(b)
 	b.draw.connect(gild.bind(b,primary,label))
@@ -171,6 +193,19 @@ func lobby():
 	clear()
 	page=0
 	screen="home"
+	score.switch_to(0)
+	if not account.is_empty():
+		var title="Tiếp tục với "+account
+		var resume=button(884,512,428,74,title,read_servers,true)
+		var size=34
+		while size>17 and portal_font.get_string_size(title,0,-1,size).x>332:size-=1
+		resume.add_theme_font_size_override("font_size",size)
+		resume.clip_text=true
+		resume.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		resume.tooltip_text=title
+		button(884,608,428,70,"Đăng xuất",logout)
+		resume.grab_focus()
+		return
 	var login=button(884,512,428,74,"ĐĂNG NHẬP",auth_form.bind(false),true)
 	var register=button(884,608,428,70,"ĐĂNG KÝ",auth_form.bind(true))
 	register.add_theme_font_size_override("font_size",36)
@@ -186,6 +221,7 @@ func logout():
 		message="Chưa xóa được thông tin ghi nhớ."
 		return
 	account=""
+	score.cue("back")
 	slots.clear()
 	lobby()
 
@@ -224,6 +260,7 @@ func tick_icon(on):
 func auth_form(create):
 	clear()
 	screen="register" if create else "login"
+	score.cue("open")
 	var y=434 if create else 462
 	username=edit_box(898,y,400,"Tài khoản")
 	password=edit_box(898,y+64,400,"Mật khẩu",true)
@@ -237,7 +274,7 @@ func auth_form(create):
 		remember=CheckBox.new()
 		remember.position=Vector2(898,580)
 		remember.size=Vector2(400,38)
-		remember.text="Ghi nhớ và tự đăng nhập"
+		remember.text="Ghi nhớ tài khoản"
 		remember.add_theme_icon_override("checked",tick_icon(true))
 		remember.add_theme_icon_override("unchecked",tick_icon(false))
 		remember.add_theme_constant_override("h_separation",12)
@@ -245,6 +282,7 @@ func auth_form(create):
 		remember.add_theme_font_size_override("font_size",26)
 		for key in ["font_color","font_pressed_color","font_hover_color","font_focus_color"]:
 			remember.add_theme_color_override(key,PALE)
+		remember.toggled.connect(func(_on):score.cue("click"))
 		remember.disabled=OS.get_name()!="Windows"
 		add_child(remember)
 		buttons.append(remember)
@@ -280,6 +318,7 @@ func submit():
 			remembered=worker.wait_to_finish()
 	busy=false
 	if not message.is_empty():
+		score.cue("fail")
 		for b in buttons:b.disabled=false
 		for edit in [username,password,repeat_password]:
 			if is_instance_valid(edit):edit.editable=true
@@ -311,6 +350,9 @@ func servers():
 	clear()
 	page=0
 	screen="servers"
+	sound_button.show()
+	score.switch_to(0)
+	score.cue("accept")
 	for i in slots.size():
 		var b=button(358,264+i*106,724,90,"",select_slot.bind(i))
 		b.disabled=slots[i].has("error")
@@ -324,7 +366,7 @@ func servers():
 func _unhandled_input(event):
 	if busy or page==2 or not event.is_action_pressed("ui_cancel"):return
 	if page==1:servers()
-	elif screen=="servers":logout()
+	elif screen=="servers" and not FileAccess.file_exists(ticket):logout()
 	else:lobby()
 	get_viewport().set_input_as_handled()
 
@@ -352,6 +394,8 @@ func select_slot(i):
 		return
 	clear()
 	screen="character"
+	score.switch_to(1)
+	score.cue("open")
 	page=1
 	dao=0
 	gender=0
@@ -412,6 +456,7 @@ func sex(n):
 	pick(dao)
 
 func pick(n):
+	if n!=dao:score.cue("accept" if n==1 else "open")
 	dao=n
 	for j in choices.size():
 		choices[j].queue_redraw()
@@ -443,6 +488,9 @@ func launch(identity):
 	clear()
 	page=2
 	screen="loading"
+	score.cue("accept")
+	score.switch_to(-1)
+	sound_button.hide()
 	await loading(8,"Đang đọc hồ sơ")
 	await loading(22,"Đang tải tài nguyên")
 	var game_script=load(VANKHE.GAME)
@@ -458,7 +506,7 @@ func launch(identity):
 	await loading(68,"Đang chuẩn bị nhân vật")
 	game.Actor.prepare_skins()
 	if account==accounts.DEMO and selected==0 and slots[0] and not FileAccess.file_exists(game.save_path):
-		if DirAccess.copy_absolute(ProjectSettings.globalize_path("user://van_khe_01.json"),ProjectSettings.globalize_path(game.save_path))!=OK:
+		if DirAccess.copy_absolute(ProjectSettings.globalize_path(accounts.folder().path_join("van_khe_01.json")),ProjectSettings.globalize_path(game.save_path))!=OK:
 			game.free()
 			servers()
 			message="Không đọc được tiến độ cũ."
@@ -628,7 +676,7 @@ func _draw():
 		for i in 2:text(1215,364+i*38,LINES[dao][i],28)
 		ornament(1215,441,76)
 		text(1215,499,BOONS[dao],36,GOLD)
-		text(1215,570,"Vào game sẽ chốt phái",23,JADE)
+		text(1215,570,"Đổi một lần tới hết 3.5",23,JADE)
 		panel(Rect2(506,601,428,158))
 		halo(Vector2(720,539),183,.24)
 		draw_rect(Rect2(508,554,424,44),Color("041b28dc"))

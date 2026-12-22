@@ -9,7 +9,6 @@ const DOORS=[[702,190,9,"wine","Tửu quán Túy Nguyệt","Chủ quán Lục"],
 var stage
 var atlas
 var sprites
-var shadows
 var steam
 var people=[]
 var time=0.
@@ -39,16 +38,6 @@ func setup(region):
 	var quad=QuadMesh.new()
 	quad.size=Vector2(64,88)*PX
 	sprites=batch(quad,art,true)
-	var ink=StandardMaterial3D.new()
-	ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	ink.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink.albedo_color=Color("23153270")
-	var disc=CylinderMesh.new()
-	disc.radial_segments=12
-	disc.top_radius=1.
-	disc.bottom_radius=1.
-	disc.height=.025
-	shadows=batch(disc,ink,false)
 	steam=ShaderMaterial.new()
 	steam.shader=preload("res://tools/CanhSac/Cho/hoi.gdshader")
 	var plume=QuadMesh.new()
@@ -178,8 +167,5 @@ func tick(dt,rot):
 		sprites.set_instance_transform(count,Transform3D(rot.scaled(Vector3.ONE*scale_factor),
 			base+rot.y*32.*PX*scale_factor+rot.z*.49))
 		sprites.set_instance_custom_data(count,Color((a.id%4)*8+int(a.phase),floori(a.id/4.)*8+dir,0,1))
-		var radius=4.3 if a.kid else 5.8
-		shadows.set_instance_transform(count,Transform3D(Basis.from_scale(Vector3(radius,1.,radius*.66)),base))
 		count+=1
 	sprites.visible_instance_count=count
-	shadows.visible_instance_count=count

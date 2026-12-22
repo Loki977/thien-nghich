@@ -570,31 +570,3 @@ func timber_bridge(cx,cz,half_span,rail_z,rise,unit_scale,planks,lacquer,roof_to
 	roof(post_x*2+26*k,27*k,39*k,11*k,roof_tone)
 	origin=Transform3D.IDENTITY
 	end_site()
-
-func paint_shadow(mask,x,z,rx,rz,weight):
-	var cx=roundi(x*1.5)
-	var cy=roundi(z*1.5)
-	var w=ceili(rx*1.5)
-	var h=ceili(rz*1.5)
-	for j in range(max(0,cy-h),min(cy+h,mask.get_height())):
-		for i in range(max(0,cx-w),min(cx+w,mask.get_width())):
-			var r=Vector2((i-cx)/float(w),(j-cy)/float(h)).length_squared()
-			if r>1: continue
-			var value=mask.get_pixel(i,j).r
-			mask.set_pixel(i,j,Color(value*(1-weight*(1-smoothstep(.18,1.,r))),0,0))
-
-func canopy_shadows():
-	var mask=Image.create(int(L.WIDTH*1.5),600,false,Image.FORMAT_R8)
-	mask.fill(Color.WHITE)
-	for pine_spec in L.PINES:
-		paint_shadow(mask,pine_spec[0],pine_spec[1],16.,10.,.59)
-	for v in L.TREES:
-		var x=v[0]
-		var z=v[1]
-		paint_shadow(mask,x,z,16,10,.68)
-		paint_shadow(mask,x+19*v[2],z+10*v[2],42*v[2],25*v[2],.36)
-		for i in 14:
-			paint_shadow(mask,x+v[2]*(19+cos(i*1.79)*27),z+v[2]*(10+sin(i*1.79)*16),rng.randf_range(5,13),rng.randf_range(4,9),.22)
-	# Buildings cast live shadows so a demolished roof leaves no baked silhouette.
-	var tex=ImageTexture.create_from_image(mask)
-	for m in materials+liquids: m.set_shader_parameter("shade_map",tex)

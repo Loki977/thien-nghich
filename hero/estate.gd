@@ -16,7 +16,7 @@ const MATERIAL=["Gỗ","Đá","Cỏ khô"]
 const CREW=["Diệp Ninh","Mộc An","Lục Kiếm"]
 const COSTS=[[6,4,3],[4,3,2],[2,1,1],[8,6,4]]
 const PRIZES=["Nâng nhà","Xây hầm rượu","Đặt đèn hoa","Dựng sơn môn"]
-var state={"survey":0,"orders":{},"merit":0,"day":0,"time":0.0,"bag":{},"fields":{},"taken":{},"wood":[0,0,0],"house":1,"cellar":false,"decor":0,"wine":0,"jar":0,"sect":false,"crew":0,"veins":0,"harvest":0,"delivery":-1}
+var state={"sanctum":0,"mission":-1.,"survey":0,"orders":{},"merit":0,"day":0,"time":0.0,"bag":{},"fields":{},"taken":{},"wood":[0,0,0],"house":1,"cellar":false,"decor":0,"wine":0,"jar":0,"sect":false,"crew":0,"veins":0,"harvest":0,"delivery":-1}
 var page=0
 var crop=0
 var message=""
@@ -30,6 +30,7 @@ func restore(data):
 	for k in state:
 		if data.has(k):
 			state[k]=int(data[k]) if state[k] is int else data[k]
+	state.sanctum=clampi(state.sanctum,0,5)
 	state.wood=state.wood.map(func(n):return int(n))
 	crop=season()*4
 	dirty=true
@@ -66,6 +67,7 @@ func advance_day():
 	dirty=true
 
 func tick(g,dt):
+	if state.mission>0.:state.mission=maxf(0.,state.mission-dt)
 	state.time+=dt
 	if state.time>=DAY_SECONDS:
 		while state.time>=DAY_SECONDS:
@@ -74,7 +76,7 @@ func tick(g,dt):
 			state.time=remainder
 		g.say(calendar())
 		g.save_state()
-	if dirty and g.z.id==5 and g.scene.region:
+	if dirty and g.z.field_id==5 and g.scene.region:
 		g.scene.region.refresh_farm()
 		dirty=false
 
@@ -104,7 +106,7 @@ func entries(g,out):
 		if not state.taken.has(str(i)):out.append([point(g,i),"estate",i,describe(i)])
 
 func interact(g,i):
-	if g.z.id!=5 or g.p.distance_to(point(g,i))>108. or state.taken.has(str(i)):return
+	if g.z.field_id!=5 or g.p.distance_to(point(g,i))>108. or state.taken.has(str(i)):return
 	var key=str(i)
 	if i<18:
 		var f=state.fields.get(key,null)
@@ -148,23 +150,24 @@ func open(g,tab=0):
 	if g.cultivation.realm<5:
 		g.say("Đạt Luyện Khí để mở Gia viên Thanh Vân")
 		return
-	if g.z.id!=5:
-		g.travel(5)
+	if g.z.field_id!=5:
+		g.route_to(5)
 		return
 	page=tab
 	message=""
 	g.menu("estate")
 
 func objective(g):
-	if g.z.id==5 and not state.harvest:return ["Khai khẩn linh điền","Cuốc đất · I chọn giống · E gieo"]
+	if g.z.field_id==5 and not state.harvest:return ["Khai khẩn linh điền","Cuốc đất · I chọn giống · E gieo"]
 	if g.stage<11:return ["Trang viên Thanh Vân","I quản lý · M về chính tuyến"]
 	if not state.sect:return ["Khai tông lập phái","I · Dựng sơn môn tại gia viên"]
 	if state.crew<2:return ["Chiêu mộ đồng môn","I · Mời hai người vào tông"]
+	if g.story.kind()=="raid":return ["Huyết Ma sứ giả","Phá hai ấn ở Trúc Lâm"]
 	if state.veins==0:return ["Tranh linh mạch","Đánh bại Hắc Nham ở Trúc Lâm"]
 	return ["Tông môn Thanh Vân","I giao sản vật · Giữ linh mạch"]
 
 func journal(g):
-	if g.z.id==5:return "Tây · Linh điền     Bắc · Nhà trúc     Đông · Hầm rượu     Nam · Chợ phiên"
+	if g.z.field_id==5:return "Tây · Linh điền     Bắc · Nhà trúc     Đông · Hầm rượu     Nam · Chợ phiên"
 	if g.stage==11:return objective(g)[1]
 	if g.stage==9:return SURVEY[state.survey][4] if state.survey<3 else "Ba mảnh ghép thành bản đồ. Vào Trúc Lâm tìm Dực Vệ."
 	return ["Tạ Vân nhận dạy Dẫn Khí Quyết.","Tìm hạt giống và giúp A Đào hồi phục vườn thuốc.","Dấu chân Hỏa hồ dẫn tới một linh mạch vô chủ.","Lyra trao ấn truy tìm Dực Vệ. Luyện Khí mở Gia viên.","Mang mảnh sao về gặp Tạ Vân và nhận Đạo Ấn."][int(g.stage>=2)+int(g.stage>=6)+int(g.stage>=9)+int(g.stage>=10)]
@@ -237,7 +240,7 @@ func recruit(g):
 	return CREW[n]+" đã nhập môn."
 
 func command(g,cmd):
-	if g.z.id!=5 or g.cultivation.realm<5 or g.panel!="estate":return
+	if g.z.field_id!=5 or g.cultivation.realm<5 or g.panel!="estate":return
 	message=""
 	var n=int(cmd.get_slice("_",1))
 	match cmd.get_slice("_",0):
@@ -279,6 +282,26 @@ func command(g,cmd):
 				state.wine-=1
 				message="Bán rượu · +85 xu"
 		"recruit":message=recruit(g)
+		"sanctum":
+			var fee=100*(state.sanctum+1)
+			if not state.sect or state.veins<1:message="Lập tông và thắng Hắc Nham để khai phủ."
+			elif state.sanctum>=5:message="Động phủ đã viên mãn."
+			elif g.coins<fee:message="Cần %d xu."%fee
+			else:
+				g.coins-=fee
+				state.sanctum+=1
+				message="Thiền tại trang viên · +%d%% linh khí"%(state.sanctum*5)
+		"mission":
+			if not state.sect or state.crew<2:message="Cần hai đồng môn."
+			elif state.mission>0.:message="Đệ tử đang tìm quặng."
+			elif state.mission==0.:
+				g.gear.kit.journal.state.stones+=1
+				state.mission=-1.
+				message="Đã nhận 1 Đá rèn."
+			elif consume_kind(0,2):
+				state.mission=600.-60.*state.crew
+				message="Đã phái đệ tử tìm quặng."
+			else:message="Cần 2 lương thực cùng loại."
 		"deliver":
 			if state.delivery==state.day:message="Hôm nay đã giao hàng."
 			elif consume_kind(0,2):
@@ -286,6 +309,11 @@ func command(g,cmd):
 				g.coins+=36
 				g.cultivation.energy+=90
 				message="Giao lương · +36 xu, +90 linh khí"
+				if state.sect and state.crew>=2:
+					g.season.reset_day(g)
+					if not g.season.claims.has("shard_boss"):
+						g.gear.treasury.award(g,"boss")
+						message+=" · Hỗ trợ thủ lĩnh +5 Mảnh Linh Khí"
 			else:message="Cần 2 nông sản cùng loại."
 	dirty=true
 	g.save_state()
@@ -296,7 +324,7 @@ func walk(g,i):
 	g.click_use=false
 
 func companions(g):
-	if g.z.id!=5:return
+	if g.z.field_id!=5:return
 	for i in state.crew:
 		if g.actors.has_node("Ally"+str(i)):continue
 		var a=g.Actor.new()
@@ -395,9 +423,13 @@ func draw(h):
 				h.tx(775,306+i*53,["Dược sư   ·   2 hoa","Liệp hộ   ·   2 thịt thú","Kiếm khách   ·   1 vò rượu"][i],16,h.JADE)
 				h.tx(1220,306+i*53,"Đã nhập môn" if i<state.crew else "Chưa mời",15,h.GOLD,2)
 			h.button(535,445,339,"Mời đồng môn kế tiếp","farm_recruit")
-			h.button(888,445,340,"Giao 2 lương thực mỗi ngày","farm_deliver")
-			h.tx(539,541,"Hai đồng môn mở trận tranh linh mạch với Hắc Nham tại Trúc Lâm.",16)
-			h.tx(539,579,"Mỗi người tăng 5%% sát thương lên thủ lĩnh. Thắng %d trận."%state.veins,16,h.JADE)
+			h.button(888,445,340,"Giao lương · 2 nông sản","farm_deliver")
+			var fee=100*(state.sanctum+1)
+			h.button(535,512,339,"Động phủ V · Viên mãn" if state.sanctum>=5 else "Nâng phủ · %d xu"%fee,"farm_sanctum")
+			var job="Phái đi · 2 lương thực" if state.mission<0. else ("Nhận 1 Đá rèn" if state.mission==0. else "Tìm quặng · %ds"%ceili(state.mission))
+			h.button(888,512,340,job,"farm_mission")
+			h.tx(539,593,"Thiền tại trang viên +%d%% · Mời hai đồng môn để tranh mạch với Hắc Nham."%(state.sanctum*5),16)
+			h.tx(539,626,"Mỗi người tăng 5%% sát thương lên thủ lĩnh. Thắng %d trận."%state.veins,16,h.JADE)
 	h.tx(712,701,message if message else "Một ngày dài 60 phút chơi   ·   Đổi mùa lúc 0 giờ Việt Nam   ·   Ngủ không tăng lịch luyện",18,h.GOLD,1,h.bold)
 
 
@@ -451,6 +483,7 @@ func deliver(g,n):
 	t.change(g,job[2],-job[3])
 	state.orders[str(n)]=period
 	state.merit+=1
+	g.season.activity(g,"sect")
 	g.coins+=job[4]
 	g.cultivation.energy+=job[5]
 	if MEDICINE_BONUS.has(job[2]):

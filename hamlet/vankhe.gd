@@ -2,13 +2,33 @@ extends "res://hamlet/east.gd"
 
 const Puppet=preload("res://actors.gd")
 const Beasts=preload("res://tools/CanhSac/Pixel/beasts.gd")
-const FOOTPRINT={"guard":Vector2(72,47),"simian":Vector2(39,28),"selene":Vector2(38,27),
-	"deva":Vector2(42,29),"mountain":Vector2(78,57),"twin":Vector2(84,60)}
 var w
 var actors=[]
 var boss_card=[]
 var field_sprites=preload("res://tools/CanhSac/Pixel/field_flock.gd").new()
 var player=[]
+var mirror
+var blood_card
+
+func draw_emissary(g,feet):
+	if not blood_card:
+		blood_card=Sprite3D.new()
+		blood_card.texture=preload("res://hero/huyet_ma.png")
+		blood_card.hframes=2
+		blood_card.vframes=2
+		blood_card.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		blood_card.pixel_size=.187
+		blood_card.offset.y=290
+		blood_card.alpha_cut=SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		blood_card.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(blood_card)
+	var raid=g.emissary
+	var e=raid.boss
+	blood_card.visible=true
+	blood_card.position=feet+Vector3.UP*(4.+sin(g.clock*2.6)*3.)
+	blood_card.frame=raid.pose()
+	blood_card.flip_h=e.a.facing<0
+	blood_card.modulate=Color.WHITE.lerp(Color(1.75,.62,.64),clampf(e.a.flash*7.,0.,1.))
 var seal_ring=[]
 var companion=[]
 var patches=[]
@@ -202,7 +222,8 @@ func create(scene):
 	begin_site(344,350,10.,24.,-.37)
 	boat()
 	end_site()
-	canopy_shadows()
+	# Preserve the original seed sequence for the village's trees and stones.
+	for i in L.TREES.size()*28:rng.randf()
 	for spec in L.TREES:
 		tree(spec[0],spec[1],spec[2],spec[3])
 		for i in 6: stone(spec[0]+rng.randf_range(-12,12),spec[1]+rng.randf_range(-6,6),rng.randf_range(1.8,5.7))
@@ -306,7 +327,7 @@ func make_puppet(k):
 	actor.kind=k
 	actors.append(billboard(actor,Vector2i(144,96),82,.466))
 
-func boss_floor(pair,key,pixel_size,sky=0.):
+func boss_floor(pair,key,pixel_size):
 	var sprite=pair[0]
 	# Render each atlas pixel at exactly 2x, preserving size and joint offsets in world space.
 	var density=2./Beasts.SCALE[key]
@@ -318,9 +339,6 @@ func boss_floor(pair,key,pixel_size,sky=0.):
 		mat.shader=preload("res://tools/CanhSac/Pixel/boss_floor.gdshader")
 		mat.set_shader_parameter("pose",pair[2].get_texture())
 		sprite.material_override=mat
-	var unit=sprite.global_basis.x.length()*pixel_size*Beasts.SCALE[key]
-	sprite.material_override.set_shader_parameter("footprint",FOOTPRINT[key]*unit)
-	sprite.material_override.set_shader_parameter("shade",lerpf(.66,.24,sky))
 
 const Adjust=preload("res://codex_rules.gd")
 static func style_card(sprite,id):
@@ -349,7 +367,7 @@ func draw_boss(src,feet):
 		sprite.scale=Vector3(factor,factor,1.)
 	sprite.modulate=Color.WHITE if pose.key=="deva" else src.modulate
 	style_card(sprite,"atlas/"+("maiden" if pose.key=="deva" and pose.human else pose.key))
-	boss_floor(boss_card,pose.key,.466,0. if pose.key=="guard" else pose.sky)
+	boss_floor(boss_card,pose.key,.466)
 	boss_card[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	var actor=boss_card[1]
 	actor.guard_pose=pose
@@ -519,6 +537,7 @@ func set_view(dt):
 	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation+g.hero.ride)+rot.z*.98
 	var presence=preload("res://hamlet/transit.gd").opacity(g)
 	var dye=g.hero.modulate.lerp(Color(1.6,2.,2.1),1.-presence)
+	dye=dye.lerp(Color(1.8,1.64,1.32,dye.a),g.path_arts.wings.focus)
 	player[0].modulate=Color(dye,dye.a*presence)
 	player[0].alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED if presence<1. else SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	# Nine tails span up to 141 source pixels on either side of the saddle.
@@ -561,6 +580,8 @@ func set_view(dt):
 	# Enemies of the same kind share the game clock. Draw each distinct
 	# pose once per frame, keeping hit tint, facing and scale per billboard.
 	var poses={}
+	if blood_card:blood_card.visible=false
+	if mirror:mirror.visible=false
 	for src in g.actors.get_children():
 		if not src.visible or src==g.hero or src.is_queued_for_deletion() or src.kind>=g.Zones.MOUNTAIN: continue
 		var creep=Puppet.is_creep(src.kind)
@@ -574,8 +595,20 @@ func set_view(dt):
 		actor_screens[src]=at
 		scales[src.position]=lens_zoom*depth/maxf(depth*.45,-local.z)
 		if src.kind==6:
+			if g.emissary and src==g.emissary.boss.a:
+				draw_emissary(g,feet+rot.z*1.12)
+				continue
 			draw_boss(src,feet+rot.z*1.12)
 			boss_visible=true
+			continue
+		if src.has_meta("mirror"):
+			if not mirror:
+				mirror=player[0].duplicate()
+				add_child(mirror)
+				mirror.flip_h=true
+				mirror.modulate=Color("997cde")
+			mirror.position=feet+rot.z*.98
+			mirror.visible=true
 			continue
 		if creep and field_sprites.show_pose(self,src,feet+rot.z*1.12):continue
 		if used==actors.size(): make_puppet(src.kind)
@@ -649,12 +682,12 @@ func set_view(dt):
 			ripple_pos=world_point(art.at)/8.
 			pulse=glow
 	for e in g.fx:
-		if not e.kind in ["bolt","wave","slash","pillar","shock"]:continue
+		if not e.kind in ["bolt","wave","slash","pillar","shock","array","sigil","ring","pickup","arc"]:continue
 		var pt=e.p+e.v*e.r*minf(e.t/e.life*1.65,1.) if e.kind=="wave" else e.p
 		if e.kind=="wave" or e.kind=="slash":
 			var source=world_point(pt+Vector2(0,32))/8.
 			gust=Vector3(source.x,source.z,1.31*(1.-smoothstep(.53,1.,e.t/e.life)))
-		var value=(1.-e.t/e.life)*(.4 if e.kind=="slash" else .83)
+		var value=(1.-e.t/e.life)*(.51 if e.kind in ["slash","ring","pickup"] else .89)
 		var c=Vector3(e.color.r,e.color.g,e.color.b)*value
 		if c.length_squared()>pulse.length_squared():
 			ripple_pos=world_point(pt)/8.
@@ -697,9 +730,6 @@ func set_view(dt):
 	var rider=cam.to_local(player[0].global_position+Vector3.UP*1.1)
 	if sanctum.tablet_material and sanctum.root.visible:
 		sanctum.tablet_material.set_shader_parameter("rider",rider)
-	if g.field_magic.flash.length_squared()>.001 and pulse.length_squared()<.01:
-		pulse=g.field_magic.flash
-		ripple_pos=g.field_magic.light_at
 	if g.z.id==8:
 		var burn=Vector4.ZERO
 		if g.lair and g.lair.hp>0:
@@ -711,26 +741,30 @@ func set_view(dt):
 		mat.set_shader_parameter("clock",g.clock)
 		mat.set_shader_parameter("hero",hero_pos)
 		mat.set_shader_parameter("focus_depth",depth)
-		mat.set_shader_parameter("pulse",pulse)
-		mat.set_shader_parameter("pulse_at",ripple_pos)
+		spell_light(mat,g)
 	for mat in liquids:
 		mat.set_shader_parameter("clock",g.clock)
-		mat.set_shader_parameter("pulse",pulse)
-		mat.set_shader_parameter("pulse_at",ripple_pos)
+		spell_light(mat,g)
 		mat.set_shader_parameter("wake",g.arts.terrain.wake)
 		mat.set_shader_parameter("focus_depth",depth)
+
+func spell_light(mat,g):
+	mat.set_shader_parameter("pulse",pulse)
+	mat.set_shader_parameter("pulse_at",ripple_pos)
+	mat.set_shader_parameter("element_light",g.field_magic.flash)
+	mat.set_shader_parameter("element_at",g.field_magic.light_at)
 
 func map(h,rect):
 	h.draw_rect(rect,Color("345958"))
 	h.draw_colored_polygon(mapped(rect),Color("8e995f"))
-	var size=rect.size/w.z.bounds
+	var size=rect.size*L.S/w.z.bounds
 	for i in range(0,320,4):
 		h.draw_line(rect.position+Vector2(L.stream(i),i)*size,rect.position+Vector2(L.stream(i+4),i+4)*size,"6bbab7",38)
 	for a in [[35,212,962,224],[774,123,774,308],[313,58,314,334],[134,157,150,218],[479,145,461,225],[109,80,509,80]]:
 		h.draw_line(rect.position+Vector2(a[0],a[1])*size,rect.position+Vector2(a[2],a[3])*size,"ecd099",10)
 	for s in L.HOMES:
 		if w.z.ruins.has(Vector2i(s[0],s[1])): continue
-		h.draw_set_transform(rect.position+Vector2(s[0],s[1])*size,-s[4])
+		h.draw_set_transform(rect.position+Vector2(s[0],s[1])*size,-s[4],size)
 		var r=Rect2(-s[2]*.5,-s[3]*.3,s[2],s[3]*.6)
 		h.draw_rect(r,"3f4552")
 		h.draw_rect(r,Color(GOLD),false,2)

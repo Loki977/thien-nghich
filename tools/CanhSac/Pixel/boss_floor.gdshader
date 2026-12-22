@@ -2,8 +2,6 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha, blend_premul_alpha;
 
 uniform sampler2D pose : source_color, filter_nearest, repeat_disable;
-uniform vec2 footprint;
-uniform float shade;
 varying vec2 offset_view;
 
 void vertex() {
@@ -17,11 +15,9 @@ void vertex() {
 void fragment() {
 	// The transparent SubViewport already contains premultiplied colour.
 	vec4 ink = texture(pose, UV) * COLOR;
-	vec2 ground = offset_view / (footprint * vec2(1.0, max(INV_VIEW_MATRIX[2].y, 0.2)));
-	float shadow = shade * (1.0 - smoothstep(0.02, 1.0, dot(ground,ground))) * (1.0 - ink.a);
-	if (ink.a + shadow < 0.004) discard;
-	ALBEDO = ink.rgb + vec3(0.035, 0.045, 0.085) * shadow;
-	ALPHA = ink.a + shadow;
+	if (ink.a < 0.004) discard;
+	ALBEDO = ink.rgb;
+	ALPHA = ink.a;
 
 	// Only the low part of a camera-facing card can pierce terrain. Slide
 	// these fragments along their own view ray to the plane at the feet.

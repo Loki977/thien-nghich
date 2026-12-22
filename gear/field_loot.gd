@@ -37,12 +37,12 @@ func scatter(g,e,rewards):
 			if not g.z.valid(target) or not g.z.can_walk(e.p,target):continue
 			var space=42.*42.
 			for d in items:
-				if d.zone==g.z.id:space=minf(space,d.at.distance_squared_to(target))
+				if d.zone==g.z.field_id:space=minf(space,d.at.distance_squared_to(target))
 			if space>best:
 				best=space
 				pos=target
 			if best>=42.*42.:break
-		items.append({"zone":g.z.id,"at":pos,"from":e.p,"payload":row[0],"n":row[1],"rank":row[2],
+		items.append({"zone":g.z.field_id,"at":pos,"from":e.p,"payload":row[0],"n":row[1],"rank":row[2],
 			"owner":owner,"source":source,"age":-i*.042})
 	if e.k==6:g.music.play("chime",-10.)
 	else:g.music.play("pick",-19.,g.music.rng.randf_range(1.07,1.23))
@@ -57,7 +57,7 @@ func available(g,pack):
 func entries(g,entries):
 	if g.airborne():return
 	for d in items:
-		if d.get("owner","") in ["",g.save_path] and d.zone==g.z.id and d.age>=FLIGHT and d.at.distance_squared_to(g.p)<=REACH*REACH:
+		if d.get("owner","") in ["",g.save_path] and d.zone==g.z.field_id and d.age>=FLIGHT and d.at.distance_squared_to(g.p)<=REACH*REACH:
 			entries.append([d.at,"pickup",0,"Nhặt chiến lợi phẩm quanh đây"])
 	for pack in g.packs:
 		if available(g,pack):entries.append([pack.center,"steal",pack,"Trộm túi thuốc · Có thể bị phát hiện"])
@@ -65,27 +65,29 @@ func entries(g,entries):
 func click(g,at):
 	if g.airborne():return null
 	for d in items:
-		if d.get("owner","") in ["",g.save_path] and d.zone==g.z.id and d.at.distance_to(at)<28.:return d.at
+		if d.get("owner","") in ["",g.save_path] and d.zone==g.z.field_id and d.at.distance_to(at)<28.:return d.at
 	for pack in g.packs:
 		if available(g,pack) and pack.center.distance_to(at)<30.:return pack.center
 	return null
 
 func boss_name(g):
+	if g.z.id==2 and g.lair and g.lair.get("title","")=="Huyết Ma sứ giả":return "Huyết Ma sứ giả"
 	return g.z.BOSS_NAMES.get(g.z.id,"Huyền Quy" if g.z.id==1 else "Dực Vệ")
 
 func boss_goal(g):
 	if g.boss_clear:
 		for d in items:
-			if d.get("owner","") in ["",g.save_path] and d.zone==g.z.id and d.source==boss_name(g):return d.from
+			if d.get("owner","") in ["",g.save_path] and d.zone==g.z.field_id and d.source==boss_name(g):return d.from
 	return Vector2.ZERO
 
 func pickup(g):
 	if g.airborne():return
 	var t=g.gear.treasury
 	var names=[]
+	var waiting=g.gear.journey.pending.size()
 	for i in range(items.size()-1,-1,-1):
 		var d=items[i]
-		if d.get("owner","") not in ["",g.save_path] or d.zone!=g.z.id or d.age<FLIGHT or g.p.distance_to(d.at)>REACH:continue
+		if d.get("owner","") not in ["",g.save_path] or d.zone!=g.z.field_id or d.age<FLIGHT or g.p.distance_to(d.at)>REACH:continue
 		items.remove_at(i)
 		var key=d.payload
 		if key is Array and key[0]<0:
@@ -96,6 +98,7 @@ func pickup(g):
 				-3:g.coins+=d.n
 				-4:k.journal.state.stones+=d.n
 				-5:k.journal.state.seeds+=d.n
+			g.received(LABELS[-int(key[0])-1],d.n,"ffe197")
 			names.append(LABELS[-int(key[0])-1]+" ×%d"%d.n)
 			t.log_entry(d.source,names.back())
 		elif key is Array:
@@ -103,12 +106,13 @@ func pickup(g):
 		else:
 			t.change(g,key,d.n)
 			var name=t.data.materials[key][0] if key in t.data.materials else t.CARGO[key]
+			g.received(name,d.n)
 			names.append(name+" ×%d"%d.n)
 			t.log_entry(d.source,names.back())
-		g.burst(d.at,6,g.gear.kit.tiers[d.rank-1].color,68)
+		if names.size()<=3:g.effect("pickup",d.at,.46,g.gear.kit.tiers[d.rank-1].color,Vector2.ZERO,40.+d.rank*4.)
 	if names.is_empty():return
 	g.music.play("pick")
-	g.say("Nhặt được "+" · ".join(names.slice(0,2))+(" và %d món khác"%(names.size()-2) if names.size()>2 else ""))
+	if g.gear.journey.pending.size()>waiting:g.say("Túi đầy · %d món chờ nhận"%(g.gear.journey.pending.size()-waiting))
 	g.save_state()
 
 func steal(g,pack):
@@ -119,6 +123,8 @@ func steal(g,pack):
 		var key="gather" if rng.randf()<.32 else "pills"
 		g.gear.treasury.change(g,key,1)
 		g.flowers+=1
+		g.received(g.gear.treasury.CARGO[key],1)
+		g.received("Linh Thảo",1)
 		var msg=g.gear.treasury.CARGO[key]+" ×1 · Linh Thảo ×1"
 		g.gear.treasury.log_entry("Trộm túi thuốc",msg)
 		g.say("Lấy được "+msg)
@@ -140,15 +146,11 @@ func draw(w):
 		if not available(g,pack) or g.p.distance_squared_to(pack.center)>920.*920.:continue
 		var p=w.pin(pack.center)
 		var y=-12.+sin(g.clock*2.)*1.7
-		w.lit(p+Vector2(0,y),28.,Color("71eca08a"))
-		w.draw_circle(p+Vector2(0,y),9.,Color("152c32"))
-		w.draw_circle(p+Vector2(0,y),7.,Color("318474"))
-		w.draw_rect(Rect2(p+Vector2(-5,y-10),Vector2(10,5)),Color("b95a37"))
-		w.draw_line(p+Vector2(-4,y-5),p+Vector2(4,y-5),Color("ffd593"),2.)
-		w.draw_line(p+Vector2(-3,y+2),p+Vector2(3,y+2),Color("cdfab7"),2.)
-		w.draw_line(p+Vector2(0,y-1),p+Vector2(0,y+5),Color("cdfab7"),2.)
+		var center=p+Vector2(0,y)
+		tiles.shimmer(w,center,Vector2.ONE*44.,Color("71eca0ba"),g.clock*.65)
+		tiles.resource_icon(w,center,"pills",25.)
 	for d in items:
-		if d.zone!=g.z.id or d.age<0.:continue
+		if d.zone!=g.z.field_id or d.age<0.:continue
 		var to=w.pin(d.at)
 		if not view.has_point(to):continue
 		var rank=d.rank
@@ -159,19 +161,15 @@ func draw(w):
 		var beat=g.clock*3.7+d.at.x
 		var k=w.region.pixel_scale(d.at)
 		var p=loc-Vector2(0,15.+sin(beat)*1.3+sin(PI*u)*69.)*k
-		var size=(24.+d.rank*1.8)*k
-		w.draw_set_transform(loc,0.,Vector2(k,k*.35))
-		w.draw_circle(Vector2.ZERO,13.,Color("08131b93"))
-		w.draw_arc(Vector2.ZERO,13.,0,TAU,24,Color(c,.75),1.6,true)
-		w.draw_set_transform(Vector2.ZERO)
-		if d.get("owner","") not in ["",g.save_path]:
-			w.draw_arc(p,size*.55,0,TAU,20,Color("ff715f"),2.)
-			w.draw_line(p-Vector2.ONE*size*.38,p+Vector2.ONE*size*.38,Color("ff715f"),2.)
-		w.lit(p,size*1.35,Color(c,.58))
-		var height=(20.+d.rank*5.)*k
-		if d.rank>=4:
-			w.draw_line(loc,p-Vector2(0,height),Color(c,.23),6.*k)
-			w.draw_line(loc,p-Vector2(0,height),Color(c,.76),1.25*k)
+		var size=(24.+rank*1.8)*k
+		var reserved=d.get("owner","") not in ["",g.save_path]
+		var tint=Color("ff715f") if reserved else c
+		tiles.shimmer(w,loc,Vector2(2.1,.94)*size,Color(tint,.63),beat*.14)
+		if rank>=4 and g.settings.detail>0:
+			tiles.shimmer(w,p,Vector2.ONE*size*1.94,Color(tint,.75),beat*.22)
+		if reserved:
+			w.draw_string_outline(g.ui.font,p+Vector2(-22,-size*.6),"Đã giữ",0,-1,13,3,Color("0d1022"))
+			w.draw_string(g.ui.font,p+Vector2(-22,-size*.6),"Đã giữ",0,-1,13,tint)
 		var key=d.payload
 		if key is Array and key[0]>=0:
 			tiles.draw_item(w,int(key[0]),int(key[1])%10,Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size))
@@ -183,6 +181,3 @@ func draw(w):
 			var font_size=maxi(10,roundi(14*k))
 			w.draw_string_outline(g.ui.font,at,label,0,-1,font_size,3,Color("0d1022"))
 			w.draw_string(g.ui.font,at,label,0,-1,font_size,Color("fff2ca"))
-		for j in 3:
-			var f=fposmod(beat*.18+j*.333,1.)
-			w.draw_circle(p+Vector2(sin(beat+j*2.)*12.*k,-f*height),1.3*k,Color(c,sin(f*PI)))

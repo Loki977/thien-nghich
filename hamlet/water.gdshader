@@ -5,6 +5,8 @@ render_mode unshaded,cull_disabled,depth_draw_always;
 uniform float clock;
 uniform vec4 wake;
 uniform vec3 pulse;
+uniform vec3 element_light;
+uniform vec3 element_at;
 uniform vec3 pulse_at;
 
 float crest(vec2 p){
@@ -22,8 +24,6 @@ uniform int falls;
 uniform vec2 extent;
 uniform float focus_depth;
 uniform sampler2D depth_map : hint_depth_texture, filter_nearest, repeat_disable;
-uniform sampler2D shade_map : filter_linear, repeat_disable;
-uniform vec2 shade_scale;
 uniform vec2 plunge;
 varying vec3 wp;
 varying float drop;
@@ -147,19 +147,17 @@ void fragment(){
 		vec2 refract_p=p+.22*(vec2(chop,ripples)-.5);
 		vec2 stone=cobbles(refract_p*vec2(2.1,2.45));
 		float sun=smoothstep(.32,.72,noise(p*.119+vec2(.02*t,.011*t))+.14*sin(p.y*.53));
-		float ao=texture(shade_map,p*shade_scale).r;
 		float shallow=1.-smoothstep(.09,1.52,depth*.86+.43*noise(p*.59));
 		vec3 bed_tone=mix(vec3(.20,.25,.31),vec3(.67,.62,.50),.20+.50*stone.x+.32*shallow);
 		bed_tone*=.73+.27*stone.y;
 		vec3 pool=mix(vec3(.15,.235,.328),vec3(.32,.472,.525),.23+.4*sun+.24*wave);
 		col=mix(pool,bed_tone,.22+.31*shallow+.13*sun);
-		col*=vec3(.75,.83,.93)+vec3(.35,.24,.12)*sun;
-		col*=mix(.58,1.,ao);
+		col*=vec3(.94,.96,.99)+vec3(.16,.11,.06)*sun;
 		// Broken crossing caustics and drifting patches of sky.
 		vec2 light=refract_p*vec2(5.1,5.8)+vec2(swell,chop)*4.;
 		float caustic=abs(sin(light.x+light.y+.92*t)+cos(light.x-light.y-.62*t));
 		col+=vec3(.068,.101,.111)*(1.-smoothstep(.01,.21,caustic))*(.18+.82*sun);
-		col+=vec3(.183,.208,.237)*smoothstep(.60,.80,wave+.09*chop)*(.5+.5*ao);
+		col+=vec3(.183,.208,.237)*smoothstep(.60,.80,wave+.09*chop);
 		col+=vec3(.15,.18,.19)*(wave-.48);
 		// Contact lines at the true depth discontinuities of rocks, banks and posts.
 		float contact=1.-smoothstep(.035,.115+.19*wave,depth);
@@ -194,8 +192,10 @@ void fragment(){
 	}
 	float mist=smoothstep(4.,49.,-VERTEX.z-focus_depth);
 	vec2 off=wp.xz-pulse_at.xz;
-	col+=pulse*exp(-dot(off,off)*.063)*.68;
+	vec2 hit=wp.xz-element_at.xz;
+	vec3 radiance=pulse*exp(-dot(off,off)*.029)+element_light*exp(-dot(hit,hit)*.033);
 	ALBEDO=mix(col,vec3(.73,.79,.84),mist*.78);
 	ALPHA=1.;
 	ALBEDO*=daylight;
+	ALBEDO+=(vec3(1.)-exp(-radiance*1.3))*(.57+col*.86);
 }

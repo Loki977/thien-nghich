@@ -62,10 +62,10 @@ func paint(ui):
 	for i in 5:
 		var alert=(i==3 and g.points>0 and g.gear.tier>=2) or (i==2 and g.stage==1)
 		ui.Icons.draw(ui,Vector2(1096+i*72,33),["boutique","artifacts","bag","tree","pause"][i],["Cửa hàng","Pháp khí","Túi đồ","Kỹ năng","Tùy chọn"][i],["F7","","B","K","Esc"][i],false,alert)
-	ui.tx(CENTER.x,226,zone.NAMES[zone.id]+"  [M]",18,PAPER,1,ui.bold)
+	ui.tx(CENTER.x,226,zone.field_name()+"  [M]",18,PAPER,1,ui.bold)
 	ui.clock_face(1210,236,214)
-	ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[g.z.REALM[zone.id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
-	if zone.id in zone.JOURNEYS:
+	ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[zone.REALM[zone.field_id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
+	if zone.field_id in zone.JOURNEYS:
 		var task=zone.JOURNEYS[zone.id]
 		var n=int(g.boutique.shop.state(g).get("task"+str(zone.id),0))
 		if n<=task[2]:
@@ -124,5 +124,7 @@ func paint(ui):
 	for i in 32:
 		var dir=Vector2.from_angle(i*TAU/32.)
 		ui.draw_line(CENTER+dir*(53. if i%8==0 else 56.),CENTER+dir*58.,GOLD,1.)
-	ui.diamond(CENTER.x,CENTER.y-R-2,4.,GOLD)
+	for i in 4:
+		var pt=CENTER+Vector2.UP.rotated(i*PI*.5)*(R-9.)
+		ui.world_text(ui,pt,["B","Đ","N","T"][i],GOLD if i==0 else PAPER,16)
 	if hovered:ui.Icons.glints(ui,CENTER,R+2,AQUA)

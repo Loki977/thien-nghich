@@ -150,11 +150,6 @@ func paint(p,base=Vector2.ZERO):
 			var u=fposmod(p.t*.44+i*.618,1.)
 			var spot=Vector2(36*cos(p.t+2.4*i),-u*(42 if glow<3 else 108))
 			p.draw_circle(spot,1.8,Color(tint,sin(u*PI)))
-		if glow==4 or (glow==5 and p.model.meditating):
-			var ghost=clips.sit[0][0]
-			var zoom=(.55 if glow==4 else 2.2)*figure_scale
-			var offset=Vector2(37,-68+3*sin(p.t*4.)) if glow==4 else Vector2(0,-18)
-			p.draw_texture_rect_region(atlas,Rect2(offset+Vector2(ghost[4],ghost[5])*zoom,Vector2(ghost[2],ghost[3])*zoom/DENSITY),Rect2(ghost[0],ghost[1],ghost[2],ghost[3]),Color(tint,.48))
 	p.draw_set_transform(base,0.,Vector2.ONE*SCALE*figure_scale)
 	if p.model.coat_skin>=0:Couture.layers(p,joints,true)
 	var size=Vector2(row[2],row[3])

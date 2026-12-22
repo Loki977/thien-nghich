@@ -7,6 +7,7 @@ var previous_zone
 var previous_size=Vector2i.ZERO
 var previous_hp=0.
 var previous_aim
+var previous_wings=0
 var cursor=0
 
 func setup(ui):
@@ -22,6 +23,8 @@ func update(ui,show):
 		for strip in strips:strip.hide()
 		return
 	var size=ui.get_window().size
+	var wings=g.path_arts.wings
+	var wing_state=wings.beat+1 if wings.active() else 0
 	var all=not strips[0].visible or previous_zone!=g.z or size!=previous_size
 	previous_zone=g.z
 	previous_size=size
@@ -32,7 +35,7 @@ func update(ui,show):
 		var refresh=all or i==cursor or ui.get_process_delta_time()>.023
 		if i==1 and (strip.compass.chart*g.p).distance_squared_to(strip.compass.CENTER)>1.:refresh=true
 		if i==0 and int(previous_hp)!=int(g.hp):refresh=true
-		if i==2 and previous_aim!=g.aiming:refresh=true
+		if i==2 and (previous_aim!=g.aiming or previous_wings!=wing_state):refresh=true
 		if not refresh and strip.over!=ui.over:
 			for button in strip.buttons:
 				if button[0].has_point(strip.over)!=button[0].has_point(ui.over):
@@ -46,6 +49,7 @@ func update(ui,show):
 			strip.queue_redraw()
 	previous_hp=g.hp
 	previous_aim=g.aiming
+	previous_wings=wing_state
 	cursor=(cursor+1)%strips.size()
 
 func hitboxes(buttons):

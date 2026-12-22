@@ -8,7 +8,7 @@ func run(g):
 	assert(g.boss_unlocked(1))
 	g.change_zone(1)
 	assert(g.guardian!=null and g.foes.size()>30)
-	assert(g.foes[0].hp>92 and g.kill_xp(g.foes[0])==5)
+	assert(g.foes[0].hp>92 and g.kill_xp(g.foes[0])==2)
 	assert(g.foes.any(func(e):return e.k!=6 and e.level>=6))
 	if "audit" in OS.get_cmdline_user_args():
 		if load("res://tools/CanhSac/audit.gd").new().run(g):print("KIM_DIEP_PASS")

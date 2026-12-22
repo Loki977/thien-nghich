@@ -63,7 +63,6 @@ func clump(v,q,height):
 	var at=Vector3(q.x*v.unit,v.terrain_height(q.x,q.y)+height*.5-1.5,q.y*v.unit/v.D)
 	var size=Vector3(height*rng.randf_range(.58,.83),height,1.)
 	cells[cell].append([Transform3D(Basis.from_scale(size),at),Color(rng.randi_range(0,3),rng.randf_range(.68,1.12),rng.randf(),0.)])
-	v.paint_shadow(v.mask,q.x,q.y,height*.12,height*.063,.43)
 
 func plant(v):
 	rng.seed=37481

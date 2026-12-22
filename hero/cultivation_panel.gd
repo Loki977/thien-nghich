@@ -67,6 +67,7 @@ func draw(h):
 	h.draw_rect(Rect2(0,0,1440,810),Color("020914c9"))
 	h.ink.landscape(h,Rect2(96,62,1248,686),.69)
 	h.tx(126,108,"Tu luyện",30,GOLD,0,h.serif)
+	if g.cultivation.realm>=5:h.tx(890,104,g.season.pace(g),15,JADE,1)
 	h.tx(313,105,g.hero_name()+"   ·   "+c.title(),19,PAPER,0,h.bold)
 	h.tx(1235,104,"Linh Thạch   %d"%c.stones,19,JADE,2,h.bold)
 	h.button(1262,79,59,"×","close",false,36)
@@ -110,6 +111,7 @@ func training(h,c):
 		hint="%s   ·   %d đợt   ·   Đầy MP, HP trên %d%%"%[c.trial_spec()[1],c.trial_spec()[2],ceili(h.g.trial.burden(c)*100)]
 		if h.g.hp<=h.g.maxhp()*h.g.trial.burden(c):hint="Nguy hiểm! Hãy hồi HP trước khi độ kiếp để tránh thất bại."
 	if c.missing_time()!="":hint=c.missing_time()
+	if threshold and c.barrier(h.g)!="":hint=c.barrier(h.g)
 	h.tx(630,266,hint,17,PAPER)
 	h.tx(630,306,"Linh khí",17,MUTED,0,h.bold)
 	var total=str(c.energy) if c.maximum() else "%d / %d"%[c.energy,c.cost()]
@@ -130,7 +132,7 @@ func training(h,c):
 	h.tx(630,504,"Tu luyện offline",23,GOLD,0,h.serif)
 	h.tx(1288,503,str(snappedf(c.root_rate(),.01)).replace(".",",")+" linh khí / phút",16,JADE,2,h.bold)
 	h.tx(630,540,"Lần nghỉ vừa rồi   %s     ·     Đã cộng miễn phí  +%d linh khí"%[duration(c.last_offline),c.last_free],17,PAPER)
-	h.tx(630,570,"Miễn phí 5 giờ mỗi lần nghỉ. Phần dư được giữ lại cho đến khi nhận.",16,MUTED)
+	h.tx(630,570,"Mỗi ngày 5h miễn phí · EXP nghỉ 8h từ cấp 20 · %d%% · +%d EXP"%[45 if h.g.estate.state.sanctum>=5 else (35 if h.g.estate.state.sanctum>0 else 25),h.g.season.offline_gain],16,MUTED)
 	h.tx(630,610,"Thời gian còn lưu    "+duration(c.reserve),17,PAPER)
 	var span=mini(c.reserve,int(c.cfg.paid_seconds))
 	var amount=c.offline_qi(span)

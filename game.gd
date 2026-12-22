@@ -6,7 +6,7 @@ const World=preload("res://world.gd")
 const Interface=preload("res://hud.gd")
 const Sound=preload("res://âm.gd")
 var identity={}
-var save_path="user://van_khe_01.json"
+var save_path=preload("res://hero/local_accounts.gd").folder().path_join("van_khe_01.json")
 const GROW=16.0
 var z
 var cultivation=preload("res://hero/cultivation.gd").new()
@@ -37,7 +37,7 @@ var mounted=false:
 			p=Vector2(z.nearest(p))*z.STEP
 		mounted=value
 		hero.mounted=value
-var settings={"skill_voice":true,"fps":60,"detail":2,"music":65,"effects":80,"nature":65,"full":false,"moonlight":1}
+var settings={"skill_voice":true,"fps":60,"detail":2,"music":65,"effects":80,"nature":65,"full":false,"shadows":false,"moonlight":1}
 var settings_tab=0
 
 func access_zone(dest):
@@ -55,6 +55,8 @@ var initiation=0
 var awakening=preload("res://hero/awakening.gd").new()
 var trial=preload("res://hero/tribulation.gd").new()
 var law=preload("res://hero/village_law.gd").new()
+var pilgrimage=preload("res://hero/pilgrimage.gd").new()
+var season=preload("res://hero/season.gd").new()
 var lv=1
 var xp=0
 var hp=120.0
@@ -116,7 +118,8 @@ var warp_center=Vector2.ZERO
 var title_t=0.0
 var last_save=0.0
 var test=false
-var discovered=[true,false,false,false,false,false,false,false,false]
+var discovered=Array()
+var atlas_seen=-1
 var boss_spawned=false
 var boss_clear=false
 var secret_pos=Vector2.ZERO
@@ -124,6 +127,9 @@ var marks=0
 var loot_center:Vector2:
 	get:return field_loot.boss_goal(self)
 var guardian
+var emissary
+var path_arts=preload("res://hero/path_arts.gd").new()
+var divine=preload("res://hero/divine.gd").new()
 var explosions=[]
 var fallen=[]
 var single_victim=null
@@ -134,6 +140,8 @@ var clean_view=false
 var exiting=false
 
 func _ready():
+	discovered.resize(Zones.NAMES.size())
+	discovered.fill(false)
 	Actor.prepare_skins()
 	test=OS.get_cmdline_user_args().has("test")
 	get_tree().auto_accept_quit=false
@@ -163,6 +171,12 @@ func _ready():
 	pet.g=self
 	gear.refresh()
 	load_state()
+	if music.score.restore():
+		settings.music=music.score.music_level
+		settings.effects=music.score.fx_level
+		music.muted=music.score.muted
+		apply_settings()
+	music.score.switch_to(2)
 	if identity:
 		hunts.hero_name=identity.hero_name
 		hunts.gender=identity.gender
@@ -175,6 +189,7 @@ func _ready():
 	titles.sync(self)
 	gear.open_arts()
 	change_zone(0)
+	if atlas_seen<0:atlas_seen=ui.atlas.unlocks(self)
 	law.setup(self)
 	trial.setup(self)
 	add_child(awakening)
@@ -187,27 +202,36 @@ func hero_name():return hunts.get("hero_name","Vân Trì")
 
 func maxhp(): return gear.stats.hp
 func maxqi(): return gear.stats.mana
-func need(): return gear.journey.need(lv)
+func need():return season.need(lv)
+
+func xp_ratio():return minf(1.,float(xp)/need()) if lv<100 else 1.
 func power(): return gear.stats.atk*(1+gear.strength if gear.potion==20 else 1)
 
 func save_state():
 	titles.sync(self,true)
-	if test or customizer.sandbox: return
+	if test or customizer.sandbox:return true
 	var data={"version":7,"sp_level":sp_level,"estate":estate.record(),"settings":settings,"initiation":initiation,"law":law.record(),"loadout":gear.serialize(),"cultivation":cultivation.serialize()}
 	for k in ["stage","lv","xp","coins","seeds","flowers","pills","ore","weapon","score","points","tree","farm","discovered","marks"]:
 		data[k]=get(k)
+	data["atlas_seen"]=atlas_seen
 	data["story"]=story.record()
+	data["season"]=season.record()
+	data["pilgrimage"]=pilgrimage.record()
 	data["hunts"]=hunts
 	data["field_loot"]=field_loot.record()
 	data["saved"]=int(Time.get_unix_time_from_system())
 	data["muted"]=music.muted
 	if pet.owned(): data["familiar"]=pet.save()
 	var f=FileAccess.open(save_path+".tmp",FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
-		f.close()
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path+".tmp"),ProjectSettings.globalize_path(save_path))
+	if not f:return false
+	f.store_string(JSON.stringify(data))
+	f.flush()
+	var ok=f.get_error()==OK
+	f.close()
+	if not ok:return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path+".tmp"),ProjectSettings.globalize_path(save_path))!=OK:return false
 	last_save=clock
+	return true
 
 func load_state():
 	if test or not FileAccess.file_exists(save_path): return
@@ -216,6 +240,7 @@ func load_state():
 	for k in ["stage","lv","xp","coins","seeds","flowers","pills","ore","weapon","score","points","marks"]:
 		set(k,int(data.get(k,0)))
 	story.restore(data.get("story",{}))
+	pilgrimage.restore(data.get("pilgrimage",{}))
 	hunts=data.get("hunts",{})
 	hero.female=hunts.get("gender",0)==1
 	field_loot.restore(data.get("field_loot",[]))
@@ -224,13 +249,18 @@ func load_state():
 	sp_level=maxi(lv,int(data.get("sp_level",lv)))
 	tree=data.tree.map(func(i): return int(i))
 	farm=data.farm
+	atlas_seen=int(data.get("atlas_seen",-1))
 	discovered=data.discovered
-	while discovered.size()<9:discovered.append(false)
+	while discovered.size()<Zones.NAMES.size():discovered.append(false)
 	cultivation.restore(data.get("cultivation",{}),int(Time.get_unix_time_from_system())-int(data.saved))
 	initiation=int(data.get("initiation",4 if stage>0 else (3 if cultivation.realm>1 else 0)))
 	law.restore(data.get("law",{}))
 	boutique.shop.update(self)
 	gear.restore(data.get("loadout",{}))
+	season.restore(self,data.get("season",{}))
+	if data.has("season"):
+		var pct=45 if estate.state.sanctum>=5 else (35 if estate.state.sanctum>0 else 25)
+		season.offline_gain=season.training(self,cultivation.offline_exp_seconds,pct)
 	pet.restore(data.get("familiar",{}),Time.get_unix_time_from_system()-data.saved)
 	music.muted=data.get("muted",false)
 	apply_settings()
@@ -251,11 +281,13 @@ func _notification(what):
 
 func cancel_spell_target():pass
 
-func close_game():
-	if exiting: return
+func close_game(to_login=false):
+	if exiting:return
+	if save_state()==false:
+		say("Không thể lưu tiến độ. Kiểm tra thư mục saves.")
+		return
 	exiting=true
 	contributions.release(self,save_path)
-	save_state()
 	set_process(false)
 	music.set_process(false)
 	for child in music.get_children():
@@ -265,7 +297,9 @@ func close_game():
 	music.muted=true
 	scene.river.stop()
 	await get_tree().create_timer(0.26).timeout
-	get_tree().quit()
+	if to_login:
+		get_tree().change_scene_to_file("res://hero/entry.tscn")
+	else:get_tree().quit()
 
 func casting():
 	return sunder.busy() or formation.busy()
@@ -314,6 +348,7 @@ func interrupt_boss(e):
 		e.a.guard_pose.gaze=0.
 
 func boss_retreat(e,dt):
+	e.erase("exposed_until")
 	if not e.get("returning",false):
 		interrupt_boss(e)
 		e.returning=true
@@ -351,6 +386,9 @@ func confirm_aim(at):
 	aiming.confirm(self,at)
 
 func begin_aim(art):
+	if story.dao==1 and art in [sunder,formation]:
+		path_arts.cast(self,400 if art==sunder else 401)
+		return
 	hero.meditating=false
 	if aiming==art:
 		if art==sunder: cancel_aim()
@@ -382,11 +420,11 @@ func change_zone(zone):
 	celestial.hide()
 	hitstop=0.
 	shake=0.
-	var prev=-1 if z==null else z.id
+	var prev=-1 if z==null else z.field_id
 	z=Zones.new()
 	z.setup(zone,prev)
 	mounted=false
-	discovered[zone]=true
+	discovered[z.field_id]=true
 	p=z.spawn
 	hero.position=p
 	pet.enter_map()
@@ -402,7 +440,12 @@ func change_zone(zone):
 	path.clear()
 	click_use=false
 	dash=0.0
+	divine.clear()
+	path_arts.reset()
+	season.active_left=0.
+	pilgrimage.leave()
 	story.enemy=null
+	emissary=null
 	foes.clear()
 	packs.clear()
 	hostile_shots.clear()
@@ -441,7 +484,7 @@ func change_zone(zone):
 	hero.turn(scene.screen_vector(face),1.)
 	scene.region.set_view(0.0)
 	title_t=2.1
-	if zone in [0,5]:
+	if z.id in [0,5]:
 		hp=maxhp()
 		qi=maxqi()
 	if warp_t<=0.:burst(p,32,"86ffef",160)
@@ -456,8 +499,19 @@ func field_target():
 		if e.k==6 or (e.has("title") and not e.has("story_id")):return e.p
 	return null
 
+func prepare_emissary():
+	if z.id!=2 or stage!=11 or story.kind()!="raid" or emissary or estate.state.crew<2:return
+	if boss_clear:
+		boss_clear=false
+		boss_spawned=false
+		spawn_boss()
+	for e in foes:
+		if e.k==6 and e.species==6:
+			emissary=preload("res://hero/emissary.gd").new(self,e)
+			break
+
 func spawn_boss():
-	if boss_spawned or not boss_unlocked(z.id):return
+	if z.field_id>=9 or boss_spawned or not boss_unlocked(z.id):return
 	boss_spawned=true
 	var site=Zones.BOSS_SITES[z.id]*z.s
 	add_foe(6,site,Zones.MOUNTAIN if z.id==1 else 6)
@@ -470,7 +524,7 @@ func camp_history(zone,camp):
 
 func spawn_pack(camp):
 	var center=z.xy(camp[0],camp[1])
-	var record=camp_history(z.id,camp)
+	var record=camp_history(z.field_id,camp)
 	var pack={"center":center,"radius":390. if camp[2]==4 else 410.,"cleared":{},"alert":false,"history":record,
 		"count":camp[3],"living":0,"species":camp[4],"role":camp[2]}
 	packs.append(pack)
@@ -573,6 +627,9 @@ func burst(at,count,c,speed):
 func effect(kind,at,life,color,dir=Vector2.ZERO,size=1.0,label=""):
 	fx.append({"kind":kind,"p":at,"t":0.0,"life":life,"color":Color(color),"v":dir,"r":size,"txt":label})
 
+func received(label,amount,tint="afffc9"):
+	if z!=null and amount>0:ui.numbers.receive(clock,label,amount,tint)
+
 func show_text(at,s,c):
 	effect("text",at-Vector2(0,60),0.91,c,Vector2(randf_range(-18,18),-68),1,s)
 
@@ -605,6 +662,7 @@ func damage_number(at,amount,crit,incoming,height,unit):
 func advance(to):
 	if stage==to:return
 	stage=to
+	if to==2:cultivation.energy+=480
 	gear.open_arts()
 	gear.treasury.quest(self,to)
 	music.play("pick")
@@ -665,6 +723,7 @@ func tick_root_roll(dt):
 		dialog(1,body,"Rời đá trắc linh","root_result")
 
 func menu(key):
+	if key=="map":ui.atlas.open=false
 	relics.panel.reset()
 	if key=="boutique" or panel=="boutique":
 		boutique.shop.method=""
@@ -672,9 +731,10 @@ func menu(key):
 		boutique.shop.qty=1
 		boutique.shop.note=""
 	if key=="titles":titles.selected=titles.current(self)
-	if key=="journal":
+	if key=="journal" and story.online_hint.is_empty():
 		story.sync(self)
 		story.reset_view()
+		pilgrimage.archive=false
 	ui.pack.drag=""
 	if key!="cultivation":hero.meditating=false
 	cancel_aim()
@@ -686,12 +746,13 @@ func menu(key):
 	click_use=false
 	mouse_attack=false
 	panel=key if panel!=key else ""
+	music.score.cue("open" if panel!="" else "back")
 	ui.queue_redraw()
 
 func find_vendor(id):
 	panel=""
 	if z.id!=0:
-		say("Về thôn Vân Khê bằng M rồi Home để gặp "+Zones.PEOPLE[id])
+		say("Về thôn Vân Khê gặp "+Zones.PEOPLE[id])
 		return
 	if stage==1:
 		menu("bag")
@@ -706,6 +767,17 @@ func find_vendor(id):
 	say("Đến gặp "+Zones.PEOPLE[id])
 
 func converse(i):
+	if z.settlement():
+		if i==2:
+			hp=maxhp()
+			qi=maxqi()
+			music.play("heal")
+			say("Y quán · Đã hồi đầy sinh lực và linh lực")
+		else:
+			boutique.shop.mode=5 if i==21 else 0
+			boutique.shop.selected=0
+			menu("boutique")
+		return
 	root_result.clear()
 	if story.kind()=="talk" and story.amount()==i:
 		var r=story.rows[story.pos]
@@ -795,7 +867,8 @@ func accept():
 		"hunt":
 			if stage!=5 or initiation!=5 or pills<1:return
 			pills-=1
-			cultivation.energy+=350
+			cultivation.energy+=660
+			cultivation.gather+=2
 			score=0
 			advance(6)
 			say("Đã cứu mẹ A Đào   ·   G · Trừ tà Hỏa hồ")
@@ -859,12 +932,12 @@ func near():
 	var out=[]
 	var entries=[]
 	field_loot.entries(self,entries)
-	if z.id==5:estate.entries(self,entries)
+	if z.field_id==5:estate.entries(self,entries)
 	if estate.scouting(self) and z.id==estate.SURVEY[estate.state.survey][0]:
 		entries.append([estate.survey_location(self),"survey",0,estate.SURVEY[estate.state.survey][3]])
 	if z.id==0 and stage>=6:entries.append([z.xy(193,224),"brew",0,"Pha thuốc MP · 1 Linh Thảo"])
 	if secret_pos!=Vector2.ZERO:entries.append([secret_pos,"secret",0,"Mở rương bí mật"])
-	for n in z.npcs: entries.append([n[1],"talk",n[0],"Trò chuyện · "+Zones.PEOPLE[n[0]]])
+	for n in z.npcs: entries.append([n[1],"talk",n[0],z.npc_name(n[0]) if z.settlement() else "Trò chuyện · "+Zones.PEOPLE[n[0]]])
 	for g in z.gates: entries.append([g.p,"gate",g.dest,"Đến "+Zones.NAMES[g.dest]])
 	for i in z.plots.size():
 		var msg="Gieo Linh Thảo" if farm[i]<0 else ("Thu hoạch" if farm[i]>=GROW else "Còn %d giây"%ceili(GROW-farm[i]))
@@ -901,10 +974,11 @@ func interact():
 		"secret":
 			var source="Rương bí mật"
 			var item=Vector2i(6,gear.kit.pack(4,lv))
-			var reward=gear.treasury.grant(self,item,source+" · "+z.NAMES[z.id])
+			var reward=gear.treasury.grant(self,item,source+" · "+z.field_name())
 			burst(e[0],39,"ffdf81",190)
 			effect("loot",e[0],1.5,"ffe179")
 			secret_pos=Vector2.ZERO
+			season.activity(self,"explore")
 			if story.kind()=="cache" and story.amount()==z.id:story.event(self,"cache")
 			music.play("chime")
 			say(source+"   ·   "+reward+"   ·   B mở túi đồ")
@@ -916,7 +990,7 @@ func interact():
 			story.event(self,"herb")
 			flowers+=1
 			music.play("pick")
-			show_text(p,"+1 Linh Thảo","a3ff95")
+			received("Linh Thảo",1)
 		"farm":
 			var i=e[2]
 			if stage<3: say("Hỏi A Đào cách gieo hạt trước.")
@@ -935,7 +1009,9 @@ func interact():
 					initiation=4
 					advance(5)
 				music.play("pick")
-				show_text(e[0],"+1 Linh Thảo  +5 xu","ffef8b")
+				received("Linh Thảo",1)
+				received("Hạt Linh Thảo",1)
+				received("Xu",5,"ffe197")
 			save_state()
 
 func gate_hint(_to=2):return ""
@@ -946,11 +1022,39 @@ func threat(_to):
 func dangerous(to):
 	return to in [6,7,8] or threat(to)>gear.journey.total
 
+func map_back():
+	if not ui.atlas.open:
+		ui.atlas.show_world(ui)
+		ui.queue_redraw()
+		music.score.cue("back")
+	else:menu("")
+
+func route_to(to):
+	if warp>=0 or warp_t>0. or law.locked() or hp<=0 or to==z.field_id:return
+	var route=Zones.route(self,z.field_id,to)
+	if route.size()<2:
+		say(pilgrimage.lock_hint(self,to) if to in pilgrimage.MAPS else gate_hint(to))
+		return
+	for gate in z.gates:
+		if gate.dest!=route[1]:continue
+		if panel!="":menu("")
+		if p.distance_to(gate.p)<field_loot.REACH and z.can_walk(p,gate.p):
+			travel(gate.dest)
+			return
+		hero.meditating=false
+		path=z.path(p,gate.p)
+		click_use=not path.is_empty()
+		say("Đi qua cổng "+Zones.NAMES[gate.dest]+(" · Hướng tới "+Zones.NAMES[to] if route.size()>2 else ""))
+		return
+
 func travel(to,confirmed=false):
 	if law.locked():return
 	if warp>=0 or warp_t>0.: return
 	if not access_zone(to):
-		if to in [1,2,6,7,8]:
+		if to in pilgrimage.MAPS:
+			say(pilgrimage.lock_hint(self,to))
+			return
+		if to in [1,2,6,7,8,14,15,16]:
 			say(gate_hint(to))
 			return
 		say("Luyện Khí mở Gia viên" if to==5 else "Hãy hoàn thành nhiệm vụ Hỏa hồ và đạt cấp 2.")
@@ -998,10 +1102,12 @@ func practice_goal():
 	return []
 
 func goal():
+	if pilgrimage.active(self):return pilgrimage.goal(self)
 	if story.active(self):return story.goal(self)
 	if loot_center!=Vector2.ZERO:return loot_center
 	if estate.scouting(self):return estate.survey_location(self)
-	if z.id==5:return estate.target(self)
+	if z.settlement():return null
+	if z.field_id==5:return estate.target(self)
 	if z.id>=6:return field_target() if not boss_clear else z.gates[0].p
 	if stage==11:return estate.overworld_target(self)
 	if practice_goal():return null
@@ -1028,6 +1134,9 @@ func goal():
 	return z.gates[0].p
 
 func guide():
+	if pilgrimage.active(self):
+		pilgrimage.guide(self)
+		return
 	if story.active(self):
 		story.guide(self)
 		return
@@ -1035,7 +1144,10 @@ func guide():
 		path=z.path(p,loot_center)
 		click_use=true
 		return
-	if estate.scouting(self) or z.id==5 or (stage==11 and z.id<3):
+	if z.settlement():
+		route_to(1 if stage==6 else (2 if stage in [8,9] else 0))
+		return
+	if estate.scouting(self) or z.field_id==5 or (stage==11 and z.id<3):
 		var aim=goal()
 		if aim!=null:path=z.path(p,aim)
 		else:estate.open(self)
@@ -1143,6 +1255,8 @@ func _input(event):
 		if ui.pack.pointer(make_input_local(event).position,event.pressed):return
 	if event is InputEventMouseButton and not event.pressed and event.button_index==1:
 		mouse_attack=false
+	if event is InputEventMouseMotion and panel=="map" and ui.atlas.open:
+		ui.atlas.cursor=make_input_local(event).position
 	if event is InputEventMouseButton and event.pressed:
 		var at=make_input_local(event).position
 		if aiming!=null and event.button_index==MOUSE_BUTTON_LEFT:
@@ -1193,6 +1307,9 @@ func _input(event):
 			begin_root_roll()
 		return
 	if key==KEY_ESCAPE:
+		if panel=="map":
+			map_back()
+			return
 		if panel=="cultivation":
 			panel=""
 			return
@@ -1229,7 +1346,6 @@ func _input(event):
 	elif panel in ["tree","arts"] and key>=KEY_1 and key<=KEY_4:
 		if ui.pack.page==2: learn(key-KEY_1)
 		elif ui.pack.page==0 and ui.pack.k: ui.pack.run("bind"+str(key-KEY_1))
-	elif panel=="map" and key==KEY_HOME: travel(0)
 	elif panel=="":
 		match key:
 			KEY_E: interact()
@@ -1256,8 +1372,10 @@ func cast(i,mouse=false,click_point=null):
 	if i in [1,2,3] and not knows(4 if i==2 else 2):return
 	hero.meditating=false
 	if hp<=0 or casting() or panel!="" or warp>=0 or cooldown[i]>0 or dash>0: return
+	if i==3 and path_arts.wings.gathering():return
 	var skill=preload("res://skill_rules.gd").basic("j" if i==0 else "q") if i<=1 else {}
-	var target=nearest_enemy(skill.reach if i==0 else [148,420,475,0,0][i])
+	if i==1:story.apply_wave(skill)
+	var target=nearest_enemy(skill.reach if i==0 or (i==1 and story.wave_path()==0) else [148,420,475,0,0][i])
 	if click_point==null:click_point=scene.from_screen(get_local_mouse_position())
 	var aim=p.direction_to(click_point)
 	if target and not mouse: aim=p.direction_to(target.p)
@@ -1302,6 +1420,16 @@ func cast(i,mouse=false,click_point=null):
 	if i==0:
 		combo=(combo+1)%3 if combo_t>0 else 1
 		combo_t=0.8
+		if story.dao==1:
+			var foe=nearest_enemy(325.)
+			var at=foe.p if foe and not mouse else p+(click_point-p).limit_length(325.) if mouse else p+aim*160.
+			hero.begin(&"summon",.3,aim)
+			music.attack(1)
+			effect("pickup",at,.42,"ffe796",Vector2.ZERO,84.)
+			effect("shock",at,.36,"ffe2a3",Vector2.ZERO,53.)
+			scene.hunt(aim,skill.radius,false)
+			strike(at,72.,path_arts.power(self)*skill.damage*(skill.combo if combo==0 else 1.)*.88,Vector2.ZERO,-2,-1,null,null,skill)
+			return
 		hero.begin([&"spin",&"cut",&"rise"][combo],minf(.31,cooldown[0]),aim)
 		var size=skill.radius*(1.2 if combo==0 else 1.)
 		scene.hunt(aim,size,combo==0)
@@ -1310,16 +1438,24 @@ func cast(i,mouse=false,click_point=null):
 		effect("slash",p-Vector2(0,29),0.29,"ffe995" if combo==0 else "84fff9",aim,size,str(combo))
 		strike(p,size,power()*skill.damage*(skill.combo if combo==0 else 1.0),aim,-1.1 if combo==0 else -0.26,-1,null,null,skill)
 	elif i==1:
-		hero.begin(&"thrust",.44,aim)
+		hero.begin(&"summon" if story.dao==1 else &"thrust",.44,aim)
 		music.attack(1)
 		music.calls.say("q")
 		music.play("cast")
 		iframe=skill.iframe
 		shake=4
 		serial+=1
-		effect("wave",p-Vector2(0,32),0.52,skill.get("tint","47f4ff"),aim,skill.reach+23.)
-		for j in range(1,int(skill.hits)+1):
-			explosions.append({"after":j*0.048/(1+gear.stats.cast),"p":p+aim*(skill.reach/skill.hits)*j,"spec":skill,"r":skill.radius,"amount":power()*skill.damage*(1+gear.kit.bonus("skill0")),"hits":serial,"type":1})
+		var charge=path_arts.empower(self)
+		var amount=power()*skill.damage*(1+gear.kit.bonus("skill0"))*charge
+		if story.dao==1:
+			var at=p+(click_point-p).limit_length(skill.reach) if mouse else (target.p if target else p+aim*260.)
+			amount=path_arts.power(self)*skill.damage*(1+gear.kit.bonus("skill0"))*charge
+			divine.invoke(self,at,skill,amount)
+			explosions.append({"after":.18,"p":at,"spec":skill,"r":skill.radius,"amount":amount*.66,"hits":serial,"type":1})
+		else:
+			effect("wave",p-Vector2(0,32),0.52,skill.get("tint","47f4ff"),aim,skill.reach+23.)
+			for j in range(1,int(skill.hits)+1):
+				explosions.append({"after":j*0.048/(1+gear.stats.cast),"p":p+aim*(skill.reach/skill.hits)*j,"spec":skill,"r":skill.radius,"amount":amount,"hits":serial,"type":1})
 	else:
 		hero.begin(&"summon",.79,aim)
 		music.attack(2,false)
@@ -1366,21 +1502,41 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		var radius=e.get("body_radius",0.)
 		if v.length()>r+radius or (v.length()>45+radius and dir.dot(v.normalized())<cut): continue
 		if hits!=-1 and e.get("last",-2)==hits: continue
+		if story.enemy!=null and story.protected(self,e):continue
+		# A sweep spans several frames. Other attacks can overwrite e.last in between.
+		var hit_amount=amount
+		if skill_data.has("touched"):
+			var key=e.a.get_instance_id()
+			var contact=e.p-v*sunder.PLANE
+			if skill_data.touched.has(key) or not z.can_walk(contact,e.p):continue
+			skill_data.touched[key]=true
+			if skill_data.prior.has(key):hit_amount*=.25
 		e.last=hits
 		var crit=randf()<gear.stats.crit
 		var factor=combat_scale(gear.journey.total,e.rating,lv,e.level,cultivation.realm,e.realm,e.defense*(.8 if boutique.shop.state(self).buffs.has("pierce") else 1.),e.resist)
 		if e.k==6 and e.species!=6 and in_domain(e):factor*=.85
+		if e.get("exposed_until",0.)>clock and e.get("broken",0.)<=0.:factor*=1.3
 		if e.k==6 or e.has("title"):factor*=1.+estate.state.crew*.05
-		var dmg=maxi(1,roundi(amount*factor*(gear.kit.progression.crit_multiplier if crit else 1.0)))
+		var dmg=maxi(1,roundi(hit_amount*factor*(gear.kit.progression.crit_multiplier if crit else 1.0)))
+		var seal_guard=emissary!=null and is_same(e,emissary.boss)
+		if seal_guard and emissary.sealed():continue
 		if e.has("armor"):
 			var intact=e.armor>0
+			if intact and story.dao==0 and path_arts.counter_until>clock:
+				path_arts.counter_until=-1.
+				dmg=roundi(dmg*1.25)
+				effect("slash",e.p,.47,"9dfff9",face,166.)
 			dmg=BossRules.armor_damage(e,dmg)
 			if intact and e.armor==0 and e.hp>dmg:
 				interrupt_boss(e)
 				show_text(e.p-Vector2(0,104),"Vỡ giáp  ×3","ffe280")
+		if seal_guard:dmg=emissary.clamp_hit(dmg)
 		hp=min(maxhp(),hp+min(e.hp,dmg)*gear.stats.lifesteal)
 		contributions.hit(e,save_path,hero_name(),min(e.hp,dmg))
 		e.hp-=dmg
+		if dmg>0:
+			season.active_left=6.
+			path_arts.hit(self,e)
 		e.a.flash=0.14
 		burst(e.p-Vector2(0,24),int(skill_data.get("sparks",10)),skill_data.get("tint","ffdb7c"),198)
 		damage_number(e.p,dmg,crit,false,154.+radius if e.k==6 else 97.,e.a)
@@ -1390,8 +1546,9 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		if e.k!=6 and not e.elite:
 			e.stun=maxf(e.stun,.18)
 			e.wind=0
-			var to=e.p if hit_element in [21,25,114,115] else e.p+p.direction_to(e.p)*min(23.0,amount*0.40)
-			move_foe(e,to)
+			if not skill_data.get("no_push",false):
+				var to=e.p if hit_element in [21,25,114,115] else e.p+p.direction_to(e.p)*min(23.0,amount*0.40)
+				move_foe(e,to)
 		if skill_data:preload("res://skill_rules.gd").impact(self,e,skill_data)
 		music.play("hit",-9)
 		shake=max(shake,2.8)
@@ -1407,13 +1564,15 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		for j in 13:
 			effect("stone",rock,randf_range(0.45,0.9),"67ddeb",Vector2.from_angle(randf()*TAU)*randf_range(40,129),randf_range(3,10))
 		burst(rock,18,"adfaff",178)
-		show_text(rock,"Quặng Sao +1","adfaff")
+		received("Quặng Sao",1,"adfaff")
 		shake=5
 
-func kill_xp(e):return [25,33,165][e.k-4]
+func kill_xp(e):return season.kill(self,e)
 
 func defeat(e):
 	if e not in foes or not access_zone(z.id):return
+	if emissary and is_same(e,emissary.boss) and emissary.seals<2:return
+	if is_same(story.enemy,e) and story.trial_hint()!="":return
 	if e.species==Zones.MOUNTAIN:
 		field_loot.scatter(self,e,preload("res://foe_rules.gd").roll(self,e))
 		guardian.shatter()
@@ -1428,36 +1587,35 @@ func defeat(e):
 	burst(e.p,31,"ffcc73",206)
 	effect("ring",e.p,0.46,"ffda7f",Vector2.ZERO,76)
 	var reward=kill_xp(e)
-	coins+=roundi([25,33,165][e.k-4]*0.25*(1+gear.kit.coin_bonus()))
-	xp+=reward
+	var coin_gain=roundi([25,33,165][e.k-4]*season.fatigue()[1]*.0025*(1+gear.kit.coin_bonus()))
+	coins+=coin_gain
+	received("Xu",coin_gain,"ffe197")
+	season.gain_xp(self,reward)
+	season.on_kill(self,e)
 	gear.reward(e)
 	boutique.shop.reward(self,e)
 	qi=min(maxqi(),qi+6)
-	show_text(e.p-Vector2(0,38),"+%d EXP"%reward,"ffe591")
 	if stage==6 and z.id==1 and e.species==4: score+=1
-	while xp>=need():
-		xp-=need()
-		lv+=1
-		var new_level=lv>sp_level
-		if new_level:
-			points+=1
-			sp_level=lv
-		gear.refresh()
-		hp=maxhp()
-		qi=maxqi()
-		music.play("pick")
-		effect("pillar",p,1.07,"ffeb96",Vector2.ZERO,98)
-		say("Đột phá  ·  Cấp %d"%lv+("   +1 Điểm kỹ năng" if new_level else ""))
 	if stage==6 and score>=4:
-		cultivation.energy+=1150
+		cultivation.energy+=900
+		cultivation.gather+=2
 		advance(8)
 		say("A Đào tặng Bạch Lộc · Y cưỡi thú   ·   F3 xem nhiệm vụ")
-	story.defeated(self,e)
+	if e.get("story_id","")=="pilgrimage":pilgrimage.defeated(self,e)
+	else:story.defeated(self,e)
 	if e.has("story_id"):
 		save_state()
 		return
 	if e.k!=6 and not e.has("title"):
 		camp_kill(e)
+	elif emissary and is_same(e,emissary.boss):
+		emissary.stop()
+		emissary=null
+		estate.raid=true
+		story.emissary_defeated=true
+		packs.erase(e.pack)
+		finish_boss(e.p,e)
+		story.sync(self)
 	elif e.species==6 and z.id==2 and stage==11 and estate.state.crew>=2:
 		estate.raid=true
 		packs.erase(e.pack)
@@ -1485,6 +1643,8 @@ func finish_boss(at,enemy={}):
 		cultivation.stones+=8
 		cultivation.energy+=480
 	boss_clear=true
+	season.active_left=0.
+	music.score.cue("win")
 	var prizes=gear.treasury.boss_prizes(self) if enemy.get("stock_loot",true) else []
 	marks+=1
 	ore+=3
@@ -1515,6 +1675,7 @@ func hurt(n,source=null):
 	if n==0:
 		iframe=.55
 		return
+	n=pet.protect(n)
 	hp-=n
 	if hero.meditating:
 		hero.meditating=false
@@ -1527,8 +1688,11 @@ func hurt(n,source=null):
 	music.play("hit",-3,0.78)
 	path.clear()
 	if hp<=0:
+		divine.clear()
+		path_arts.reset()
 		hp=0
 		panel="death"
+		music.score.cue("fail")
 		death_time=0.
 		mouse_attack=false
 		click_use=false
@@ -1559,6 +1723,8 @@ func resolve_death(here):
 		hp=maxhp()*.5
 		iframe=2.
 		say("Hồi sinh tại chỗ   ·   Bất tử 2 giây")
+	elif emissary and emissary.boss.pack.alert:
+		emissary.retry(self)
 	else:
 		contributions.release(self,save_path)
 		var lost=mini(xp,ceili(need()*.1))
@@ -1625,6 +1791,10 @@ func elite_hit(e):
 
 
 func foe_hit(e):
+	if e.get("story_id","")=="5.5" and is_same(story.enemy,e) and not e.get("released",false):
+		if p.distance_to(e.target)>=e.radius and p.distance_to(e.p)>=129.:
+			story.release(self)
+			return
 	if e.elite and e.arts!=3:elite_hit(e)
 	if e.has("sites"):
 		var power_ratio=[1.,1.23,1.5][e.spell]
@@ -1778,12 +1948,20 @@ func tick_foes(dt):
 					e.wait=.5
 					continue
 				e.wind=.85 if boss else spec.get("wind",.49 if role==5 else .42)
+				if role==4 and e.species==4:
+					var next=e.pack.get("next_pounce",0.)
+					if clock<next:
+						e.wind=0.
+						e.wait=next-clock
+						continue
+					e.pack.next_pounce=clock+.36
+					effect("pickup",e.p,e.wind,"ff944e",Vector2.ZERO,72.)
 				if not boss:
 					e.recover=spec.get("recover",1.15)
 					e.cast_power=spec.get("power",100.)*.01
 				e.charge=e.wind
 				e.takeoff=e.p
-				e.target=p
+				e.target=emissary.target(self) if emissary and is_same(e,emissary.boss) else p
 				e.rage+=1
 				e.radius=(218 if e.rage%3==0 else 146) if boss else spec.get("radius",54 if role==5 else 52)
 				if boss:charge_storm(e)
@@ -1840,6 +2018,8 @@ func tick_foes(dt):
 			a.scale.y=a.scale.x*(1.-.16*a.attack)
 
 func tick_magic(dt):
+	divine.tick(self,dt)
+	path_arts.tick(self,dt)
 	for h in explosions.duplicate():
 		h.after-=dt
 		if h.after>0: continue
@@ -1847,6 +2027,8 @@ func tick_magic(dt):
 		if h.type==3:
 			gear.impact(h)
 		elif h.type==1:
+			story.wave_hit(self,h)
+			pilgrimage.cast(self,h.p,h.r)
 			strike(h.p,h.r,h.amount,Vector2.ZERO,-2,h.hits,null,null,h.get("spec",{}))
 			burst(h.p,10,"68ffff",154)
 			effect("crack",h.p,2.5,"47383d",Vector2.ZERO,54)
@@ -1909,6 +2091,11 @@ func traversable(at):
 		return Geometry2D.is_point_in_polygon(at,z.outline)
 	return z.valid(at)
 
+func movement_axis():
+	var x=float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+	var y=float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
+	return Vector2(x,y*scene.region.D/scene.region.pitch_sine).normalized()
+
 func move_player(dt):
 	var height=[0.,29.,83.][flight_level]
 	if flight_level==0:
@@ -1917,16 +2104,22 @@ func move_player(dt):
 		hero.lift=lerpf(hero.lift,height,1.-exp(-6.5*dt))
 	if hero.lift<.1: hero.lift=0.
 	hero.ride=hero.lift+sin(clock*3.6)*1.4*smoothstep(0.,14.,hero.lift)
+	var wings=path_arts.wings
+	if wings.rushing:
+		var previous=p
+		if dash>0.:wings.move(self,dt)
+		hero.position=p
+		hero.step(dt,p-previous,face,scene)
+		return
 	var speed=min(460,308*speed_stat()/4.5)
+	if wings.boost>0.:speed*=wings.SPEED
 	if mounted:
 		speed*=boutique.shop.SPEED[hero.mount_id]
 		if hero.mount_id>=3:hero.ride=21.+sin(clock*3.)*3.
 	if flight_level: speed*=maxf(1.32 if flight_level==1 else 1.58,1.+boutique.shop.state(self).sword*.01)
-	var axis=Vector2(float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))).normalized()
+	var axis=movement_axis()
 	if axis!=Vector2.ZERO or not path.is_empty():hero.meditating=false
 	if axis!=Vector2.ZERO:
-		axis.y/=scene.region.pitch_sine
-		axis=Vector2(axis.x,axis.y*scene.region.D).normalized()
 		path.clear()
 		click_use=false
 	while path.size() and p.distance_to(path[0])<1.:
@@ -1963,6 +2156,9 @@ func move_player(dt):
 	if aiming==null and (Input.is_key_pressed(KEY_J) or mouse_attack): cast(0,mouse_attack)
 
 func _process(dt):
+	music.score.quiet=panel!="" or hero.meditating
+	var combat=panel!="death" and (trial.active or (season.active_left>0. and z!=null and z.id not in [0,5]))
+	music.score.switch_to(3 if combat else 2)
 	if panel=="death":
 		death_time+=dt
 		ui.queue_redraw()
@@ -1991,6 +2187,7 @@ func _process(dt):
 		hitstop-=dt
 		return
 	clock+=dt
+	season.tick(self,dt)
 	if clock>=titles.next_check:
 		titles.sync(self,true)
 		titles.next_check=clock+1.
@@ -2018,6 +2215,7 @@ func _process(dt):
 		gear.tick(dt)
 		qi=min(maxqi(),qi+dt*(4+gear.stats.mp_regen))
 		hp=min(maxhp(),hp+dt*gear.stats.hp_regen)
+		if mounted and clock-path_arts.last_hit>5.:hp=min(maxhp(),hp+dt*maxhp()*.01)
 		if z.id in [0,5]: hp=min(maxhp(),hp+dt*9)
 		var locked=casting()
 		sunder.tick(self,dt)
@@ -2027,6 +2225,9 @@ func _process(dt):
 		if law.locked():return
 		if hero.meditating:cultivation.meditate(self,elapsed)
 		story.tick(self,dt)
+		pilgrimage.tick(self,dt)
+		if story.kind()=="raid" and not emissary:prepare_emissary()
+		if emissary:emissary.tick(self,dt)
 		pet.tick(dt)
 		tick_foes(dt)
 		if panel=="death":return
@@ -2059,10 +2260,12 @@ func _process(dt):
 
 
 func apply_settings():
+	if scene.region:scene.apply_shadows()
 	Engine.max_fps=int(settings.fps)
 	get_viewport().msaa_3d=Viewport.MSAA_2X if settings.detail==2 else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale=[.72,.88,1.][int(settings.detail)]
 	music.mix=settings
+	music.score.adjust(music.muted,settings.music,settings.effects)
 	if DisplayServer.get_name()!="headless" and (not test or OS.get_cmdline_user_args().has("estate")):
 		var win=get_window()
 		if settings.full and win.mode!=Window.MODE_FULLSCREEN:win.mode=Window.MODE_FULLSCREEN
@@ -2076,6 +2279,7 @@ func configure(command):
 			if not settings.skill_voice:music.calls.silence_names()
 		"mute":music.muted=not music.muted
 		"full":settings.full=not settings.full
+		"shadows":settings.shadows=not settings.shadows
 		"fps":settings.fps=60 if int(settings.fps)==30 else (90 if int(settings.fps)==60 else 30)
 		"detail":settings.detail=(int(settings.detail)+1)%3
 		"moonlight":
@@ -2104,6 +2308,8 @@ func configure(command):
 			if k not in ["music","effects","nature"]:return
 			settings[k]=clampi(int(settings[k])+(5 if command.ends_with("+") else -5),0,100)
 	apply_settings()
+	if not test and (command=="mute" or command.left(-1) in ["music","effects"]):
+		if not music.score.persist():say("Chưa lưu được âm thanh màn hình chính.")
 	save_state()
 
 

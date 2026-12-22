@@ -12,6 +12,7 @@ var energy_layer=preload("res://shock/electric.gd").new()
 var z
 var t=0.0
 var fauna=[]
+var scenery=preload("res://hamlet/scenery.gd").new()
 var aviary=preload("res://tools/CanhSac/Pixel/birds.gd").new()
 var next_call=0.
 var glow
@@ -20,9 +21,11 @@ var river=AudioStreamPlayer.new()
 var rng=RandomNumberGenerator.new()
 
 func _ready():
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	camera.basis=preload("res://hamlet/vankhe.gd").VIEW
 	camera.near=.24
 	camera.far=420
+	add_child(scenery)
 	add_child(camera)
 	camera.current=true
 	add_child(energy_layer)
@@ -67,19 +70,19 @@ func setup():
 	if region:
 		region.set_active(false)
 		region.repair_sites()
-	if not regions.has(z.id):
+	if not regions.has(z.field_id):
 		var resource=preload("res://hamlet/vankhe.gd")
 		if z.id==5: resource=preload("res://hamlet/outlands.gd")
 		if z.id in [1,2,6,7,8]: resource=Wilds
 		region=resource.new()
-		region.name=["VanKhe","KimDiep","TrucHai","ThienDai","HanTinh","ThanhVan","XichVan","HanNguyet","ThienKhuyet"][z.id]
-		regions[z.id]=region
+		region.name="Field"+str(z.field_id) if z.field_id>=9 else ["VanKhe","KimDiep","TrucHai","ThienDai","HanTinh","ThanhVan","XichVan","HanNguyet","ThienKhuyet"][z.id]
+		regions[z.field_id]=region
 		add_child(region)
 		region.create(self)
 		region.populate()
 		build_portals()
 	else:
-		region=regions[z.id]
+		region=regions[z.field_id]
 		if z.id>0: region.zone=z
 		region.set_active(true)
 	# Carry both ends of the camera interpolation across a map change.
@@ -90,9 +93,15 @@ func setup():
 		else:
 			region.zoom=z.default_zoom()
 			region.target_zoom=region.zoom
+	apply_shadows()
 	aviary.populate(self)
+	scenery.build(self)
 
 const Transit=preload("res://hamlet/transit.gd")
+func apply_shadows():
+	region.sun.shadow_enabled=g.settings.shadows
+	scenery.queue_redraw()
+
 func build_portals():
 	var rings=Node3D.new()
 	rings.name="PortalRings"
@@ -103,6 +112,7 @@ func refresh(dt):
 	t=g.clock
 	update_light()
 	region.set_view(dt)
+	scenery.refresh()
 	Transit.sync(region,g)
 	if field_fx.visible:field_fx.queue_redraw()
 	var dist=2000.0
@@ -124,11 +134,12 @@ func update_light():
 	if not region:return
 	var a=g.estate
 	var night=a.darkness()
-	var dusk=1.-smoothstep(0.,1.7,absf(a.hour()-6.))
-	dusk=maxf(dusk,1.-smoothstep(.05,1.9,absf(a.hour()-18.)))
-	var shade=Vector3.ONE.lerp(Vector3(1.11,.83,.72),dusk)
+	var dawn=1.-smoothstep(0.,2.,absf(a.hour()-6.))
+	var dusk=1.-smoothstep(.05,2.2,absf(a.hour()-17.7))
+	var shade=Vector3.ONE.lerp(Vector3(1.06,.97,.92),dawn).lerp(Vector3(1.16,.81,.69),dusk)
 	var moon=[Vector3(.24,.32,.54),Vector3(.38,.49,.72),Vector3(.56,.66,.87)][int(g.settings.moonlight)]
 	shade=shade.lerp(moon,night)
+	shade*=Vector3.ONE.lerp(Vector3(.63,.68,.81),g.path_arts.wings.focus)
 	if lit_region==region and daylight.distance_squared_to(shade)<.000001:return
 	lit_region=region
 	daylight=shade
@@ -155,6 +166,11 @@ func _draw():
 	var rect=Rect2(g.cam-Vector2(60,60),Vector2(1560,930))
 	preload("res://tools/CanhSac/domain.gd").paint(self,g)
 	g.field_loot.draw(self)
+	if g.emissary:g.emissary.draw(self)
+	g.divine.draw(self)
+	g.path_arts.draw(self)
+	g.pilgrimage.draw(self)
+	if g.story.enemy!=null:g.story.draw_spirits(self)
 	if g.warp_t<=0.:g.relics.draw(self)
 	for pos in g.herbs:
 		var h=pin(pos)
@@ -230,7 +246,7 @@ func hunt(aim,radius,spin):
 		a.due=t+45.
 		g.gear.treasury.change(g,"meat",1)
 		g.music.play("bird",-11.,1.15)
-		g.show_text(a.p,"Thịt thú +1","ffe198")
+		g.received("Thịt thú",1,"ffe198")
 		g.burst(a.p,9,"f0b28c",73)
 		g.save_state()
 		return
