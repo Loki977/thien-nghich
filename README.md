@@ -96,6 +96,22 @@ node tools/CanhSac/Pixel/stitches.cjs 0
 - Nam dùng ID 15–17. Nữ có bốn kiểu tóc theo ảnh tham khảo, lần lượt là Thanh Liên (36), Hồng Kết (37), Kim Chi (38), Song Điệp (39). Các kiểu còn lại là Song Bện (18), Nguyệt Sương (19), Song Hoàn (20) và Tuyết Liên (35). Các ID 21–34 là phiên bản nữ của tóc cửa hàng 1–14. Dữ liệu mua bán vẫn ghi ID cũ. ID 0 là Vân Trì gốc. Cặp PNG và JSON phải đi cùng nhau. Mỗi kiểu có 1.356 khung, 12 khung mỗi chu kỳ, tám hướng cho các động tác di chuyển và chiến đấu. Thiền dùng một hướng. Đứng yên chạy 8 FPS, đi bộ và chạy có nhịp mẫu 12 và 16,8 FPS. Khi chơi, pha bước chân phụ thuộc quãng đường để giảm trượt chân.
 - Cả hai mẫu dùng pixel HD ở mật độ gấp đôi và cùng bộ vẽ mặt `muse.cjs`. Khung nam 160 × 144 (320 × 288 pixel), điểm đặt chân (80, 107). Mẫu nữ dùng dáng tham khảo từ `maiden.cjs`, khung 160 × 156 (320 × 312 pixel) và gốc chân (80, 119) theo đơn vị logic. `muse.cjs` vẽ mắt, mi, khuôn mặt, tóc mái và trang sức theo góc nhìn. Cùng nhịp, hướng và mốc ra đòn, mỗi dáng có tỷ lệ khớp và điểm neo riêng. `Stitches.json` và `StitchesFemale.json` cấp điểm neo cho `couture.gd`. Các cột 0–3 của mỗi hàng atlas là tọa độ và kích thước pixel thực, cột 4–9 là độ lệch, tay cầm và mũi kiếm theo đơn vị logic. `dye.gdshader` đọc mã vùng trang phục trong kênh alpha. Tránh nén mất dữ liệu hoặc làm mịn atlas. Kiểm tra cả chân dung, màn tạo, di chuyển, ngồi thiền, cưỡi và tung chiêu.
 
+### Mẫu chuẩn cho hoạt ảnh nhân vật mới
+
+Mặc định vẽ **HD 2D pixel art từng khung hình (frame-by-frame)** theo mẫu đi bộ dưới đây. Giữ khuôn mặt, tỷ lệ cơ thể, trang phục, màu sắc và phụ kiện nhất quán với ảnh tham chiếu của từng nhân vật.
+
+![Vòng đi bộ nhìn chếch sang trái](docs/animation/bo-hanh.gif)
+
+[Bảng 24 hình vẽ ban đầu](docs/animation/bo-hanh-24.png) · [20 khung theo thứ tự phát](docs/animation/bo-hanh-20.png)
+
+1. Vẽ các tư thế chính trước. Với đi bộ, lần lượt thể hiện gót chạm đất, thân hạ xuống chịu lực, chân sau vượt qua chân trụ và thân nâng lên. Đổi chân để hoàn tất vòng bước. Tay đánh ngược nhịp chân.
+2. Vẽ thêm các khung trung gian, dùng lớp mờ của hình trước và sau (onion skinning) để kiểm tra đường chuyển động. Không kéo giãn một ảnh tĩnh hoặc chỉ xoay các khớp để tạo cả động tác.
+3. Tách tóc, tay áo và vạt áo thành các lớp để vẽ độ trễ theo quán tính. Chớp mắt theo nhịp riêng. Giữ đường nền, vị trí chân trụ và tỷ lệ nhân vật ổn định khi ghép hình.
+4. Xem thử ở 24 FPS hoặc 30 FPS. Mẫu GIF này dùng 20 khung trong khoảng 0,83 giây ở 24 FPS. Đọc bảng từ trái sang phải, từ trên xuống dưới. Kiểm tra cả chỗ nối khung cuối về đầu để tránh giật hoặc lặp bước.
+5. Dùng một hướng để duyệt tạo hình và nhịp trước khi triển khai đủ tám hướng cho đi bộ, chạy và ba nhịp chém ngang, dọc, chéo. Khi đóng gói vào game, giữ đúng điểm neo, tỷ lệ và mốc ra đòn của từng hướng.
+
+Mẫu trong `docs/animation/` chỉ dùng để đối chiếu mỹ thuật. Các thông số của bộ sprite đang chạy trong game được mô tả ở phần trên.
+
 ### Quy ước vẽ tóc pixel
 
 1. Xác định hộp sọ, độ phồng và ngôi rẽ. Chọn hình bóng dễ phân biệt khi thu nhỏ. Để mái mở khoảng sáng cho mắt và mi, hai mảng mai ôm gương mặt, khối sau phủ kín gáy.
