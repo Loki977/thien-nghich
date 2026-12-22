@@ -130,6 +130,7 @@ func _ready():
 	arts.setup()
 
 func access_zone(dest):
+	if dest==14:return herbalist.step==5 and cultivation.realm>=Zones.REALM[14]
 	if dest in pilgrimage.MAPS:return pilgrimage.available(self) and dest<=pilgrimage.zone(self) and (dest==pilgrimage.zone(self) or pilgrimage.won(dest+1))
 	if customizer.sandbox and dest==customizer.arena and dest in Zones.BOSS_SITES:return true
 	return Zones.REALM.has(dest) and cultivation.realm>=Zones.REALM[dest]
@@ -166,6 +167,7 @@ func threat(to):
 	return peak
 
 func gate_hint(to=2):
+	if to==14 and herbalist.step<5:return "Cấm khu · Gặp Khương đại sư ở Vân Khê, hoàn thành Tử Lan Thảo"
 	var need=Zones.REALM.get(to,1)
 	return "%s  ·  Cần %s"%[Zones.NAMES[to],cultivation.data.realms[need-1].name_vi]
 
@@ -185,7 +187,9 @@ const FoeRules=preload("res://foe_rules.gd")
 func add_foe(k,pos,species=6,pack=null,elite=false):
 	super.add_foe(k,pos,species,pack,elite)
 	var e=foes.back()
-	if pack!=null and pack.has("history") and z.field_id>=9:
+	if z.forest:
+		field_stats(e,maxi(lv+5,30),maxi(cultivation.realm+1,9),elite,k)
+	elif pack!=null and pack.has("history") and z.field_id>=9:
 		var realm=z.field_id+1
 		field_stats(e,clampi(lv,(realm-5)*10+1,(realm-4)*10),realm,elite,k)
 	else:scale_stats(e,z,k,pos,pack,elite)
@@ -298,9 +302,10 @@ func hurt(n,source=null):
 	if iframe>0 and dash>0 and story.dao==0 and source is Dictionary and source.get("k",0)==6:
 		path_arts.counter_until=clock+3.
 		say("Né chuẩn · Phản kiếm trong 3 giây")
-	if iframe>0 or warp>=0 or z.id==5:return
+	if iframe>0 or warp>=0 or (z.id==5 and not z.forest):return
 	if boutique.shop.arts.ward>cultivation.played:n*=.6
 	if source is Dictionary and source.get("k")==4 and boutique.shop.arts.inside(self,130,p):return
+	interrupt_recall("Bị đánh trúng · Hồi thành gián đoạn")
 	var table=boutique.shop.atelier
 	if table.shield>0. and cultivation.played<table.shield_end:
 		var blocked=minf(n,table.shield)

@@ -55,7 +55,7 @@ func stats(g,d,v):
 			if gem>=0:totals[gem]+=1
 	for j in 6:
 		if not totals[j]:continue
-		if j==5:v.crit=minf(.9,v.crit+totals[j]*RATES[j])
+		if j==5:v.crit+=totals[j]*RATES[j]
 		else:v[FIELDS[j]]*=1.+totals[j]*RATES[j]
 	if d.active_pet>=0:
 		var pet=d.pets[int(d.active_pet)]
@@ -172,7 +172,7 @@ func validate(g,d,a):
 	return ""
 
 func targets(g):
-	if g.z.id in [0,5]:return []
+	if g.z.field_id in g.Zones.SAFE_AREAS:return []
 	var foes=g.foes.filter(func(e):return e.hp>0 and e.p.distance_squared_to(g.p)<490000.)
 	foes.sort_custom(func(a,b):return a.p.distance_squared_to(g.p)<b.p.distance_squared_to(g.p))
 	return foes

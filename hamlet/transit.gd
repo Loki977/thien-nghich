@@ -49,6 +49,7 @@ static func crown(r):
 	return 2.45*(1.-smoothstep(.0,RADIUS,r))
 
 static func lift(region,pos):
+	if region.w.z.forest:return 0.
 	for gate in region.w.z.gates:
 		var delta=(pos-gate.p)/region.L.S
 		delta.y/=region.D
@@ -96,6 +97,12 @@ static func stone(st,rng,inner,outer,a,b,h):
 		face(st,[center+Vector3.UP*.56,top[n],top[j]],shade)
 
 static func build(rings,region,gate):
+	if region.w.z.forest:
+		region.village.veil(rings,region,gate)
+		return
+	if gate.dest==region.w.z.field_id:
+		preload("res://hamlet/waypoint.gd").new().build(rings,region.world_point(gate.p,.2))
+		return
 	var base=region.world_point(gate.p,1.65)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=785+gate.dest
@@ -129,12 +136,27 @@ static func build(rings,region,gate):
 static func sync(region,g):
 	var rings=region.get_node_or_null("PortalRings")
 	if not rings:return
-	for i in g.z.gates.size():
-		var gate=g.z.gates[i]
+	for i in g.z.portals.size():
+		var gate=g.z.portals[i]
 		var near=g.p.distance_to(gate.p)
 		var strength=.18*(1.-smoothstep(45.,105.,near))
-		if g.warp==gate.dest and near<=110.:strength=smoothstep(.0,1.26,TOTAL-g.warp_t)
+		if g.warp>=0 and g.warp_center==gate.p and near<=110.:strength=smoothstep(.0,1.26,TOTAL-g.warp_t)
 		elif g.warp<0 and g.warp_t>0. and near<115.:strength=maxf(strength,smoothstep(.03,1.,g.warp_t))
+		if gate.dest==g.z.field_id:
+			var arch=rings.get_child(i*2)
+			var portal=rings.get_child(i*2+1)
+			var night=g.estate.darkness()
+			for j in 2:
+				arch.get_child(j).rotation.z=.073*sin(g.clock*1.8+j*.8)
+				arch.get_child(j+2).modulate=Color("ffdf95")*(1.+night*.65)
+			portal.get_child(1).material_override.set_shader_parameter("night",night)
+			var delta=g.p-gate.p
+			var behind=delta.y<0 and delta.y> -160 and absf(delta.x)<60
+			portal.material_override.set_shader_parameter("veil",.32 if behind else 1.)
+			for part in [portal,portal.get_child(0),portal.get_child(1)]:
+				part.material_override.set_shader_parameter("phase",fposmod(g.clock/6.,1.))
+				part.material_override.set_shader_parameter("charge",strength)
+			continue
 		for j in 2:
 			var node=rings.get_child(i*2+j)
 			if near<2600.:node.material_override.set_shader_parameter("charge",strength)

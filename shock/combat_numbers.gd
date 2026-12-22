@@ -63,11 +63,9 @@ const FIGURES = [
 	[14,27,27,14,27,27,14],[14,27,27,15,3,3,14],
 	[0,0,0,31,0,0,0],[12,12,12,12,8,0,8]]
 const PALETTES = {
-	"normal":["faffff","c2faff","72d7ee","113253"],
-	"crit":["fffde5","ffe651","ff9126","671432"],
-	"hurt":["fff5e7","ff9398","ff505f","4b1329"],
-	"lotus":["fff8fd","ffa5d9","ff4f9b","531637"],
-	"burn":["fff4ad","ffb550","ff6938","53213d"]}
+	"normal":["ffffff","e4e6ea","b5bac2","343746"],
+	"crit":["ffffac","ffae22","ff477b","710e50"],
+	"hurt":["fff5e7","ff9398","ff505f","4b1329"]}
 var digits := {}
 
 func digit(style: String,index: int) -> Texture2D:
@@ -97,7 +95,7 @@ func damage_popup(e: Dictionary,occupied: Array[Rect2]):
 	var label := ("-" if e.style=="hurt" else "")+str(e.amount)+("!" if crit else "")
 	var fade := 1.-smoothstep(.68,1.,t)
 	var pop := .6+.72*(1.-pow(1.-minf(1.,t/.14),3.))-.39*smoothstep(.14,.33,t)
-	var size := (4.15 if crit else (2.7 if e.style=="burn" else 3.35))*pop*(.42+.58*fade)
+	var size := (5.1 if crit else (2.85 if e.style=="normal" else 3.35))*pop*(.42+.58*fade)
 	var dir: float = [0.,-1.,1.,-.56,.56][e.lane]
 	var height: float = [0.,14.,24.,60.,69.][e.lane]
 	var anchor: Vector2 = game.scene.pin(e.p)-game.cam
@@ -121,16 +119,6 @@ func damage_popup(e: Dictionary,occupied: Array[Rect2]):
 		if not collision:
 			break
 	occupied.append(Rect2(p-extent,extent*2.))
-	if crit and t<.46:
-		var phase := t/.46
-		for i in 12:
-			var ray := Vector2.from_angle(i*TAU/12.+.22)
-			var tail := p+ray*Vector2(half+5.,extent.y+4.)*(.95+phase*.5)
-			var tip := tail+ray*(1.-phase)*(55. if i%2==0 else 27.)
-			var edge := ray.orthogonal()*(1.-phase)*8.
-			if edge.length()>.2:
-				draw_colored_polygon(PackedVector2Array([tail-edge,tip,tail+edge]),Color(1.,.32,.06,1.-phase))
-				draw_line(tail,tip,Color(1.,.93,.42,1.-phase),2.)
 	for i in label.length():
 		var ch := label[i]
 		var id := 11 if ch=="!" else (10 if ch=="-" else int(ch))

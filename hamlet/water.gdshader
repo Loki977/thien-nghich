@@ -18,6 +18,7 @@ float crest(vec2 p){
 }
 uniform vec4 pit;
 uniform float field_scale;
+uniform vec2 sanctuary = vec2(0.);
 uniform bool village_stream=false;
 uniform vec2 cascade_base;
 uniform int falls;
@@ -66,6 +67,22 @@ vec3 water_detail(vec2 flow,float t){
 	float chop=noise(flow*vec2(3.6,2.4)+swell+.19*t);
 	float ripple=noise(flow*vec2(4.7,10.)+chop-.34*t);
 	return vec3(swell,chop,ripple);
+}
+
+// Small schools orbit the shrine. The fins and tail follow each turn.
+vec3 koi(vec3 water, vec2 q, float t, float phase){
+	float angle=t*.43+phase;
+	vec2 tangent=vec2(cos(angle),sin(angle));
+	vec2 normal=vec2(-tangent.y,tangent.x);
+	vec2 v=q+normal*(3.2+sin(phase)*1.28);
+	vec2 f=vec2(dot(v,tangent),dot(v,normal));
+	f.y+=.16*max(-f.x,0.)*sin(6.*t+phase+f.x*3.);
+	float body=length(f*vec2(1.55,4.3));
+	float tail=length(vec2(f.x+.69,abs(f.y)-.11)*vec2(4.7,9.));
+	float fins=length(vec2(f.x-.16,abs(f.y)-.21)*vec2(6.,8.));
+	float fish=1.-smoothstep(.85,1.1,min(body,min(tail,fins)));
+	vec3 scales=mix(vec3(1.,.23,.032),vec3(1.,.84,.53),step(.37,sin(f.x*11.+phase+f.y*5.)));
+	return mix(water,scales,fish*(.53+.22*sin(angle+phase)));
 }
 
 void vertex(){
@@ -181,6 +198,34 @@ void fragment(){
 		col=mix(col,mix(vec3(.92,.46,.18),vec3(.88,.84,.24),rand(floor(petal)+4.)),drifting);
 		float foam=contact*(.5+.56*chop)+.67*lace+whitewater*(.38+.78*wave)+.72*flecks;
 		foam+=max(.0,crest(p))*(.72+.73*chop);
+		if(sanctuary.x>0.){
+			vec2 shrine=p-vec2(466.,196.)*sanctuary;
+			float flicker=noise(vec2(p.x*.87,floor(p.y*9.)+t*1.7));
+			float ripple=(flicker-.5)*1.23+(chop-.5)*.62;
+			float band=abs(shrine.x+ripple);
+			float reflections=exp(-abs(band-7.82)*1.45)+.54*exp(-abs(band-2.85)*1.9);
+			float red=exp(-abs(band-10.3)*.87);
+			float bloom=exp(-abs(shrine.y-11.)*.092);
+			vec3 depths=mix(vec3(.033,.102,.183),vec3(.045,.38,.39),wave*.65+shallow*.36);
+			col=mix(depths,vec3(.3,.5,.69),.38*sun*chop);
+			col+=vec3(1.,.42,.08)*(reflections+red*.43)*bloom*(.18+1.84*smoothstep(.38,.86,flicker));
+			float glade=exp(-abs(p.x-196.*sanctuary.x+ripple)*.32);
+			col+=vec3(.73,.51,.32)*glade*smoothstep(.5,.94,flicker);
+			float mirror=noise(p*vec2(.145,.055)+ripple*.17);
+			float ribbon=noise(p*vec2(.53,8.1)+vec2(t*.17,-t*.7)+swell*.3);
+			col+=vec3(.16,.26,.39)*smoothstep(.44,.91,mirror)*(.65+ribbon*.6);
+			col+=vec3(.24,.36,.43)*smoothstep(.78,1.,ribbon)*sun;
+			col*=.82+.18*ribbon;
+			vec2 pool=vec2(abs(shrine.x)-11.6,shrine.y-9.);
+			if(dot(pool,pool)<33.){
+				pool.y+=ripple*.15;
+				float turn=sign(shrine.x)*1.83;
+				col=koi(col,pool,t,turn);
+				col=koi(col,pool,t,turn+1.2);
+				col=koi(col,pool,t,turn+1.87);
+			}
+			foam*=.24;
+		}
 		col=mix(col,foam_color,clamp(foam,0.,1.));
 		// Sparse pin lights fade in and out rather than sparkling every pixel.
 		vec2 cell=(village_stream?p-vec2(.12,.047)*t:flow)*1.68;
@@ -194,7 +239,7 @@ void fragment(){
 	vec2 off=wp.xz-pulse_at.xz;
 	vec2 hit=wp.xz-element_at.xz;
 	vec3 radiance=pulse*exp(-dot(off,off)*.029)+element_light*exp(-dot(hit,hit)*.033);
-	ALBEDO=mix(col,vec3(.73,.79,.84),mist*.78);
+	ALBEDO=mix(col,sanctuary.x>0.?vec3(.12,.28,.34):vec3(.73,.79,.84),mist*.78);
 	ALPHA=1.;
 	ALBEDO*=daylight;
 	ALBEDO+=(vec3(1.)-exp(-radiance*1.3))*(.57+col*.86);

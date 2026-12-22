@@ -54,7 +54,29 @@ func interact():
 		ui.hide()
 	elif entry[2]!="wood":board.advance()
 
+func recall():
+	if not arts.solar and not fox.charmed:super()
+
 func _input(event):
+	# Trigger only a standalone Alt tap. Preserve Alt+Enter and focus changes.
+	if event is InputEventKey and not event.echo:
+		if event.keycode==KEY_ALT:
+			var tapped=alt_pending and not event.pressed
+			alt_pending=event.pressed and panel=="" and not customizer.opened() and not event.ctrl_pressed and not event.shift_pressed and not event.meta_pressed
+			if tapped and focus and not exiting and not awakening.visible and not customizer.opened():recall()
+			return
+		if event.pressed:
+			alt_pending=false
+			if recall_dest>=0 and not event.alt_pressed and event.keycode!=KEY_F4:
+				interrupt_recall()
+				if event.keycode==KEY_ESCAPE:return
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [1,2]:
+		alt_pending=false
+		if recall_dest>=0:
+			var at=make_input_local(event).position
+			var cancel_button=ui.layers.hitboxes(ui.buttons).any(func(b):return b[1]=="recall" and b[0].has_point(at))
+			interrupt_recall()
+			if cancel_button:return
 	if panel=="death":return super(event)
 	if awakening.visible:
 		awakening.handle(event)

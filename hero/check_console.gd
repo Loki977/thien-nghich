@@ -57,10 +57,10 @@ func run():
 	var original=g.lv
 	c.inputs.hp.text="2048"
 	c.inputs.realm.text="7"
-	c.inputs.crit.text="50"
+	c.inputs.crit.text="150"
 	c.inputs.cp.text="123456"
 	c.apply_fields()
-	check(g.hp==2048 and g.gear.stats.crit==.5 and g.gear.journey.total==123456 and g.cultivation.realm==7,"overrides")
+	check(g.hp==2048 and g.gear.stats.crit==1.5 and g.gear.journey.total==123456 and g.cultivation.realm==7,"overrides")
 	var snapshot=FileAccess.get_file_as_string(g.save_path)
 	check(JSON.parse_string(snapshot).lv==original,"saved original")
 	c.clear_stats()

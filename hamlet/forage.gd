@@ -50,3 +50,32 @@ func lotus():
 			post(tip,tip+dir*2.,.94,"ff91ad" if j%2 else "ffe5ae",5,true)
 		orb(tip+Vector3.UP*1.32,Vector3.ONE*1.05,"fff5ad",4)
 
+
+func spirit(terrain,fruit,purple=false):
+	materials=terrain.materials
+	for j in 16:
+		var d=Vector3(cos(j*2.4),0,sin(j*2.4))
+		var tip=d*(11.-j*.35)+Vector3.UP*(3.+j*.65)
+		var mid=tip*.59+Vector3.UP*2.1
+		var edge=d.cross(Vector3.UP)*1.58
+		quad(Vector3.ZERO,mid+edge,tip,mid,"1e9c65" if fruit else "188e89")
+		quad(Vector3.ZERO,mid-edge,tip,mid,"82cf44" if fruit else "46efbb")
+		bar(tip,mid,.24,"ddff67" if fruit else "5dfee9",4)
+	if fruit:
+		post(Vector3.ZERO,Vector3.UP*19,1.2,"683938")
+		for i in 3:
+			var p=Vector3(cos(2.1*i)*4,14+i*2,sin(2.1*i)*4)
+			orb(p,Vector3(3.9,4.5,3.9),"fc4925",4)
+			orb(p+Vector3.UP*1.7,Vector3(3.6,3.1,3.6),"ffae24",4)
+			orb(p+Vector3(-1,2,3),Vector3.ONE*1.23,"fff39c",4)
+			orb(p+Vector3(2,5,0),Vector3(3,1,2),"7ee757",1)
+	else:
+		for i in 3:
+			var p=Vector3(i*4.-4.,15.-abs(i-1)*4.,2.*i-2.)
+			post(Vector3.ZERO,p,.57,"3fffcb",4)
+			for j in 7:
+				var d=Vector3(cos(j*.898),.85,sin(j*.898))
+				post(p,p+d*3.4,1.42,("bc55ff" if j%2 else "ff92f4") if purple else ("45efff" if j%2 else "5cf5a2"),4,true)
+			orb(p+Vector3.UP*2.55,Vector3.ONE*1.58,"fffdb2",4)
+	finish_faces()
+	batches()

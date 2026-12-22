@@ -34,7 +34,7 @@ var grabbed=Vector2i(-1,0)
 var previews=[]
 var resource_pick=-1
 var resource_rows=[]
-const SUPPLIES=["coins","pills","flowers","seeds","ore","forge","shards","blood","marks","stones","cores","gather","foundation","fur","dew","bone","soul","feather","ice","meat"]
+const SUPPLIES=["coins","pills","flowers","seeds","ore","forge","shards","blood","marks","stones","cores","gather","foundation","fur","dew","bone","soul","feather","ice","meat","fruit","detox"]
 const BASE_SUPPLY_NAMES=["Xu","Hồi Xuân Đan","Linh Thảo","Hạt Linh Thảo","Quặng Sao","Đá cường hóa","Tinh Phách Thú","Chân Linh Huyết","Ấn phá trận","Linh Thạch","Yêu Đan","Tụ Khí Đan","Trúc Cơ Đan"]
 static var SUPPLY_NAMES=preload("res://codex_rules.gd").names("supply/",BASE_SUPPLY_NAMES)
 const INFO=["Mua hàng, mở kho và nâng bậc.","Dùng phím H để hồi sinh lực.","Nguyên liệu luyện đan.","Gieo trên luống đất ở Vân Khê.","Luyện đan hoặc nâng cấp trang bị.","Dùng tại lò cường hóa.","Nuôi dưỡng linh thú.","Thức tỉnh trang bị cao cấp.","Số phó bản đã vượt.","Nhận tu luyện offline vượt 5 giờ.","Luyện Tụ Khí Đan, Trúc Cơ Đan.","Dùng ở Hành công để tăng linh khí.","Dùng khi độ kiếp Trúc Cơ."]
@@ -446,7 +446,10 @@ func resource_count(key):
 
 func supplies():
 	var t=pr.treasury
-	if t.order.size()!=SUPPLIES.size():t.order=SUPPLIES.duplicate()
+	if t.order.size()!=SUPPLIES.size():
+		for key in SUPPLIES:
+			if not t.order.has(key):t.order.append(key)
+		if t.order.size()!=SUPPLIES.size():t.order=SUPPLIES.duplicate()
 	var previous=resource_rows[resource_pick] if resource_pick>=0 and resource_pick<resource_rows.size() else ""
 	resource_rows=t.order.filter(func(key):return resource_count(key)>0)
 	resource_pick=resource_rows.find(previous)
@@ -462,7 +465,7 @@ func supplies():
 		var index=SUPPLIES.find(key)
 		var name=SUPPLY_NAMES[index] if index<13 else t.data.materials[key][0]
 		var desc=INFO[index] if index<13 else t.data.materials[key][1]
-		var refineable=key in ["pills","gather","flowers","ore","cores"] or (index>=13 and key!="meat")
+		var refineable=key in ["pills","gather","flowers","ore","cores"] or (index>=13 and key not in ["meat","fruit","detox"])
 		if key=="pills":desc="Hồi %d sinh lực."%roundi(70*t.boost(key))
 		if key=="gather":desc="Dùng ở Hành công để tăng %d linh khí."%roundi(120*t.boost(key))
 		if refineable:name+="  ·  Cấp %d"%t.grade(key)
@@ -482,7 +485,13 @@ func supplies():
 				if key not in ["pills","gather"]:tx(915,583,"Tinh luyện giảm lượng tiêu hao khi chế tạo hoặc đổi đồ.",14,TEAL)
 				btn(701,601,434,40,"Tinh luyện   ·   3 món + %d xu"%(80*t.grade(key)) if t.grade(key)<5 else "Tinh luyện tối đa","polish",true,t.grade(key)<5)
 	if resource_pick<0:tx(915,546,"Chọn một vật tư để xem công dụng",16,DIM)
-	if resource_pick>=0 and resource_rows[resource_pick]=="meat":
+	if resource_pick>=0 and resource_rows[resource_pick]=="detox":
+		var taint=g.herbalist.taint
+		var label="Sử dụng  ·  Dị chất  %.1f%%  →  %.1f%%"%[taint,maxf(0.,taint-35.)] if taint>0. else "Không có dị chất"
+		btn(682,590,466,44,label,"use_detox",true,taint>0.)
+	elif resource_pick>=0 and resource_rows[resource_pick]=="fruit":
+		btn(682,590,466,44,"Cho linh thú ăn   ·   Hồi đầy HP","feed_fruit")
+	elif resource_pick>=0 and resource_rows[resource_pick]=="meat":
 		btn(682,590,466,44,"Nướng thịt   ·   Hồi 20% HP","roast")
 	elif resource_pick<0 or resource_rows[resource_pick] not in ["pills","gather","flowers","ore","cores"]+t.data.materials.keys():
 		btn(651,589,242,48,"Dùng Hồi Xuân Đan","heal")
@@ -670,6 +679,19 @@ func run(cmd):
 			g.music.play("pick",-13)
 			g.save_state()
 		report("Đã mặc %d món   ·   Lực chiến +%d"%[n,j.total-before] if n else "Chưa có món phù hợp tăng cả chỉ số và lực chiến.")
+		return
+	if cmd=="use_detox":
+		var before=g.herbalist.taint
+		g.herbalist.brew(g,"detox")
+		if before>g.herbalist.taint:report("Dị chất còn %.1f%%"%g.herbalist.taint)
+		return
+	if cmd=="feed_fruit":
+		if pr.treasury.count(g,"fruit")>0 and g.pet.live() and g.pet.health<1.:
+			pr.treasury.change(g,"fruit",-1)
+			g.pet.health=1.
+			g.save_state()
+			report("Linh thú đã hồi đầy HP.")
+		else:report("Linh thú chưa cần dùng.")
 		return
 	if cmd=="roast":
 		if pr.treasury.count(g,"meat")>0 and g.hp<g.maxhp():

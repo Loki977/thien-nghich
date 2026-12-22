@@ -69,7 +69,7 @@ func spec(id,rank=0):
 	if id==101:a.life=a.hold+1.3
 	if id==115:a.life=a.hold+1.05
 	if id==23:a.life=a.delay+1.2
-	a.cool*=1.-g.gear.stats.get("haste",0.)
+	a.cool*=g.gear.cooldown_factor()
 	return a
 
 static func base_spec(id,grade):

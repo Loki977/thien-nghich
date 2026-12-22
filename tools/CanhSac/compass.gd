@@ -11,6 +11,7 @@ var chart=Transform2D.IDENTITY
 var last_region
 var rim=PackedVector2Array()
 var water=PackedVector2Array()
+var pond=PackedVector2Array()
 var roads=PackedVector2Array()
 
 func _init():
@@ -37,6 +38,7 @@ func line(ui,a,b,tint,width):
 func prepare(region,zone):
 	last_region=region
 	water.clear()
+	pond.clear()
 	roads.clear()
 	if zone.id==0:
 		for y in range(64,316,6):water.append(zone.xy(region.L.stream(y),y))
@@ -47,7 +49,10 @@ func prepare(region,zone):
 		for arc in region.arcs:
 			roads.append(arc[0]*zone.s)
 			roads.append(arc[1]*zone.s)
-		if zone.id==1:
+		if zone.forest:
+			for q in zone.forest.shore:water.append(q*zone.s)
+			for q in zone.forest.pond:pond.append(q*zone.s)
+		elif zone.id==1:
 			for side in [-1,1]:
 				for j in range(0,401,5):
 					var y=j if side<0 else 400-j
@@ -88,6 +93,7 @@ func paint(ui):
 			var size=Vector2(house[2],house[3])*zone.s*scale_factor
 			if inside(at,size.length()*.5):ui.draw_rect(Rect2(at-size*.5,size),Color("bb885a"))
 	elif not water.is_empty():land(ui,water,blue)
+	if not pond.is_empty():land(ui,pond,blue)
 	for i in range(0,roads.size(),2):
 		line(ui,chart*roads[i],chart*roads[i+1],Color("d6be88ba"),2.1)
 	if zone.id==1:
@@ -95,7 +101,7 @@ func paint(ui):
 			line(ui,chart*zone.xy(239,bridge.x),chart*zone.xy(371,bridge.x),GOLD,3.)
 	if g.boutique.shop.state(g).buffs.has("sight"):
 		for herb in g.herbs:
-			if inside(chart*herb):ui.draw_circle(chart*herb,2.,AQUA)
+			if inside(chart*herb):ui.draw_circle(chart*herb,2.,GOLD if zone.forest and zone.forest.fruit.has(herb) else AQUA)
 		if g.secret_pos!=Vector2.ZERO and inside(chart*g.secret_pos):ui.draw_circle(chart*g.secret_pos,3.,GOLD)
 	for drop in g.field_loot.items:
 		if drop.zone==zone.id and drop.age>=g.field_loot.FLIGHT and inside(chart*drop.at):
@@ -107,7 +113,7 @@ func paint(ui):
 		if not inside(point,5.):continue
 		if e.k==6 or e.elite:ui.diamond(point.x,point.y,4. if e.k==6 else 3.,Color("ff5347" if e.k==6 else "df91ff"))
 		else:ui.draw_circle(point,1.7,Color("ff8471"))
-	for gate in zone.gates:
+	for gate in zone.portals:
 		var at=chart*gate.p
 		if inside(at,5.):
 			ui.diamond(at.x,at.y,5.,Color(zone.PORTAL[gate.dest]))

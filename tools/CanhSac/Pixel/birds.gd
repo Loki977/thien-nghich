@@ -11,6 +11,9 @@ const HOMES={
 	0:[[5,216,248],[12,561,260,ROCK],[10,781,232,AIR],[10,790,235,AIR]],
 	1:[[23,79,191],[4,203,206],[1,443,183,AIR],[17,493,277]],
 	2:[[23,110,310],[5,252,126],[16,373,277,AIR]],
+	14:[[5,288,244],[20,326,238,AIR],[1,343,212,AIR],[23,244,203],[10,161,201,AIR],
+		[11,120,180],[4,460,234],[17,484,226,AIR],[12,319,142],[3,538,252],[6,389,215],
+		[17,156,317],[23,346,330],[10,184,118,AIR],[10,192,121,AIR],[5,95,274],[7,469,291]],
 	5:[[6,239,285],[20,343,182,AIR]]
 }
 const DENSITY=.235
@@ -41,7 +44,7 @@ func populate(w):
 	group.name="LinhDieu"
 	w.region.add_child(group)
 	timer=0.
-	for spec in HOMES.get(w.z.id,[]):
+	for spec in HOMES.get(w.z.field_id if w.z.forest else w.z.id,[]):
 		var row=spec[0]
 		var role=spec[3] if spec.size()>3 else -1
 		var p=w.z.xy(spec[1],spec[2])
@@ -54,7 +57,7 @@ func populate(w):
 			if role==ROCK:base.y=-5.8
 			lift=(24. if role==ROCK else 48.)*.24
 		if perch:perch.position=base
-		var s=sprite("Birds",SIZE[row]*DENSITY,21.)
+		var s=sprite("Birds",SIZE[row]*DENSITY*(1.64 if w.z.forest else 1.),21.)
 		s.hframes=24
 		s.vframes=25
 		s.visible=false

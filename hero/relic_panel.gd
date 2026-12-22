@@ -127,7 +127,9 @@ func profile_page(h,m):
 	h.pack.preview_unit(Rect2(136,214,314,314),false,false)
 	h.tx(293,540,"Lực chiến   %d"%g.gear.journey.total,30,GOLD,1)
 	h.tx(293,570,"Nhân tộc   ·   "+g.cultivation.data.realms[g.cultivation.realm-1].world_tier,19,PALE,1)
-	h.button(155,593,276,"Đổi tên  ·  %d thẻ"%m.cards,"relic_rename")
+	g.herbalist.meter(h,153,595,280)
+	h.button(124,623,158,"Đổi tên ×%d"%m.cards,"relic_rename",false,37)
+	if g.herbalist.step==5:h.button(289,623,185,"Bách Thảo Kinh","herbal",true,37)
 	if editing():
 		h.tx(555,304,"Đổi tên nhân vật · Dùng 1 thẻ",23,GOLD)
 		h.button(555,402,192,"Xác nhận","relic_save",true)

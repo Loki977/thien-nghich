@@ -57,6 +57,8 @@ static func draw(h):
 		h.draw_set_transform(at,0.,Vector2.ONE*.61)
 		g.market.portrait(h,Vector2.ZERO)
 		h.draw_set_transform(Vector2.ZERO)
+	elif g.talk_id==g.herbalist.MASTER:
+		h.draw_texture_rect_region(g.herbalist.atlas,Rect2(at-Vector2(30,37),Vector2(60,74)),Rect2(120,144,183,226))
 	elif g.talk_id==21:
 		h.draw_texture_rect(h.pack.tiles.item(6,6),Rect2(at-Vector2.ONE*30,Vector2.ONE*60),false)
 	else:h.portrait(g.talk_id,at,37)

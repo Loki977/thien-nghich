@@ -36,7 +36,7 @@ func fatigue():
 
 func tick(g,dt):
 	if active_left<=0.:return
-	if g.z.id in [0,5] or g.panel!="" or g.hp<=0:
+	if g.z.field_id in g.Zones.SAFE_AREAS or g.panel!="" or g.hp<=0:
 		active_left=0.
 		return
 	if g.clock>=next_check:
@@ -152,6 +152,7 @@ func gain_xp(g,amount):
 	if g.lv>=100 or g.cultivation.realm<5:return
 	var previous=g.xp
 	var level=g.lv
+	amount=g.herbalist.reward(amount)
 	g.xp+=amount
 	while g.lv<100:
 		var cost=NEED[g.lv]

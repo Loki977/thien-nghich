@@ -316,7 +316,10 @@ func tick(dt):
 	if potion_time<=0: potion=0
 
 func resist(index):
-	return min(85,stats.resist[index]+(strength*50 if index<7 and potion==index+13 else 0))
+	return stats.resist[index]+(strength*50 if index<7 and potion==index+13 else 0)
+
+func cooldown_factor():
+	return journey.remaining(stats.haste,kit.canopy.cdr_cap)
 
 const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Chấn Địa",115:"Bão Rìu"}
 
@@ -335,7 +338,7 @@ func spell(id):
 	var a=base_spell(kit,id,rank)
 	a.merge(preload("res://skill_rules.gd").main(id,rank),true)
 	a.hits=int(a.hits)
-	a.cool*=1-stats.haste
+	a.cool*=cooldown_factor()
 	return a
 
 static func base_spell(kit,id,rank):

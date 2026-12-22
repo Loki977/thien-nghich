@@ -31,6 +31,7 @@ var kind
 var labels={}
 var layers=LAYERS.duplicate()
 var period=Fox.PERIOD.duplicate()
+var density=1
 var frames=[]
 var texture
 var pieces={}
@@ -41,7 +42,7 @@ var wing
 var spirit
 var airborne
 
-func _init(species,load_art=true):
+func _init(species,load_art=true,atlas=""):
 	kind=species
 	style=STYLE[kind]
 	wing=kind in WINGS
@@ -69,8 +70,9 @@ func _init(species,load_art=true):
 		if kind in [12,18,5]:layers[11]="Sừng A";layers[12]="Sừng B"
 		if kind==19:layers[11]="Râu A";layers[12]="Râu B"
 	if load_art:
-		frames=JSON.parse_string(FileAccess.get_file_as_string(ROOT+str(kind)+".json"))
-		texture=ImageTexture.create_from_image(Image.load_from_file(ROOT+str(kind)+".png"))
+		if atlas=="":atlas=str(kind)
+		frames=JSON.parse_string(FileAccess.get_file_as_string(ROOT+atlas+".json"))
+		texture=ImageTexture.create_from_image(Image.load_from_file(ROOT+atlas+".png"))
 
 func pose(action,f,d=2):
 	if kind==4:return Fox.POSES[action][f]

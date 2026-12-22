@@ -307,9 +307,9 @@ func stats(level := 1,equipped := true) -> Dictionary:
 		s[rules.items.stats[id]] += gear_bonus(id,gear[i],levels[i])*journal.multiplier(boost[i])
 		var el: int = rules.items.protection[id]
 		if i<6:
-			s.resist[el] = mini(rules.items.resist_cap,s.resist[el]+gear[i]*rules.items.resist_per_rank)
-	s.resist[7] = mini(rules.items.resist_cap,roundi((gear[1]+gear[4])*.5*rules.items.resist_per_rank))
-	s.resist[6] = mini(rules.items.resist_cap,gear[5]*rules.items.resist_per_rank)
+			s.resist[el] += gear[i]*rules.items.resist_per_rank
+	s.resist[7] = roundi((gear[1]+gear[4])*.5*rules.items.resist_per_rank)
+	s.resist[6] = gear[5]*rules.items.resist_per_rank
 	return s
 
 func count(item: Vector2i) -> int:
@@ -638,21 +638,20 @@ func apply_progression(s: Dictionary,equipped := true,tree := true):
 	s.atk *= klass.atk
 	s.skill *= klass.skill
 	s.speed *= klass.pace
-	s.crit = clampf(s.get("crit",0.)+(bonus("crit") if tree else 0.),0.,progression.max_crit)
+	s.crit = maxf(0.,s.get("crit",0.)+(bonus("crit") if tree else 0.))
 	s.tempo = 0.
 	s.cast = 0.
 	if tree:
-		s.tempo = minf(canopy.tempo_cap,bonus("tempo")+stance("rapid"))
-		s.cast = minf(canopy.cast_speed_cap,bonus("cast")+stance("ritual"))
-		s.haste = minf(canopy.cdr_cap,s.get("haste",0.)+bonus("cdr"))
+		s.tempo = bonus("tempo")+stance("rapid")
+		s.cast = bonus("cast")+stance("ritual")
+		s.haste = s.get("haste",0.)+bonus("cdr")
 		s.def *= 1.+stance("armor")
 		s.atk *= 1.+stance("power")
 		s.skill *= 1.+stance("focus")
 		s.lifesteal += stance("leech")
 		s.mp_regen *= 1.+stance("flow")
-		s.crit = minf(progression.max_crit,s.crit+stance("aim"))
+		s.crit += stance("aim")
 		s.speed *= 1.+stance("stride")
-	s.lifesteal = minf(progression.max_lifesteal,s.lifesteal)
 
 func equipped_branch() -> int:
 	if not gear[0]:

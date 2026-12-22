@@ -255,8 +255,9 @@ func apply_fields():
 		var s=inputs[key].text.strip_edges()
 		if s==shown[key]:continue
 		var decimal=g.gear.stats.has(key) and key!="resist"
-		if not (s.is_valid_float() if decimal else s.is_valid_int()) or not is_finite(float(s)) or float(s)<f[2] or float(s)>f[3]:
+		if not (s.is_valid_float() if decimal else s.is_valid_int()) or not is_finite(float(s)) or float(s)<f[2] or (key not in PERCENT and key!="resist" and float(s)>f[3]):
 			status.text="%s   ·   Nhập từ %s đến %s"%[f[1],f[2],f[3]]
+			if key in PERCENT or key=="resist":status.text=f[1]+"   ·   Nhập số không âm"
 			inputs[key].grab_focus()
 			return
 		changes[key]=float(s) if decimal else int(s)

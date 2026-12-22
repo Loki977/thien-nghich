@@ -57,7 +57,7 @@ func create(scene):
 	cam=w.camera
 	prepare()
 	rng.seed=41371+zone.field_id
-	if zone.settlement():settlement_ground()
+	if zone.forest or zone.settlement():settlement_ground()
 	elif zone.id==5:estate_ground()
 	else:nature()
 	for m in liquids:
@@ -83,6 +83,12 @@ func bridge_lift(x):
 	return L.arch_height(x-305.,66.,14.)
 
 func deck_hint(x,z):
+	if zone.forest:
+		# Start over the landing. A ray at water level can pass behind the top step.
+		if absf(x/unit-466.)<6. and z/unit>199. and z/unit<227.:
+			return village.surface(466.,clampf(z/unit,204.,226.),true)
+		var b=zone.forest.crossing(x/unit,z/unit,-7.)
+		if b.y>0.:return zone.forest.surface(x/unit,b.x,true)
 	if autumn and absf(x/unit-305.)<70.:
 		for span in zone.BRIDGES:
 			if absf(z/unit-span.x)<span.y+6.:return bridge_lift(x/unit)
@@ -418,7 +424,7 @@ func trail(a,b):
 		var u=a.lerp(b,float(i)/count)
 		var v=a.lerp(b,(i+1.)/count)
 		var c=vary("c4985b" if autumn else "998e68",.055)
-		if village:c=vary("bc8b5e" if village.port else "879774",.054)
+		if village:c=vary("bc8b5e",.054)
 		var r=width+rng.randf_range(-1.,1.2)
 		var corners=[u+normal*r,v+normal*r,v-normal*r,u-normal*r]
 		var start=pt(u.x,u.y,.39)
@@ -503,7 +509,7 @@ func pine(a,k,tone):
 # Batch static stonework with the terrain. Its footprint is already in zone.blocks.
 func ancient_site(x,z,variant):
 	var saved=origin
-	var tint={1:"81766a",2:"6f8379",6:"926958",7:"64768a",8:"80788a"}[zone.id]
+	var tint={1:"81766a",2:"6f8379",5:"516272",6:"926958",7:"64768a",8:"80788a"}[zone.id]
 	var patina="71814f" if zone.id in [1,6] else "53705d"
 	var angle=[.13,-.37,.39][variant]
 	space(x,z,-.6,angle)
@@ -810,6 +816,11 @@ func map(h,rect):
 	h.draw_rect(rect,Color("273f4a"))
 	h.draw_colored_polygon(mapped(rect),Color("947d40" if autumn else "36735e"))
 	var f=rect.size/Vector2(640,400)
+	if zone.forest:
+		for bank in [village.shore,village.pond]:
+			var shape=PackedVector2Array()
+			for q in bank:shape.append(rect.position+q*f)
+			for part in Geometry2D.intersect_polygons(mapped(rect),shape):h.draw_colored_polygon(part,Color("17415b"))
 	for pair in arcs:
 		h.draw_line(rect.position+pair[0]*f,rect.position+pair[1]*f,"dbbc83",9.,true)
 	if autumn:
@@ -834,8 +845,12 @@ var farm_layer
 var farm_lights=0
 
 func settlement_ground():
-	if zone.field_id in [14,16]:
-		village=preload("res://hamlet/villages.gd").new(zone.field_id==16)
+	if zone.forest:
+		village=zone.forest
+		village.build(self)
+		return
+	if zone.field_id==16:
+		village=preload("res://hamlet/villages.gd").new()
 		village.build(self)
 		return
 	var city=zone.field_id==15

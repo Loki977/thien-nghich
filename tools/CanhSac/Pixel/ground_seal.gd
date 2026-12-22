@@ -5,6 +5,7 @@ extends Node2D
 const SPEED=[0.,.56,-.27,.39,.12]
 const TONES=["c6e6d6","7aefac","4de6d2","76bfff","b497ff","ffc962","ff8d76","ef83ce","74f8ff"]
 var rank=0
+var charge=-1.
 var bands=[]
 
 func _ready():
@@ -15,12 +16,60 @@ func _ready():
 		bands.append(band)
 		add_child(band)
 
-func sync(realm,phase):
+func sync(realm,phase,progress=-1.):
+	if charge!=progress:
+		charge=progress
+		queue_redraw()
+	if charge>=0.:phase=charge*32.
 	var dirty=rank!=realm
 	rank=realm
 	for i in bands.size():
 		if dirty:bands[i].queue_redraw()
 		if SPEED[i]!=0.:bands[i].rotation=phase*SPEED[i]
+
+func _draw():
+	if charge<0.:return
+	var jade=Color("60ffdf")
+	var gold=Color("ffdb70")
+	var pulse=.65+.25*sin(charge*TAU*5.)+.3*charge
+	for i in 8:
+		draw_circle(Vector2.ZERO,97.-i*8.,Color(jade,.054*pulse))
+	# Rotating lotus petals beyond the permanent realm seal.
+	for j in 8:
+		var angle=j*TAU/8.+charge*TAU
+		var leaf=PackedVector2Array()
+		for k in 32:
+			var a=k*TAU/32.
+			leaf.append(Vector2.from_angle(angle+.145*sin(a))*(99.+22.*cos(a)))
+		draw_colored_polygon(leaf,Color(jade,.19*pulse))
+		leaf.append(leaf[0])
+		draw_polyline(leaf,Color(jade,.35),6.,true)
+		draw_polyline(leaf,Color("d2fff9"),2.1,true)
+		var tip=leaf[0]
+		draw_circle(tip,7.,Color(gold,.31*pulse))
+		draw_circle(tip,3.,Color("fff5a1"))
+		draw_arc(Vector2.ZERO,106.,angle+.09,angle+TAU/8.-.09,22,Color(gold,.91),2.,true)
+	for i in 2:
+		var tint=gold if i else jade
+		var radius=65.+i*11.
+		var spin=charge*TAU*(2. if i else -1.5)
+		draw_arc(Vector2.ZERO,radius,0.,TAU,96,Color(tint,.18*pulse),7.,true)
+		for j in 12:
+			var a=spin+j*TAU/12.
+			draw_arc(Vector2.ZERO,radius,a+.04,a+.45,12,Color(tint,.93),1.6,true)
+			var d=Vector2.from_angle(a)
+			var p=d*radius
+			draw_colored_polygon([p+d*6.,p+d.orthogonal()*2.4,p-d*6.,p-d.orthogonal()*2.4],tint)
+			var points=PackedVector2Array()
+			for k in 18:
+				var f=k/17.
+				points.append(d.rotated(f*.48)*(radius-15.*sin(f*PI)))
+			draw_polyline(points,Color(tint,.52),1.3,true)
+	for j in 24:
+		var t=fposmod(charge*3.+j*.618,1.)
+		var p=Vector2.from_angle(j*2.4+charge*TAU+t*.86)*(77.-t*54.)
+		draw_circle(p,3.,Color(jade,.26*sin(PI*t)))
+		draw_circle(p,1.45,Color(Color.WHITE,sin(PI*t)))
 
 func paint(band,i):
 	if rank<1:return

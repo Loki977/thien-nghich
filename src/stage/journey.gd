@@ -101,15 +101,22 @@ func refund() -> bool:
 func points() -> int:
 	return int((level-1)*rules.level.points+floori(level/10.)*rules.level.milestone)+bonus-spent.size()
 
+# Keep the original reduction up to the old threshold, then approach zero smoothly.
+static func remaining(rate:float,threshold:float)->float:
+	if rate<=threshold:return 1.-maxf(rate,0.)
+	var left=1.-threshold
+	return left*left/(left+rate-threshold)
+
 # Score successive permanent stat snapshots. Pet gear is attributed to equipment.
 func score(s: Dictionary) -> float:
 	var w: Array = rules.attributes.weights
 	var r: Dictionary = rules.rating
-	var attack: float = (s.atk*w[1]+s.skill*w[2])*(1.+s.crit*crit_gain)/(1.-s.haste*.5)
+	var attack: float = (s.atk*w[1]+s.skill*w[2])*(1.+s.crit*crit_gain)/(.5+.5*remaining(s.haste,kit_haste_threshold))
 	var defense: float = (s.hp*w[0]+s.def*w[3])*(1.+s.lifesteal*r.drain)
 	var utility: float = s.speed*w[4]+s.mana*r.mana+s.stamina*r.stamina+(s.hp_regen+s.mp_regen)*r.regen
 	return attack*(1.+(s.tempo+s.cast)*.5)+defense+utility+s.resist.reduce(func(a,b):return a+b,0)*w[7]
 
+var kit_haste_threshold := .52
 var crit_gain := 0.
 var rating := [0,0,0,0]
 var total := 0
@@ -122,6 +129,7 @@ func build(kit) -> Dictionary:
 	var r: Dictionary = rules.rating
 	kit.cleared = cleared
 	kit.hero_level = level
+	kit_haste_threshold = kit.canopy.cdr_cap
 	crit_gain = kit.progression.crit_multiplier-1.
 	var base: Dictionary = kit.stats(level,false)
 	apply(base)

@@ -106,7 +106,7 @@ func build_portals():
 	var rings=Node3D.new()
 	rings.name="PortalRings"
 	region.add_child(rings)
-	for gate in z.gates:Transit.build(rings,region,gate)
+	for gate in z.portals:Transit.build(rings,region,gate)
 
 func refresh(dt):
 	t=g.clock
@@ -119,6 +119,8 @@ func refresh(dt):
 	match z.id:
 		0: dist=min(abs(g.p.y-z.s*332),abs(g.p.x-z.s*553))
 		1: dist=abs(g.p.x-z.s*300)
+		5:
+			if z.forest:dist=maxf(0.,z.forest.channel(g.p.x/z.s,g.p.y/z.s))*z.s
 		2,6,7,8: dist=g.p.distance_to(z.basin*z.s)
 	ambient_db=clampf(-18-dist*.045,-64.,-18.)
 	river.volume_db=-80.0 if g.music.muted else ambient_db+g.music.gain("nature")
@@ -139,6 +141,8 @@ func update_light():
 	var shade=Vector3.ONE.lerp(Vector3(1.06,.97,.92),dawn).lerp(Vector3(1.16,.81,.69),dusk)
 	var moon=[Vector3(.24,.32,.54),Vector3(.38,.49,.72),Vector3(.56,.66,.87)][int(g.settings.moonlight)]
 	shade=shade.lerp(moon,night)
+	if z.forest:shade*=Vector3(.96,.99,.98).lerp(Vector3(1.28,1.16,1.19),night)
+	if z.gaze>0:shade*=Vector3(1.,.92-.05*z.gaze,1.08)
 	shade*=Vector3.ONE.lerp(Vector3(.63,.68,.81),g.path_arts.wings.focus)
 	if lit_region==region and daylight.distance_squared_to(shade)<.000001:return
 	lit_region=region
@@ -174,7 +178,19 @@ func _draw():
 	if g.warp_t<=0.:g.relics.draw(self)
 	for pos in g.herbs:
 		var h=pin(pos)
-		if rect.has_point(h): lit(h-Vector2(0,24)*region.pixel_scale(pos),39*region.pixel_scale(pos),"daff6588")
+		if not rect.has_point(h):continue
+		var k=region.pixel_scale(pos)
+		if z.forest:
+			var fruit=z.forest.fruit.has(pos)
+			var tone=Color("ff923f" if fruit else "44ffd9")
+			var at=plant_tip(pos)
+			lit(at,(84.+9.*sin(t*3.+pos.x))*k,Color(tone,.57))
+			for j in 6:
+				var u=fposmod(t*.42+j*.167+pos.x,1.)
+				var spark=at+Vector2(sin(u*5.+j*2.)*24.,28.-86.*u)*k
+				draw_circle(spark,2.*k,Color(tone.lightened(.55),sin(u*PI)))
+		elif z.field_id==1 and pos==g.herbalist.ORCHID*z.s:lit(h-Vector2(0,40)*k,86*k,"d342ff99")
+		else:lit(h-Vector2(0,24)*k,39*k,"daff6588")
 	for i in z.plots.size():
 		var h=pin(z.plots[i])
 		if not rect.has_point(h): continue
@@ -212,6 +228,10 @@ func _exit_tree():
 
 func pin(p):
 	return region.project_at(p)
+
+func plant_tip(pos):
+	var height=17. if z.forest and z.forest.fruit.has(pos) else 13.
+	return region.cam.unproject_position(region.world_point(pos,height)/8.)+g.cam
 
 func from_screen(pos):
 	return region.pick(pos)

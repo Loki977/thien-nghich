@@ -26,6 +26,8 @@ func boost(key):
 func refine(g,key):
 	var level=grade(key)
 	if level>=5:return "Đã đạt cấp tinh luyện tối đa."
+	if key=="detox":return "Dị khư đan dùng để trừ dị chất."
+	if key=="fruit":return "Linh Quả dành cho linh thú."
 	if key=="meat":return "Thịt thú dùng nướng và chiêu mộ."
 	if key not in ["pills","gather","flowers","ore","cores"] and key not in data.materials:return "Không thể tinh luyện."
 	var cost=80*level
@@ -43,6 +45,8 @@ func required(key,amount):
 
 func _init(custom=true):
 	data.materials["ice"][1]="Sơn Quy và Huyền Quy ở đông bắc Đồng Kim Diệp"
+	data.materials["detox"]=["Dị khư đan","Giảm 35 điểm dị chất. Luyện bằng Bách Thảo Kinh.",4]
+	data.materials["fruit"]=["Linh Quả","Hái ở Cấm khu. Hồi đầy HP cho linh thú đang chiến đấu.",4]
 	data.materials["meat"]=["Thịt thú","Nướng hồi sinh lực hoặc giao cho đồng môn ở Gia viên.",1]
 
 	if custom:
@@ -95,12 +99,14 @@ func owner(g,key):
 	return g
 
 func count(g,key):
+	if key=="detox":return g.herbalist.white
 	if key in data.materials:return int(materials.get(key,0))
 	return int(owner(g,key).get(key))
 
 func change(g,key,n):
 	var value=count(g,key)+n
-	if key in data.materials:materials[key]=value
+	if key=="detox":g.herbalist.white=value
+	elif key in data.materials:materials[key]=value
 	else:owner(g,key).set(key,value)
 
 func grant(g,it,source,n=1):

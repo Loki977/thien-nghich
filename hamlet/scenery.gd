@@ -35,10 +35,7 @@ func build(world):
 	elif z.id==1:
 		for y in [118,154,193,224,262,282]:
 			place(4,z.xy(z.channel(y)+rng.randf_range(-19,19),y),67)
-	elif z.field_id==14:
-		for q in [Vector2(83,139),Vector2(90,144),Vector2(129,129)]:
-			place(4,q*z.s,55.)
-	elif z.field_id!=16 and z.basin!=Vector2.ZERO:
+	elif not z.forest and z.field_id!=16 and z.basin!=Vector2.ZERO:
 		for patch in [Vector2(-46,9),Vector2(-21,37),Vector2(38,18)]:
 			for i in rng.randi_range(2,4):
 				var offset=Vector2.from_angle(i*2.4)*sqrt(float(i))*6.

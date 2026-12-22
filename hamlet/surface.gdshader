@@ -2,6 +2,7 @@ shader_type spatial;
 uniform vec3 daylight=vec3(1.);
 render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 uniform int family;
+uniform bool forbidden=false;
 uniform int season;
 uniform vec3 biome=vec3(1.0);
 uniform float map_unit;
@@ -139,7 +140,7 @@ void fragment(){
 	// Dither only foreground branches over the rider, preserving depth elsewhere.
 	if(hero.y<50. && (family==1 || family==5 || ((family==0 || family==10) && wp.y>hero.y+1.)) && VERTEX.z>rider.z+.1){
 		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
-		float fade=1.-smoothstep(.54,1.24,length(rel*vec2(1.,.78)));
+		float fade=1.-smoothstep(forbidden ? 1.45 : .54,forbidden ? 3.25 : 1.24,length(rel*vec2(1.,.78)));
 		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*.99)discard;
 	}
 	if(pit.z>0. && wp.y<pit.w+1.95 && distance(wp.xz,pit.xy)<pit.z) discard;
@@ -229,13 +230,33 @@ void fragment(){
 	float luminance=dot(base,vec3(.22,.68,.10));
 	base=mix(base,vec3(luminance),.137);
 	base=mix(base,vec3(.34,.40,.52),.087);
+	if(forbidden && family!=4 && family!=7) {
+		float grove=brush(wp.xz*.35+.17*brush(wp.xz*.87));
+		float sunbeam=smoothstep(.55,.91,grove+.18*sin(wp.x*.42-wp.z*.96+clock*.08));
+		base*=vec3(.81,.855,.94)+vec3(.64,.57,.34)*sunbeam;
+		if(family==1 || family==5 || family==2) {
+			float pixel=hash(floor(wp*6.));
+			base+=vec3(.14,.16,.055)*smoothstep(.68,.96,pixel)*smoothstep(.26,.68,grove);
+		}
+		if(family==0)base*=vec3(1.3,1.11,1.04);
+		if(family==3 && wp.y<3.) {
+			vec2 rock=floor(wp.xz*12.);
+			float fleck=hash(vec3(rock,11.));
+			float lichen=brush(rock*.068)+.17*fleck;
+			base*=.93+.16*fleck;
+			base=mix(base,base*vec3(.76,1.26,.65),smoothstep(.69,.91,lichen)*.74);
+		}
+		base=mix(vec3(dot(base,vec3(.26,.60,.14))),base,1.22);
+		mist=max(mist,.27*smoothstep(1.,24.,from_focus));
+	}
 	ALBEDO=base*(1.-mist);
 	EMISSION=ALBEDO*vec3(.51,.53,.6);
+	if(forbidden && family!=4)EMISSION+=ALBEDO*vec3(.22,.21,.21);
 	if(family==1 || family==2 || family==5) EMISSION+=ALBEDO*.062;
 	if(family==4) EMISSION=paint*1.34;
 	if(family==7) EMISSION=paint*.82;
 	if(family==9) EMISSION=paint*.71*(1.-mist);
-	EMISSION+=mix(haze,vec3(.98,.88,.74),smoothstep(4.,31.,wp.y))*mist;
+	EMISSION+=(forbidden ? mix(vec3(.10,.24,.31),vec3(.32,.37,.51),smoothstep(3.,22.,wp.y)) : mix(haze,vec3(.98,.88,.74),smoothstep(4.,31.,wp.y)))*mist;
 	// Keep lit paper, petals and windowpanes luminous after sunset.
 	if(family!=4){
 		ALBEDO*=daylight;

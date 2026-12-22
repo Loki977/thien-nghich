@@ -288,6 +288,7 @@ func build_wheel():
 
 
 func populate():
+	w.g.herbalist.populate(self)
 	for group in [w.z.rocks,w.z.herbs,w.z.plots]:
 		for i in group.size():
 			var plant=preload("res://hamlet/forage.gd").new()
@@ -297,7 +298,8 @@ func populate():
 			plant.name=("Quartz" if ore else "Lotus")+str(patches.size())
 			plant.position=world_point(group[i],1.62 if farm else .22)
 			plant.rotation.y=i*2.37
-			plant.build(self,ore)
+			if w.z.forest:plant.spirit(self,w.z.forest.fruit.has(group[i]))
+			else:plant.build(self,ore)
 			patches.append([plant,group[i],i if farm else -1,ore])
 
 func billboard(painter,size,baseline,scale_px):
@@ -477,6 +479,7 @@ func set_view(dt):
 	var g=w.g
 	actor_screens.clear()
 	scales.clear()
+	g.herbalist.animate(self,g)
 	sanctum.sync(self,g)
 	zoom=lerpf(zoom,target_zoom,1.-exp(-dt*9.))
 	if absf(zoom-target_zoom)<.0001:zoom=target_zoom
@@ -503,7 +506,7 @@ func set_view(dt):
 	arena_ratio=lerpf(arena_ratio,minf(1.,arena_zoom/base_zoom),1.-exp(-dt*6.))
 	# Preserve the zoom control in an arena but leave room for the boss and HUD.
 	var arena_lens=arena_ratio*lerpf(base_zoom,zoom,.25)
-	framing=lerpf(framing,arena_lens,arena_weight)
+	framing=base_zoom if g.z.forest else lerpf(framing,arena_lens,arena_weight)
 	lens_zoom=framing
 	# Keep the camera on a fixed plane. Only the vertical field of view changes.
 	var angle=rad_to_deg(2.*atan(810./(2.*depth*L.S*8.*framing)))
@@ -549,17 +552,21 @@ func set_view(dt):
 	if g.arts.solar:player[0].position.y+=g.arts.sun_height*68.
 	player[1].queue_redraw()
 	var grounded=g.warp_t<=0. and not g.arts.solar and g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
+	var recalling=g.recall_dest>=0
+	grounded=grounded or recalling
 	seal_ring[0].visible=grounded
 	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if grounded else SubViewport.UPDATE_DISABLED
 	if grounded:
-		var pos=actor_point(g.hero.position,1.82)
+		var pos=actor_point(g.hero.position,1.82+(g.hero.ride if recalling else 0.))
 		var along=Vector3(32.,surface(pos.x+16.,pos.z*D)-surface(pos.x-16.,pos.z*D),0.)
 		var across=Vector3(0.,surface(pos.x,(pos.z-16.)*D)-surface(pos.x,(pos.z+16.)*D),-32.)
 		seal_ring[0].transform=Transform3D(Basis(along,across,along.cross(across)).orthonormalized(),pos)
 		var rank=g.hero.realm
 		var size=.46+.48*(1.-exp(-rank*.19))+.009*rank
+		var charge=g.recall_time/g.RECALL_TIME if recalling else -1.
+		if recalling:size=1.15+.31*smoothstep(0.,.18,charge)+.18*charge
 		seal_ring[0].scale=Vector3.ONE*size
-		seal_ring[1].sync(rank,g.hero.phase)
+		seal_ring[1].sync(rank,g.hero.phase,charge)
 	var pet_on=g.warp_t<=0. and not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
 	companion[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if pet_on else SubViewport.UPDATE_DISABLED

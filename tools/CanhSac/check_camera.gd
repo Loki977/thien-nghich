@@ -127,7 +127,7 @@ func start():
 		var inset=g.ui.layers.strips[1].compass
 		assert(inset.last_region==r)
 		assert((inset.chart*g.p).distance_to(Vector2(1317,143))<.1,"minimap must follow player")
-		assert(r.get_node("PortalRings").get_child_count()==2*g.z.gates.size())
+		assert(r.get_node("PortalRings").get_child_count()==2*g.z.portals.size())
 		assert(g.dangerous(6) and not g.dangerous(0) and not g.dangerous(5))
 		if zone>=6:assert(g.threat(zone)==g.lair.rating)
 	g.travel(7)

@@ -51,18 +51,18 @@ func show_pose(stage,src,feet):
 		sprite.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 		sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		sprite.pixel_size=.466
 		sprite.region_enabled=true
 		stage.add_child(sprite)
 		pool.append(sprite)
 	var s=pool[used]
 	used+=1
-	var obj=species[src.kind]
+	var obj=src.field_variant if src.field_variant!=null else species[src.kind]
+	s.pixel_size=.466/obj.density
 	var a=sample(src,obj)
 	if s.texture!=obj.texture:s.texture=obj.texture
 	s.region_rect=Rect2(a[0],a[1],a[2],a[3])
 	s.flip_h=src.field_heading>4
-	s.offset=Vector2((a[4]+a[2]*.5-32)*(-1 if s.flip_h else 1),57-a[5]-a[3]*.5)
+	s.offset=Vector2((a[4]+a[2]*.5-32*obj.density)*(-1 if s.flip_h else 1),57*obj.density-a[5]-a[3]*.5)
 	s.position=feet
 	s.scale=Vector3(src.scale.x,src.scale.y,1.)/1.68
 	s.modulate=src.modulate

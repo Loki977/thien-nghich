@@ -45,7 +45,7 @@ func verify(g):
 	var learned=g.gear.learned.duplicate()
 	var stage=g.stage
 	var inventory=g.gear.kit.bag.duplicate()
-	assert(g.z.npcs.size()==4)
+	assert(g.z.npcs.size()==5 and g.z.npcs.back()[0]==g.herbalist.MASTER)
 	await capture(g,"cong",774,307)
 	await capture(g,"bien",892,290)
 	await capture(g,"thon",314,210)

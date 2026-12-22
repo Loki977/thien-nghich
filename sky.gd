@@ -98,6 +98,23 @@ func _draw():
 	var z=g.z
 	var night=g.estate.darkness()
 	moonlight(id,cam,night)
+	if z.gaze>0:
+		# Project glints from fixed world positions so they follow depth and zoom.
+		var cell=Vector2i((g.p/520.).floor())
+		for x in range(cell.x-3,cell.x+4):
+			for y in range(cell.y-2,cell.y+3):
+				var seed=abs(hash(Vector2i(x,y)))
+				var p=(Vector2(x,y)+Vector2(seed%79,seed%53)/81.)*520.
+				var at=w.region.world_point(p,13.+seed%18)/8.
+				if w.camera.is_position_behind(at):continue
+				var pt=w.camera.unproject_position(at)
+				if not BORDER.has_point(pt):continue
+				var phase=t*.54+seed%127
+				var corruption=Color("c740a8" if seed%2 else "8051c4")
+				glow(pt+cam+Vector2(sin(phase)*54.,cos(phase)*13.),180.+sin(phase*2.)*42.,Color(corruption,.14+.038*z.gaze))
+				for j in 3:
+					var a=phase*.4+j*2.1
+					firefly(pt+cam+Vector2(cos(a)*43.,sin(a)*16.),seed%400+j*7.,Color("ff6364" if j==1 else "c985ff"),.68+.31*night)
 	var player=w.pin(g.p)
 	g.boutique.ground(self,player)
 	if g.hero.lift>1.:

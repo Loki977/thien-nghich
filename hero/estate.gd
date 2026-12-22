@@ -74,6 +74,7 @@ func tick(g,dt):
 			var remainder=state.time-DAY_SECONDS
 			advance_day()
 			state.time=remainder
+		if g.z.forest:g.herbs=g.z.herbs.duplicate()
 		g.say(calendar())
 		g.save_state()
 	if dirty and g.z.field_id==5 and g.scene.region:

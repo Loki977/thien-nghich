@@ -291,20 +291,29 @@ func check_villages():
 	g.cultivation.realm=14
 	g.lv=100
 	g.estate.state.time=5.*g.estate.HOUR_SECONDS
+	g.herbalist.step=5
 	for id in [14,16]:
 		g.change_zone(id)
 		var r=g.scene.region
 		var v=r.village
 		var z=g.z
-		check(z.field_id==id and z.npcs.size()==3 and g.foes.is_empty(),"settlement")
-		for q in v.planted:check(v.clear(r,q,14.),"tree clearance")
-		for q in v.vendors:check(v.clear(r,q,12.),"vendor clearance")
-		check(v.planted.size()>9 and v.vendors.size()>0,"gardens and stalls")
+		check(z.field_id==id,"field")
+		if id==16:check(z.npcs.size()==3 and g.foes.is_empty(),"settlement")
+		else:check(z.npcs.is_empty() and g.foes.size()>0,"hostile forest")
+		var pier=Vector2(196,211)
+		if id==14:
+			check(v==z.forest and v.trees.size()>300 and z.herbs.size()>50,"forest and forage")
+			for q in v.trees:check(not v.on_road(q,11.),"forest trail clearance")
+		else:
+			for q in v.planted:check(v.clear(r,q,14.),"tree clearance")
+			for q in v.vendors:check(v.clear(r,q,12.),"vendor clearance")
+			check(v.planted.size()>9 and v.vendors.size()>0,"gardens and stalls")
+			pier=v.span_a.lerp(v.span_b,.5)+Vector2(0,12)
 		for gate in z.gates:check(not z.path(z.xy(320,245),gate.p).is_empty(),"gate access")
 		for npc in z.npcs:check(not z.path(z.xy(320,245),npc[1]).is_empty(),"service access")
-		print("VILLAGES ",id," plants=",v.planted.size()," vendors=",v.vendors.size())
+		print("VILLAGES ",id," ",z.field_name())
 		await preview(z.xy(320,245)-Vector2(140,0),"homes"+str(id))
-		await preview((v.span_a.lerp(v.span_b,.5)+Vector2(0,12))*z.s-Vector2(140,0),"pier"+str(id))
+		await preview(pier*z.s-Vector2(140,0),"pier"+str(id))
 	print("VILLAGES failures=",errors)
 
 func check_shadows():
@@ -443,6 +452,8 @@ func check_map():
 	g.lv=100
 	g.cultivation.realm=14
 	g.pilgrimage.cleared=31
+	check(not g.access_zone(14),"forest requires the herbalist quest")
+	g.herbalist.step=5
 	g.gear.refresh()
 	for id in Z.GATES:
 		var area=Z.new()
@@ -463,6 +474,9 @@ func check_map():
 	atlas.elapsed=.87
 	await preview(g.p,"reveal")
 	atlas.elapsed=3.
+	# The atlas records discoveries on draw even when screenshot output is disabled.
+	g.ui.queue_redraw()
+	await RenderingServer.frame_post_draw
 	await preview(g.p,"open")
 	atlas.cursor=atlas.FRAME.position+atlas.POS[15]*atlas.SCALE+Vector2(26,15)
 	atlas.update_hover(atlas.cursor,.4)
@@ -481,13 +495,16 @@ func check_map():
 	g.route_to(14)
 	for step in 60:
 		g.move_player(.04)
-		if g.warp>=0:break
+		if g.panel=="danger":break
+	check(g.panel=="danger" and g.danger_dest==14,"forest warning")
+	g.travel(14,true)
 	check(g.warp==14,"physical gate")
 	for frame in 170:
 		g._process(.04)
 		if g.warp<0 and g.warp_t<=0.:break
 	check(g.z.field_id==14 and not g.discovered[5] and g.discovered[14],"arrival and separate discovery")
-	for id in [14,15,16]:
+	check(g.z.npcs.is_empty() and not g.foes.is_empty() and g.z.gaze==1,"forbidden forest")
+	for id in [15,16]:
 		if g.z.field_id!=id:g.change_zone(id)
 		check(g.foes.is_empty() and g.z.npcs.size()==3 and g.hp==g.maxhp(),"safe "+str(id))
 		if id==15:await preview(g.z.xy(320,245)-Vector2(140,0),"city")
@@ -611,7 +628,7 @@ func season_routes():
 		check(c.stones==stones,"no duplicate gear")
 		check(g.access_zone(route.zone(g)),"current journey accessible")
 		if r in route.MAPS:check(not g.access_zone(r),"next journey still locked")
-		else:check(g.access_zone(14) and not g.access_zone(17),"Trúc An and unknown field")
+		else:check(not g.access_zone(14) and not g.access_zone(17),"Cấm khu and unknown field")
 		print("SEASON ",r," clear=",route.won(r)," map=",g.z.field_id," atk=",g.power()," skill=",g.gear.stats.skill)
 		if r<14:
 			c.step=c.limit()

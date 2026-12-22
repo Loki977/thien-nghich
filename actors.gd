@@ -17,6 +17,7 @@ var field_alert=false
 var field_gait=""
 var field_cycle=0.
 var field_heading=0
+var field_variant
 var field_move=""
 var field_u=0.
 var field_death=-1.

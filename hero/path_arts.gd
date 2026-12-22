@@ -103,7 +103,7 @@ func cast(g,id,slot=-1):
 		return
 	var art=g.sunder if id==400 else g.formation
 	if id>=400:
-		if g.z.id==5 or art.cooldown>0.:return
+		if (g.z.id==5 and not g.z.forest) or art.cooldown>0.:return
 	elif id==26:
 		if g.cooldown[2]>0.:return
 	else:

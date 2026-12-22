@@ -30,6 +30,7 @@ func heading(delta):
 	return DIR[posmod(roundi(Vector2.UP.angle_to(delta)/(PI*.5)),4)]
 
 func requirement(g,id):
+	if id==14 and g.herbalist.step<5:return "Nhiệm vụ Tử Lan Thảo"
 	if id in g.pilgrimage.MAPS and not g.pilgrimage.available(g):
 		return "Xong 6.7 và thắng hồi ức"
 	return g.cultivation.data.realms[g.z.REALM[id]-1].name_vi.get_slice(" (",0)
@@ -40,11 +41,11 @@ func local(h,rect):
 	h.button(944,110,211,"Trở lại  ·  Sơn hà đồ","atlas_back",true)
 	h.tx(1085,204,"Cổng lân cận",23,h.GOLD,1,h.serif)
 	var y=224
-	for gate in g.z.gates:
+	for gate in g.z.portals:
 		var id=gate.dest
 		var direction=heading(gate.p-g.p)
 		if g.access_zone(id):
-			h.tx(1086,y+25,direction+"  ·  "+g.z.NAMES[id],18,h.JADE,1,h.bold)
+			h.tx(1086,y+25,direction+"  ·  "+gate.label,18,h.JADE,1,h.bold)
 		else:
 			h.tx(1086,y+17,g.z.NAMES[id],18,h.IVORY,1,h.bold)
 			h.tx(1086,y+37,"Khóa · "+requirement(g,id),15,h.EDGE,1)
@@ -162,7 +163,7 @@ func captions(h):
 	for id in POS:
 		var hot=hovered==id
 		var at=POS[id]*SCALE-Vector2(0,11.*lift if hot else 0.)
-		var safe=id in [0,5,14,15,16]
+		var safe=id in z.SAFE_AREAS and g.herbalist.intensity(id)==0
 		var locked=(available & (1<<id))==0
 		var color=Color("fff7e6") if locked else (Color("adffe5") if safe else Color("fff0ca"))
 		if hot or id==z.field_id:color=Color("ffdf85")
@@ -172,6 +173,7 @@ func captions(h):
 		var sub=""
 		if id==z.field_id:sub="Đang ở đây"
 		elif locked:sub=requirement(g,id) if hot else "Khóa"
+		elif g.herbalist.intensity(id)>0:sub="Dị chất · "+g.herbalist.GAZES[g.herbalist.intensity(id)-1]
 		elif safe:sub="Khu an toàn"
 		else:sub="PK  ·  "+z.LEVELS[id]
 		h.world_text(labels,at+Vector2(0,23),sub,color,16)

@@ -1,14 +1,14 @@
 extends RefCounted
 const Village=preload("res://hamlet/layout.gd")
-const NAMES=["Thôn Vân Khê","Đồng Kim Diệp","Trúc Lâm","Thiên Đài","Hàn Tinh Động","Gia viên Thanh Vân","Xích Vân Cốc","Hàn Nguyệt Hồ","Thiên Khuyết","Hư Trúc Uyển","Hồ Song Ấn","Vân Khê Dạ Kiều","Lôi Đình Cốc","Thiên Môn Đài","Thôn Trúc An","Thành Ngọc Kinh","Thôn Vọng Hải"]
-const PORTAL={0:"62f6df",5:"91f2c4",1:"43deff",2:"6083ff",6:"a349ef",7:"e03980",8:"d41d32",9:"67bd69",10:"80e1fc",11:"ce82ef",12:"a895ff",13:"ffc069",14:"55e6b1",15:"ffd979",16:"5fe7d2"}
+const NAMES=["Thôn Vân Khê","Đồng Kim Diệp","Trúc Lâm","Thiên Đài","Hàn Tinh Động","Gia viên Thanh Vân","Xích Vân Cốc","Hàn Nguyệt Hồ","Thiên Khuyết","Hư Trúc Uyển","Hồ Song Ấn","Vân Khê Dạ Kiều","Lôi Đình Cốc","Thiên Môn Đài","Cấm khu","Thành Ngọc Kinh","Thôn Vọng Hải"]
+const PORTAL={0:"62f6df",5:"91f2c4",1:"43deff",2:"6083ff",6:"a349ef",7:"e03980",8:"d41d32",9:"67bd69",10:"80e1fc",11:"ce82ef",12:"a895ff",13:"ffc069",14:"db539d",15:"ffd979",16:"5fe7d2"}
 const REALM={0:1,1:5,2:6,5:5,6:7,7:8,8:9,9:10,10:11,11:12,12:13,13:14,14:5,15:8,16:11}
 const BOSS_NAMES={6:"Xích Vũ Hầu",7:"Nguyệt Ảnh Vệ",8:"Cửu Vỹ Hồ Yêu"}
 const JOURNEYS={6:["Lửa trong cốc",11,6,600],7:["Băng phách thất lạc",18,7,2600],8:["Ấn trên thiên môn",5,8,12000]}
 var basin=Vector2(95,124)
 var roads=[]
 const SC=[Village.S,8.6*sqrt(2.),7.3*sqrt(2.),2.38,2.44,6.6,10.7,11.2,11.8]
-const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ","Nguyệt Hồ","Lôi Lang","Vân Miêu","Liên Tinh","Hỏa Nha Trư","Ngọc Giác Lộc","Ảnh Báo","Thạch Giáp Quy","Bạch Hổ","Chu Tước","Dạ Bức","Thủy Long","Kim Điệp","Băng Linh","Lục An · Thủ kho","Tô Cẩm · Vạn Bảo Các","Sơn Quy Cự Thú","Huyền Quy Hai Đầu"]
+const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ","Nguyệt Hồ","Lôi Lang","Vân Miêu","Liên Tinh","Hỏa Nha Trư","Ngọc Giác Lộc","Ảnh Báo","Thạch Giáp Quy","Bạch Hổ","Chu Tước","Dạ Bức","Thủy Long","Kim Điệp","Băng Linh","Lục An · Thủ kho","Tô Cẩm · Vạn Bảo Các","Sơn Quy Cự Thú","Huyền Quy Hai Đầu","Khương đại sư"]
 const MOUNTAIN=23
 const TWIN=24
 # Slots 3 and 4 stay reserved for legacy saves and first-kill rewards.
@@ -31,9 +31,17 @@ var blocks=[]
 # Transient. A new Zones object is created even when the 3D level is cached.
 var ruins={}
 var gates=[]
+var portals=[]
+const WAYPOINT="Truyền Tống Trận"
+const FARE_PER_HOP=10
+
+static func fare(dest):
+	return (route(null,0,dest).size()-1)*FARE_PER_HOP
 var npcs=[]
 var plots=[]
 var herbs=[]
+var forest
+var gaze=0
 var rocks=[]
 const FIELD_CAMPS={
 	1:[[131,136,4,8,4],[150,262,4,9,8],[219,108,4,10,13],[439,105,5,8,5],[443,223,5,10,16],[557,271,4,9,11],[88,315,5,8,10],[406,163,4,9,14],[493,317,5,8,20],[197,307,4,9,7]],
@@ -45,6 +53,7 @@ var grid=AStarGrid2D.new()
 const STEP=20.0
 
 func default_zoom():
+	if field_id==14:return .76
 	return .79 if id in [1,2,6,7,8] else (1.04 if id==0 else .86)
 
 func xy(x,y):
@@ -72,11 +81,30 @@ const GATES={
 	12:{11:[292,349],16:[187,107],13:[116,169]},
 	13:{12:[337,332]}
 }
-const LEVELS={0:"Khởi hành",1:"1–7",2:"8–15",6:"16–30",7:"31–40",8:"41–50",9:"51–60",10:"61–70",11:"71–80",12:"81–90",13:"91–100"}
+const LEVELS={14:"Dị chất",0:"Khởi hành",1:"1–7",2:"8–15",6:"16–30",7:"31–40",8:"41–50",9:"51–60",10:"61–70",11:"71–80",12:"81–90",13:"91–100"}
 const SERVICES={2:"Y quán · Hồi phục",22:"Thương nhân · Giao dịch",21:"Thợ rèn · Sửa chữa"}
 
+const SAFE_AREAS=[0,5,15,16]
+
+func nearest_safe(g):
+	if field_id in SAFE_AREAS and gaze==0:return field_id
+	var best=-1
+	var hops=INF
+	var distance=INF
+	for dest in SAFE_AREAS:
+		if not g.access_zone(dest) or g.herbalist.intensity(dest)>0:continue
+		var path_ids=route(g,field_id,dest)
+		if path_ids.is_empty() or path_ids.size()>hops:continue
+		var first=GATES[field_id][path_ids[1]]
+		var delta=(xy(first[0],first[1])-g.p)/Vector2(1.,Village.DEPTH)
+		if path_ids.size()<hops or delta.length_squared()<distance:
+			best=dest
+			hops=path_ids.size()
+			distance=delta.length_squared()
+	return best
+
 func settlement():
-	return field_id in [14,15,16]
+	return field_id in [15,16]
 
 func npc_name(kind):
 	return SERVICES[kind] if settlement() else PEOPLE[kind]
@@ -93,13 +121,13 @@ static func route(g,start,goal):
 				here=parent[here]
 			return result
 		for dest in GATES[here]:
-			if parent.has(dest) or not g.access_zone(dest):continue
+			if parent.has(dest) or (g!=null and not g.access_zone(dest)):continue
 			parent[dest]=here
 			queue.append(dest)
 	return []
 
 func gate(x,y,dest):
-	gates.append({"p":xy(x,y),"dest":dest})
+	gates.append({"p":xy(x,y),"dest":dest,"label":NAMES[dest]})
 
 # The field ID selects progression and drops. id selects an existing terrain theme.
 var field_id=0
@@ -116,6 +144,7 @@ const HUNTS=[[1,4,7,10],[2,4,7,9],[1,5,6,10],[2,4,8,10],[2,3,7,9]]
 const SPECIES=[[5,12,17],[18,20,14],[4,11,13],[8,16,11],[19,10,5]]
 
 func field_name():
+	if forest and gaze>0:return preload("res://hero/herbalist.gd").GAZES[gaze-1]
 	return NAMES[field_id]
 
 func trial_ground(index):
@@ -138,13 +167,20 @@ func trial_ground(index):
 
 func setup(zone,origin=-1):
 	field_id=zone
-	id=5 if settlement() else (THEMES[zone-9] if zone>=9 else zone)
-	s=SC[id]
+	id=5 if zone==14 or settlement() else (THEMES[zone-9] if zone>=9 else zone)
+	s=preload("res://hamlet/forbidden.gd").SCALE if zone==14 else SC[id]
 	bounds=xy(Village.WIDTH if id==0 else 640,400)
 	for dest in GATES[zone]:
 		var q=GATES[zone][dest]
 		gate(q[0],q[1],dest)
-	if settlement():
+	# The village waypoint is a physical portal, never a route shortcut.
+	portals=gates.duplicate()
+	if zone==0:portals.append({"p":xy(999,223),"dest":0,"label":WAYPOINT})
+	if zone==14:
+		gaze=1
+		forest=preload("res://hamlet/forbidden.gd").new()
+		forest.layout(self)
+	elif settlement():
 		border([60,176,147,172,152,87,560,86,576,337,342,369,80,345])
 		spawn=xy(320,245)
 		npcs=[[2,xy(234,221)],[22,xy(320,221)],[21,xy(406,221)]]
@@ -188,6 +224,7 @@ func crossing(_x,n):
 
 func valid(p,clearance=0.):
 	if not Geometry2D.is_point_in_polygon(p,outline): return false
+	if forest and forest.blocked(p/s,clearance):return false
 	if id==0: return not Village.blocked(p/s,clearance,ruins)
 	if id in [2,6,7,8] and ((p/s-basin)*Vector2(.8,1.)).length()<54.+clearance:return false
 	if id==1:
@@ -287,8 +324,8 @@ func highlands():
 func setup_field():
 	match id:
 		0:
-			border([33,139,91,107,111,77,189,55,264,64,310,51,349,65,437,78,508,95,525,178,518,208,574,209,609,205,628,156,685,101,790,98,889,119,954,133,982,179,973,260,926,305,808,315,744,315,661,278,612,239,580,239,516,240,500,285,382,326,324,341,324,367,304,367,304,341,280,336,189,302,136,277,70,274,35,254])
-			npcs=[[1,xy(307,181)],[2,xy(137,216)],[21,xy(248,207)],[22,xy(387,207)]]
+			border([33,139,91,107,111,77,189,55,264,64,310,51,349,65,437,78,508,95,525,178,518,208,574,209,609,205,628,156,685,101,790,98,889,119,954,133,982,179,979,210,1010,212,1010,235,976,237,973,260,926,305,808,315,744,315,661,278,612,239,580,239,516,240,500,285,382,326,324,341,324,367,304,367,304,341,280,336,189,302,136,277,70,274,35,254])
+			npcs=[[1,xy(307,181)],[2,xy(137,216)],[21,xy(248,207)],[22,xy(387,207)],[25,xy(463,89)]]
 			spawn=xy(319,206)
 			for j in range(2):
 				for i in range(3):
@@ -301,7 +338,7 @@ func setup_field():
 			spawn=xy(61,187)
 			# x, y, combat role, population, species. Keep the first fox pack for A Đào.
 			camps=FIELD_CAMPS[1].duplicate(true)
-			herbs=[xy(78,90),xy(184,166),xy(214,296),xy(64,295),xy(486,78),xy(510,183),xy(395,288),xy(554,341)]
+			herbs=[xy(78,90),xy(214,296),xy(64,295),xy(486,78),xy(510,183),xy(395,288),xy(554,341)]
 			for v in [[110,118],[209,136],[136,243],[177,301],[383,133],[500,160],[581,238],[409,210]]:
 				rocks.append(xy(v[0],v[1]))
 		2:
