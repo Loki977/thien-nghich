@@ -706,7 +706,7 @@ func dialog(i,body,answer,do_it=""):
 
 func find_root_keeper():
 	if z.id!=0:
-		cultivation.report("Mở bản đồ [M], chọn Hồi thôn rồi đến sân đình gặp Tạ Vân.")
+		cultivation.report("Qua cổng về Vân Khê rồi đến sân đình gặp Tạ Vân.")
 		return
 	panel=""
 	var at=z.npcs[0][1]
@@ -812,6 +812,12 @@ func converse(i):
 	root_result.clear()
 	if story.kind()=="talk" and story.amount()==i:
 		var r=story.rows[story.pos]
+		if r.id=="3.5":
+			dialog(i,"Ba lần vận khí đều đã thành. Ta thấy con đã biết giữ nhịp thở khi xuất chiêu.","Báo kết quả","story")
+			return
+		if r.id=="3.6":
+			dialog(i,"Đưa ta xem viên Tụ Khí Đan nào. Mùi thảo còn thơm, lửa vừa đủ rồi đấy.","Đưa đan cho A Đào xem","story")
+			return
 		dialog(i,r.text if r.speaker==z.PEOPLE[i] else "Cổ Ngọc lại sáng. Lắng nghe lời "+r.speaker+"… "+r.text,"Ghi nhớ","story")
 		return
 	if i in [21,22]:
@@ -1214,14 +1220,15 @@ func practice_goal():
 	if stage==6 and cultivation.realm<5:return ["Luyện khí tại thôn","N  ·  Thiền     U  ·  Đột phá Luyện Khí"]
 	if stage>=8 and cultivation.realm<6:
 		if cultivation.realm<5 or cultivation.step<13:return ["Luyện Khí tầng 13","N  ·  Thiền     U  ·  Đột phá"]
-		if cultivation.foundation==0:return ["Trúc Cơ Đan","U  ·  3 thảo, 8 đan, 2 quặng"]
+		if cultivation.foundation==0:
+			for raw in cultivation.data.recipes:
+				if raw.id=="foundation":
+					var recipe=cultivation.ingredients(self,raw)
+					return ["Trúc Cơ Đan","U · %d thảo, %d đan, %d quặng"%[recipe.herbs,recipe.cores,recipe.ore]]
 		if cultivation.barrier(self)!="":return ["Độ kiếp Trúc Cơ","Cần cấp %d đầy EXP · Hiện cấp %d"%[season.cap(self),lv]]
+		var needs=cultivation.missing_steps(self)
+		if needs:return ["Độ kiếp Trúc Cơ","U · "+needs[0]]
 		return ["Độ kiếp Trúc Cơ","U  ·  Dẫn lôi"]
-	if stage==9 and cultivation.realm<5:return ["Truy tìm Dực Vệ","U  ·  Đột phá Luyện Khí"]
-	if stage==10 and not cultivation.complete():
-		if cultivation.realm<5 or cultivation.step<13:return ["Dựng trận hộ sơn","U  ·  Luyện Khí tầng 13"]
-		if cultivation.foundation==0:return ["Luyện Trúc Cơ Đan","U  ·  3 thảo, 8 đan, 2 quặng"]
-		return ["Một bước lên tiên","U  ·  Độ kiếp Trúc Cơ"]
 	return []
 
 func goal():
@@ -1277,6 +1284,9 @@ func guide():
 	if boss_clear and loot_center!=Vector2.ZERO:
 		path=z.path(p,loot_center)
 		click_use=true
+		return
+	if stage==10 and cultivation.complete() and z.field_id!=0:
+		route_to(0)
 		return
 	if z.settlement():
 		route_to(1 if stage==6 else (2 if stage in [8,9] else 0))
@@ -1390,7 +1400,10 @@ func _input(event):
 	if casting() and panel=="":
 		if event is InputEventKey and event.pressed and not event.echo:
 			match event.keycode:
-				KEY_ESCAPE,KEY_F1: menu("pause")
+				KEY_ESCAPE: menu("pause")
+				KEY_F1:
+					settings_tab=2
+					menu("pause")
 				KEY_F4: clean_view=not clean_view
 		return
 	if panel=="bag" and stage!=1 and event is InputEventMouseButton and event.button_index==1:
@@ -1496,7 +1509,9 @@ func _input(event):
 	elif key==KEY_K: menu("tree")
 	elif key==KEY_L: menu("arts")
 	elif key==KEY_M: menu("map")
-	elif key==KEY_F1: menu("pause")
+	elif key==KEY_F1:
+		settings_tab=2
+		menu("pause")
 	elif key==KEY_F3: menu("journal")
 	elif key==KEY_T: configure("mute")
 	elif panel=="bag" and key in [KEY_E,KEY_ENTER]: open_gift()

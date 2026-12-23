@@ -383,6 +383,8 @@ func draw_boss(src,feet):
 	sprite.modulate=Color.WHITE if pose.key=="deva" else src.modulate
 	style_card(sprite,"atlas/"+("maiden" if pose.key=="deva" and pose.human else pose.key))
 	boss_floor(boss_card,pose.key,.466)
+	var center=cam.to_local(player[0].global_position+Vector3.UP*1.1)
+	sprite.material_override.set_shader_parameter("guard_rider",center if pose.key=="guard" else Vector3.ZERO)
 	sprite.material_override.set_shader_parameter("flash",smoothstep(0.,.059,src.white_flash)*.50)
 	boss_card[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	var actor=boss_card[1]

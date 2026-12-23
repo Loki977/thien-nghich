@@ -186,6 +186,7 @@ func draw(h,arts=false):
 	view.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*SCALE)
 	view.draw_rect(Rect2(0,0,1280,720),Color("020919bc"))
 	view.ink.landscape(view,Rect2(55,24,1170,672),.8)
+	if not arts and g.farm.any(func(t):return t>=0 and t<g.GROW):tx(640,717,"Cây tạm ngừng lớn khi mở túi",15,GOLD)
 	if arts: skill_book()
 	else:
 		for i in 3:
@@ -335,6 +336,9 @@ func pet_panel():
 	for i in 3:
 		tile(k.worn(6+i),Rect2(169+i*122,324,84,84),"w"+str(6+i),slot==6+i)
 		tx(211+i*122,426,pr.NAMES[i+8],15)
+	var next_level=mini(k.pet_cap(0),k.pet.level+k.rules.pet.level_gain)
+	var preview="Cấp %d → %d · %d/1 mảnh"%[k.pet.level,next_level,k.shards] if next_level>k.pet.level else "Cần tăng sao"
+	if s.owned():tx(228,451,preview,14,GOLD)
 	btn(129,463,197,44,"Tu luyện · 1 mảnh","train")
 	btn(340,463,196,44,"Tăng sao · 1 hạt","star")
 	if selected.y: btn(214,523,238,43,"Tháo" if slot>=0 else "Trang bị","off" if slot>=0 else "use")
@@ -409,8 +413,12 @@ func forge_panel():
 		var limit=k.journal.temper_cap(g.cultivation.realm)
 		var odds=k.journal.odds(selected)
 		var fee=5*(cap+1)
-		tx(333,441,"1 đá rèn · %d xu · Giới hạn +%d"%[fee,limit] if cap<15 else "Đã đạt +15",17,GOLD)
-		tx(333,478,"+%d → +%d   ·   %d%%   ·   Chắc sau tối đa %d lần"%[cap,cap+1,odds,k.journal.attempts_left(selected)] if cap<15 else "Tăng 80% chỉ số gốc",16,TEAL)
+		if cap>=limit and cap<15:
+			tx(333,441,"Đã đạt giới hạn +%d"%limit,17,GOLD)
+			tx(333,478,"Cần đạt "+["Trúc Cơ","Kim Đan","Nguyên Anh"][limit/5]+" để cường hóa tiếp",16,TEAL)
+		else:
+			tx(333,441,"1 đá rèn · %d xu · Giới hạn +%d"%[fee,limit] if cap<15 else "Đã đạt +15",17,GOLD)
+			tx(333,478,"+%d → +%d   ·   %d%%   ·   Chắc sau tối đa %d lần"%[cap,cap+1,odds,k.journal.attempts_left(selected)] if cap<15 else "Tăng 80% chỉ số gốc",16,TEAL)
 		tx(333,516,"Trượt giữ cấp · Trúc Cơ +5, Kim Đan +10, Nguyên Anh +15",15,DIM)
 		btn(127,543,196,46,"Cường hóa","boost",true,selected.y>0 and cap<limit and g.coins>=fee and k.journal.state.stones>0)
 		btn(337,543,199,46,"Thức tỉnh · 1 huyết","awake",false,slot>=0 and selected.y%10>=6)
@@ -842,7 +850,11 @@ func run(cmd):
 				var dest=k.slot_for(selected.x)
 				k.use(k.bag.find(selected))
 				changed=k.worn(dest)==selected
-			"train","star": changed=k.train(0,cmd=="star")
+			"train","star":
+				if cmd=="train" and k.pet.count>0 and k.shards<1:
+					report("Thiếu 1 mảnh Tinh Phách Thú · Có 0/1")
+					return
+				changed=k.train(cmd=="star")
 			"fuse":
 				changed=k.forge(j)
 				if changed: report("Hợp thành  ·  "+title(k.result))

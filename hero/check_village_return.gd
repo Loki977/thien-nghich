@@ -61,7 +61,13 @@ func run():
 	g.xp=g.need()-1
 	check(g.practice_goal()[1].contains("EXP"),"At cap without full EXP")
 	g.xp=g.need()
-	check(g.practice_goal()[1].contains("Dẫn lôi"),"Full EXP unlocks trial hint")
+	check(g.practice_goal()[1].contains("Lịch luyện"),"Time gate before trial")
+	g.cultivation.played=1500.
+	g.cultivation.energy=g.cultivation.cost()
+	g.qi=0
+	check(g.practice_goal()[1].contains("MP"),"MP gate before trial")
+	g.qi=g.maxqi()
+	check(g.practice_goal()[1].contains("Dẫn lôi") and g.cultivation.eligible(g),"Trial ready")
 	for tab in range(4):
 		g.travel(5)
 		finish_trip(g,5)

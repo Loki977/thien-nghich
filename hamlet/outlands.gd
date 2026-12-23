@@ -454,6 +454,12 @@ func river_bridge(n):
 	timber_bridge(305,spec.x,66.*unit,(spec.y+.55)*unit/D,14.,unit,
 		"985431" if n==0 else "b37845","a03925" if n==0 else "26595a",2 if n==0 else 3,true)
 
+func near_bridge(x,z):
+	if not autumn or absf(x-305.)>82.:return false
+	for span in zone.BRIDGES:
+		if absf(z-span.x)<span.y+26.:return true
+	return false
+
 func ridges():
 	for i in 110:
 		var side=i%4
@@ -480,7 +486,7 @@ func ridges():
 			var q=a.lerp(b,float(j)/n)
 			var offset=Vector2(321,227).direction_to(q)
 			var f=q+offset*rng.randf_range(14.,31.)
-			if water_margin(f.x,f.y)<2: continue
+			if near_bridge(f.x,f.y) or water_margin(f.x,f.y)<2: continue
 			if autumn and (f.distance_to(Vector2(194,28))<29. or f.distance_to(Vector2(445,19))<30.):continue
 			if zone.gates.any(func(gate):return (gate.p/zone.s).distance_to(f)<58.): continue
 			var c=Vector3(f.x*unit,terrain_height(f.x,f.y),f.y*unit/D)
@@ -675,7 +681,7 @@ func autumn_banks():
 				if j==0:orb(rock+Vector3.UP*radius*.47,Vector3(1.08,.32,.94)*radius,vary("838137"),3)
 				radius*=.69
 			tuft(base+Vector3(side*5.,5.,0),rng.randf_range(3.,8.),i)
-			if i%19==4:
+			if i%19==4 and not near_bridge(x,z):
 				tree(x*unit,base.z*D,.56+.21*rng.randf(),2 if i%3 else 1,false,0.)
 	for side in [-1.,1.]:
 		for i in 16:

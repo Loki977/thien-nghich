@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha, blen
 
 uniform sampler2D pose : source_color, filter_nearest, repeat_disable;
 uniform float flash=0.;
+uniform vec3 guard_rider;
 varying vec2 offset_view;
 
 void vertex() {
@@ -17,6 +18,10 @@ void fragment() {
 	// The transparent SubViewport already contains premultiplied colour.
 	vec4 ink = texture(pose, UV) * COLOR;
 	if (ink.a < 0.004) discard;
+	if (guard_rider.z < -0.01) {
+		vec2 delta = VERTEX.xy - guard_rider.xy * VERTEX.z / guard_rider.z;
+		ink *= mix(0.30, 1.0, smoothstep(1.1, 3.0, length(delta * vec2(1.0, 0.68))));
+	}
 	ALBEDO = mix(ink.rgb,vec3(ink.a),flash);
 	ALPHA = ink.a;
 

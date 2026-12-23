@@ -43,7 +43,7 @@ func sync(g,soil):
 			var progress=1.-e.wind/e.charge
 			if site is Array:add(site[0],e.radius,progress,site[1])
 			else:add(site,e.radius,progress)
-	if count==0:
+	if count==0 or g.sunder.busy() or g.warp_t>0.:
 		if soil.next_pass==self:soil.next_pass=null
 		return
 	var region=g.scene.region

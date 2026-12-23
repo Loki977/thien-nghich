@@ -137,7 +137,7 @@ func mix_voice():
 	voice.volume_db=g.music.gain("effects")-2.-14.*smoothstep(21.,161.,distance)
 
 func _process(dt):
-	visible=g.z.id==0
+	visible=g.z.id==0 and g.warp_t<=0.
 	if visible:queue_redraw()
 	if g.exiting or not visible or g.warp>=0 or g.trial.active or g.law.locked() or g.casting():
 		if line!="":quiet()

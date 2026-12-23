@@ -20,6 +20,9 @@ func verify(g):
 	g.focus=true
 	tap(g,KEY_ALT)
 	assert(g.recall_dest==-1 and g.note.contains("Kim Đan"))
+	tap(g,KEY_F1)
+	assert(g.panel=="pause" and g.settings_tab==2)
+	tap(g,KEY_ESCAPE)
 	tap(g,KEY_B)
 	assert(g.panel=="bag")
 	tap(g,KEY_B)

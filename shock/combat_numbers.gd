@@ -24,7 +24,9 @@ func receive(now,label,amount,tint):
 	var lane=free_at.find(free_at.min())
 	gains.append({"label":label,"amount":amount,"tint":Color(tint),"lane":lane,"start":free_at[lane]})
 
-func rewards():
+var reserved: Array[Rect2]=[]
+
+func rewards(occupied):
 	if gains.is_empty():return
 	var now=game.clock
 	var feet=game.scene.camera.unproject_position(game.scene.region.player[0].global_position)
@@ -42,6 +44,12 @@ func rewards():
 		var x=feet.x+54. if line.lane%2==0 else feet.x-54.-width
 		var y=feet.y-22.-floori(line.lane/2.)*28.-72.*u-19.*u*u
 		var at=Vector2(clampf(x,9.,1431.-width),y).round()
+		var bounds=Rect2(at-Vector2(4,22),Vector2(width+8,30))
+		while bounds.position.y>100. and occupied.any(func(b):return b.intersects(bounds)):
+			bounds.position.y-=30.
+		if bounds.position.y<100.:continue
+		occupied.append(bounds)
+		at.y=bounds.position.y+22.
 		var fade=1.-smoothstep(.48,1.,u)
 		draw_texture_rect(game.scene.glow,Rect2(at-Vector2(42,38),Vector2(width+84,59)),false,Color(.025,.045,.08,.86*fade))
 		draw_string_outline(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,size,5,Color(.035,.061,.093,fade))
@@ -49,8 +57,8 @@ func rewards():
 
 func _draw():
 	if not game:return
-	rewards()
-	var occupied: Array[Rect2]=[]
+	var occupied: Array[Rect2]=reserved.duplicate()
+	rewards(occupied)
 	for e in game.fx:
 		if e.kind in ["damage","critical"]:damage_popup(e,occupied)
 
@@ -119,6 +127,7 @@ func damage_popup(e: Dictionary,occupied: Array[Rect2]):
 				break
 		if not collision:
 			break
+	if occupied.any(func(b):return b.intersects(Rect2(p-extent,extent*2.))):return
 	occupied.append(Rect2(p-extent,extent*2.))
 	for i in label.length():
 		var ch := label[i]

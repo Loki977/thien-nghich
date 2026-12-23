@@ -15,6 +15,7 @@ var posts=[]
 var drifts={}
 
 func open_ground(v,q,margin):
+	if v.near_bridge(q.x,q.y):return false
 	if q.distance_to(v.zone.BOSS_SITES[v.zone.id])<48. or v.road_distance(q)<margin:return false
 	if v.water_margin(q.x,q.y)<2. or not v.tower_clearance(q) or not v.zone.valid(q*v.zone.s):return false
 	for gate in v.zone.gates:

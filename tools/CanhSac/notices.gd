@@ -134,7 +134,7 @@ func plate(x,y,w,h,edge=Color("948359"),fill=Color("10232d")):
 	g.ui.box(x,y,w,h,.96,edge,fill,self)
 
 func _draw():
-	if g.z.id!=0 or (g.clean_view and g.panel!="east_board") or g.trial.active or g.law.locked():return
+	if g.warp_t>0. or g.z.id!=0 or (g.clean_view and g.panel!="east_board") or g.trial.active or g.law.locked():return
 	if g.panel=="east_board":
 		draw_rect(Rect2(0,0,1440,810),Color("03121db0"))
 		plate(322,171,796,468,GOLD)

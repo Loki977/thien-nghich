@@ -17,7 +17,7 @@ const QUEST=[
 	["Vạn Kiếm phòng hộ","Nhấn L học Vạn Kiếm  ·  phím R"],
 	["Bụi sao trên cánh","Gặp Lyra ở Trúc Lâm"],
 	["Tranh linh mạch","Hạ Dực Vệ ở đông nam Trúc Lâm"],
-	["Đạo cơ hộ sơn","Về gặp Tạ Vân  ·  M để hồi thôn"],
+	["Đạo cơ hộ sơn","G qua cổng về gặp Tạ Vân"],
 	["Khai tông lập phái","Tự do tu luyện và khám phá"]]
 const KEYCAPS=["J","Q","R","Shift","H"]
 const ATTACKS=["Liên trảm","Kiếm khí","Vạn Kiếm","Lướt","Hồi Xuân"]
@@ -395,7 +395,7 @@ func targeting():
 		guide_direction=g.sunder.direction(g.p,g.scene.region.sword_target(over)) if valid else Vector2.ZERO
 		aim_hint("Nhấp trái để chém theo hướng đã ngắm   ·   Chuột phải hủy" if guide_direction!=Vector2.ZERO else "Di chuột chọn hướng chém   ·   Chuột phải hủy",JADE)
 		return
-	var hint="Giữ V   ·   Nhấp trái để đặt trận   ·   Thả V để hủy"
+	var hint="Giữ V · Nhấp trái một lần · Chờ báo trận thành mới thả V"
 	var tint=JADE
 	if g.aiming==g.pet:
 		tint=pet_tint()
@@ -407,7 +407,7 @@ func targeting():
 			tint=Color("ff9684")
 			hint="Ngoài tầm   ·   Di chuyển đến gần hơn"
 		elif guide_pick.enemy!=null and g.aiming==g.formation:
-			hint="Giữ V   ·   Nhấp trái đặt trận dưới chân "+g.z.PEOPLE[guide_pick.enemy.species]
+			hint="Giữ V · Nhấp trái 1 lần vào mục tiêu · Chờ trận thành mới thả V"
 		var at=g.scene.pin(guide_pick.point)-g.cam
 		for i in 4:
 			var dir=Vector2.from_angle(i*PI*.5)
@@ -421,7 +421,7 @@ func channel_bar():
 	var f=g.formation
 	var ready=not f.channeling()
 	var tint=JADE if ready else GOLD
-	var label="Trận đã thành   ·   Có thể thả V" if ready else "Giữ V   ·   "+("Vẽ ngôi sao" if f.landed==5 else "Cắm kiếm   %d / 5"%f.landed)
+	var label="Trận đã thành   ·   Có thể thả V" if ready else "Giữ V   ·   "+("Đang kết trận" if f.landed==5 else "Cắm kiếm   %d / 5"%f.landed)
 	box(544,713,352,59,.88,tint)
 	tx(720,739,label,18,tint,1,bold)
 	bar(567,751,306,5,f.time/f.SEALED,tint)
@@ -445,6 +445,7 @@ func _draw():
 	if atlas.map_sprite and (g.panel!="map" or not atlas.open):atlas.map_sprite.hide()
 	gate_light.hide()
 	pack.stop_preview()
+	numbers.reserved.clear()
 	numbers.visible=g.panel==""
 	practice.preview.visible=g.panel=="cultivation"
 	over=get_local_mouse_position()
@@ -467,7 +468,7 @@ func _draw():
 		guide.hide()
 		preload("res://hamlet/transit.gd").paint(self,g)
 		return
-	if g.law.locked() or g.trial.active:
+	if g.law.locked() or g.trial.active or g.sunder.busy():
 		guide.hide()
 		numbers.hide()
 		return
@@ -589,7 +590,9 @@ func foe_labels(include_boss=true):
 	var visible_foes=[]
 	for e in g.foes:
 		if e.k==6:
-			if include_boss and boss_visible(e):boss_bar(e)
+			if include_boss and boss_visible(e):
+				numbers.reserved.append(Rect2(390,5,660,106))
+				boss_bar(e)
 			continue
 		if not g.scene.region.actor_screens.has(e.a):continue
 		var a=g.scene.region.actor_screens[e.a]
@@ -598,9 +601,14 @@ func foe_labels(include_boss=true):
 		if distance<closest:
 			hovered_foe=e
 			closest=distance
-		# Draw elites last so their status remains legible.
-		if not e.elite:visible_foes.push_front([e,a])
+		# Allocate label space to the hovered enemy first, then elites.
+		if e.elite:visible_foes.push_front([e,a])
 		else:visible_foes.append([e,a])
+	if hovered_foe:
+		for i in visible_foes.size():
+			if is_same(visible_foes[i][0],hovered_foe):
+				visible_foes.push_front(visible_foes.pop_at(i))
+				break
 	for row in visible_foes:
 		var e=row[0]
 		var a=row[1]
@@ -610,6 +618,10 @@ func foe_labels(include_boss=true):
 		# Fixed height in world units, independent of alert, hover and nearby labels.
 		var height=42. if e.get("story_id","")==g.herbalist.GUARD else 54.
 		var y=a.y-(height*e.a.scale.y+6.)*g.scene.region.pixel_scale(e.p)
+		var width=maxf(112.,bold.get_string_size(label,0,-1,14).x+12.)
+		var bounds=Rect2(a.x-width*.5,y-47 if hover else y-28,width,60 if hover else 41)
+		if numbers.reserved.any(func(b):return b.intersects(bounds)):continue
+		numbers.reserved.append(bounds)
 		if e.elite:
 			draw_rect(Rect2(a.x-44,y-2,88,11),Color("e7b15d"))
 			health_bar(e.a,a.x-42,y,84,7,float(e.hp)/e.cap,"a044e4")
@@ -721,10 +733,19 @@ func labels():
 	if g.z.field_id==5:g.estate.labels(self)
 	if g.estate.scouting(g) and g.z.id==g.estate.SURVEY[g.estate.state.survey][0]:
 		var mark=g.scene.pin(g.estate.survey_location(g))-cam
-		box(mark.x-18,mark.y-54,36,57,.92,JADE)
-		diamond(mark.x,mark.y-30,11,GOLD)
-		diamond(mark.x,mark.y-30,6,INK)
-		tx(mark.x,mark.y-66,g.estate.SURVEY[g.estate.state.survey][3],16,GOLD,1,bold)
+		if g.estate.state.survey==0:
+			draw_set_transform(mark,0.,Vector2.ONE*g.scene.region.pixel_scale(g.estate.survey_location(g)))
+			for slab in [[-25,-7,50,9,"394744"],[-21,-12,42,6,"84948a"],[-16,-53,32,41,"485956"],[-14,-53,25,40,"84918a"],[-11,-48,19,31,"556864"],[-19,-55,38,5,"adb5a3"],[-14,-59,28,4,"798c7d"],[-9,-62,18,3,"94a08e"],[-16,-51,8,4,"799548"],[6,-14,13,4,"647a41"]]:
+				draw_rect(Rect2(slab[0],slab[1],slab[2],slab[3]),Color(slab[4]))
+			for y in [-43,-35,-27]:
+				draw_rect(Rect2(-5,y,7,2),GOLD)
+				draw_rect(Rect2(-3,y-2,2,6),GOLD)
+			draw_set_transform(Vector2.ZERO)
+		else:
+			box(mark.x-18,mark.y-54,36,57,.92,JADE)
+			diamond(mark.x,mark.y-30,11,GOLD)
+			diamond(mark.x,mark.y-30,6,INK)
+		tx(mark.x,mark.y-70*maxf(1.,g.scene.region.pixel_scale(g.estate.survey_location(g))),g.estate.SURVEY[g.estate.state.survey][3],16,GOLD,1,bold)
 	if g.z.id==0 and g.stage>=6:
 		var brew=g.scene.pin(g.z.xy(193,224))-cam
 		tx(brew.x,brew.y-39*g.scene.region.pixel_scale(g.z.xy(193,224)),"Lò Hồi Nguyên",15,JADE,1,bold)

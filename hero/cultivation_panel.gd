@@ -110,8 +110,10 @@ func training(h,c):
 	elif threshold and (c.realm>5 or c.foundation>0):
 		hint="%s   ·   %d đợt   ·   Đầy MP, HP trên %d%%"%[c.trial_spec()[1],c.trial_spec()[2],ceili(h.g.trial.burden(c)*100)]
 		if h.g.hp<=h.g.maxhp()*h.g.trial.burden(c):hint="Nguy hiểm! Hãy hồi HP trước khi độ kiếp để tránh thất bại."
-	if c.missing_time()!="":hint=c.missing_time()
-	if threshold and c.barrier(h.g)!="":hint=c.barrier(h.g)
+	var needs=[] if c.maximum() else c.missing_steps(h.g)
+	if needs and h.g.initiation>=3:
+		hint="Còn thiếu   ·   "+" · ".join(needs.slice(0,2))
+		if needs.size()>2:h.tx(630,444," · ".join(needs.slice(2)),15,GOLD)
 	h.tx(630,266,hint,17,PAPER)
 	h.tx(630,306,"Linh khí",17,MUTED,0,h.bold)
 	var total=str(c.energy) if c.maximum() else "%d / %d"%[c.energy,c.cost()]
@@ -123,8 +125,9 @@ func training(h,c):
 		h.tx(957,415,"Đạo quả viên mãn",21,GOLD,1,h.serif)
 	else:
 		h.button(630,385,306,"Dùng Tụ Khí Đan  ×%d"%c.gather,"tu_use")
-		if threshold and not c.eligible(h.g):
-			h.tx(1120,413,"Chưa đủ điều kiện dẫn lôi",17,MUTED,1)
+		if needs:
+			h.box(952,385,336,42,.85,LINE,Color("19272c"))
+			h.tx(1120,412,"Chưa thể dẫn lôi" if threshold else "Chưa thể đột phá",17,MUTED,1)
 		else:
 			var label=("Độ kiếp   ·   " if threshold else "Đột phá   →   ")+c.next_title()
 			h.button(952,385,336,label if label.length()<32 else "Độ kiếp", "tu_advance",c.energy>=c.cost())

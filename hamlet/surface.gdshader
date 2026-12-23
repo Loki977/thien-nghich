@@ -141,7 +141,7 @@ void fragment(){
 	// Dither only foreground branches over the rider, preserving depth elsewhere.
 	if(hero.y<50. && ((jade_city && (family==3 || family==4) && wp.y>hero.y+1.) || family==1 || family==5 || ((family==0 || family==10) && wp.y>hero.y+1.)) && VERTEX.z>rider.z+.1){
 		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
-		float fade=1.-smoothstep((forbidden || jade_city) ? 1.45 : .54,(forbidden || jade_city) ? 3.25 : 1.24,length(rel*vec2(1.,.78)));
+		float fade=1.-smoothstep((forbidden || jade_city) ? 1.45 : .82,(forbidden || jade_city) ? 3.25 : 1.68,length(rel*vec2(1.,.78)));
 		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*.99)discard;
 	}
 	if(pit.z>0. && wp.y<pit.w+1.95 && distance(wp.xz,pit.xy)<pit.z) discard;

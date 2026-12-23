@@ -202,12 +202,32 @@ func story_gate(g):
 		return "Hoàn thành nhiệm vụ %s trước khi dẫn lôi · F3"%milestone
 	return ""
 
+func needs_exp(g):
+	var cap=g.season.cap(g)
+	return g.lv<cap or (g.lv==cap and g.xp<g.need())
+
 func barrier(g):
 	var gate=story_gate(g)
 	if gate!="":return gate
-	if g.lv<g.season.cap(g) or (g.lv==g.season.cap(g) and g.xp<g.need()):
+	if needs_exp(g):
 		return "Cần cấp %d đầy EXP · Hiện cấp %d (%d%%)"%[g.season.cap(g),g.lv,roundi(g.xp_ratio()*100)]
 	return ""
+
+func missing_steps(g):
+	var needs=[]
+	if g.initiation<3:needs.append("Dẫn Khí Quyết")
+	var wait=missing_time()
+	if wait!="":needs.append(wait.split(" · ")[0])
+	if energy<cost():needs.append("%d khí"%(cost()-energy))
+	if requires_trial():
+		if realm==5:
+			if foundation<1:needs.append("Trúc Cơ Đan")
+			if g.stage<8:needs.append("Hỏa hồ")
+		if g.qi<g.maxqi()-.001:needs.append("đầy MP")
+		if needs_exp(g):needs.append("cấp %d đầy EXP"%g.season.cap(g))
+		var gate=story_gate(g)
+		if gate!="":needs.append(gate)
+	return needs
 
 func eligible(g):
 	return missing_time()=="" and requires_trial() and barrier(g)=="" and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=8))

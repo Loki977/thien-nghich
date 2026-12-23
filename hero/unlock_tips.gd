@@ -12,7 +12,7 @@ var initialized=false
 func offer(key,target,title,how,benefit):
 	if seen.has(key):return
 	seen[key]=true
-	if initialized:pending.append([target,title,how,benefit])
+	if initialized:pending.append([target,title,how,benefit,key])
 
 func capture(g):
 	var gear=g.gear
@@ -44,7 +44,7 @@ func capture(g):
 		var id=400+i
 		if not gear.permitted(id):continue
 		var spell=g.sunder if i==0 else g.formation
-		var how="Nhấn F, ngắm hướng rồi nhấp trái." if i==0 else "Giữ V, nhấp trái vẽ sao rồi thả V."
+		var how="Nhấn F, ngắm hướng rồi nhấp trái." if i==0 else "Giữ V, nhấp trái 1 lần. Trận thành mới thả V."
 		if g.story.dao==1:how=g.path_arts.BOOK[id][1]
 		offer(id,"sunder" if i==0 else "formation",gear.art_name(id) if g.story.dao==1 else spell.TITLE,how,"Thi triển tuyệt kỹ lên vùng đã chọn.")
 	for key in gear.learned:
@@ -67,6 +67,16 @@ func draw(h):
 	var dt=clampf(g.clock-last_clock,0.,.05)
 	last_clock=g.clock
 	if pending.is_empty():return
+	for i in range(pending.size()-1,-1,-1):
+		var key=pending[i].back()
+		if not key is String:continue
+		if (key=="farm" and g.stage>=4) or (key=="brew" and g.initiation>=5) or (key=="mount" and g.mounted):
+			if i==0:elapsed=0.
+			pending.remove_at(i)
+	if pending.is_empty():return
+	if g.lair and h.boss_visible(g.lair):return
+	for e in g.foes:
+		if e.pack.alert and e.p.distance_to(g.p)<670.:return
 	var tip=pending.front()
 	var rect=Rect2()
 	for strip in h.layers.strips:
