@@ -8,13 +8,14 @@ const MIST=Color("a1b1b3")
 const PAGES=[
 	[18,100,19,20,22,114,21,23,24,101,25,26,115,27,0,1,2,3,400,401],
 	[4,5,6,7,8,9,10,11,12,13,14,15,16,17],
-	[300,302,303,28,29,30],
+	[300,302,303,304,28,29,30],
 	[400,401]]
 const GROUPS=["Chiêu thức","Nội công","Tâm pháp","Tuyệt kỹ"]
 var textures={}
 const EXTRA=[100,101,114,115,300,301,302,303,400,401]
 
 func icon(id):
+	if id==304:id=503
 	var n=id if id<31 else (41+id-500 if id>=500 else 31+EXTRA.find(id))
 	if not textures.has(n):
 		var tex=AtlasTexture.new()
@@ -58,6 +59,7 @@ const TALENTS=["+6 công và thuật mỗi bậc","Vạn Kiếm phòng hộ [R]"
 const NOTES=["Quét quanh người","Chém chéo hai lần","Hồi máu và đỡ đòn trong 3,5 giây","Kiếm xoay quanh người","Xé đất dọc đường kiếm","Hút máu khi xuất chiêu","Truy kích nhiều mục tiêu","Làm choáng trong 2 giây","Kiếm rơi liên tiếp","Bùng nổ diện rộng"]
 const WEAPONS={100:"Phóng kiếm khí xuyên hàng địch",101:"Nhật thực bùng nổ quanh thân",114:"Bổ rìu gây choáng 1 giây",115:"Ba đợt hỏa diễm quanh thân"}
 func level(h,id):
+	if id==304:return h.g.shadow.rank
 	if id>=300: return h.g.tree[id-300]
 	return h.k.move_rank((id-100)/2,id%2) if id>=100 else h.k.rank(id)
 
@@ -68,6 +70,7 @@ func opened(h,id):
 	return h.k.unlocked(id)
 
 func title(h,id):
+	if id==304:return h.view.SKILLS[4]
 	if id>=300 and h.g.story.dao==1:return ["Thần Tâm","Thánh Thuẫn","Thần Thể","Thiên Ân"][id-300]
 	return h.view.SKILLS[id-300] if id>=300 else h.pr.art_name(id)
 
@@ -204,7 +207,7 @@ func details(h):
 	var tier=need(h,id)
 	var known=pr.permitted(id)
 	var ult=id>=400
-	var talent=id in range(300,304)
+	var talent=id in range(300,305)
 	var active=id in range(18,28) or id in pr.WEAPON_NAMES
 	var stance=id in range(28,31)
 	var category="Tuyệt kỹ" if ult else ("Chiêu chủ động" if active else ("Tâm pháp" if talent else ("Tư thế" if stance else "Nội công")))
@@ -245,6 +248,8 @@ func details(h):
 	elif h.g.story.dao==1 and id in [0,1,2,3]:
 		var targets=["Thánh Triệu [Q]","Cốt Vệ và Cốt Vương","Song Hồn, U Tuyền, Linh Khốc, Phược Hồn, Thực Nhật","Thiên Phạt và Thần Quốc"]
 		lines=[targets[id],"Tăng sát thương %.1f%% mỗi bậc."%(k.node(id).value*100.)]
+	elif id==304:
+		lines=["Shift · Tích 1 / 2 / 3 lượt theo cấp, hồi từng lượt.","Cấp 3 · Mỗi lần lướt tạo phân thân trong 3 giây.","Tự đánh J và dùng Q một lần · 18% sát thương."]
 	elif talent:lines=[TALENTS[id-300]+".","Dùng Điểm kỹ năng nhận được khi lên cấp."]
 	elif stance:
 		var a=k.node(id)
@@ -258,7 +263,7 @@ func details(h):
 	if pr.BOOK.has(id):
 		var row=pr.BOOK[id]
 		var step=row[2]
-		h.tx(735,433,"Phẩm %s   ·   %d MP   ·   Cấp %d   ·   %s"%[["I","II","III","IV"][row[1]],(pr.spell(id).mp if id<400 else (h.g.sunder.MANA if id==400 else h.g.formation.MANA)),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
+		h.tx(735,433,"Phẩm %s  ·  %d MP  ·  Cần cấp nhân vật %d  ·  %s"%[["I","II","III","IV"][row[1]],(pr.spell(id).mp if id<400 else (h.g.sunder.MANA if id==400 else h.g.formation.MANA)),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
 		if not known:
 			var parent=pr.missing_parent(id)
 			h.tx(735,468,"Cần học "+pr.art_name(parent)+" trước" if parent>=0 else pr.LESSONS[tier],16,GOLD if parent>=0 else JADE,0)

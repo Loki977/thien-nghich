@@ -319,6 +319,7 @@ func unlock_skills():
 		row[i if i<12 else i-12]=kit.rank_limit(0,i)
 	for id in ["0","7"]:kit.mastery[id]=[int(kit.progression.max_rank),int(kit.progression.max_rank)]
 	g.tree.fill(3)
+	g.shadow.restore({"rank":3})
 	kit.pet.count=maxi(1,kit.pet.count)
 	kit.pet.stars=int(kit.rules.pet.stars)
 	kit.pet.level=kit.pet_cap(0)

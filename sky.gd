@@ -134,6 +134,7 @@ func _draw():
 			var at=Vector2(fmod(t*102+454+260*id,2440)-300-abs(j-2)*73,127+(j-2)*46+sin(t*0.76+j)*14)
 			crane(cam+at-cam*0.12,j)
 	preload("res://tools/CanhSac/dash.gd").paint(self,g,w)
+	g.shadow.paint(self,g,w)
 	missiles()
 	var spark_batch=PackedVector2Array()
 	var spark_tints=PackedColorArray()

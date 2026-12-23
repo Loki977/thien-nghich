@@ -81,6 +81,7 @@ var cooldown=[0.0,0.0,0.0,0.0,0.0]
 var iframe=0.0
 var dodge_until=-1.0
 var dash=0.0
+var shadow=preload("res://hero/shift.gd").new()
 var flight_level=0
 var packs=[]
 var hostile_shots=[]
@@ -226,6 +227,7 @@ func save_state():
 	for k in ["stage","lv","xp","coins","seeds","flowers","pills","ore","weapon","score","points","tree","farm","discovered","marks"]:
 		data[k]=get(k)
 	data["atlas_seen"]=atlas_seen
+	data["shift"]=shadow.record()
 	data["herbalist"]=herbalist.record()
 	data["story"]=story.record()
 	data["season"]=season.record()
@@ -262,6 +264,8 @@ func load_state():
 	settings.merge(data.get("settings",{}),true)
 	sp_level=maxi(lv,int(data.get("sp_level",lv)))
 	tree=data.tree.map(func(i): return int(i))
+	shadow.restore(data.get("shift",{}))
+	cooldown[3]=shadow.cooldown()
 	farm=data.farm
 	atlas_seen=int(data.get("atlas_seen",-1))
 	discovered=data.discovered
@@ -459,6 +463,7 @@ func change_zone(zone):
 	path.clear()
 	click_use=false
 	dash=0.0
+	shadow.clear()
 	divine.clear()
 	path_arts.reset()
 	season.active_left=0.
@@ -847,7 +852,7 @@ func converse(i):
 		elif stage==5 and initiation<5:
 			dialog(i,"Vò nhẹ cánh hoa, giữ lửa nhỏ cho đến khi mùi đắng tan đi. Vào Đan phòng luyện một mẻ Hồi Xuân Đan. Một viên cho mẹ ta, viên kia ngươi giữ lấy.","Học luyện Hồi Xuân Đan","alchemy")
 		elif stage==5:
-			dialog(i,"Mẹ ta đã ngồi dậy được rồi! Dấu chân Hỏa hồ bên suối có bụi sao đỏ. Đến Đồng Kim Diệp trừ tà cho bốn con, ta sẽ tặng ngươi một con hươu. Nhớ giữ Yêu Đan để luyện Tụ Khí Đan.","Trao thuốc  ·  Nhận Tụ Khí Đan và 350 khí","hunt")
+			dialog(i,"Cho ta xin một viên Hồi Xuân Đan cứu mẹ nhé. Dấu chân Hỏa hồ bên suối có bụi sao đỏ. Đến Đồng Kim Diệp trừ tà cho bốn con, ta sẽ tặng ngươi một con hươu. Nhớ giữ Yêu Đan để luyện Tụ Khí Đan.","Trao thuốc  ·  Nhận Tụ Khí Đan và 350 khí","hunt")
 		elif stage in [3,4]:
 			dialog(i,"Đứng cạnh luống đất, nhấn E để gieo và hái. Mỗi cây sẽ để lại một hạt cho vụ sau.","Ta nhớ rồi")
 		else:
@@ -899,7 +904,7 @@ func accept():
 			cultivation.gather+=2
 			score=0
 			advance(6)
-			say("Đã cứu mẹ A Đào   ·   G · Trừ tà Hỏa hồ")
+			say("Mẹ A Đào đã ngồi dậy được   ·   G · Trừ tà Hỏa hồ")
 		"seal":
 			if stage!=8 or cultivation.realm<5:return
 			cultivation.energy+=900
@@ -940,13 +945,17 @@ func open_gift():
 
 func learn(i):
 	if not knows(gear.requirement(300+i)):return
-	if points<=0 or tree[i]>=3:
+	if points<=0 or (shadow.rank if i==4 else tree[i])>=3:
 		say("Cần Điểm kỹ năng hoặc đã đạt tối đa.")
 		return
 	if i==3 and tree[1]==0:
 		say("Học Vạn Kiếm trước khi mở nhánh này.")
 		return
-	tree[i]+=1
+	if i==4:
+		shadow.rank+=1
+		shadow.left+=1
+		cooldown[3]=shadow.cooldown()
+	else:tree[i]+=1
 	points-=1
 	gear.refresh()
 	if i==2: hp+=24
@@ -1206,6 +1215,7 @@ func practice_goal():
 	if stage>=8 and cultivation.realm<6:
 		if cultivation.realm<5 or cultivation.step<13:return ["Luyện Khí tầng 13","N  ·  Thiền     U  ·  Đột phá"]
 		if cultivation.foundation==0:return ["Trúc Cơ Đan","U  ·  3 thảo, 8 đan, 2 quặng"]
+		if cultivation.barrier(self)!="":return ["Độ kiếp Trúc Cơ","Cần cấp %d đầy EXP · Hiện cấp %d"%[season.cap(self),lv]]
 		return ["Độ kiếp Trúc Cơ","U  ·  Dẫn lôi"]
 	if stage==9 and cultivation.realm<5:return ["Truy tìm Dực Vệ","U  ·  Đột phá Luyện Khí"]
 	if stage==10 and not cultivation.complete():
@@ -1290,7 +1300,8 @@ func guide():
 		path=z.path(p,goal())
 		for n in z.npcs:
 			if n[1]==goal():
-				while path.size()>0 and path[-1].distance_to(n[1])<62:
+				# Keep one reachable point inside the approach radius, clear of nearby plots.
+				while path.size()>1 and path[-2].distance_to(n[1])<32:
 					path.remove_at(path.size()-1)
 		click_use=false
 
@@ -1523,7 +1534,7 @@ func cast(i,mouse=false,click_point=null):
 	if i in [1,2,3] and not knows(4 if i==2 else 2):return
 	hero.meditating=false
 	if hp<=0 or casting() or panel!="" or warp>=0 or cooldown[i]>0 or dash>0: return
-	if i==3 and path_arts.wings.gathering():return
+	if i==3 and (path_arts.wings.gathering() or shadow.left<=0 or shadow.lock>0.):return
 	var skill=preload("res://skill_rules.gd").basic("j" if i==0 else "q") if i<=1 else {}
 	if i==1:story.apply_wave(skill)
 	var target=nearest_enemy(skill.reach if i==0 or (i==1 and story.wave_path()==0) else [148,420,475,0,0][i])
@@ -1559,8 +1570,8 @@ func cast(i,mouse=false,click_point=null):
 	click_use=false
 	qi-=cost
 	if i==1:story.event(self,"skill")
-	cooldown[i]=[skill.get("cool",.31)/(1+gear.stats.tempo),skill.get("cool",2.4),8.0-tree[3]*0.9,1.0/(1+0.005*gear.journey.spent.count(4))][i]*gear.cooldown_factor()
 	if i==3:
+		shadow.begin(self)
 		dash=0.18
 		hero.begin(&"dash",.29,face)
 		iframe=0.37
@@ -1568,6 +1579,7 @@ func cast(i,mouse=false,click_point=null):
 		music.play("blink")
 
 		return
+	cooldown[i]=[skill.get("cool",.31)/(1+gear.stats.tempo),skill.get("cool",2.4),8.0-tree[3]*0.9][i]*gear.cooldown_factor()
 	face=aim
 	if i==0:
 		combo=(combo+1)%3 if combo_t>0 else 1
@@ -1640,6 +1652,7 @@ func enemy_scale(e,defense=0.,resist=0.):
 func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,skill_data={}):
 	if panel=="death":return
 	var basic=skill_data.get("melee",false)
+	var echo=skill_data.get("echo",false)
 	for e in ([single_victim] if single_victim!=null else foes.duplicate()):
 		if e.get("returning",false):continue
 		if e.has("armor") and p.distance_to(e.pack.center)>BossRules.domain_radius(e):continue
@@ -1658,7 +1671,7 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 			if skill_data.touched.has(key) or not z.can_walk(contact,e.p):continue
 			skill_data.touched[key]=true
 			if skill_data.prior.has(key):hit_amount*=.25
-		e.last=hits
+		if not echo:e.last=hits
 		herbalist.combat_until=clock+5.
 		var rate=gear.stats.crit
 		var stacks=floori(rate)+int(randf()<fposmod(rate,1.))
@@ -1672,7 +1685,7 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		if seal_guard and emissary.sealed():continue
 		var armored=e.get("armor",0)>0
 		if e.has("armor"):
-			if armored and story.dao==0 and path_arts.counter_until>clock:
+			if not echo and armored and story.dao==0 and path_arts.counter_until>clock:
 				path_arts.counter_until=-1.
 				dmg=roundi(dmg*1.25)
 				effect("slash",e.p,.47,"9dfff9",face,166.)
@@ -1684,13 +1697,13 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		if basic and dmg<=0:continue
 		var hp_before_leech=hp
 		
-		hp=min(maxhp(),hp+min(e.hp,dmg)*gear.stats.lifesteal)
+		if not echo:hp=min(maxhp(),hp+min(e.hp,dmg)*gear.stats.lifesteal)
 		received("HP hút máu",hp-hp_before_leech,"8cf7bd")
 		contributions.hit(e,save_path,hero_name(),min(e.hp,dmg))
 		e.hp-=dmg
 		if dmg>0:
 			season.active_left=6.
-			path_arts.hit(self,e)
+			if not echo:path_arts.hit(self,e)
 		e.a.flash=0.14
 		if basic:
 			melee.hit_foe(self,e,armored)
@@ -1700,18 +1713,19 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		if e.pack.center.distance_to(p)<=(BossRules.domain_radius(e) if e.has("armor") else 2.*e.pack.radius):
 			e.pack.alert=true
 			e.a.field_alert=true
-		if e.k!=6 and not e.elite:
+		if not echo and e.k!=6 and not e.elite:
 			e.stun=maxf(e.stun,.18)
 			e.wind=0
 			if not skill_data.get("no_push",false):
 				var to=e.p if hit_element in [21,25,114,115] else e.p+p.direction_to(e.p)*min(23.0,amount*0.40)
 				move_foe(e,to)
-		if skill_data:preload("res://skill_rules.gd").impact(self,e,skill_data)
-		if not basic:
+		if skill_data and not echo:preload("res://skill_rules.gd").impact(self,e,skill_data)
+		if not basic and not echo:
 			music.play("hit",-9)
 			shake=max(shake,2.8)
 			hitstop=maxf(hitstop,.029)
 		if e.hp<=0: defeat(e)
+	if echo:return
 	for rock in rocks.duplicate():
 		if outline!=null and not Geometry2D.is_point_in_polygon(rock,outline): continue
 		if impact_offset(rock,at,end).length()>r or dir.dot(at.direction_to(rock))<cut: continue
@@ -1853,6 +1867,7 @@ func hurt(n,source=null):
 	music.play("hit",-3,0.78)
 	path.clear()
 	if hp<=0:
+		shadow.clear()
 		divine.clear()
 		path_arts.reset()
 		hp=0
@@ -2379,6 +2394,7 @@ func _process(dt):
 	boutique.tick(self)
 	field_loot.tick(dt)
 	if warp>=0:
+		shadow.clear()
 		var transit_time=Transit.TOTAL-warp_t
 		warp_t-=dt
 		p=warp_start.lerp(warp_center,smoothstep(.0,.34,transit_time+dt))
@@ -2394,6 +2410,7 @@ func _process(dt):
 		warp_t=maxf(0.,warp_t-dt)
 	else:
 		for i in 5: cooldown[i]=max(0,cooldown[i]-dt)
+		shadow.tick(self,dt)
 		relics.tick(self)
 		iframe-=dt
 		combo_t-=dt

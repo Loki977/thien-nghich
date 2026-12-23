@@ -58,6 +58,7 @@ func toggle_god():
 
 func recharge():
 	begin()
+	g.shadow.restore({"rank":g.shadow.rank})
 	g.cooldown.fill(0.)
 	g.gear.timers.fill(0.)
 	g.sunder.cooldown=0.

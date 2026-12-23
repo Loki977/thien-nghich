@@ -39,9 +39,13 @@ func start():
 	check(mob.hp==before and g.hitstop==0.,"J damaged target before wind-up")
 	for i in 9:
 		g._process(.016)
+		if i==4:
+			check_blade(g,"sword start")
+			await sample_frame("start")
 		if g.hitstop>0.:break
 	check(mob.hp<before and g.hitstop>=.05 and g.hitstop<=.08,"No contact pause during swing")
 	await sample_frame("sword")
+	check_blade(g,"sword")
 	check(mob.a.white_flash>0. and g.shake>0. and g.melee.visible,"hit response")
 	var stopped=g.hero.swing
 	g._process(.04)
@@ -57,8 +61,11 @@ func start():
 		g.combo_t=.6
 		g.combo=(row[3]+2)%3
 		g.cast(0,true,mob.p)
-		for i in 7:g._process(.016)
+		for i in 7:
+			g._process(.016)
+			if i==5 and row[0]==7:await sample_frame("axe")
 		await sample_frame(str(row[1]))
+		check_blade(g,"sample "+str(row[1]))
 	matrix(g)
 	check_contacts(g)
 	if DisplayServer.get_name()!="headless":await check_audio(g)
@@ -100,6 +107,7 @@ func check_campaign():
 	check(game.melee.visible and game.melee.edge==Color("ff492d"),"female axe in campaign")
 	print("SLASH campaign armor ",armor," -> ",boss.armor)
 	await sample_frame("campaign")
+	check_blade(game,"campaign")
 	game.change_zone(0)
 	check(not game.hero.basic and not game.melee.visible and marks(game).is_empty(),"zone transition")
 	game.queue_free()
@@ -108,9 +116,44 @@ func check_campaign():
 func marks(g):
 	return g.fx.filter(func(f):return f.kind=="weapon_hit")
 
+func check_blade(g,label):
+	var r=g.scene.region
+	var card=r.player[0]
+	var painter=r.player[1]
+	painter.pose()
+	var actor=painter.pixel_actor
+	var pixel=card.pixel_size*painter.scale.x/8.
+	var grip=r.cam.unproject_position(card.global_position+r.cam.global_basis*Vector3(actor.grip.x,-actor.grip.y,0.)*pixel)
+	var tip=r.cam.unproject_position(card.global_position+r.cam.global_basis*Vector3(actor.tip.x,-actor.tip.y,0.)*pixel)
+	var trail=g.melee
+	var start=trail.position+trail.vertices[-2]
+	var end=trail.position+trail.vertices[-1]
+	check(trail.visible and (trail.position+trail.head).distance_to(tip)<.1,label+" tip drift")
+	if g.hero.basic.weapon=="sword":
+		check(start.distance_to(grip.lerp(tip,5.3/43.))<.1 and end.distance_to(tip)<.1,label+" blade span")
+	else:
+		# East-facing contact, in source pixels measured from the palm on the axe sprite.
+		var unit=r.cam.unproject_position(card.global_position+r.cam.global_basis.x*pixel).distance_to(trail.position)*actor.SCALE*actor.figure_scale
+		if g.hero.basic.dir==2 and g.hero.basic.frame==6 and g.combo==1:
+			check(((start-grip)/unit).distance_to(Vector2(18.93,12.81))<.65 and ((end-grip)/unit).distance_to(Vector2(35.21,8.64))<.65,label+" axe edge")
+		check(start.is_finite() and end.is_finite() and start.distance_to(end)>0. and start.distance_to(end)<20.*unit,label+" axe span")
+
+func check_resize(g):
+	var painter=g.scene.region.player[1]
+	var original=painter.scale
+	var vertices=g.melee.vertices
+	var width=vertices[-2].distance_to(vertices[-1])
+	for factor in [.65,1.4]:
+		painter.scale=original*factor
+		g.melee.refresh(g)
+		check_blade(g,"resized "+g.hero.basic.weapon)
+		vertices=g.melee.vertices
+		check(absf(vertices[-2].distance_to(vertices[-1])-width*factor)<.1,"blade did not scale")
+	painter.scale=original
+	g.melee.refresh(g)
+
 func matrix(g):
 	var mob=g.dummy
-	var painter=g.scene.region.player[1]
 	var cases=0
 	for weapon in [0,7]:
 		g.weapon_id=weapon
@@ -122,7 +165,7 @@ func matrix(g):
 					g.miss=miss
 					g.restart()
 					var first=0
-					var width=0.
+					var reach=0.
 					for swing in [1,2,0]:
 						var label=str([weapon,style,heading,miss,swing])
 						g.reset_target()
@@ -137,28 +180,31 @@ func matrix(g):
 						g.move_player(m.duration*.16)
 						g.melee.refresh(g)
 						check(m.basic.wind and not g.melee.visible and mob.hp==hp,label+" wind")
-						g.move_player(m.duration*.12)
+						for frame in [4,5]:
+							g.move_player(m.duration*.08)
+							g.melee.refresh(g)
+							check(m.basic.frame==frame and mob.hp==hp,label+" swing")
+							check_blade(g,label+" wind "+str(frame))
+						g.move_player(m.duration*.08)
 						g.melee.refresh(g)
-						check(g.melee.visible and mob.hp==hp,label+" swing")
-						g.move_player(m.duration*.12)
-						g.melee.refresh(g)
-						painter.pose()
-						var projected=g.melee.head
-						var card=g.scene.region.player[0]
-						var sensor=card.global_position+g.scene.camera.global_basis*Vector3(painter.blade_tip().x,-painter.blade_tip().y,0.)*card.pixel_size*painter.scale.x/8.
-						check(g.melee.visible and (g.melee.position+projected).distance_to(g.scene.camera.unproject_position(sensor))<.1,label+" tip drift")
+						check_blade(g,label+" contact")
+						if style==0 and heading==0 and not miss and swing==1:check_resize(g)
 						if style:check(g.melee.edge==Color(["72ddff","ff492d","b576ff","39d89c"][style-1]),label+" wrong dye")
 						var damage=hp-mob.hp
 						if swing==1:
 							first=damage
-							width=g.melee.width
+							reach=g.melee.head.distance_to(g.melee.tail)
 						if miss:
 							check(damage==0 and marks(g).is_empty() and g.shake==0. and g.hitstop==0. and m.basic.sounds.is_empty() and mob.a.white_flash==0.,label+" false hit")
 						else:
 							check(damage>0 and marks(g).size()==1 and m.basic.sounds==["flesh"],label+" expected hit")
 							if swing==2:check(damage==first,label+" changed damage")
-							if swing==0:check(abs(damage-first*1.6)<=1.5 and g.melee.width>width,label+" finisher")
-						g.move_player(m.duration*.26)
+							if swing==0:check(abs(damage-first*1.6)<=1.5 and g.melee.head.distance_to(g.melee.tail)>reach,label+" finisher")
+						g.move_player(m.duration*.11)
+						g.melee.refresh(g)
+						check(m.basic.frame==7,label+" follow through")
+						check_blade(g,label+" follow")
+						g.move_player(m.duration*.15)
 						g.melee.refresh(g)
 						check(not g.melee.visible and mob.hp==hp-damage,label+" recovery or duplicate")
 						cases+=1

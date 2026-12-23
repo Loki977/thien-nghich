@@ -73,7 +73,7 @@ func start():
 	AudioServer.add_bus()
 	var bus=AudioServer.get_bus_count()-1
 	AudioServer.set_bus_name(bus,"MusicCheck")
-	meter.buffer_length=2.
+	meter.buffer_length=6.
 	AudioServer.add_bus_effect(bus,meter)
 	for v in score.voices+[score.barge]:v.bus=AudioServer.get_bus_name(bus)
 	await create_timer(.95).timeout
@@ -89,6 +89,11 @@ func start():
 	score.riverside(0.,1.)
 	await create_timer(.9).timeout
 	check(score.barge.playing and score.voices[score.active].volume_linear<.02,"boat priority")
+	for v in score.voices:v.bus="Master"
+	var boat_peak=await sample(4.)
+	print("boat peak=",boat_peak)
+	check(boat_peak>.0001,"boat signal")
+	for v in score.voices:v.bus=AudioServer.get_bus_name(bus)
 	score.riverside(999.,1.5)
 	await create_timer(.9).timeout
 	check(not score.barge.playing,"leave boat")

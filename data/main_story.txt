@@ -13,7 +13,7 @@
 2.3|Tàn trận thử tâm|Lyra|Đem nét khắc ấy đối chiếu với tàn trận Kim Diệp. Kẻ phá trận từng là người trong tông.|survey:2
 2.4|Chọn đạo|Mặc Lão|Tu Tiên ngự kiếm cầu trường sinh. Tu Thần thắp hương hỏa, độ vong linh, nguyện trở thành Thần Minh. Con muốn đi con đường nào? Ta cho con đổi đạo một lần trước khi khép lại Ngộ đạo lần hai.|dao
 2.5|Tàn quyển bí pháp|Tạ Vân|Cọc ranh bờ tây giấu trang cuối của khế ước. Áp Cổ Ngọc lên đó, con sẽ đọc được chữ chìm.|survey:3
-2.6|Ngự thú sơ thức|Mặc Lão|Huyền Nguyệt đã nhận con làm chủ. Ra ngoài đồng, nhấn Z hoặc X rồi chọn điểm thi triển. Hãy để nó đánh trước khi con rút kiếm.|pet_order
+2.6|Ngự thú sơ thức|Mặc Lão|Hãy phối hợp với linh thú đang đồng hành. Ra ngoài đồng, nhấn Z hoặc X rồi chọn điểm thi triển. Hãy để nó đánh trước khi con rút kiếm.|pet_order
 2.7|Huyết ảnh hiện hình|Lyra|Ấn của Huyết Ma Giáo ở dưới cánh Dực Vệ. Phá ấn trước khi nó hút cạn mạch trúc.|stage:10
 2.8|Đạo cơ vững bền|A Đào|Lôi kiếp đã qua. Hãy đưa mảnh sao về thôn để Tạ Vân xem xét.|stage:11
 3.1|Đạo cơ hồi hưởng|Tạ Vân|Vết nứt trên ngọc đã khép. Đạo Ấn này nhận ra khí tức của con. Từ nay, con có thể tự chọn đất dựng sơn môn.|stage:11

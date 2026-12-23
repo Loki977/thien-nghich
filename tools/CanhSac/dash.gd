@@ -32,6 +32,11 @@ static func paint(sky,g,w):
 		var point=curve.sample_baked(length*t)+side*width*sin(6.*u+time)*3.*(1.-u)
 		spine.append(point)
 		ramps.append(taper)
+	# A short or bent path can fold onto itself. Join each adjacent pair
+	# directly instead of triangulating the entire outline as one polygon.
+	var indices=PackedInt32Array()
+	for i in 26:
+		indices.append_array(PackedInt32Array([i,53-i,i+1,i+1,53-i,52-i]))
 	for n in edges.size():
 		var contour=PackedVector2Array()
 		var shades=PackedColorArray()
@@ -39,7 +44,7 @@ static func paint(sky,g,w):
 			var i=j if j<27 else 53-j
 			contour.append(spine[i]+side*edges[n]*width*ramps[i]*(1. if j<27 else -1.))
 			shades.append(Color(colors[n],colors[n].a*fade*sqrt(i/26.)))
-		sky.draw_polygon(contour,shades)
+		RenderingServer.canvas_item_add_triangle_array(sky.get_canvas_item(),indices,contour,shades)
 	for sign_x in [-1,1]:
 		var silk=PackedVector2Array()
 		for i in range(3,26):

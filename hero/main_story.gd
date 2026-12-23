@@ -525,7 +525,9 @@ func draw(h):
 		var done=selected<pos or selected==pos and i<step
 		var current=selected==pos and i==step
 		var label=text_for(g,r.steps[i])
-		if r.id=="1.9" and selected==pos and i==2:label+=" · Săn bãi mới ở Kim Diệp ×5 EXP (%d/30)"%g.season.starter_kills
+		if r.id=="1.9" and selected==pos and i==2 and g.cultivation.realm==5 and g.cultivation.barrier(g)!="":
+			label+=" · Cấp %d đầy EXP"%g.season.cap(g)
+			if g.season.starter_kills<30:label+=" · Bãi mới Kim Diệp ×5 EXP (%d/30)"%g.season.starter_kills
 		if r.steps[i][0]=="dao" and dao>=0:label="Đã chọn "+PATHS[dao]
 		if current and count>0:label+="   (%d)"%int(count)
 		h.tx(569,427+i*34,("✓   " if done else "›   ")+label,18,h.JADE if done else (h.GOLD if current else h.EDGE))

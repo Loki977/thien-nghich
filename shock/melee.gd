@@ -12,7 +12,7 @@ var uv=PackedVector2Array()
 var vertices=PackedVector2Array()
 var edge=Color.WHITE
 var phase=0.
-var width=0.
+var flare=0.
 var head=Vector2.ZERO
 var lead=Vector2.ZERO
 var tail=Vector2.ZERO
@@ -104,6 +104,29 @@ static func tip(b,frame):
 	var row=Pixel.clips[b.clip][pose.x][pose.y]
 	return Vector2(row[8],row[9])*Pixel.SCALE*Pixel.figure_scale
 
+# Pixel/bake.cjs projects the sword guard at 5.3 and the tip at 43 from the palm.
+# The axe uses the same tip marker, but its two cutting edges sit off the shaft.
+func blade_span(b,scale_px):
+	var pose=Pixel.cut_pose(b,b.dir,b.frame)
+	var views=Pixel.clips[b.clip]
+	var row=views[pose.x][pose.y]
+	var unit=scale_px*Pixel.SCALE*Pixel.figure_scale
+	var grip=Vector2(row[6],row[7])*unit
+	var axis=(head-grip)/43.
+	if b.weapon=="sword":return [grip+axis*5.3,head]
+	# Recover the axe's lateral axis from opposite baked views. Averaging the
+	# vertical offsets cancels depth, including when the shaft faces the camera.
+	var front=views[0][pose.y]
+	var back=views[4][pose.y]
+	var pitch=.33
+	var x=front[8]-front[6]
+	var y=-(front[9]-front[7]+back[9]-back[7])/(2.*cos(pitch))
+	var side=Vector2(y,-x).normalized()
+	var angle=pose.x*PI/4.
+	var wing=Vector2(side.x*cos(angle),-side.y*cos(pitch)-side.x*sin(angle)*sin(pitch))*unit*row[10]*.01
+	if wing.dot(head-tip(b,b.frame-1)*scale_px)<0.:wing=-wing
+	return [grip+axis*21.+wing*13.,grip+axis*39.+wing*9.]
+
 func refresh(g):
 	var m=g.hero
 	var b=m.basic
@@ -118,6 +141,7 @@ func refresh(g):
 	position=r.cam.unproject_position(feet)
 	var scale_px=position.distance_to(r.cam.unproject_position(feet+r.cam.global_basis.x*px/8.))
 	var size=scale_px*Pixel.figure_scale
+	b.dir=Pixel.heading(m.direction)
 	head=tip(b,b.frame)*scale_px
 	# Keep the mark in world space after contact. Pick the part of the visible
 	# body nearest the tip before recoil separates the two on the next frame.
@@ -148,21 +172,33 @@ func refresh(g):
 	var side=signf(bend) if absf(bend)>2.*size else (1. if b.combo==2 else -1.)
 	var weight=1.34 if b.combo==0 else 1.
 	lead=center+normal*side*clampf(absf(bend)*1.65,span.length()*.37,span.length()*.85)*weight
-	width=minf(size*weight*{"sword":17.,"axe":21.,"fist":6.}[b.weapon],span.length()*.27)
+	flare=minf(size*weight*{"sword":17.,"axe":21.,"fist":6.}[b.weapon],span.length()*.27)
+	build_strip(blade_span(b,scale_px) if b.weapon!="fist" else [])
 	edge=b.color
 	glow=g.scene.glow
 	phase=(u-WIND)/(RETURN-WIND)
 	ribbon.material.set_shader_parameter("phase",phase)
+	ribbon.material.set_shader_parameter("armed",b.weapon!="fist")
 	ribbon.queue_redraw()
 	queue_redraw()
 
-func draw_strip():
+func build_strip(blade):
+	# Keep the curved wake. Orient both rails consistently so they cannot
+	# swap sides where the wake joins the moving cutting edge.
+	var flip=not blade.is_empty() and (head-lead).orthogonal().dot(blade[1]-blade[0])<0.
 	for j in STEPS+1:
 		var u=float(j)/STEPS
 		var center=tail.lerp(lead,u).lerp(lead.lerp(head,u),u)
-		var normal=(lead-tail).lerp(head-lead,u).normalized().orthogonal()
-		vertices[2*j]=center-normal*width*1.6
-		vertices[2*j+1]=center+normal*width*1.6
+		var offset=(lead-tail).lerp(head-lead,u).normalized().orthogonal()*flare*(-1.6 if flip else 1.6)
+		if blade.is_empty():
+			vertices[2*j]=center-offset
+			vertices[2*j+1]=center+offset
+		else:
+			var attach=smoothstep(.38,1.,u)
+			vertices[2*j]=center+(-offset).lerp(blade[0]-head,attach)
+			vertices[2*j+1]=center+offset.lerp(blade[1]-head,attach)
+
+func draw_strip():
 	RenderingServer.canvas_item_add_triangle_array(ribbon.get_canvas_item(),strip,vertices,PackedColorArray([edge]),uv)
 
 static func shard(w,at,axis,length,radius,color):
@@ -174,14 +210,14 @@ static func shard(w,at,axis,length,radius,color):
 
 func _draw():
 	var a=sin(PI*phase)
-	var size=Vector2.ONE*width*3.7
+	var size=Vector2.ONE*flare*3.7
 	draw_texture_rect(glow,Rect2(head-size*.5,size),false,Color(edge,a*.55))
 	for i in 6:
 		var t=fposmod(phase+i*.381,1.)
 		var along=(head-lead).normalized().rotated(.53*sin(4.7*i))
 		var origin=head.lerp(lead,.1+i*.08)
-		var p=origin+along*width*3.*t+along.orthogonal()*sin(i*2.)*width*sin(PI*t)
-		shard(self,p,along,width*(.21+.45*t),width*.092,Color(edge.lightened(.48),a*sin(PI*t)))
+		var p=origin+along*flare*3.*t+along.orthogonal()*sin(i*2.)*flare*sin(PI*t)
+		shard(self,p,along,flare*(.21+.45*t),flare*.092,Color(edge.lightened(.48),a*sin(PI*t)))
 
 static func paint_hit(w,f,at,k,u):
 	var color=Color(f.color)

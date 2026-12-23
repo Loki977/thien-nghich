@@ -272,8 +272,10 @@ class Score extends Node:
 			if barge.playing:barge.stop()
 			return
 		if not barge.stream:
-			barge.stream=load_loop("hoa_dang")
+			var path="res://audio/Thuen Hoa Trieu Cham.mp3"
+			barge.stream=load(path) if ResourceLoader.exists(path) else AudioStreamMP3.load_from_file(path)
 			if not barge.stream:return
+			barge.stream.loop=true
 		barge.volume_db=linear_to_db(.67*music_level*.01*proximity)
 		if not barge.playing:barge.play()
 	var muted=false

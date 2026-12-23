@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded, blend_mix;
 
 uniform float phase;
+uniform bool armed;
 
 float grain(vec2 p) {
 	vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -25,9 +26,11 @@ void fragment() {
 	float hair=noise_band(vec2(flow*1.65,y*36.+x*4.));
 	float profile=pow(max(0.,sin(pow(x,1.64)*3.14159)),.62);
 	float distance_to_edge=abs(y+(mist-.5)*.22*(1.-x));
-	float width=profile*(.33+.23*mist);
+	// The front of the mesh already spans the blade. Only taper the wake.
+	float blade=armed ? smoothstep(.38,.98,x) : 0.;
+	float width=mix(profile*(.33+.23*mist),1.6,blade);
 	float cut=distance_to_edge/(width+.012);
-	float erosion=smoothstep(.44,.7,mist*.39+hair*.46+x*.62-phase*.16);
+	float erosion=mix(smoothstep(.44,.7,mist*.39+hair*.46+x*.62-phase*.16),1.,blade);
 	float core=(1.-smoothstep(.06,.45,cut))*smoothstep(.12,.62,x);
 	float edge=(1.-smoothstep(.64,1.13,cut))*erosion;
 	float wisps=(1.-smoothstep(.62,1.98,cut))*smoothstep(.49,.76,hair)*.9;
@@ -37,5 +40,6 @@ void fragment() {
 	float alpha=max(max(edge,core),wisps)+bloom;
 	vec3 ink=mix(pow(COLOR.rgb,vec3(2.1))*.61,COLOR.rgb*1.2,1.-smoothstep(.25,1.1,cut));
 	ink=mix(ink,vec3(1.,1.,.99),core);
-	COLOR=vec4(ink,clamp(alpha,0.,1.)*fade*smoothstep(0.,.26,x)*(1.-smoothstep(.987,1.,x)));
+	float cap=armed ? 1. : 1.-smoothstep(.987,1.,x);
+	COLOR=vec4(ink,clamp(alpha,0.,1.)*fade*smoothstep(0.,.26,x)*cap);
 }

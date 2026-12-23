@@ -245,6 +245,7 @@ func command(g,cmd):
 	message=""
 	var n=int(cmd.get_slice("_",1))
 	match cmd.get_slice("_",0):
+		"back":g.travel(0)
 		"tab":page=n
 		"seed":
 			crop=season()*4+n
@@ -377,7 +378,7 @@ func draw(h):
 	h.tx(201,449,"%d xu   ·   %d Linh Thạch"%[g.coins,g.cultivation.stones],16)
 	h.tx(201,485,"Đã thu hoạch %d lượt"%state.harvest,16)
 	h.button(191,513,274,"Ngủ qua ngày" if g.p.distance_to(point(g,18))<=108. else "Đến nhà nghỉ","farm_sleep")
-	h.button(191,573,274,"Hồi thôn Vân Khê","back")
+	h.button(191,573,274,"Hồi thôn Vân Khê","farm_back")
 	h.box(504,208,758,435,.86,Color("49706d"))
 	match page:
 		0:

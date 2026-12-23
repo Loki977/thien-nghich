@@ -126,7 +126,7 @@ func click_object(at):
 
 func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,skill_data={}):
 	super(at,r,amount,dir,cut,hits,end,outline,skill_data)
-	if z.id!=0 or not board.training() or at!=p:return
+	if skill_data.get("echo",false) or z.id!=0 or not board.training() or at!=p:return
 	var offset=board.location("wood")-at
 	if offset.length()<=r and (offset.length()<=45. or dir.dot(offset.normalized())>=cut):
 		if skill_data.get("melee",false) and board.wood.life>0:

@@ -32,7 +32,7 @@ func _init():
 const LESSONS=["","","Mở túi gấm","Cứu mẹ A Đào","Trừ tà Hỏa hồ","Luyện Khí · Nhận ấn Lyra","Trúc Cơ"]
 const GIFTS=["","","Kiếm khí [Q], lướt [Shift], Nguyệt Trảm","L học chiêu chủ lực","Vạn Kiếm [R]","Luyện Khí · L xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · L xem Kiếm Trận"]
 const TIERS=[2,3,4,5,2,2,3,4,2,3,3,4,2,3,3,4,4,5,2,3,3,4,3,4,4,5,5,6,3,4,5]
-const SPECIAL={100:2,101:4,114:3,115:5,300:2,301:4,302:3,303:5}
+const SPECIAL={100:2,101:4,114:3,115:5,300:2,301:4,302:3,303:5,304:2}
 var dormant={}
 var tier=1
 

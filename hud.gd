@@ -5,7 +5,7 @@ const IVORY=Color("fff1d3")
 const JADE=Color("97f5d7")
 const INK=Color("0b1923ef")
 const EDGE=Color("b79a65")
-const SKILLS=["Kiếm tâm","Vạn Kiếm","Hộ thể","Thiên cơ"]
+const SKILLS=["Kiếm tâm","Vạn Kiếm","Hộ thể","Thiên cơ","Ảnh Bộ"]
 const QUEST=[
 	["Cơ duyên dưới suối","Gặp Tạ Vân trắc linh căn"],
 	["Lễ nhập môn","Mở túi gấm trong hành trang  ·  B"],
@@ -517,9 +517,12 @@ func _draw():
 		box(440,277,560,256,.98,tint,Color("101c2b"))
 		tx(720,320,"CẢNH BÁO NGUY HIỂM",27,Color("ff936c"),1,bold)
 		tx(720,359,g.z.NAMES[dest],26,tint,1,serif)
-		var stronger=g.threat(dest)>g.gear.journey.total
+		var threat=g.threat(dest)
+		var stronger=threat>g.gear.journey.total
 		tx(720,395,"Ánh nhìn Tàn Diện · Dị chất đầy sẽ mất 5 cấp!" if dest==14 else "Có quái mạnh hơn bạn trong khu vực này." if stronger else "Khu vực nguy hiểm có thủ lĩnh cấp cao.",18,IVORY,1)
-		tx(720,429,"Chiến đấu tăng nhiễm · Mang theo Dị khư đan" if dest==14 else "Lực chiến của bạn  %d     ·     Đề nghị  %d"%[g.gear.journey.total,g.threat(dest)],17,GOLD,1)
+		var target="Địch mạnh nhất khu vực" if dest in [1,2] else "Đề nghị cho khu vực"
+		var rating="Lực chiến %d  ·  %s %d"%[g.gear.journey.total,target,threat]
+		tx(720,429,"Chiến đấu tăng nhiễm · Mang theo Dị khư đan" if dest==14 else rating,17,GOLD,1)
 		button(468,462,235,"Ở lại  [Esc]","close")
 		button(737,462,235,"Qua cổng  [Enter]","cross_gate",true)
 	elif g.panel in ["artifacts","profile"]:g.relics.panel.draw(self)
@@ -1015,11 +1018,23 @@ func skill_strip():
 		draw_arc(center,29,0,TAU,52,c,1.35,true)
 		var icon_id=26 if i==2 else 500+i
 		if g.story.dao==1 and i==1:icon_id=0
-		pack.canopy.paint(self,icon_id,center,48,maxi(1,g.tree[[0,0,1,2,2][i]]))
+		pack.canopy.paint(self,icon_id,center,48,g.shadow.rank if i==3 else maxi(1,g.tree[[0,0,1,2,2][i]]))
 		if g.cooldown[i]>0 or i==2 and g.tree[1]<1:
 			draw_circle(center,30,Color("060f1ecf"))
 			tx(x,y+6,"L" if i==2 and g.tree[1]==0 else "%.1f"%g.cooldown[i],17,IVORY,1,bold)
 		if hover:Icons.glints(self,center,34,c)
+		if i==3:
+			var s=g.shadow
+			if hover:tooltip="Ảnh Bộ · %d/%d lượt · Hồi %.2f giây/lượt · L → Tâm pháp"%[s.left,s.rank,s.interval(g)]
+			for j in s.rank:
+				var slot=center+Vector2((j-(s.rank-1)*.5)*15.,-32.)
+				draw_circle(slot,6.,GOLD)
+				draw_circle(slot,5.,INK)
+				if j<s.left:draw_circle(slot,4.,JADE)
+			if s.left<s.rank:
+				draw_arc(center,34,-PI*.5,-PI*.5+TAU*clampf(1.-s.remaining/s.interval(g),0.,1.),40,JADE,3.,true)
+			draw_circle(center+Vector2(26,16),11.,INK)
+			tx(x+26,y+22,str(s.left),17,JADE if s.left else GOLD,1,bold)
 		if i==4: tx(x+26,y+20,str(g.pills),16,IVORY,1,bold)
 		box(x-23,y+25,46,23,0.94)
 		tx(x,y+42,KEYCAPS[i],14,GOLD,1,bold)
