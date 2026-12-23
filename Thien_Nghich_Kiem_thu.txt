@@ -1,0 +1,56 @@
+THIÊN NGHỊCH — KIỂM THỬ CHƠI VÀ ĐỊNH HƯỚNG PHÁT TRIỂN
+Ngày 23/12/2026 — bản debug Godot, cửa sổ 1280x720; nhân vật thử Vân Trì cấp 2, server 1. Đây là một lượt chơi mẫu, không phải kiểm thử toàn bộ game. Save đã có Xích Diệm và một số tài nguyên; trước lượt chơi tự nhiên đã dung dev mode rồi chọn “Về bản lưu gốc”. Cần lặp lại trên save mới sạch để đánh giá trải nghiệm và can bang người chơi mới. Không sửa lỗi trong lượt kiểm thử này.
+
+ĐÃ CHƠI: G tới luống, E gieo; đợi 16 giây, E thu 5 xu, thảo, hạt và 2 Thanh Mộc Lộ. U→Đan phòng dung 1 Linh Thảo luyện 2 Hồi Xuan Đan; thiếu nguyên lieu thì nút khóa. Trao thuốc cho A Đào nhận Tụ Khí Đan và 350 khí.
+G tới Đồng Kim Diệp; J/Q và Xích Diệm đánh 4 Hỏa Hồ, E nhặt đuôi; nhiệm vụ chuyển Luyện Khí tang 13. Mặc/tháo Pháp Y chuyển đúng túi và chỉ số. Y cưỡi/xuống Bạch Lộc; N thiền tang khí. Đột phá tang 1 đến 8; chưa đạt tang 13.
+Nguyệt Trảm nâng 1 lên 2 tốn 69 xu; mô tả Công 150% lên 180%, MP 8 lên 9. Save thử đã thay đổi tiến độ và cấp chiêu. Shift chỉ thử một lần; chưa xác nhận né tránh hay phân than. Thấy Bạo kích và HP hút máu trong thử nghiệm trước.
+
+CẦN XEM: G tới A Đào dung gần luống, E vẫn ưu tiên gieo; phải tự đi them mới trò chuyện được. Tái hiện theo nhiều hướng, kiểm tra điểm dung và ưu tiên tương tác. Trước khi trao thuốc, A Đào đã nói mẹ ngồi dậy: kiểm tra cờ thoại trước/sau trao.
+Tầng 8 đủ khí nhưng tới tang 9 bị khóa bởi lịch luyện (còn 2 rồi 1 phút); trước đó phải nhấn đột phá từng tang. Nhịp chính bị ngắt. Đo lại trên save mới và gắn từng mốc với thử thách hoặc chuyện thay vì chờ và nhấn lặp.
+Cổng Đồng Kim Diệp báo lực chiến 5654 so với đề nghị 52162, dù mục tiêu là Hỏa Hồ cấp 1. Save này có thú mạnh nên chưa kết luận can bang; thử lại save mới, làm rõ đề nghị theo mục tiêu. “Bảng cáo thị” thoáng còn trên nền trắng khi chuyển cảnh: cần tái hiện.
+Võ học: sau nâng, tiêu đề Nguyệt Trảm ghi Cấp 2/4 nhưng dòng phụ Cấp 1; có thể là yêu cầu cấp nhân vật, nên xác minh và ghi rõ. Thiên Kiếm/Mưa Kiếm ở hang Tuyệt kỹ lại mô tả Nội công +13,60%; kiểm tra ý đồ phân loại.
+
+ĐỊNH HƯỚNG: Giữ vòng chơi tu tiên rõ rang: nhận manh mối → chuẩn bị (thu thập, luyện đan, chọn võ học) → khám phá, chiến đấu → nhận hậu quả và mở câu hỏi mới. Mỗi cảnh giới nên mở một cách chơi hoặc địa điểm, không chỉ tang chỉ số.
+Gợi ý chương đầu (ý tưởng mới): thuốc cứu mẹ A Đào chỉ giảm triệu chứng; dấu tà trên Hỏa Hồ trùng dấu ở nguồn nước. Lần theo dấu, người chơi chọn cứu hay trừ một hồ ly; lựa chọn đổi lời thoại và manh mối, rồi dẫn tới kẻ đứng sau.
+Khép chương bang cứu thôn và trận thủ lĩnh có báo đòn rõ; mở lời mời tông môn cùng bí ẩn ai gieo tà. Sau đó thử đạo, khám phá bí cảnh và nguồn phong ấn. Mỗi chương giải một câu hỏi nhưng gieo câu mới; NPC nhớ lựa chọn của người chơi.
+Nhịp chơi: xen điều tra, chuẩn bị đan và giao đấu thay vì chỉ đếm quái/chờ. Giữ G là trợ giúp, cho khám phá tự do có manh mối; phần thưởng mở cách chơi, lời thoại hay địa điểm, không chỉ tang chỉ số.
+Tổng kết: Không khí làng và việc luyện thuốc giúp A Đào là nền có cảm xúc. Ưu tiên tái hiện các điểm trên với save mới; làm lát cắt từ thôn tới boss, thử người chơi mới và đo thời gian, điểm mắc kẹt trước khi mở rộng.
+
+CHƯA KIỂM ĐẦY ĐỦ: lưu/tải, tuyến sau Hỏa Hồ, boss, các hệ còn lại, mọi skill và cấp, âm thanh, hiệu năng và save mới. Không thể khẳng định các phần đó hoạt động đúng hay can bang.
+Trước khi chuyển sang chơi thử đã sửa một phần popup/VFX trong combat_numbers.gd, game.gd, melee.gd, path_arts.gd, sky.gd. Nguyệt Trảm và các skill chưa kiểm toàn diện; nâng cấp skill còn dở.
+
+BỔ SUNG KIỂM THỬ 23/12 (cửa sổ Godot debug, tốc độ 1x): Lưu và thoát, F5, tiếp tục tài khoản test/máy chủ 01. Sau tải, Vân Trì cấp 2 về Thôn Vân Khê thay vì vị trí ngoài Đồng. Nhiệm vụ 1.8, Luyện Khí tang 8, 2323 linh khí, 88 xu và Nguyệt Trảm 2/4 ô 1 còn; chưa đối chiếu mọi dữ lieu. Cần xác minh chủ ý về vị trí tải.
+Phiên dev riêng: mở khóa tất cả, Công/Thuật 100, giảm hồi chiêu 0; gọi Sơn Quỷ, Huyền Quỷ, Cửu Vĩ. Boss xuất hiện và ngã rất nhanh, có thú tự đánh nên không tách được sát thương. Nguyệt Trảm hiện vệt và 1639 bạo kích; Địa Liệt có vệt nhưng chưa chắc trúng. Ảnh Kiếm ngoài tầm báo không mục tiêu; Vạn Kiếm có hồi. Chưa kiểm mọi cấp/hướng.
+
+BỔ SUNG (kỹ thuật; không sửa code):
+DEV 1x: mở khóa tất cả, Công/Thuật=100, giảm hồi chiêu=0, thú tự đánh. Cửu Vĩ + ô 1 Trăng Khuyết 3/3: tia xanh + hồi; ô 2 Song Nhẫn 3/3: nhiều số + hồi; ô 3 Hộ Phong 3/3: hiệu ứng xanh + hồi, chưa xác minh hồi/đỡ. Ô 4 Chấn Địa 3/4 với kiếm: “Hãy trang bị đúng vũ khí”; chưa thử Kim thủ. Không tách sát thương thú, chưa đủ mọi cấp/hướng.
+DEV 1x: Shift → lướt, hồi ~6,7–7s; bấm sau ~0,9s không lướt, sau hồi 0 lại lướt. Chưa thấy rõ phân than; chưa thử phân than đánh, chưa xác minh cấp Shift/3 lượt. Lỗi đỏ editor 0.
+SAVE GỐC 1x: Hóa hình Xích Diệm → Huyền Nguyệt (Tinh Vũ/Nguyệt Thực), sau hồi bấm lại → Xích Diệm. Chỉ kiểm HUD/VFX, chưa thử chiến đấu.
+TU LUYỆN: tang 8 đủ khí nhưng Lịch luyện còn 1 phút. N nhập định, debug 8x ~16s; về 1x, 2478/255 → đột phá tang 9, còn 2223/274. Tầng 10 lại chờ. Đã thu công, trả 1x; chưa reload tang 9.
+
+BỔ SUNG NGHIỆM THU NHIỆM VỤ 23/12/2026 (Godot debug, Vân Trì server 01; chưa kiểm toàn bộ game):
+1x: Sau reload xuất hiện tại Thôn Vân Khê, Hành công ghi Luyện Khí tang 13, 1546/330 linh khí; nhật ký Dấu sao trong ngọc đánh dấu tang 13 phù hợp. G tại thôn mở đúng Đan phòng khi cần luyện đan. Thiếu nguyên lieu thì nút Luyện báo cần hái thảo, săn quái và phá quặng; số nguyên lieu không đổi. A Đào khi đứng sát và E nhắc giữ 3 Linh Thảo cho Trúc Cơ Đan.
+LỖI 2/2 (1x): Gia viên > Linh điền > Hồi thôn Vân Khê làm debugger dung. Invalid key 'back' trên Dictionary tại hud.gd:1238 overlay, gọi từ _draw:533; panel=back. Chưa kiểm bản phát hành; ưu tiên sửa và test đường đi/về.
+4x theo yêu cầu: luyện đan 3/14/5 -> 0/6/3, đan x1; nhật ký đánh dấu bước luyện. G mở Hành công, báo cần cấp 10 đầy EXP (hiện cấp 2, 62%). Đề xuất nêu mốc này ngay trên tracker. Không suy ra can bang từ 4x.
+1x sau lưu/reload: đan x1 và 0/6/3 giữ nguyên; nhật ký giữ hai dấu ✓. 2.1 yêu cầu xong 1.9, 2.2 yêu cầu xong 2.1; Về nhiệm vụ đang làm trở lại 1.9. 1.8 hiện Đã hoàn thành, không thấy nút nhận lại.
+Ủy thác 1x: Bếp lửa tram nghỉ 0/3 nhận rồi hủy về Nhận đơn. Đúc kiếm trấn sơn giao 3 Quặng Sao: 3->0, Đã giao, công trạng 0->1, xu 103->163, khí 1546->1666 đúng thưởng. Sau lưu/reload vẫn Đã giao, 0/3, 1 công trạng, 163 xu và 1666 khí; chưa kiểm đổi lượt/ngày.
+Tiếp theo: kiểm hồi thôn sau sửa; đạt cấp 10 đầy EXP để thử dẫn lôi, thưởng và 2.1; kiểm ủy thác qua đổi lượt. Chưa nghiệm thu toàn bộ game.
+
+BỔ SUNG KIỂM THỬ NHIỆM VỤ 23/12/2026 — phiên dev riêng KHÔNG LƯU: cấp đặt 11, tốc độ nhân vật 12, Godot 4x. Chỉ kiểm tra luồng, không suy ra can bang, nhịp chơi hay lưu/reload bình thường.
+ĐÃ ĐI QUA: 1.9 độ kiếp, 2.1–2.8 và 3.1–3.5; nhật ký tang 9/50 lên 23/50. 3.2 thu một vụ và dung sơn môn trừ đúng 8 gỗ/6 đá/4 cỏ; 3.3 bay ở Trúc Lâm rồi gặp Lyra; 3.4 cưỡi lộc ở Kim Điệp và hạ 4 Lôi Lang; 3.5 dung Q ba lần rồi gặp Tạ Vân. Toast các bước 3.2–3.5 ghi +360 linh khí, +3 Linh Thạch; chưa đối chiếu số dư. Đang làm 3.6, chưa nghiệm thu toàn bộ.
+CẦN XÁC MINH: 2.4 tự hoàn thành vì save đã có đạo, thử save mới. 2.6 nêu Huyền Nguyệt nhưng tính chiêu Xích Diễm, kiểm điều kiện trước khi kết luận. Một lần nhận Đạo Ấn hoàn tất cả 2.8 và 3.1, xác nhận thiết kế. Loot boss từng che mục tiêu, G dung chưa đủ gần trong dev 4x; kiểm 1x và khả năng bỏ qua. Màn chuyển cảnh có lúc lóe vài giây, cần đo 1x.
+HƯỚNG: ưu tiên sửa lỗi Hồi thôn đã tái hiện 2/2; làm rõ tên bước HUD/nhật ký và điều kiện 1.9. Lặp 1x với save tự nhiên, kiểm thưởng, nhánh đạo và lưu/reload.
+TIẾP TỤC DEV 23/12: 3.6 G hái 2 thảo; Tu Khí Đan 11→12, thảo 2→1, Yêu Đan 28→26; gặp A Đào, nhật ký ✓ cả ba bước, toast +360 khí +3 Linh Thạch.
+3.7 G mở rương ấn; sau tử vong về Vân Khê (-3361 EXP hiển thị, thiếu đan hồi tại chỗ), nhật ký vẫn ✓ rương. Để test tiếp đã sửa riêng dev HP tối đa 565,12→10000 và Thuật 111,83→1000, hồi đầy; Q/Z và thú hạ 5 Dạ Bức, nhật ký ✓ cả hai bước, toast +360 khí +3 Linh Thạch.
+Chưa đối chiếu số dư thưởng hoặc reload. 3.8 đang làm: I mời hai đồng môn rồi phá hai ấn ở Trúc Lâm; I ngoài gia viên hướng về Gia viên Thanh Vân.
+3.8 tiếp: I đến Gia viên, tab Tông môn. Mời thiếu hoa báo cần 2 bông cùng loại; trồng Cúc vàng, ngủ Thu ngày 04→07, thu x2 và mời Diệp Ninh thành công. Mời tiếp báo cần 2 Thịt thú từ Đông Kim Điệp hoặc Trúc Lâm; Mộc An chưa mời, bước nhiệm vụ chưa xong.
+TÁI HIỆN them lỗi Hồi thôn: từ tab Tông môn trong phiên dev 4x bấm Hồi thôn Vân Khê, debugger dung Invalid access to key 'back' on Dictionary, hud.gd:1238 overlay ← _draw:533, local panel=back. Tiếp tục một lần lỗi lặp; bỏ qua ngắt lỗi tạm thời rồi Escape thoát nền trống, đã bật lại ngắt lỗi. Chưa kiểm release; không coi tổng bộ đếm lỗi là số lỗi riêng.
+Tiếp: qua cổng, tìm 2 Thịt thú, mời Mộc An rồi kiểm 2 ấn. Chưa đối chiếu thưởng/lưu; phiên dev không dung để suy ra can bang.
+PHIÊN DEBUG ĐÓNG: Sau lỗi Hồi thôn, đóng nền trống bang F12/Esc và bật lại ngắt lỗi. Ở gia viên mở M, cửa sổ game biến mất trước khi lệnh chọn cổng thực hiện; không kết luận do click.
+Output Godot: nhiều "Error when trying to decode Variant" (marshall.cpp:228, len<4), rồi "Packet too large (234881024 > 8388612 bytes). Disconnecting." và "Debugging process stopped". Chưa xác định nguyên nhân.
+Khởi chạy lại: save Vân Trì cấp 2, tracker 1.9; tiến độ phiên thử 3.8 không còn, phù hợp nhãn Không lưu. Đang dung dev đi lại để tiếp tục, không coi là kiểm lưu thường.
+
+KẾT LUẬN KIỂM THỬ (dung tại đây, 23/12/2026):
+Đã kiểm các bước chính tuyến đến hoàn thành 3.7 trong phiên dev; 3.8 mới kiểm một phần mời đồng môn, chưa phá hai ấn và chưa hoàn thành. Phiên chạy lại dung ở hội thoại A Đào 3.6, không coi là kết quả mới.
+Ưu tiên xử lý: nút Hồi thôn từ Gia viên tái hiện lỗi Invalid access to key 'back' trên Dictionary tại hud.gd:1238 (overlay, gọi từ _draw:533); cần sửa và kiểm lại cả chuyển cảnh lẫn UI. Một phiên debug bị ngắt với lỗi  giải mã Variant và packet too large; nguyên nhân chưa rõ.
+Giới hạn: phiên dev không lưu, 4x và sửa chỉ số; chưa chứng minh can bang hay persistence. 3.8 và các tuyến sau chưa nghiệm thu.

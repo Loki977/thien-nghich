@@ -19,6 +19,7 @@ float crest(vec2 p){
 uniform vec4 pit;
 uniform float field_scale;
 uniform vec2 sanctuary = vec2(0.);
+uniform vec2 jade_pond;
 uniform bool village_stream=false;
 uniform vec2 cascade_base;
 uniform int falls;
@@ -225,6 +226,25 @@ void fragment(){
 				col=koi(col,pool,t,turn+1.87);
 			}
 			foam*=.24;
+		}
+		if(jade_pond.x>0.){
+			// Sheltered water carries the silhouette of the pavilion and warm lanterns.
+			vec2 local=p-jade_pond;
+			float ripple=noise(vec2(p.x*.72,p.y*8.-t*.69));
+			vec3 jade=mix(vec3(.046,.224,.241),vec3(.28,.57,.50),wave*.68+shallow*.39);
+			jade+=vec3(.19,.17,.14)*sun*smoothstep(.34,.94,ripple);
+			float distance_to_bank=abs(local.y-52.);
+			float shade=1.-smoothstep(.6,3.5,distance_to_bank);
+			float pavilion=1.-smoothstep(1.5,4.3,abs(local.x+.53*(ripple-.5))+abs(local.y-2.)*.32);
+			jade*=1.-.36*pavilion-.16*shade;
+			float gold=exp(-abs(abs(local.x+ripple*.48)-2.1)*4.)*exp(-abs(local.y-3.1)*.55);
+			jade+=vec3(1.,.54,.18)*gold*smoothstep(.42,.79,ripple);
+			if(length(local-vec2(3.,5.))<6.){
+				jade=koi(jade,local-vec2(3.,5.),t,.3);
+				jade=koi(jade,local-vec2(3.,5.),t,2.7);
+			}
+			col=mix(jade,col,.12);
+			foam*=.14;
 		}
 		col=mix(col,foam_color,clamp(foam,0.,1.));
 		// Sparse pin lights fade in and out rather than sparkling every pixel.

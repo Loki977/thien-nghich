@@ -125,6 +125,7 @@ func cast(g,id,slot=-1):
 	g.click_use=false
 	if id==18:
 		wings.begin(g,power(g)*s.damage,s.radius,g.gear.kit.rank(id))
+		g.effect("path_art",g.p,.82,BOOK[id][2],Vector2.ZERO,maxf(s.radius,110.),str(id))
 		return
 	var target=g.nearest_enemy(490.)
 	var at=g.p if id in [20,25,26,401] or not target else target.p
@@ -163,6 +164,7 @@ func pulse(g,event):
 	var at=event.p
 	var radius=event.radius
 	g.effect(row[6],at,.47,row[2],Vector2.from_angle(event.left*1.7),radius)
+	g.effect("path_art",at,.68,row[2],Vector2.ZERO,radius,str(id))
 	if id==400:
 		g.effect("shock",at,.39,"ffd46e",Vector2.ZERO,radius*.6)
 	if id==401:

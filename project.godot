@@ -1,31 +1,48 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
+
 [application]
+
 config/name="Thiên Nghịch"
 run/main_scene="res://hero/entry.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-boot_splash/bg_color=Color(0.028, 0.067, 0.10, 1)
-boot_splash/show_image=false
 run/max_fps=90
-[gui]
-theme/custom_font="res://hero/VT323-Regular.ttf"
+boot_splash/bg_color=Color(0.028, 0.067, 0.1, 1)
+boot_splash/show_image=false
+
 [display]
+
 window/size/viewport_width=1440
 window/size/viewport_height=810
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
-[rendering]
-anti_aliasing/quality/msaa_3d=1
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
-textures/default_filters/use_nearest_mipmap_filter=false
 
 [editor_plugins]
+
 enabled=PackedStringArray("res://addons/effekseer/plugin.cfg")
 
 [effekseer]
+
 instance_max_count=768
 square_max_count=2048
 draw_max_count=64
 sound_script="res://addons/effekseer/src/EffekseerSound.gd"
 color_space=0
+
+[gui]
+
+theme/custom_font="res://hero/VT323-Regular.ttf"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1

@@ -40,6 +40,7 @@ static func fare(dest):
 var npcs=[]
 var plots=[]
 var herbs=[]
+var city
 var forest
 var gaze=0
 var rocks=[]
@@ -169,6 +170,10 @@ func setup(zone,origin=-1):
 	field_id=zone
 	id=5 if zone==14 or settlement() else (THEMES[zone-9] if zone>=9 else zone)
 	s=preload("res://hamlet/forbidden.gd").SCALE if zone==14 else SC[id]
+	if zone==15:
+		# Same 640 x 400 planning grid, three times Van Khe's world area.
+		s=Village.S*sqrt(3.*Village.WIDTH/640.)
+		city=preload("res://hamlet/ngoc_kinh.gd").new()
 	bounds=xy(Village.WIDTH if id==0 else 640,400)
 	for dest in GATES[zone]:
 		var q=GATES[zone][dest]
@@ -180,6 +185,7 @@ func setup(zone,origin=-1):
 		gaze=1
 		forest=preload("res://hamlet/forbidden.gd").new()
 		forest.layout(self)
+	elif city:city.layout(self)
 	elif settlement():
 		border([60,176,147,172,152,87,560,86,576,337,342,369,80,345])
 		spawn=xy(320,245)
@@ -224,6 +230,7 @@ func crossing(_x,n):
 
 func valid(p,clearance=0.):
 	if not Geometry2D.is_point_in_polygon(p,outline): return false
+	if city:return not city.blocked(p/s,clearance)
 	if forest and forest.blocked(p/s,clearance):return false
 	if id==0: return not Village.blocked(p/s,clearance,ruins)
 	if id in [2,6,7,8] and ((p/s-basin)*Vector2(.8,1.)).length()<54.+clearance:return false

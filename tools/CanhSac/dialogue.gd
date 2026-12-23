@@ -22,6 +22,7 @@ static func draw(h):
 	var g=h.g
 	var street=g.action in [g.market.SALE,g.market.CHAT]
 	var speaker=g.market.title(g.market.service) if street else g.z.PEOPLE[g.talk_id]
+	if g.action=="jade":speaker=g.scene.region.crowd.chosen.title
 	if g.root_remaining>0. or not g.root_result.is_empty():h.root_seal()
 	var lines=[]
 	for para in g.text.split("\n"):
@@ -53,7 +54,8 @@ static func draw(h):
 	var at=Vector2(365,top+56)
 	h.draw_circle(at,42,Color("03161d"))
 	h.draw_arc(at,42,0,TAU,48,GOLD,1.)
-	if street:
+	if g.action=="jade":g.scene.region.crowd.portrait(h,at)
+	elif street:
 		h.draw_set_transform(at,0.,Vector2.ONE*.61)
 		g.market.portrait(h,Vector2.ZERO)
 		h.draw_set_transform(Vector2.ZERO)

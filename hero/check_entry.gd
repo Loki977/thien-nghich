@@ -198,6 +198,9 @@ func run():
 	g.coins=7654
 	g.menu("pause")
 	await shot("esc")
+	# Without screenshots the HUD still needs to draw before testing the return to login.
+	await process_frame
+	await process_frame
 	var login_button=g.ui.buttons.filter(func(b):return b[1]=="login")
 	assert(login_button.size()==1)
 	g.ui.press(login_button[0][0].get_center())

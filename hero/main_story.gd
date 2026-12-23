@@ -556,4 +556,3 @@ func draw(h):
 	h.tx(135,732,("Chưa chọn đạo" if dao<0 else PATHS[dao]+" · "+GIFTS[dao])+("    /    "+ENDS[ending] if ending>=0 else ""),17,h.JADE)
 	if pos>=index["5.1"]:h.tx(862,732,"Mảnh ngọc %d/3"%shards(),16,h.JADE,2)
 	h.tx(1304,732,last,16,h.GOLD,2)
-

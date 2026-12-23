@@ -375,12 +375,13 @@ func ground_mesh():
 				if water_margin(x,z)<1.:c=Color("567e6a")
 				var fade=1.-smoothstep(26.,55.,q.distance_to(zone.BOSS_SITES[1])) if autumn else 0.
 				road_uv.append(Vector2(road_distance(q)+fade*9.,band))
+			if zone.settlement():road_uv.append(Vector2(road_distance(Vector2(x,z)),water_margin(x,z)))
 			cols.append(vary(c,.023))
 	for n in pos.size():
 		var dz=pos[n+nx if n+nx<pos.size() else n]-pos[n-nx if n>=nx else n]
 		var dx=pos[n+1 if (n+1)%nx else n]-pos[n-1 if n%nx else n]
 		normals.append(dz.cross(dx).normalized())
-	var meadow=materials[3]
+	var meadow=village.meadow.ground if zone.settlement() else materials[3]
 	if zone.id!=5:
 		meadow=materials[3].duplicate()
 		meadow.set_shader_parameter("family",8)
@@ -816,6 +817,11 @@ func map(h,rect):
 	h.draw_rect(rect,Color("273f4a"))
 	h.draw_colored_polygon(mapped(rect),Color("947d40" if autumn else "36735e"))
 	var f=rect.size/Vector2(640,400)
+	if zone.city:
+		for bank in [zone.city.river,zone.city.lake,zone.city.courts.pool]:
+			var polygon=PackedVector2Array()
+			for q in bank:polygon.append(rect.position+q*f)
+			h.draw_colored_polygon(polygon,Color("287986"))
 	if zone.forest:
 		for bank in [village.shore,village.pond]:
 			var shape=PackedVector2Array()
@@ -849,52 +855,8 @@ func settlement_ground():
 		village=zone.forest
 		village.build(self)
 		return
-	if zone.field_id==16:
-		village=preload("res://hamlet/villages.gd").new()
-		village.build(self)
-		return
-	var city=zone.field_id==15
-	var harbour=zone.field_id==16
-	if harbour:zone.basin=Vector2(95,270)
-	ground_mesh()
-	water(Vector3(319*unit,river_y,204*unit/D),Vector2(1100*unit,1290*unit))
-	var plaza=Vector2(320,245)
-	arcs=[[Vector2(196,221),Vector2(442,221)]]
-	for gate in zone.gates:
-		var q=gate.p/zone.s
-		arcs.append([plaza,q])
-		gateway(q.x,q.y,gate.dest)
-	for pair in arcs:trail(pair[0],pair[1])
-	for x in [234,320,406]:
-		field_pagoda(x,179,(5 if x==320 else 3) if city else (2 if x==320 else 1),1.3 if city else 1.)
-		space(x,202)
-		for side in [-1,1]:lantern(18*side,17,0,2.)
-	if city:
-		for x in [128,510]:
-			field_pagoda(x,72,6,1.42)
-			field_pagoda(x,292,3,1.05)
-	elif harbour:
-		cascade(91,258,94,86)
-	else:
-		cascade(94,114,99,93)
-	for i in 47:
-		var x=44.+i*12.
-		pine(pt(x,46.+11.*sin(i*1.6)),rng.randf_range(.72,1.3),1)
-	for side in [-1,1]:
-		for i in 17:
-			var x=320+side*(247.+rng.randf_range(-11.,11.))
-			pine(pt(x,74+i*18),rng.randf_range(.68,1.15),1)
-		for i in 9:
-			var q=Vector2(320+side*(78+i*15),278+sin(i*1.83)*12)
-			if zone.gates.any(func(gate):return (gate.p/zone.s).distance_to(q)<65.):continue
-			if i%3==0:tree(q.x*unit,q.y*unit,.85,6 if harbour else (5 if city else 0),true,0.)
-			for j in 11:
-				var pos=q+Vector2.from_angle(j*2.4)*Vector2(1.,.63)*(4.+j)
-				var foot=pt(pos.x,pos.y,-.15)
-				bouquet(pos,[4,0,1,2,8,7][j%6],foot,.87)
-				tuft(foot,1.6+j%3,j)
-	finish_patch()
-	origin=Transform3D.IDENTITY
+	village=zone.city if zone.city else preload("res://hamlet/villages.gd").new()
+	village.build(self)
 
 func estate_ground():
 	ground_mesh()

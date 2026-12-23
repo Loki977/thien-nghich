@@ -129,6 +129,9 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 	if z.id!=0 or not board.training() or at!=p:return
 	var offset=board.location("wood")-at
 	if offset.length()<=r and (offset.length()<=45. or dir.dot(offset.normalized())>=cut):
+		if skill_data.get("melee",false) and board.wood.life>0:
+			melee.contact(self,board.location("wood"),32.,"wood")
+			board.wood.flash=.075
 		board.wood.hit(maxi(1,roundi(amount)))
 
 # Record the path after collision resolution, even if a dash slides along a wall.

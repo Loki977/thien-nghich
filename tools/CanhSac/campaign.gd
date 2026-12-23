@@ -354,6 +354,9 @@ func tick_magic(dt):
 	arts.advance(dt)
 
 func move_player(dt):
+	if hero.basic and (fox.charmed or knocked_down() or arts.solar):
+		hero.basic=null
+		hero.swing=0.
 	if fox.charmed:
 		hero.step(dt,fox.step_delta,face,scene)
 		return

@@ -35,6 +35,9 @@ func build(world):
 	elif z.id==1:
 		for y in [118,154,193,224,262,282]:
 			place(4,z.xy(z.channel(y)+rng.randf_range(-19,19),y),67)
+	elif z.city:
+		for q in [Vector2(89,160),Vector2(125,170),Vector2(135,145),Vector2(110,178)]:
+			place(4,q*z.s,46.)
 	elif not z.forest and z.field_id!=16 and z.basin!=Vector2.ZERO:
 		for patch in [Vector2(-46,9),Vector2(-21,37),Vector2(38,18)]:
 			for i in rng.randi_range(2,4):
@@ -118,4 +121,4 @@ func _draw():
 		var pos=w.camera.unproject_position(point/8.)
 		var size=Vector2.ONE*a.h*w.region.scale_at(point/8.)
 		paint(4,Rect2(pos-size*Vector2(.5,.69),size),.88,a.phase,a.variant)
-	weather()
+	if not w.z.settlement():weather()

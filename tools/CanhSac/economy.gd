@@ -360,7 +360,10 @@ func pay(g,unit,total):
 		"Cống":state(g).merit-=total
 
 func trade(g,key,count,method=""):
-	if g.panel!="boutique" or not index.has(key) or count<1 or count>99:return "Giao dịch không hợp lệ"
+	if g.panel=="jade_shop":
+		if not g.z.city or not g.scene.region.crowd.shops.browsing or key not in g.scene.region.crowd.shops.store[4]:return "Quầy không bán món này"
+	elif g.panel!="boutique":return "Giao dịch không hợp lệ"
+	if not index.has(key) or count<1 or count>99:return "Giao dịch không hợp lệ"
 	update(g)
 	var a=index[key]
 	var d=state(g)

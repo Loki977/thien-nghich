@@ -36,7 +36,7 @@ func rewards():
 			gains.remove_at(i)
 			continue
 		if u<0.:continue
-		var text="+%d %s"%[line.amount,line.label]
+		var text=line.label if line.label=="Né tránh" else (("+%.2f %s" if line.label=="HP hút máu" else "+%d %s")%[line.amount,line.label])
 		var size=21 if line.label=="EXP" else 19
 		var width=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 		var x=feet.x+54. if line.lane%2==0 else feet.x-54.-width
@@ -104,9 +104,10 @@ func damage_popup(e: Dictionary,occupied: Array[Rect2]):
 	if not Rect2(Vector2.ZERO,viewport).grow(60.).has_point(anchor):return
 	var p := anchor+Vector2(dir*(48.+46.*sqrt(t)),-18.-height-112.*sqrt(t)+16.*t*t)
 	var half := size*(3.5*label.length()+1.)
+	if crit:half=maxf(half,game.ui.bold.get_string_size("Bạo kích",HORIZONTAL_ALIGNMENT_LEFT,-1,12).x*.5+3.)
 	p.x = clampf(p.x,half+8.,viewport.x-8.-half)
 	p.y = clampf(p.y,viewport.y*.15,viewport.y*.8056)
-	var extent := Vector2(half,5.5*size)
+	var extent := Vector2(half,5.5*size+(14.0 if crit else 0.0))
 	var origin := p
 	for offset in [0.,-1.,1.,-2.,2.,-3.,3.]:
 		p.y = clampf(origin.y+offset*(extent.y+24.),viewport.y*.15,viewport.y*.8056)
@@ -128,3 +129,11 @@ func damage_popup(e: Dictionary,occupied: Array[Rect2]):
 		draw_texture_rect(digit(e.style,id),Rect2((p+offset*size).round(),Vector2(8.,11.)*size),false,Color(1.,1.,1.,fade))
 
 
+	if crit:
+		var hint := "Bạo kích"
+		var hint_size := 12
+		var font: Font = game.ui.bold
+		var hint_width := font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,hint_size).x
+		var hint_pos := Vector2(p.x-hint_width*.5,p.y+5.5*size+hint_size).round()
+		draw_string_outline(font,hint_pos,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,hint_size,3,Color(.035,.061,.093,fade))
+		draw_string(font,hint_pos,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,hint_size,Color(1.,.84,.42,fade))

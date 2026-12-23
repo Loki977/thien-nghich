@@ -68,6 +68,7 @@ func setup():
 	sky.w=self
 	g.actors.visible=false
 	if region:
+		if region==regions.get(16) or region==regions.get(15):region.village.meadow.active(region,false)
 		region.set_active(false)
 		region.repair_sites()
 	if not regions.has(z.field_id):
@@ -93,6 +94,7 @@ func setup():
 		else:
 			region.zoom=z.default_zoom()
 			region.target_zoom=region.zoom
+	if z.settlement():region.village.meadow.active(region,true)
 	apply_shadows()
 	aviary.populate(self)
 	scenery.build(self)
@@ -136,8 +138,13 @@ func update_light():
 	if not region:return
 	var a=g.estate
 	var night=a.darkness()
-	var dawn=1.-smoothstep(0.,2.,absf(a.hour()-6.))
-	var dusk=1.-smoothstep(.05,2.2,absf(a.hour()-17.7))
+	var hour=a.hour()
+	if z.settlement():
+		hour=region.village.meadow.hour(hour)
+		night=region.village.meadow.darkness(hour)
+		region.village.meadow.light(region,hour)
+	var dawn=1.-smoothstep(0.,2.,absf(hour-6.))
+	var dusk=1.-smoothstep(.05,2.2,absf(hour-17.7))
 	var shade=Vector3.ONE.lerp(Vector3(1.06,.97,.92),dawn).lerp(Vector3(1.16,.81,.69),dusk)
 	var moon=[Vector3(.24,.32,.54),Vector3(.38,.49,.72),Vector3(.56,.66,.87)][int(g.settings.moonlight)]
 	shade=shade.lerp(moon,night)
@@ -166,7 +173,7 @@ func circle(at,r,c,rate):
 	draw_set_transform(Vector2.ZERO)
 
 func _draw():
-	if not z: return
+	if not z or g.panel=="barge": return
 	var rect=Rect2(g.cam-Vector2(60,60),Vector2(1560,930))
 	preload("res://tools/CanhSac/domain.gd").paint(self,g)
 	g.field_loot.draw(self)
@@ -269,7 +276,7 @@ func hunt(aim,radius,spin):
 		g.received("Thịt thú",1,"ffe198")
 		g.burst(a.p,9,"f0b28c",73)
 		g.save_state()
-		return
+		return a.p
 
 
 

@@ -97,6 +97,7 @@ func _draw():
 	var cam=g.cam
 	var z=g.z
 	var night=g.estate.darkness()
+	if z.settlement():night=w.region.village.meadow.darkness(w.region.village.meadow.hour(g.estate.hour()))
 	moonlight(id,cam,night)
 	if z.gaze>0:
 		# Project glints from fixed world positions so they follow depth and zoom.
@@ -147,6 +148,12 @@ func _draw():
 		var r=f.r*magnify
 		var aim=w.screen_vector(f.v) if f.kind in ["slash","wave","streak"] else f.v
 		match f.kind:
+			"weapon_hit":
+				g.melee.paint_hit(self,f,a,magnify,u)
+			"path_art":
+				paint_path_art(f,a,magnify,u)
+			"moon_slash":
+				paint_moon_slash(f,a,magnify,u,w.screen_vector(f.v))
 			"spark":
 				var end=a+f.v*u*(1.33-u*0.5)-Vector2(0,52*sin(u*PI))
 				if not Rect2(cam-Vector2(20,20),Vector2(1480,850)).has_point(end):continue
@@ -231,3 +238,83 @@ func _draw():
 			"text":
 				g.ui.world_text(self,a+f.v*u,f.txt,c,21)
 	if not spark_batch.is_empty():draw_multiline_colors(spark_batch,spark_tints,1.9,true)
+func paint_path_art(f,at,mag,u):
+	var id=int(f.txt)
+	var r=clampf(f.r*mag,36.0*mag,260.0*mag)
+	var alpha=sin(PI*u)*0.78
+	var c=Color(f.color,alpha)
+	var pale=Color("fff8df",alpha*0.82)
+	glow(at,r*0.72,Color(f.color,alpha*0.18))
+	draw_set_transform(at,0,Vector2(1,0.62))
+	draw_arc(Vector2.ZERO,r*(0.62+0.28*u),0,TAU,64,Color(f.color,alpha*0.38),2.0*mag,true)
+	if id in [20,23,27]:
+		for j in 8:
+			var v=Vector2.from_angle(j*TAU/8.0+u*0.25)
+			var tip=v*r*(0.58+0.22*u)
+			var left=tip.rotated(0.38)*0.63
+			var right=tip.rotated(-0.38)*0.63
+			draw_polyline(PackedVector2Array([Vector2.ZERO,left,tip,right,Vector2.ZERO]),c,2.4*mag,true)
+	elif id in [100,115]:
+		draw_arc(Vector2(0,-r*0.12),r*0.24,PI,TAU,28,pale,3.0*mag,true)
+		draw_line(Vector2(-r*0.17,-r*0.12),Vector2(r*0.17,-r*0.12),pale,2.5*mag,true)
+		for side in [-1,1]:
+			draw_circle(Vector2(side*r*0.08,-r*0.17),4.0*mag,c)
+			for j in (4 if id==115 else 3):
+				var y=r*(0.02+j*0.11)
+				draw_line(Vector2(side*r*0.05,y),Vector2(side*r*(0.34+j*0.08),y-r*0.13),pale,2.5*mag,true)
+	elif id in [19,22,24]:
+		var count=4 if id==22 else 2
+		for j in count:
+			var angle=u*TAU*1.1+j*TAU/count
+			var q=Vector2.from_angle(angle)*r*0.53
+			draw_arc(q,r*0.16,angle-PI,angle+0.8,18,c,2.5*mag,true)
+			draw_line(q,q-Vector2.from_angle(angle+0.7)*r*0.22,c,2.0*mag,true)
+			draw_circle(q,5.0*mag,pale)
+	elif id in [21,101,114]:
+		for j in 3:
+			var start=u*TAU*(1 if j%2==0 else -1)+j*0.7
+			draw_arc(Vector2.ZERO,r*(0.29+j*0.17),start,start+PI*1.4,36,c,3.0*mag,true)
+		if id==101: draw_circle(Vector2.ZERO,r*0.2,Color("120d2c",alpha*0.52))
+	elif id in [25,400]:
+		var bolts=10 if id==400 else 6
+		for j in bolts:
+			var v=Vector2.from_angle(j*TAU/bolts+u*0.3)
+			var t=v.orthogonal()
+			draw_polyline(PackedVector2Array([v*r*0.15,v*r*0.38+t*r*0.08,v*r*0.55-t*r*0.05,v*r*(0.78+u*0.16)]),pale,3.0*mag,true)
+	elif id in [26,401]:
+		draw_polyline(PackedVector2Array([Vector2(-r*0.45,-r*0.28),Vector2(0,-r*0.48),Vector2(r*0.45,-r*0.28),Vector2(r*0.36,r*0.2),Vector2(0,r*0.48),Vector2(-r*0.36,r*0.2),Vector2(-r*0.45,-r*0.28)]),pale,3.0*mag,true)
+		for j in (8 if id==401 else 4):
+			var v=Vector2.from_angle(j*TAU/(8 if id==401 else 4)+u*0.45)
+			draw_line(v*r*0.62,v*r*0.83,c,2.5*mag,true)
+	elif id==18:
+		for side in [-1,1]:
+			for j in 5:
+				var root=Vector2(side*r*0.1,r*(0.18-j*0.05))
+				var tip=Vector2(side*r*(0.42+j*0.1),-r*(0.22+j*0.07))
+				draw_line(root,tip,pale,3.0*mag,true)
+				draw_line(tip,Vector2(side*r*(0.26+j*0.08),r*(0.2+j*0.03)),c,2.0*mag,true)
+	draw_set_transform(Vector2.ZERO)
+func paint_moon_slash(f,a,mag,u,aim):
+	var d=aim.normalized()
+	if d==Vector2.ZERO:d=Vector2.RIGHT
+	var side=d.orthogonal()
+	var fade=pow(1.0-u,0.75)
+	var center=a+d*(18.0+52.0*u)*mag
+	var radius=(62.0+24.0*sin(PI*u))*mag
+	draw_set_transform(a,0,Vector2(1,0.55))
+	draw_arc(Vector2.ZERO,(34.0+40.0*u)*mag,0,TAU,48,Color("f5c66d",0.5*fade),2.0*mag,true)
+	draw_set_transform(Vector2.ZERO)
+	glow(center,radius*1.1,Color("ffbf69",0.22*fade))
+	var prev=center+d*cos(-1.35)*radius+side*sin(-1.35)*radius*0.9
+	for j in range(1,33):
+		var t=lerpf(-1.35,1.35,float(j)/32.0)
+		var pt=center+d*cos(t)*radius+side*sin(t)*radius*0.9
+		var width=(5.0+18.0*sin(PI*float(j)/32.0))*mag
+		draw_line(prev,pt,Color("e9a94c",0.28*fade),width+14.0*mag,true)
+		draw_line(prev,pt,Color("ffdf8b",0.82*fade),width,true)
+		draw_line(prev,pt,Color("fff8db",fade),2.2*mag,true)
+		prev=pt
+	for i in range(12):
+		var t=float(i)/12.0*TAU+u*2.0
+		var dot=center+d*cos(t)*radius*0.72+side*sin(t)*radius*1.05
+		draw_circle(dot,(1.5+1.5*(1.0-u))*mag,Color("fff0c1",fade*0.8))

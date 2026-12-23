@@ -29,6 +29,7 @@ func draw_emissary(g,feet):
 	blood_card.frame=raid.pose()
 	blood_card.flip_h=e.a.facing<0
 	blood_card.modulate=Color.WHITE.lerp(Color(1.75,.62,.64),clampf(e.a.flash*7.,0.,1.))
+	flash_card(blood_card,e.a)
 var seal_ring=[]
 var companion=[]
 var patches=[]
@@ -348,6 +349,18 @@ static func style_card(sprite,id):
 	sprite.scale*=Adjust.zoom(id)
 	sprite.modulate*=Adjust.tint(id)
 
+# Pooled cards may change owner and texture every frame. Never tint their shared atlas.
+static func flash_card(sprite,src):
+	if src.white_flash<=0.:
+		if sprite.material_override:sprite.material_override=null
+		return
+	if not sprite.material_override:
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://tools/CanhSac/Pixel/boss_floor.gdshader")
+		sprite.material_override=mat
+	sprite.material_override.set_shader_parameter("pose",sprite.texture)
+	sprite.material_override.set_shader_parameter("flash",smoothstep(0.,.059,src.white_flash)*.86)
+
 func draw_boss(src,feet):
 	# Keep the large boss texture separate from the rotating pool of small enemies.
 	var pose=src.guard_pose
@@ -370,6 +383,7 @@ func draw_boss(src,feet):
 	sprite.modulate=Color.WHITE if pose.key=="deva" else src.modulate
 	style_card(sprite,"atlas/"+("maiden" if pose.key=="deva" and pose.human else pose.key))
 	boss_floor(boss_card,pose.key,.466)
+	sprite.material_override.set_shader_parameter("flash",smoothstep(0.,.059,src.white_flash)*.50)
 	boss_card[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	var actor=boss_card[1]
 	actor.guard_pose=pose
@@ -507,6 +521,8 @@ func set_view(dt):
 	# Preserve the zoom control in an arena but leave room for the boss and HUD.
 	var arena_lens=arena_ratio*lerpf(base_zoom,zoom,.25)
 	framing=base_zoom if g.z.forest else lerpf(framing,arena_lens,arena_weight)
+	var sailing=g.panel=="barge" and crowd!=null
+	if sailing:framing=lerpf(framing,crowd.cruise.zoom,crowd.cruise.blend)
 	lens_zoom=framing
 	# Keep the camera on a fixed plane. Only the vertical field of view changes.
 	var angle=rad_to_deg(2.*atan(810./(2.*depth*L.S*8.*framing)))
@@ -523,6 +539,7 @@ func set_view(dt):
 	if focus>0.:
 		look=look.lerp(world_point(g.pet.center)/8.,focus*(.54 if change else .83))
 		look+=rot.y*focus*(2.35 if plunge else .65)
+	if sailing:look=look.lerp(crowd.cruise.center()/8.,crowd.cruise.blend)
 	var shake=Vector2.from_angle(g.clock*432.)*g.shake
 	look.y+=g.hero.ride/8.*.68
 	if g.trial.active:look.y+=g.hero.elevation/8.*.65
@@ -538,6 +555,7 @@ func set_view(dt):
 			item.scale=Vector3.ONE*clampf(.22+time/g.GROW,.22,1.22)
 		else: item.visible=patch[1] in (g.rocks if patch[3] else g.herbs)
 	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation+g.hero.ride)+rot.z*.98
+	if sailing:player[0].position=crowd.cruise.seat(player[0].position)
 	var presence=preload("res://hamlet/transit.gd").opacity(g)
 	var dye=g.hero.modulate.lerp(Color(1.6,2.,2.1),1.-presence)
 	dye=dye.lerp(Color(1.8,1.64,1.32,dye.a),g.path_arts.wings.focus)
@@ -553,7 +571,7 @@ func set_view(dt):
 	player[1].queue_redraw()
 	var grounded=g.warp_t<=0. and not g.arts.solar and g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
 	var recalling=g.recall_dest>=0
-	grounded=grounded or recalling
+	grounded=(grounded or recalling) and not sailing
 	seal_ring[0].visible=grounded
 	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if grounded else SubViewport.UPDATE_DISABLED
 	if grounded:
@@ -567,7 +585,7 @@ func set_view(dt):
 		if recalling:size=1.15+.31*smoothstep(0.,.18,charge)+.18*charge
 		seal_ring[0].scale=Vector3.ONE*size
 		seal_ring[1].sync(rank,g.hero.phase,charge)
-	var pet_on=g.warp_t<=0. and not g.law.locked() and g.pet.live() and not g.pet.airborne()
+	var pet_on=not sailing and g.warp_t<=0. and not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
 	companion[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if pet_on else SubViewport.UPDATE_DISABLED
 	if pet_on:
@@ -647,11 +665,13 @@ func set_view(dt):
 			if poses.has(key):
 				pair[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 				pair[0].texture=poses[key]
+				flash_card(pair[0],src)
 				continue
 			poses[key]=texture
 		# Keep transforms at display rate. Spread redraws across the frame budget.
 		var stable=was_visible and pair[0].texture==texture and a2.kind==src.kind
 		pair[0].texture=texture
+		flash_card(pair[0],src)
 		var stagger=used*.47
 		# Billboard motion and facing stay at display rate. Sample only the
 		# skeletal deformation at a lower cadence between attacks.
@@ -735,6 +755,7 @@ func set_view(dt):
 	materials[2].set_shader_parameter("riding",smoothstep(0.,22.,g.hero.lift))
 	materials[2].set_shader_parameter("gust",gust)
 	var rider=cam.to_local(player[0].global_position+Vector3.UP*1.1)
+	if sailing and crowd.cruise.blend>.9:rider=Vector3.ZERO
 	if sanctum.tablet_material and sanctum.root.visible:
 		sanctum.tablet_material.set_shader_parameter("rider",rider)
 	if g.z.id==8:

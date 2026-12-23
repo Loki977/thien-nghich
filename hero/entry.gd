@@ -33,7 +33,7 @@ const Dragon=preload("res://hero/qi_dragon.gd")
 const TITLE=preload("res://hero/thien_nghich.png")
 var dragon=Dragon.new()
 var accounts=preload("res://hero/local_accounts.gd").new()
-var score=preload("res://âm.gd").Score.new()
+@onready var score=preload("res://âm.gd").Score.new()
 var sound_button:Button
 var account=""
 var screen="home"

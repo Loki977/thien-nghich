@@ -28,6 +28,7 @@ var facing=1
 var wind=0.0
 var rear=false
 var flash=0.0
+var white_flash=0.
 var fallen=0.0
 var attack=0.
 var shade=Color("152039")

@@ -39,4 +39,3 @@ static func impact(g,e,spec):
 	if spec.get("stun_time",0)>0:
 		e.wind=0.
 		e.stun=maxf(e.stun,spec.stun_time*ratio)
-

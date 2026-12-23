@@ -119,6 +119,7 @@ func verify(g):
 				g.face=Vector2.DOWN
 				g.cooldown[0]=0.
 				g.cast(0)
+				g.move_player(g.hero.duration*.4)
 		assert(g.board.ready_to_claim())
 		g.p=g.board.location("board")
 		g.interact()

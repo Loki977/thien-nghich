@@ -35,10 +35,13 @@ func surface(x,z,deck):
 	var rise=3.*sin(t*PI)
 	return lerpf(land,h+rise,1.-smoothstep(11.,13.,across))
 
+var meadow=preload("res://hamlet/sea_meadow.gd").new()
+
 func soil(x,z,pattern):
-	var distance=channel(x,z)
-	var sand=Color("af8561").lerp(Color("f0d698"),pattern)
-	return sand.lerp(Color("638869").lerp(Color("a4bb7c"),pattern),smoothstep(6.,54.,distance+8.*sin(x*.065)))
+	var warm=smoothstep(-.44,.62,sin(x*.038+z*.026)+.53*cos(z*.068-x*.021)+.5*pattern)
+	var green=Color("34513a").lerp(Color("879549"),pattern)
+	var dry=Color("796438").lerp(Color("bea05d"),pattern)
+	return Color("c29a6b").lerp(green.lerp(dry,warm),smoothstep(3.,13.,channel(x,z)))
 
 func clear(v,q,margin):
 	if channel(q.x,q.y)<margin+2.:return false
@@ -55,13 +58,12 @@ func clear(v,q,margin):
 	return q.distance_to(v.zone.spawn/v.zone.s)>18.+margin
 
 func build(v):
-	for route in PORT:
-		for i in range(1,route.size()):
-			v.arcs.append([Vector2(route[i-1][0],route[i-1][1]),Vector2(route[i][0],route[i][1])])
+	var routes=PORT.duplicate()
+	for b in v.zone.blocks:routes.append([[b[0],194],[b[0],223],[b[0],239]])
+	for route in routes:v.add_route(route)
+	meadow.prepare(v)
 	v.ground_mesh()
 	v.water(Vector3(319*v.unit,v.river_y,204*v.unit/v.D),Vector2(1100*v.unit,1290*v.unit))
-	for segment in v.arcs:
-		if segment[0]!=span_a:v.trail(segment[0],segment[1])
 	bridge(v)
 	for gate in v.zone.gates:
 		var q=gate.p/v.zone.s
@@ -72,7 +74,12 @@ func build(v):
 	harbour(v)
 	for q in [Vector2(271,208),Vector2(366,209),Vector2(513,264)]:
 		if clear(v,q,12.):stall(v,q)
-	gardens(v)
+	meadow.plant(v,self)
+	# Keep the curved samples in road_cells. The minimap only needs junctions.
+	v.arcs.clear()
+	for route in routes:
+		for i in range(1,route.size()):
+			v.arcs.append([Vector2(route[i-1][0],route[i-1][1]),Vector2(route[i][0],route[i][1])])
 	v.origin=Transform3D.IDENTITY
 
 func bridge(v):
@@ -230,27 +237,3 @@ func stall(v,q):
 			var d=Vector3(sin(j*2.4),0,cos(j*2.4))*sqrt(j)*1.19
 			v.orb(p+d+Vector3.UP*2.5,Vector3(.76,.89,2.31),v.vary(["86acbe","fa9877"][i%2]))
 	v.origin=Transform3D.IDENTITY
-
-func gardens(v):
-	for i in 205:
-		var q=Vector2(v.rng.randf_range(76,555),v.rng.randf_range(91,338))
-		var radius=14.
-		if not clear(v,q,radius) or vendors.any(func(a):return q.distance_to(a)<31.):continue
-		if planted.any(func(a):return q.distance_to(a)<22.):continue
-		if (q.x-320.)*(q.x-320.)+pow(q.y-240.,2)<56.*56.:continue
-		var p=v.pt(q.x,q.y)
-		planted.append(q)
-		if i%3==0:v.tree(p.x,q.y*v.unit,.61,6,true,p.y)
-		else:v.pine(p,v.rng.randf_range(.41,.73),2)
-	v.finish_patch()
-	for cell_x in 6:
-		for cell_z in 3:
-			for j in 102:
-				var q=Vector2(55.+87.*(cell_x+v.rng.randf()),77.+91.*(cell_z+v.rng.randf()))
-				if not clear(v,q,4.):continue
-				var p=v.pt(q.x,q.y,-.15)
-				v.tuft(p,1.8+j%4,j)
-				if j%3==0:
-					var kind=[0,4,6,8][j%4]
-					v.bouquet(q,kind,p,v.rng.randf_range(.64,1.12))
-			v.finish_patch()

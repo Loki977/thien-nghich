@@ -65,6 +65,12 @@ func hit(amount):
 		broken.emit()
 
 func tick(dt):
+	if flash>0.:
+		flash=maxf(0.,flash-dt)
+		for piece in body.get_children():
+			var mat=piece.material_override
+			mat.emission_enabled=flash>0.
+			mat.emission=Color.WHITE*smoothstep(0.,.055,flash)
 	popup=maxf(0.,popup-dt)
 	recoil=maxf(0.,recoil-dt)
 	body.rotation.x=-.15*sin(recoil*PI/.17)

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha, blend_premul_alpha;
 
 uniform sampler2D pose : source_color, filter_nearest, repeat_disable;
+uniform float flash=0.;
 varying vec2 offset_view;
 
 void vertex() {
@@ -16,7 +17,7 @@ void fragment() {
 	// The transparent SubViewport already contains premultiplied colour.
 	vec4 ink = texture(pose, UV) * COLOR;
 	if (ink.a < 0.004) discard;
-	ALBEDO = ink.rgb;
+	ALBEDO = mix(ink.rgb,vec3(ink.a),flash);
 	ALPHA = ink.a;
 
 	// Only the low part of a camera-facing card can pierce terrain. Slide

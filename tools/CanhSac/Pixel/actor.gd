@@ -16,6 +16,7 @@ static var hair=0
 const DENSITY=2.
 static var jewels:ImageTexture
 const DYES=["169878","e73d63","458ee0","e8aa35"]
+const EDGES=["72ddff","ff492d","b576ff","39d89c"]
 static func switch_hair(n):
 	if n==hair:return
 	hair=n
@@ -69,9 +70,12 @@ func select(clip:String,d:int,u:float):
 	grip=Vector2(row[6],row[7])*SCALE*figure_scale
 	tip=Vector2(row[8],row[9])*SCALE*figure_scale
 
+static func heading(direction):
+	return posmod(roundi(atan2(direction.x,direction.y)*4./PI),8)
+
 func sample(p):
 	var m=p.model
-	var d=posmod(roundi(atan2(m.direction.x,m.direction.y)*4./PI),8)
+	var d=heading(m.direction)
 	var u=clampf(1.-m.swing,0.,1.)
 	if m.swing>0. and not p.portrait:
 		action(p,d,u)
@@ -84,8 +88,18 @@ func sample(p):
 	p.tilt=0.
 	p.wrist=grip*Vector2(p.mirror,1.)
 
+# Frame 6 faces the target, even for the full turn. The return cut runs backwards.
+static func cut_pose(b,d,frame):
+	var view=posmod(d+[-8,-7,-6,-4,-2,-1,0,0,0,0,0,0][frame],8) if b.combo==0 else d
+	var index=11-frame if b.combo==2 else frame
+	return Vector2i(view,index)
+
 func action(p,d,u):
 	var m=p.model
+	if m.basic:
+		var pose=cut_pose(m.basic,d,m.basic.frame)
+		select(m.basic.clip,pose.x,(pose.y+.5)/12.)
+		return
 	var held=m.spirit_weapon if m.spirit_weapon>=0 else m.weapon
 	if m.spell_motion in [18,21,24]:held=0
 	var weapon="none" if held<0 else ("axe" if held==7 else "sword")
@@ -132,7 +146,7 @@ func dye(p):
 		var color=p.DYES[grade] if grade else Color.TRANSPARENT
 		if i==0 and m.coat_skin>=0:color=Color(preload("res://tools/CanhSac/economy.gd").COATS[m.coat_skin])
 		var chosen=int(m.wardrobe.get(["top","legs","crown","blade"][i],0))
-		if chosen:color=Color(["72ddff","ff492d","b576ff","39d89c"][chosen-1] if i==3 else DYES[chosen-1])
+		if chosen:color=Color(EDGES[chosen-1] if i==3 else DYES[chosen-1])
 		p.material.set_shader_parameter(["coat","pants","crown","weapon"][i],color)
 
 func paint(p,base=Vector2.ZERO):
@@ -168,9 +182,9 @@ func paint(p,base=Vector2.ZERO):
 	var amount=row[10]*.01
 	if amount<=0.:return
 	var edge=p.DYES[p.model.blade_grade] if p.model.blade_grade>0 else p.ICE
-	if style.has("blade"):
-		edge=Color(["72ddff","ff492d","b576ff","39d89c"][int(style.blade)-1])
-	if style.has("blade") or p.model.enhancement>=5 or p.model.blade_grade>=5:
+	var blade=int(style.get("blade",0))
+	if blade:edge=Color(EDGES[blade-1])
+	if not p.model.basic and (blade or p.model.enhancement>=5 or p.model.blade_grade>=5):
 		p.draw_line(grip,tip,Color(edge,.19),7.,false)
 
 func meditate(p):

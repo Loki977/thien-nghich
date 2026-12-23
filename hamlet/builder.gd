@@ -13,6 +13,7 @@ const GLOW="ffbc50"
 const BLUE="25475b"
 var rng=RandomNumberGenerator.new()
 var buckets={}
+var structure_cell=Vector2(96.,121.)
 var foliage_cell=Vector2(96.,121.)
 var timber=[]
 var current_tree=null
@@ -38,7 +39,7 @@ func vary(c,amount=.1):
 
 func instance(shape,tr,c,family):
 	var global=origin*tr
-	var span=foliage_cell if family in [1,2,3,5,9] else Vector2(96.,121.)
+	var span=foliage_cell if family in [1,2,3,5,9] else structure_cell
 	var key=Vector4i(shape,family,0,1) if site else Vector4i(shape,family,floori(global.origin.x/span.x),floori(global.origin.z/span.y))
 	if not buckets.has(key): buckets[key]=[[],PackedColorArray()]
 	var b=buckets[key]

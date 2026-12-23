@@ -37,6 +37,7 @@ var pet_side=1.
 var side=.65
 var flash=0.
 var swing=0.
+var basic=null
 var action=&"idle"
 var duration=1.
 var aim=Vector2.RIGHT
@@ -105,6 +106,7 @@ func reset_motion():
 	stride=0.
 	cycle=0.
 	flash=0.
+	basic=null
 	swing=0.
 	action=&"idle"
 	drift=0.
@@ -120,6 +122,7 @@ func equip(kit):
 
 var spell_motion=-1
 func begin(style,seconds,dir):
+	basic=null
 	spell_motion=-1
 	spirit_weapon=0 if style==&"sunder" else -1
 	aim=dir.normalized()
@@ -142,7 +145,15 @@ func turn(v,dt):
 
 func step(dt,displacement,back,scene):
 	swing=maxf(0.,swing-dt/duration)
+	# Show the contact pose even when a fast attack skips several atlas frames.
+	if basic and not basic.resolved and 1.-swing>=basic.contact:
+		basic.carry=1.-swing-basic.contact
+		swing=1.-basic.contact
+	elif basic and basic.carry>0.:
+		swing=maxf(0.,swing-basic.carry)
+		basic.carry=0.
 	if swing==0.:
+		basic=null
 		action=&"idle"
 		spirit_weapon=-1
 	var travel=displacement.length()

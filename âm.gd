@@ -6,6 +6,7 @@ var beat = 0
 var mix={}
 var forest
 var calls=preload("res://tools/CanhSac/Vo/calls.gd").new()
+var weapon_fx=preload("res://shock/weapon_audio.gd").new()
 var hit_cooldown=0.
 var pickup_cooldown=0.
 var muted = false:
@@ -57,6 +58,7 @@ func _ready():
 	for cue in guardian_sounds:
 		banks[cue]=synth(cue,0.,guardian_sounds[cue])
 	banks["claw"]=synth("claw",0.,.29)
+	weapon_fx.prepare(banks)
 
 func synth(key,hz,duration):
 	var out=AudioStreamWAV.new()
@@ -201,8 +203,8 @@ func play(key,db=-6.0,speed=1.0):
 	var player=AudioStreamPlayer.new()
 	add_child(player)
 	player.stream=banks[key]
-	var bus="music" if key is int else ("nature" if key in ["bird","birdsong","hare","deer","goat"] or str(key).begins_with("beast") else "effects")
-	player.volume_db=db+gain(bus)
+	var category="music" if key is int else ("nature" if key in ["bird","birdsong","hare","deer","goat"] or str(key).begins_with("beast") else "effects")
+	player.volume_db=db+gain(category)
 	player.pitch_scale=speed
 	player.finished.connect(player.queue_free)
 	player.play()
@@ -219,13 +221,61 @@ func _process(dt):
 
 # Two reusable voices keep the outgoing theme alive during a transition.
 class Score extends Node:
-	const TRACKS=[preload("res://audio/thien_mon.ogg"),preload("res://audio/van_menh.ogg"),preload("res://audio/son_ha.ogg"),preload("res://audio/chien_tran.ogg")]
+	# The first four IDs are also used by the entry screen and its tests.
+	enum Track { THIEN_MON, VAN_MENH, SON_HA, CHIEN_TRAN, TINH_TAM, THANH_VAN, VONG_HAI,
+		NGOC_KINH, KIM_DIEP, TRUC_LAM, HAN_NGUYET, TIEN_CANH, NGU_KIEM, KIEM_ANH, TRAN_YEU, THIEN_KIEP }
+	const REGIONS={
+		1:Track.KIM_DIEP, 2:Track.TRUC_LAM, 3:Track.TIEN_CANH, 4:Track.HAN_NGUYET,
+		5:Track.THANH_VAN, 6:Track.KIM_DIEP, 7:Track.HAN_NGUYET, 8:Track.TIEN_CANH,
+		9:Track.TRUC_LAM, 10:Track.HAN_NGUYET, 11:Track.NGOC_KINH, 12:Track.TIEN_CANH,
+		13:Track.TIEN_CANH, 14:Track.TIEN_CANH, 15:Track.NGOC_KINH, 16:Track.VONG_HAI
+	}
+	var playback_enabled=DisplayServer.get_name()!="headless"
+	var tracks=[-1,-1]
+	var rest_time=0.
 	var voices=[]
 	var cues={}
 	var ui_voice=AudioStreamPlayer.new()
 	var current=-1
 	var active=0
 	var quiet=false
+	var barge=AudioStreamPlayer.new()
+	var proximity=0.
+
+	func theme_for(g,dt):
+		var field=g.z.field_id
+		var safe=field in g.Zones.SAFE_AREAS
+		var resting=safe and g.panel=="" and g.vel.is_zero_approx() and not g.airborne() and not g.casting() and proximity<.01
+		rest_time=rest_time+dt if resting else 0.
+		var region=REGIONS.get(field,Track.SON_HA)
+		if g.panel=="death":return region
+		if g.trial.active:return Track.THIEN_KIEP
+		if not safe:
+			if g.lair and g.lair.hp>0 and g.lair.pack.alert and not g.lair.get("returning",false):
+				return Track.TRAN_YEU
+			if g.season.active_left>0. or g.clock<g.herbalist.combat_until:
+				return Track.CHIEN_TRAN if field in g.pilgrimage.MAPS else Track.KIEM_ANH
+		if g.hero.meditating or rest_time>=30.:return Track.TINH_TAM
+		if g.flight_level>0:return Track.NGU_KIEM
+		return region
+
+	func load_loop(id):
+		var path="res://audio/"+id+".ogg"
+		var stream=load(path) if ResourceLoader.exists(path) else AudioStreamOggVorbis.load_from_file(path)
+		if stream:stream.loop=true
+		return stream
+
+	func riverside(distance,dt):
+		var gain=1.-smoothstep(12.,108.,distance)
+		proximity=lerpf(proximity,gain,1.-exp(-dt*6.))
+		if muted or music_level==0 or proximity<.002 or not playback_enabled:
+			if barge.playing:barge.stop()
+			return
+		if not barge.stream:
+			barge.stream=load_loop("hoa_dang")
+			if not barge.stream:return
+		barge.volume_db=linear_to_db(.67*music_level*.01*proximity)
+		if not barge.playing:barge.play()
 	var muted=false
 	var music_level=65
 	var fx_level=80
@@ -239,6 +289,7 @@ class Score extends Node:
 			add_child(voice)
 			voices.append(voice)
 		add_child(ui_voice)
+		add_child(barge)
 		for row in [["click",[740.]],["open",[440.,660.]],["back",[554.,370.]],["accept",[440.,554.,830.]],["fail",[330.,277.]],["win",[440.,660.,880.,1108.]]]:
 			cues[row[0]]=tone(row[1])
 
@@ -272,31 +323,50 @@ class Score extends Node:
 	func switch_to(index):
 		if current==index:return
 		current=index
-		if index<0 or DisplayServer.get_name()=="headless":return
+		if index<0 or not playback_enabled:return
+		for i in 2:
+			if tracks[i]==index and voices[i].playing:
+				active=i
+				return
+		# A third request during a fade waits for the quieter voice to release.
+		if voices[1-active].playing:
+			if voices[1-active].volume_db>voices[active].volume_db:active=1-active
+			return
+		start_track(index)
+
+	func start_track(index):
+		var voice=voices[1-active]
+		if tracks[1-active]!=index:
+			voice.stream=load_loop(Track.keys()[index].to_lower())
+			if not voice.stream:
+				current=tracks[active]
+				return
 		active=1-active
-		var voice=voices[active]
-		voice.stream=TRACKS[index]
-		voice.stream.loop=true
+		tracks[active]=index
 		voice.volume_db=-80.
 		voice.play()
-		voice.stream_paused=muted
+		voice.stream_paused=muted or music_level==0
 
 	func _process(dt):
-		if current<0 and not voices[0].playing and not voices[1].playing:return
+		if not playback_enabled:return
+		var pending=current>=0 and tracks[active]!=current
 		for i in 2:
 			var voice=voices[i]
 			if not voice.playing:continue
-			var target=music_level*.01*(.12 if quiet else .31) if current>=0 and i==active else 0.
-			var level=move_toward(db_to_linear(voice.volume_db),target,dt*(.75 if current<0 else .26))
+			var target=music_level*.01*(.12 if quiet else .31)*(1.-.94*proximity) if current>=0 and i==active else 0.
+			var speed=1.6 if pending and i!=active else (.75 if current<0 else .26)
+			var level=move_toward(voice.volume_linear,target,dt*speed)
 			voice.volume_db=linear_to_db(maxf(.0001,level))
 			if level<.0002 and (i!=active or current<0):voice.stop()
+		if pending and not voices[1-active].playing:start_track(current)
 
 	func adjust(off,music,effects):
 		muted=off
 		music_level=clampi(int(music),0,100)
 		fx_level=clampi(int(effects),0,100)
 		if muted or fx_level==0:ui_voice.stop()
-		for v in voices:v.stream_paused=muted
+		if muted or music_level==0:barge.stop()
+		for v in voices:v.stream_paused=muted or music_level==0
 
 	func restore():
 		var cfg=ConfigFile.new()

@@ -119,4 +119,3 @@ static func zoom(id):
 
 static func tint(id):
 	return Color.from_string(get_row(id).get("tint","ffffff"),Color.WHITE)
-

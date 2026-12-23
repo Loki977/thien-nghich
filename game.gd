@@ -20,6 +20,7 @@ var formation=preload("res://shock/formation.gd").new()
 var tempest=preload("res://shock/tempest.gd").new()
 var celestial=preload("res://shock/sunder_fx.gd").new()
 var spirit_fx=preload("res://shock/spirit_fx.gd").new()
+var melee=preload("res://shock/melee.gd").new()
 var pet=preload("res://hero/linh_thu.gd").new()
 var hero=preload("res://hero/motion.gd").new()
 var p=Vector2.ZERO
@@ -78,6 +79,7 @@ var herbs=[]
 var fx=[]
 var cooldown=[0.0,0.0,0.0,0.0,0.0]
 var iframe=0.0
+var dodge_until=-1.0
 var dash=0.0
 var flight_level=0
 var packs=[]
@@ -150,7 +152,7 @@ func _ready():
 	discovered.resize(Zones.NAMES.size())
 	discovered.fill(false)
 	Actor.prepare_skins()
-	test=OS.get_cmdline_user_args().has("test")
+	test=test or OS.get_cmdline_user_args().has("test")
 	get_tree().auto_accept_quit=false
 	add_child(music)
 	add_child(scene)
@@ -159,6 +161,8 @@ func _ready():
 	actors.y_sort_enabled=true
 	actors.z_index=1
 	actors.add_child(hero)
+	melee.z_index=4
+	add_child(melee)
 	celestial.g=self
 	celestial.z_index=6
 	add_child(celestial)
@@ -446,6 +450,7 @@ func change_zone(zone):
 	spirit_fx.hide()
 	spirit_fx.drill.hide()
 	hero.reset_motion()
+	melee.hide()
 	flight_level=0
 	hero.equip(gear.kit)
 	hero.realm=cultivation.realm
@@ -497,6 +502,7 @@ func change_zone(zone):
 		scene.region.refresh_farm()
 		estate.dirty=false
 	music.area=min(3,zone)
+	music.score.rest_time=0.
 	iframe=1
 	cam=camera_point()
 	scene.position=-cam
@@ -863,6 +869,7 @@ func accept():
 	panel=""
 	if action.begins_with("bach_"):return herbalist.answer(self,action)
 	match action:
+		"jade":scene.region.crowd.answer(self)
 		"story":
 			if story.kind()=="talk" and story.amount()==talk_id:story.event(self,"talk")
 		"vault":
@@ -959,6 +966,9 @@ func near():
 	if z.id==0 and stage>=6:entries.append([z.xy(193,224),"brew",0,"Pha thuốc MP · 1 Linh Thảo"])
 	if secret_pos!=Vector2.ZERO:entries.append([secret_pos,"secret",0,"Mở rương bí mật"])
 	for n in z.npcs: entries.append([n[1],"talk",n[0],z.npc_name(n[0]) if z.settlement() else "Trò chuyện · "+Zones.PEOPLE[n[0]]])
+	if z.city:
+		scene.region.crowd.cruise.entries(self,entries)
+		scene.region.crowd.entries(self,entries)
 	for g in z.portals:
 		if g.dest==z.field_id:entries.append([g.p,"waypoint",0,"Truyền Tống Trận · Chọn điểm đến"])
 		else:entries.append([g.p,"gate",g.dest,"Đến "+g.label])
@@ -1009,6 +1019,8 @@ func interact():
 			music.play("chime")
 			say(source+"   ·   "+reward+"   ·   B mở túi đồ")
 			save_state()
+		"pier":scene.region.crowd.cruise.board(self,e[2])
+		"jade":scene.region.crowd.talk(self,e[2])
 		"talk": converse(e[2])
 		"waypoint":
 			waypoint_dest=-1
@@ -1321,6 +1333,12 @@ func click_object(at):
 	return true
 
 func _input(event):
+	if panel=="barge":
+		scene.region.crowd.cruise.handle(self,event)
+		return
+	if panel=="jade_shop":
+		scene.region.crowd.shops.handle(self,event)
+		return
 	if panel=="death":
 		if death_time<DEATH_DELAY:return
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
@@ -1342,6 +1360,7 @@ func _input(event):
 	if event is InputEventKey and event.keycode==KEY_J and not event.pressed:law.held=false
 	if event is InputEventMouseButton and event.button_index==1 and not event.pressed:law.held_mouse=false
 	if exiting or not is_node_ready() or warp>=0 or warp_t>0: return
+	if z and z.settlement() and panel=="" and scene.region.village.meadow.handle(event):return
 	if panel=="danger":
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode==KEY_ESCAPE:panel=""
@@ -1393,10 +1412,15 @@ func _input(event):
 				var base=scene.pin(gate.p)-cam
 				var bounds=Rect2(-90,-188,180,198) if gate.dest==z.field_id else Rect2(-51,-121,102,131)
 				if bounds.has_point((at-base)/scene.region.pixel_scale(gate.p)) and click_object(gate.p): return
+			if z.city and not airborne() and scene.region.crowd.cruise.click(self,at,true):return
 			if z.npcs:
 				for n in z.npcs:
 					var feet=scene.pin(n[1])-cam
 					if Rect2(-32,-90,64,104).has_point((at-feet)/scene.region.pixel_scale(n[1])) and click_object(n[1]): return
+			if z.city and not airborne():
+				if scene.region.crowd.cruise.click(self,at):return
+				if scene.region.crowd.click(self,at):return
+				if scene.region.crowd.shops.enter(self,at):return
 			if z.forest or (z.field_id==1 and herbalist.step in [1,2]):
 				for pos in herbs:
 					if not z.forest and pos!=herbalist.ORCHID*z.s:continue
@@ -1485,10 +1509,15 @@ func _input(event):
 			KEY_H: cast(4)
 			KEY_G: guide()
 			KEY_J: cast(0)
-			KEY_1,KEY_2,KEY_3,KEY_4: gear.cast(key-KEY_1)
+			KEY_1,KEY_2,KEY_3,KEY_4: cast_martial(key-KEY_1)
 
 
-
+func cast_martial(slot):
+	var prior=gear.timers[slot]
+	var id=gear.slots[slot]
+	gear.cast(slot)
+	if story.dao!=1 and id==18 and prior<=0 and gear.timers[slot]>0:
+		effect("moon_slash",p-Vector2(0,25),0.65,"ffda83",face,1.0)
 func cast(i,mouse=false,click_point=null):
 	if law.locked():return
 	if i in [1,2,3] and not knows(4 if i==2 else 2):return
@@ -1535,6 +1564,7 @@ func cast(i,mouse=false,click_point=null):
 		dash=0.18
 		hero.begin(&"dash",.29,face)
 		iframe=0.37
+		dodge_until=clock+iframe
 		music.play("blink")
 
 		return
@@ -1546,19 +1576,13 @@ func cast(i,mouse=false,click_point=null):
 			var foe=nearest_enemy(325.)
 			var at=foe.p if foe and not mouse else p+(click_point-p).limit_length(325.) if mouse else p+aim*160.
 			hero.begin(&"summon",.3,aim)
-			music.attack(1)
+			music.weapon_fx.play(music,"sword",-9.)
 			effect("pickup",at,.42,"ffe796",Vector2.ZERO,84.)
 			effect("shock",at,.36,"ffe2a3",Vector2.ZERO,53.)
 			scene.hunt(aim,skill.radius,false)
 			strike(at,72.,path_arts.power(self)*skill.damage*(skill.combo if combo==0 else 1.)*.88,Vector2.ZERO,-2,-1,null,null,skill)
 			return
-		hero.begin([&"spin",&"cut",&"rise"][combo],minf(.31,cooldown[0]),aim)
-		var size=skill.radius*(1.2 if combo==0 else 1.)
-		scene.hunt(aim,size,combo==0)
-		music.attack(combo,hero.weapon>=0)
-		if hero.weapon<0:music.play("cut",-6.)
-		effect("slash",p-Vector2(0,29),0.29,"ffe995" if combo==0 else "84fff9",aim,size,str(combo))
-		strike(p,size,power()*skill.damage*(skill.combo if combo==0 else 1.0),aim,-1.1 if combo==0 else -0.26,-1,null,null,skill)
+		melee.begin(self,skill,aim)
 	elif i==1:
 		hero.begin(&"summon" if story.dao==1 else &"thrust",.44,aim)
 		music.attack(1)
@@ -1615,6 +1639,7 @@ func enemy_scale(e,defense=0.,resist=0.):
 
 func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,skill_data={}):
 	if panel=="death":return
+	var basic=skill_data.get("melee",false)
 	for e in ([single_victim] if single_victim!=null else foes.duplicate()):
 		if e.get("returning",false):continue
 		if e.has("armor") and p.distance_to(e.pack.center)>BossRules.domain_radius(e):continue
@@ -1645,25 +1670,32 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		var dmg=maxi(1,roundi(hit_amount*factor*(1.+stacks*(gear.kit.progression.crit_multiplier-1.))))
 		var seal_guard=emissary!=null and is_same(e,emissary.boss)
 		if seal_guard and emissary.sealed():continue
+		var armored=e.get("armor",0)>0
 		if e.has("armor"):
-			var intact=e.armor>0
-			if intact and story.dao==0 and path_arts.counter_until>clock:
+			if armored and story.dao==0 and path_arts.counter_until>clock:
 				path_arts.counter_until=-1.
 				dmg=roundi(dmg*1.25)
 				effect("slash",e.p,.47,"9dfff9",face,166.)
 			dmg=BossRules.armor_damage(e,dmg)
-			if intact and e.armor==0 and e.hp>dmg:
+			if armored and e.armor==0 and e.hp>dmg:
 				interrupt_boss(e)
 				show_text(e.p-Vector2(0,104),"Vỡ giáp  ×3","ffe280")
 		if seal_guard:dmg=emissary.clamp_hit(dmg)
+		if basic and dmg<=0:continue
+		var hp_before_leech=hp
+		
 		hp=min(maxhp(),hp+min(e.hp,dmg)*gear.stats.lifesteal)
+		received("HP hút máu",hp-hp_before_leech,"8cf7bd")
 		contributions.hit(e,save_path,hero_name(),min(e.hp,dmg))
 		e.hp-=dmg
 		if dmg>0:
 			season.active_left=6.
 			path_arts.hit(self,e)
 		e.a.flash=0.14
-		burst(e.p-Vector2(0,24),int(skill_data.get("sparks",10)),skill_data.get("tint","ffdb7c"),198)
+		if basic:
+			melee.hit_foe(self,e,armored)
+		else:
+			burst(e.p-Vector2(0,24),int(skill_data.get("sparks",10)),skill_data.get("tint","ffdb7c"),198)
 		damage_number(e.p,dmg,crit,false,154.+radius if e.k==6 else 97.,e.a)
 		if e.pack.center.distance_to(p)<=(BossRules.domain_radius(e) if e.has("armor") else 2.*e.pack.radius):
 			e.pack.alert=true
@@ -1675,16 +1707,18 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 				var to=e.p if hit_element in [21,25,114,115] else e.p+p.direction_to(e.p)*min(23.0,amount*0.40)
 				move_foe(e,to)
 		if skill_data:preload("res://skill_rules.gd").impact(self,e,skill_data)
-		music.play("hit",-9)
-		shake=max(shake,2.8)
-		hitstop=0.029
+		if not basic:
+			music.play("hit",-9)
+			shake=max(shake,2.8)
+			hitstop=maxf(hitstop,.029)
 		if e.hp<=0: defeat(e)
 	for rock in rocks.duplicate():
 		if outline!=null and not Geometry2D.is_point_in_polygon(rock,outline): continue
 		if impact_offset(rock,at,end).length()>r or dir.dot(at.direction_to(rock))<cut: continue
 		rocks.erase(rock)
 		ore+=1
-		music.play("break")
+		if basic:melee.contact(self,rock,25.,"stone")
+		else:music.play("break")
 		effect("crack",rock,4,"603b36",Vector2.ZERO,65)
 		for j in 13:
 			effect("stone",rock,randf_range(0.45,0.9),"67ddeb",Vector2.from_angle(randf()*TAU)*randf_range(40,129),randf_range(3,10))
@@ -1794,6 +1828,7 @@ func defense_power():
 
 func hurt(n,source=null):
 	if panel=="death":return
+	if iframe>0 and clock<dodge_until and warp<=0 and z!=null and not (z.id==5 and not z.forest):received("Né tránh",1,"a2efe5")
 	if iframe>0 or warp>=0 or (z.id==5 and not z.forest): return
 	herbalist.combat_until=clock+5.
 	interrupt_recall("Bị đánh trúng · Hồi thành gián đoạn")
@@ -1835,6 +1870,7 @@ func hurt(n,source=null):
 		sunder.reset()
 		tempest.cancel()
 		hero.reset_motion()
+		melee.hide()
 		ui.queue_redraw()
 
 const DEATH_DELAY=.95
@@ -2283,12 +2319,17 @@ func move_player(dt):
 	hero.equip(gear.kit)
 	hero.realm=cultivation.realm
 	hero.step(dt,p-start,face,scene)
+	if hero.basic:melee.advance(self)
 	if aiming==null and (Input.is_key_pressed(KEY_J) or mouse_attack): cast(0,mouse_attack)
 
 func _process(dt):
-	music.score.quiet=panel!="" or hero.meditating
-	var combat=panel!="death" and (trial.active or (season.active_left>0. and z!=null and z.field_id not in Zones.SAFE_AREAS))
-	music.score.switch_to(3 if combat else 2)
+	if panel=="jade_shop":scene.region.crowd.shops.tick(dt)
+	var distance=999.
+	if z and z.city and panel in ["","barge"] and not exiting:
+		distance=scene.region.crowd.cruise.distance_to_music(self)
+	music.score.riverside(distance,dt)
+	music.score.quiet=panel!="" and not hero.meditating
+	if z:music.score.switch_to(music.score.theme_for(self,dt))
 	if panel=="death":
 		death_time+=dt
 		ui.queue_redraw()
@@ -2311,11 +2352,24 @@ func _process(dt):
 	note_t-=dt
 	cultivation.notice_time-=dt
 	title_t-=dt
-	ui.queue_redraw()
+	if z.field_id!=16 or panel!="" or scene.region.village.meadow.refresh_hud(self,dt):
+		ui.queue_redraw()
+	if panel=="barge":
+		clock+=dt
+		hero.phase=clock
+		hero.step(dt,Vector2.ZERO,Vector2.DOWN,scene)
+		scene.region.crowd.cruise.advance(self,dt)
+		scene.refresh(dt)
+		return
 	if panel!="" and not (panel=="cultivation" and hero.meditating): return
 	if hitstop>0:
-		hitstop-=dt
-		return
+		if not hero.basic or hero.basic.sounds.is_empty():
+			hitstop-=dt
+			return
+		var frozen=minf(dt,hitstop)
+		hitstop-=frozen
+		dt-=frozen
+		if dt<=0.:return
 	clock+=dt
 	season.tick(self,dt)
 	if z.gaze>0:herbalist.tick(self,elapsed)
@@ -2380,6 +2434,7 @@ func _process(dt):
 		if not a.visible: continue
 		a.phase=clock+a.kind
 		a.flash=max(0.0,a.flash-dt)
+		if a is Actor:a.white_flash=maxf(0.,a.white_flash-dt)
 		a.modulate=Color(1,0.5,0.55) if a.flash>0 else (a.get_meta("aura",Color.WHITE) if a.kind==6 else Color.WHITE)
 		# The visible copies are redrawn by the region's pooled viewports.
 		if actors.visible:a.queue_redraw()
@@ -2387,6 +2442,7 @@ func _process(dt):
 	cam=cam.lerp(camera_point(),1.0-exp(-dt*11))
 	scene.position=-cam
 	scene.refresh(dt)
+	melee.refresh(self)
 	spirit_fx.refresh()
 	celestial.refresh()
 	tempest.refresh()
@@ -2398,6 +2454,7 @@ func apply_settings():
 	Engine.max_fps=int(settings.fps)
 	get_viewport().msaa_3d=Viewport.MSAA_2X if settings.detail==2 else Viewport.MSAA_DISABLED
 	get_viewport().scaling_3d_scale=[.72,.88,1.][int(settings.detail)]
+	if scene.region and z.settlement():scene.region.village.meadow.apply()
 	music.mix=settings
 	music.score.adjust(music.muted,settings.music,settings.effects)
 	if DisplayServer.get_name()!="headless" and (not test or OS.get_cmdline_user_args().has("estate")):

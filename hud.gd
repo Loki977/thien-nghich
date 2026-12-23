@@ -454,6 +454,14 @@ func _draw():
 		target=g.goal()
 		update_ui_scale()
 	layers.update(self,playing and g.warp_t<=0.)
+	if g.panel=="barge":
+		guide.hide()
+		g.scene.region.crowd.cruise.paint(self)
+		return
+	if g.panel=="jade_shop":
+		guide.hide()
+		g.scene.region.crowd.shops.paint(self)
+		return
 	if g.warp_t>0.:
 		numbers.hide()
 		guide.hide()
@@ -736,6 +744,7 @@ func labels():
 			box(bounds.position.x-8,bounds.position.y-1,width+16,30,.9,GOLD)
 			tx(at.x,bounds.position.y+21.,name,19,JADE,1,bold)
 		else:tx(at.x,bounds.position.y+21.,name,19,IVORY,1,bold)
+	if g.z.city:g.scene.region.crowd.labels(self,occupied)
 	for b in g.z.gates:
 		var at=g.scene.pin(b.p)-cam
 		if at.x>0 and at.x<1440:
@@ -874,10 +883,6 @@ func status_strip():
 	Icons.draw(self,Vector2(139,y),"meditate","Thu công" if g.hero.meditating else "Thiền","N",g.hero.meditating)
 	if g.stage>=8:Icons.draw(self,Vector2(219,y),"mount","Xuống" if g.mounted else "Cưỡi","Y",g.mounted)
 	if g.cultivation.realm>=5:Icons.draw(self,Vector2(299 if g.stage>=8 else 219,y),"home","Gia viên","I")
-	if g.cultivation.realm>=g.RECALL_REALM:
-		button(489 if g.stage>=8 else 409,y-17,151,"Hủy niệm [Alt]" if g.recall_dest>=0 else "Hồi thành [Alt]","recall",g.recall_dest>=0,37)
-	if g.cultivation.complete():
-		button(343 if g.stage>=8 else 263,y-17,138,"Ngự kiếm [Space]","fly",g.flight_level>0,37)
 	hud_at()
 	if g.hero.meditating and g.initiation==2:
 		var c=g.cultivation
@@ -944,6 +949,8 @@ func map_strip():
 
 func skill_strip():
 	hud_at(Vector2(720,810)*(1.-ui_scale),ui_scale)
+	if g.cultivation.complete():travel_icon(Vector2(1055,737),"fly",g.flight_level>0)
+	if g.cultivation.realm>=g.RECALL_REALM:travel_icon(Vector2(1133,737),"recall",g.recall_dest>=0)
 	var tier=g.gear.tier
 	if tier==1:
 		box(495,652,450,39,.87,EDGE)
@@ -1027,6 +1034,29 @@ func skill_strip():
 	tx(33,755,"WASD   Di chuyển     E   Tương tác",16,IVORY,0,bold)
 	tx(33,780,"G   Theo nhiệm vụ     F1   Trợ giúp",15,GOLD,0,bold)
 	hud_at()
+
+func travel_icon(p,key,active):
+	var hot=add(Rect2(p-Vector2(35,35),Vector2(70,70)),key)
+	var light=GOLD if active or hot else JADE
+	draw_circle(p,35,INK)
+	draw_circle(p,30,Color("206960" if hot or active else "183848"))
+	draw_arc(p,33,0,TAU,60,light,2.,true)
+	draw_arc(p,29,0,TAU,60,Color("b88a4d"),1.,true)
+	if key=="fly":
+		for i in 3:
+			draw_arc(p+Vector2(i*10-11,11),6+i,-PI,.2,16,JADE,2.,true)
+		draw_line(p+Vector2(-17,16),p+Vector2(-7,6),GOLD,4.,true)
+		draw_line(p+Vector2(-16,0),p+Vector2(-2,14),GOLD,4.,true)
+		draw_colored_polygon([p+Vector2(-12,4),p+Vector2(18,-19),p+Vector2(-5,10)],IVORY)
+		draw_line(p+Vector2(-7,6),p+Vector2(13,-14),JADE,2.,true)
+		diamond(p.x-9,p.y+7,3,JADE)
+	else:
+		draw_arc(p,21,-PI*.86,PI*.34,36,JADE,3.,true)
+		draw_colored_polygon([p+Vector2(-23,-3),p+Vector2(-21,-17),p+Vector2(-11,-10)],JADE)
+		draw_rect(Rect2(p+Vector2(-12,2),Vector2(24,14)),GOLD)
+		draw_rect(Rect2(p+Vector2(-5,7),Vector2(10,10)),INK)
+		draw_colored_polygon([p+Vector2(-18,-3),p+Vector2(-10,-3),p+Vector2(0,-12),p+Vector2(10,-3),p+Vector2(18,-3),p+Vector2(13,1),p+Vector2(-13,1)],IVORY)
+	if active:Icons.glints(self,p,32,GOLD)
 
 func formation_icon(at,r,lit):
 	var rim=Color("ffd27a") if lit else EDGE

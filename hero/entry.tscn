@@ -1,8 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://b68p8tuqjegf0"]
 
-[ext_resource type="Script" path="res://hero/entry.gd" id="1"]
+[ext_resource type="Script" uid="uid://c7hgq4nuguus3" path="res://hero/entry.gd" id="1"]
 
-[node name="ThienMon" type="Control"]
+[node name="ThienMon" type="Control" unique_id=755782950]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

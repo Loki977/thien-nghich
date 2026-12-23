@@ -67,6 +67,7 @@ func show_pose(stage,src,feet):
 	s.scale=Vector3(src.scale.x,src.scale.y,1.)/1.68
 	s.modulate=src.modulate
 	stage.style_card(s,"creep/"+str(src.kind))
+	stage.flash_card(s,src)
 	s.visible=true
 	return true
 

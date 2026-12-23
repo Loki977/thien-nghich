@@ -25,6 +25,8 @@ func update(ui,show):
 	var size=ui.get_window().size
 	var wings=g.path_arts.wings
 	var wing_state=wings.beat+1 if wings.active() else 0
+	# Quiet settlement strips can reuse their drawings between updates.
+	var harbour=g.z.settlement() and ui.get_process_delta_time()<.023
 	var all=not strips[0].visible or previous_zone!=g.z or size!=previous_size
 	previous_zone=g.z
 	previous_size=size
@@ -50,7 +52,7 @@ func update(ui,show):
 	previous_hp=g.hp
 	previous_aim=g.aiming
 	previous_wings=wing_state
-	cursor=(cursor+1)%strips.size()
+	cursor=(cursor+1)%(5 if harbour else strips.size())
 
 func hitboxes(buttons):
 	if strips.is_empty() or not strips[0].visible:return buttons

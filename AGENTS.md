@@ -14,6 +14,10 @@
 - Sửa mã dùng `ponytail`, sửa lỗi dùng `systematic-debugging`, xác minh theo `verification-before-completion`. Khi cần TDD, chọn một trong `test-driven-development` hoặc `agent-test-driven-development`.
 - Khi tìm hiểu kiến trúc, xem `graphify-out/THIEN_NGHICH.md`, tra Graphify rồi đối chiếu mã tại dòng được chỉ ra.
 
+## Đồ họa môi trường
+
+- Khi dựng hoặc nâng cấp cảnh, mặc định áp dụng [quy chuẩn Thôn Vọng Hải](README.md#đồ-họa-môi-trường). Làm đủ hiệu ứng thiên nhiên phù hợp từng vùng, gồm vùng nắng xuyên tán, vệt nắng và bóng mây. Bắt buộc kiểm tra đi bộ, bay thấp, bay cao bằng phi kiếm và hạ kiếm. Báo FPS từng chế độ với HUD bật.
+
 ## Hiệu ứng chiến đấu
 
 - Không dùng nét thẳng đơn giản để vẽ hiệu ứng. Ưu tiên sprite động, hạt có quỹ đạo cong, hình khối nhiều lớp và ánh sáng chuyển theo thời gian.

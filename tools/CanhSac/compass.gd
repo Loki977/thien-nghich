@@ -49,7 +49,10 @@ func prepare(region,zone):
 		for arc in region.arcs:
 			roads.append(arc[0]*zone.s)
 			roads.append(arc[1]*zone.s)
-		if zone.forest:
+		if zone.city:
+			for q in zone.city.river:water.append(q*zone.s)
+			for q in zone.city.lake:pond.append(q*zone.s)
+		elif zone.forest:
 			for q in zone.forest.shore:water.append(q*zone.s)
 			for q in zone.forest.pond:pond.append(q*zone.s)
 		elif zone.id==1:
@@ -94,6 +97,7 @@ func paint(ui):
 			if inside(at,size.length()*.5):ui.draw_rect(Rect2(at-size*.5,size),Color("bb885a"))
 	elif not water.is_empty():land(ui,water,blue)
 	if not pond.is_empty():land(ui,pond,blue)
+	if zone.city:land(ui,Transform2D(0.,Vector2.ONE*zone.s,0.,Vector2.ZERO)*zone.city.courts.pool,blue)
 	for i in range(0,roads.size(),2):
 		line(ui,chart*roads[i],chart*roads[i+1],Color("d6be88ba"),2.1)
 	if zone.id==1:
@@ -106,6 +110,11 @@ func paint(ui):
 	for drop in g.field_loot.items:
 		if drop.zone==zone.id and drop.age>=g.field_loot.FLIGHT and inside(chart*drop.at):
 			ui.draw_circle(chart*drop.at,1.5,GOLD)
+	if zone.city:
+		for a in region.crowd.people:
+			if a.job not in ["guide","host","brew"]:continue
+			var pin=chart*a.pos
+			if inside(pin):ui.diamond(pin.x,pin.y,3.,AQUA)
 	for npc in zone.npcs:
 		if inside(chart*npc[1]):ui.draw_circle(chart*npc[1],2.7,GOLD)
 	for e in g.foes:

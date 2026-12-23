@@ -122,9 +122,9 @@ func handle(event):
 func row(i):return Rect2(355,283+i*92,730,80)
 
 func _process(dt):
-	if g.z.id==0 and wood.life==0:
+	if g.z.id==0 and (wood.life==0 or wood.recoil>0. or wood.popup>0.):
 		wood.tick(dt)
-		if wood.life>0:wood.hide()
+		if wood.life>0 and not training():wood.hide()
 	queue_redraw()
 
 func label(x,y,text,size=18,c=PAPER,align=0):
