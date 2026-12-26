@@ -46,7 +46,7 @@ func begin(g):
 	var weapon=g.hero.weapon
 	clones.append({"at":g.p,"dir":g.face,"age":0.,"used_q":false,"next":.12,
 		"target":null,"action":"","time":0.,"resolved":false,"walking":false,
-		"weapon":"none" if weapon<0 else ("axe" if weapon==7 else "sword")})
+		"weapon":"none" if weapon<0 else ("spear" if weapon==7 else "sword")})
 
 func tick(g,dt):
 	lock=maxf(0.,lock-dt)
@@ -150,13 +150,31 @@ func paint(sky,g,w):
 
 func body(sky,w,f,clip,frame,pixel,alpha,height):
 	var d=Pixel.heading(w.screen_vector(f.dir))
-	var row=Pixel.clips[clip][d][frame]
+	var m=w.g.hero
+	var row
+	var sheet=Pixel.atlas
+	if m.song_hanh:
+		var key=clip
+		if clip=="dodge":key="dash"
+		elif "_" in clip:
+			var weapon="fist" if f.weapon=="none" else f.weapon
+			key=weapon+("_thrust" if clip.begins_with("thrust") else "_diagonal")
+		var bank=Pixel.Song.get_set(m.female)
+		row=bank.frame(key,d,frame/12.)
+		sheet=bank.texture(row)
+	else:row=Pixel.combat_row(clip,d,frame)
 	var scale_px=pixel*w.region.pixel_scale(f.at)*Pixel.SCALE*Pixel.figure_scale
 	var feet=w.camera.unproject_position(w.region.actor_point(f.at,height+.78)/8.)+w.g.cam
 	var size=Vector2(row[2],row[3])
 	var rect=Rect2(feet+Vector2(row[4],row[5])*scale_px,size*scale_px/Pixel.DENSITY)
 	var src=Rect2(Vector2(row[0],row[1]),size)
+	if m.song_hanh:
+		scale_px=pixel*w.region.pixel_scale(f.at)*Pixel.Song.SCALE
+		rect=Rect2(feet+Vector2(row[4],row[5])*scale_px,size*scale_px)
+		src=Rect2(Vector2.ZERO,size)
 	sky.glow(feet-Vector2(0,15)*scale_px,32.*scale_px,Color(.16,.92,1.,alpha*.25))
 	for i in [-1,1]:
-		sky.draw_texture_rect_region(Pixel.atlas,Rect2(rect.position+Vector2(1.5*i*scale_px,0),rect.size),src,Color(.3,2.,2.,alpha*.32))
-	sky.draw_texture_rect_region(Pixel.atlas,rect,src,Color(.42,1.44,1.85,alpha))
+		sky.draw_texture_rect_region(sheet,Rect2(rect.position+Vector2(1.5*i*scale_px,0),rect.size),src,Color(.3,2.,2.,alpha*.32))
+	sky.draw_texture_rect_region(sheet,rect,src,Color(.42,1.44,1.85,alpha))
+	if not m.song_hanh and clip.ends_with("_spear"):
+		Pixel.Song.draw_spear(sky,feet+Vector2(row[6],row[7])*scale_px,feet+Vector2(row[8],row[9])*scale_px)

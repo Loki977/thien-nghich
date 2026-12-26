@@ -36,9 +36,9 @@ func begin(g,skill,aim):
 	var m=g.hero
 	m.equip(g.gear.kit)
 	m.begin([&"spin",&"cut",&"rise"][g.combo],minf(.31,g.cooldown[0]),aim)
-	var weapon="fist" if m.weapon<0 else ("axe" if m.weapon==7 else "sword")
+	var weapon="fist" if m.weapon<0 else ("spear" if m.weapon==7 else "sword")
 	var style=clampi(int(m.wardrobe.get("blade",0)),0,4) if m.weapon>=0 else 0
-	var tint=Pixel.EDGES[style-1] if style else ("ff973c" if weapon=="axe" else "36dfdf")
+	var tint=Pixel.EDGES[style-1] if style else ("ff973c" if weapon=="spear" else "36dfdf")
 	skill.melee=true
 	m.basic={"weapon":weapon,"clip":"cut_none" if weapon=="fist" else "cut_"+weapon,
 		"style":style,"color":Color(skill.get("tint",tint)),"combo":g.combo,"skill":skill,
@@ -46,6 +46,9 @@ func begin(g,skill,aim):
 		"amount":g.power()*skill.damage*(skill.combo if g.combo==0 else 1.),
 		"contact":CONTACT,"carry":0.,"resolved":false,"wind":false,"sounds":[],"impacts":[],
 		"frame":0,"dir":Pixel.heading(g.scene.screen_vector(aim))}
+	if m.song_hanh:
+		m.basic.bank=Pixel.Song.get_set(m.female)
+		m.basic.progress=0.
 	m.turn(g.scene.screen_vector(aim),0.)
 	if m.duration<.16:wind(g,m.basic)
 
@@ -57,6 +60,7 @@ func advance(g):
 	var m=g.hero
 	var b=m.basic
 	var u=1.-m.swing
+	if b.has("bank"):b.progress=u
 	if not b.wind and u*m.duration>=WIND*m.duration-.035:wind(g,b)
 	if u<WIND:b.frame=floori(4.*u/WIND)
 	elif u<CONTACT:b.frame=4+floori(2.*(u-WIND)/(CONTACT-WIND))
@@ -100,32 +104,21 @@ func contact(g,at,height,surface):
 	b.impacts.append(f)
 
 static func tip(b,frame):
+	if b.has("bank"):return Pixel.Song.point(b.bank.basic_row(b,frame),8)
 	var pose=Pixel.cut_pose(b,b.dir,frame)
-	var row=Pixel.clips[b.clip][pose.x][pose.y]
+	var row=Pixel.combat_row(b.clip,pose.x,pose.y)
 	return Vector2(row[8],row[9])*Pixel.SCALE*Pixel.figure_scale
 
-# Pixel/bake.cjs projects the sword guard at 5.3 and the tip at 43 from the palm.
-# The axe uses the same tip marker, but its two cutting edges sit off the shaft.
+# Span from the collar of the spearhead or the sword guard to the tip.
 func blade_span(b,scale_px):
-	var pose=Pixel.cut_pose(b,b.dir,b.frame)
-	var views=Pixel.clips[b.clip]
-	var row=views[pose.x][pose.y]
-	var unit=scale_px*Pixel.SCALE*Pixel.figure_scale
-	var grip=Vector2(row[6],row[7])*unit
-	var axis=(head-grip)/43.
-	if b.weapon=="sword":return [grip+axis*5.3,head]
-	# Recover the axe's lateral axis from opposite baked views. Averaging the
-	# vertical offsets cancels depth, including when the shaft faces the camera.
-	var front=views[0][pose.y]
-	var back=views[4][pose.y]
-	var pitch=.33
-	var x=front[8]-front[6]
-	var y=-(front[9]-front[7]+back[9]-back[7])/(2.*cos(pitch))
-	var side=Vector2(y,-x).normalized()
-	var angle=pose.x*PI/4.
-	var wing=Vector2(side.x*cos(angle),-side.y*cos(pitch)-side.x*sin(angle)*sin(pitch))*unit*row[10]*.01
-	if wing.dot(head-tip(b,b.frame-1)*scale_px)<0.:wing=-wing
-	return [grip+axis*21.+wing*13.,grip+axis*39.+wing*9.]
+	var grip
+	if b.has("bank"):
+		grip=Pixel.Song.point(b.bank.basic_row(b,b.frame),6)*scale_px
+	else:
+		var pose=Pixel.cut_pose(b,b.dir,b.frame)
+		var row=Pixel.combat_row(b.clip,pose.x,pose.y)
+		grip=Vector2(row[6],row[7])*scale_px*Pixel.SCALE*Pixel.figure_scale
+	return [grip.lerp(head,129./168. if b.weapon=="spear" else 5.3/43.),head]
 
 func refresh(g):
 	var m=g.hero
@@ -172,7 +165,7 @@ func refresh(g):
 	var side=signf(bend) if absf(bend)>2.*size else (1. if b.combo==2 else -1.)
 	var weight=1.34 if b.combo==0 else 1.
 	lead=center+normal*side*clampf(absf(bend)*1.65,span.length()*.37,span.length()*.85)*weight
-	flare=minf(size*weight*{"sword":17.,"axe":21.,"fist":6.}[b.weapon],span.length()*.27)
+	flare=minf(size*weight*{"sword":17.,"spear":21.,"fist":6.}[b.weapon],span.length()*.27)
 	build_strip(blade_span(b,scale_px) if b.weapon!="fist" else [])
 	edge=b.color
 	glow=g.scene.glow

@@ -90,7 +90,7 @@ func describe(g,id):
 		return [row[1],"%d nhịp · Một địch lướt hình sao, trống lướt thẳng"%wings.count(g.gear.kit.rank(id)),"%.0f%% · Trúng lại 25%% · %d MP · Hồi %.1f giây"%[s.damage*100,s.mp,s.cool]]
 	var line="%.0f%% uy lực · %d nhịp · Bán kính %d"%[s.damage*100,s.hits,s.radius]
 	if id in [100,101]:line+=" · Kiếm"
-	if id in [114,115]:line+=" · Rìu"
+	if id in [114,115]:line+=" · Thương"
 	if id==26:line="Duy trì %.1f giây · Dùng chung hồi chiêu R"%s.hold
 	if id==20:line="Hồi phục và bảo hộ bản thân"
 	return [row[1],line,"%d MP · Hồi %.1f giây · Tự chọn đích"%[s.mp,s.cool]]

@@ -25,6 +25,11 @@ func populate(rows):
 	stars=int(kit.rules.pet.stars)
 	for key in Rules.BASIC:
 		register(rows,"main",key,{"j":"J · Đánh thường","q":"Q · Kiếm khí","400":"F · Khai Thiên Trảm","401":"V · Huyền Kiếm Sát Trận"}[key],1,Rules.BASIC[key])
+	for level in range(1,6):
+		var water=preload("res://hero/water.gd")
+		register(rows,"main",water.WATER_ID,"Khống Thủy Thuật",level,water.water_defaults(level))
+		var fire=preload("res://hero/fireball.gd")
+		register(rows,"main",fire.ID,"Hỏa Cầu Thuật",level,fire.defaults(level))
 	for id in Gear.BOOK:
 		if id>=400:continue
 		var title=Gear.WEAPON_NAMES[id] if id>=100 else Gear.ARTS[id]

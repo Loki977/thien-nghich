@@ -96,7 +96,7 @@ func diamond(x,y,r,c):
 func portrait(i,at,r):
 	var uv=[]
 	var pts=[]
-	var sheet=preload("res://tools/CanhSac/Pixel/actor.gd").portrait_texture() if i==0 else faces
+	var sheet=preload("res://tools/CanhSac/Pixel/actor.gd").portrait_texture(g.hero) if i==0 else faces
 	var size=Vector2(sheet.get_size())/(1 if i==0 else 2)
 	var origin=Vector2(i%2,i/2)*size
 	for j in 68:
@@ -270,6 +270,12 @@ func press(a):
 		if id.begins_with("farm_"):
 			g.estate.command(g,id.substr(5))
 			return true
+		if id.begins_with("five_"):
+			if g.panel=="":g.basic_magic.cast(g,int(id.right(1)),"mouse")
+			return true
+		if id.begins_with("book_"):
+			g.learn_book(int(id.right(1)))
+			return true
 		if id.begins_with("tu_"):
 			if g.panel=="cultivation":g.cultivation.act(g,id.substr(3))
 			return true
@@ -287,6 +293,8 @@ func press(a):
 			"ok": g.accept()
 			"root_roll":
 				if g.talk_id==1 and g.initiation>0 and g.root_result.is_empty():g.begin_root_roll()
+			"root_keep":g.finish_root(false)
+			"root_books":g.open_books()
 			"root_keeper": g.find_root_keeper()
 			"gift": g.open_gift()
 			"close": g.panel=""
@@ -444,6 +452,7 @@ func _draw():
 		return
 	if atlas.map_sprite and (g.panel!="map" or not atlas.open):atlas.map_sprite.hide()
 	gate_light.hide()
+	if tablet:tablet.hide()
 	pack.stop_preview()
 	numbers.reserved.clear()
 	numbers.visible=g.panel==""
@@ -492,7 +501,7 @@ func _draw():
 		labels()
 		if g.aiming==null:
 			var at=Vector2.ZERO if g.arts.solar else g.boutique.anchor(g)
-			nameplate(at)
+			if g.hero.action not in [&"fireball",&"water_hold"]:nameplate(at)
 			if not g.awakening.visible:lessons.draw(self)
 		draw_damage()
 		if g.aiming!=null: targeting()
@@ -975,6 +984,21 @@ func skill_strip():
 	hud_at(Vector2(720,810)*(1.-ui_scale),ui_scale)
 	if g.cultivation.complete():travel_icon(Vector2(1055,737),"fly",g.flight_level>0)
 	if g.cultivation.realm>=g.RECALL_REALM:travel_icon(Vector2(1133,737),"recall",g.recall_dest>=0)
+	if g.cultivation.manual>=0 and g.initiation>=2:
+		for i in 5:
+			var x=369+i*142
+			var hover=add(Rect2(x,618,137,31),"five_"+str(i))
+			var color=Color(g.cultivation.HUES[i])
+			var wait=g.basic_magic.ready[i]
+			var title=g.cultivation.SPELLS[i]
+			if hover:
+				var level=g.cultivation.spell_level(i)
+				var mp=g.basic_magic.stats(i,level).mp
+				title="Cấp %d · %d MP"%[level,mp]
+			if wait>0.:title="%.1f giây"%wait
+			box(x,618,137,31,.91,color if hover else EDGE)
+			tx(x+14,639,str(5+i),15,color,1,bold)
+			tx(x+77,639,title,14,Color("9bb2b4") if wait>0. else IVORY,1,bold)
 	var tier=g.gear.tier
 	if tier==1:
 		box(495,652,450,39,.87,EDGE)
@@ -1158,81 +1182,12 @@ func symbol(i,a,c):
 			draw_line(Vector2(4,-8),Vector2(16,4),GOLD,2)
 	draw_set_transform(Vector2.ZERO)
 
+var tablet
 func root_seal():
-	var remaining=g.root_remaining
-	var duration=g.ROOT_REVEAL_TIME
-	var rolling=remaining>0.
-	var progress=clampf(1.-remaining/duration,0.,1.)
-	var elapsed=Time.get_ticks_msec()*.001
-	var result=g.root_result
-	var center=Vector2(720,262)
-	var c=g.cultivation
-	var tint=Color("74e6dd") if rolling else Color(c.ROOT_COLORS[result.grade])
-	var angles=[]
-	var ring=190.
-	draw_circle(center,ring,Color("061523f5"),true,-1.,true)
-	draw_arc(center,ring,0.,TAU,120,tint,2.,true)
-	draw_arc(center,ring-11.,0.,TAU,120,Color(tint,.34),1.4,true)
-	draw_arc(center,146.,0.,TAU,120,Color(tint,.39),1.,true)
-	draw_arc(center,103.,0.,TAU,80,Color(tint,.21),1.,true)
-	var spin=progress*TAU*1.38 if rolling else elapsed*.22
-	for i in 60:
-		var a=Vector2.from_angle(i*TAU/60.+spin)
-		var length=11. if i%5==0 else 3.
-		draw_line(center+a*171.,center+a*(171.-length),Color(tint,.68 if i%5==0 else .38),1.4,true)
-	for i in 5:
-		angles.append(center+Vector2.from_angle(-PI*.5+i*TAU/5.)*127.)
-	for i in 5:
-		var n=angles[i]
-		var next=angles[(i+2)%5]
-		var hue=Color(["f5d892","81ddb1","81d6ff","ff9780","ddb483"][i])
-		var lit=smoothstep(i*.12,i*.12+.18,progress)
-		if not rolling and result.grade>0:
-			lit=1. if i==result.element else .22
-			if i==result.element:
-				draw_circle(n,39.,Color(hue,.16),true,-1.,true)
-				draw_arc(n,36.,0.,TAU,48,Color(hue,.52),1.7,true)
-		draw_line(n,next,Color(hue,.21+lit*.22),2.,true)
-		draw_line(n,center.lerp(n,.56),Color(hue,.16+lit*.28),1.5,true)
-		draw_circle(n,28.,Color("0c2633"),true,-1.,true)
-		draw_arc(n,28.,0.,TAU,40,Color(hue,.35+lit*.65),1.8,true)
-		if rolling:
-			var flow=fposmod(progress*4.-i*.13,1.)
-			var spark=n.lerp(center,flow)
-			draw_line(n.lerp(center,maxf(0.,flow-.25)),spark,Color(hue,sin(flow*PI)*lit),2.8,true)
-			draw_circle(spark,4.5*lit,Color(hue,lit))
-		tx(n.x,n.y+6,c.ROOT_ELEMENTS[i],16,hue,1,bold)
-	for i in 32:
-		var u=fposmod(i*.618+(progress*2.3 if rolling else elapsed*.29),1.)
-		var d=Vector2.from_angle(i*2.4+spin)
-		var radius=lerpf(161.,38.,u) if rolling else lerpf(151.,168.,u)
-		var opacity=sin(PI*u)*(.35+progress*.48)
-		diamond(center.x+d.x*radius,center.y+d.y*radius,1.5+i%3,Color(tint,opacity))
-	if rolling:
-		var pulse=fposmod(progress*3.,1.)
-		draw_arc(center,lerpf(56.,153.,pulse),0.,TAU,72,Color(tint,.8*(1.-pulse)),2.,true)
-		tx(center.x,center.y-3,"Đang trắc linh",24,IVORY,1,serif)
-		bar(center.x-72.,center.y+19.,144.,6.,progress,tint)
-		tx(center.x,center.y+155,"Ngũ hành đang hội tụ",15,tint,1,bold)
-	else:
-		var reveal=clampf((Time.get_ticks_msec()-g.root_revealed_at)/820.,0.,1.)
-		if reveal<1.:
-			for i in 3:
-				var burst=clampf(reveal*1.28-i*.12,0.,1.)
-				draw_arc(center,lerpf(46.,188.,burst),0.,TAU,108,Color(tint,.83*(1.-burst)*sin(PI*reveal)),2.3,true)
-			for i in 24:
-				var ray=Vector2.from_angle(i*2.4)
-				var u=lerpf(72.,188.,reveal)
-				draw_line(center+ray*u,center+ray*(u+16.*(1.-reveal)),Color(tint,sin(PI*reveal)),2.,true)
-		tx(center.x,center.y-36,"KẾT QUẢ TRẮC LINH",14,tint,1,bold)
-		tx(center.x,center.y,c.root_label(result.grade,result.element),24,IVORY,1,serif)
-		tx(center.x,center.y+30,c.ROOT_NAMES[result.grade],22,tint,1,bold)
-		var upgraded=result.improved
-		var outcome="Đã thức tỉnh linh căn" if g.root_intro else ("Đã nâng linh căn" if upgraded else "Giữ linh căn hiện tại")
-		tx(center.x,center.y+155,outcome,16,tint,1,bold)
-		if upgraded:
-			box(490,464,460,34,.96,tint)
-			tx(720,487,"Chỉ số +%d%%   ·   Tốc độ tu luyện +%d%%"%[c.ROOT_STATS[result.grade],c.ROOT_SPEED[result.grade]],16,tint,1,bold)
+	if not tablet:
+		tablet=preload("res://hero/root_tablet.gd").new()
+		add_child(tablet)
+	tablet.display(self)
 
 func talk():preload("res://tools/CanhSac/dialogue.gd").draw(self)
 

@@ -171,7 +171,7 @@ func journal(g):
 	if g.z.field_id==5:return "Tây · Linh điền     Bắc · Nhà trúc     Đông · Hầm rượu     Nam · Chợ phiên"
 	if g.stage==11:return objective(g)[1]
 	if g.stage==9:return SURVEY[state.survey][4] if state.survey<3 else "Ba mảnh ghép thành bản đồ. Vào Trúc Lâm tìm Dực Vệ."
-	return ["Tạ Vân nhận dạy Dẫn Khí Quyết.","Tìm hạt giống và giúp A Đào hồi phục vườn thuốc.","Dấu chân Hỏa hồ dẫn tới một linh mạch vô chủ.","Lyra trao ấn truy tìm Dực Vệ. Luyện Khí mở Gia viên.","Mang mảnh sao về gặp Tạ Vân và nhận Đạo Ấn."][int(g.stage>=2)+int(g.stage>=6)+int(g.stage>=9)+int(g.stage>=10)]
+	return ["Tạ Vân nhận dạy Ngũ Hành Luyện Khí Quyết.","Tìm hạt giống và giúp A Đào hồi phục vườn thuốc.","Dấu chân Hỏa hồ dẫn tới một linh mạch vô chủ.","Lyra trao ấn truy tìm Dực Vệ. Luyện Khí mở Gia viên.","Mang mảnh sao về gặp Tạ Vân và nhận Đạo Ấn."][int(g.stage>=2)+int(g.stage>=6)+int(g.stage>=9)+int(g.stage>=10)]
 
 func target(g):
 	if state.harvest==0:

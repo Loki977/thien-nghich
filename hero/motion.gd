@@ -8,6 +8,8 @@ var gait=preload("res://hero/gait.gd").new()
 const ROBES=[0,4]
 var path_dye=0
 var female=false
+var song_hanh=false
+var sprite_phase=0.
 var weapon=-1
 var blade_grade=0
 var crown_grade=0
@@ -85,6 +87,7 @@ func cloth(dt,velocity):
 
 
 func reset_motion():
+	sprite_phase=0.
 	spell_motion=-1
 	meditating=false
 	gait.reset()
@@ -116,9 +119,8 @@ func equip(kit):
 	weapon=kit.types[0] if kit.gear[0] else -1
 	enhancement=kit.boost[0]
 	blade_grade=kit.gear[0]
-	crown_grade=kit.gear[1]
-	coat_grade=kit.gear[2] if kit.gear[2] else path_dye
-	pants_grade=kit.gear[3]
+	# Armor affects stats in the kit. Only the equipped weapon changes the sprite.
+	coat_grade=path_dye
 
 var spell_motion=-1
 func begin(style,seconds,dir):
@@ -175,6 +177,11 @@ func step(dt,displacement,back,scene):
 	var screen=scene.screen_vector(displacement)
 	var grounded=not (dashing or mounted or meditating or lift>1. or elevation>1. or ride>.5)
 	gait.advance(dt,screen,travel/maxf(.0001,dt),grounded)
+	if song_hanh and grounded and travel>0.:
+		# Match the new stride to the ground distance, including map depth.
+		var pixels=98. if gait.blend<.5 else 164.
+		var units=scene.region.L.S*2.*.1074*preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd").SCALE
+		sprite_phase=fposmod(sprite_phase+(displacement/Vector2(1.,scene.region.D)).length()/(pixels*units),1.)
 	cloth(dt,screen.normalized()*minf(1.5,travel/maxf(.001,dt*300.)))
 	if not dashing and lift<=1.: cycle=fposmod(cycle+TAU*travel/CYCLE_LENGTH,TAU)
 	if stride>.6 and run<.1 and not dashing: stop=.14

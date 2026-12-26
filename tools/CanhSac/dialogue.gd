@@ -24,6 +24,7 @@ static func draw(h):
 	var speaker=g.market.title(g.market.service) if street else g.z.PEOPLE[g.talk_id]
 	if g.action=="jade":speaker=g.scene.region.crowd.chosen.title
 	if g.root_remaining>0. or not g.root_result.is_empty():h.root_seal()
+	if g.action=="books":books(h,g.cultivation)
 	var lines=[]
 	for para in g.text.split("\n"):
 		var line=""
@@ -78,11 +79,34 @@ static func draw(h):
 	while size>13 and face.get_string_size(g.hero_name(),0,-1,size).x>80:size-=1
 	text(h,372,745,g.hero_name(),size,JADE)
 	action(h,460,722,137,"Rời đi [Esc]","close")
-	var roll=g.talk_id==1 and g.initiation>0 and g.root_result.is_empty()
+	if g.action in ["root_offer","root_confirm"]:
+		action(h,608,722,221,"Giữ linh căn cũ [R]","root_keep")
+	var roll=g.talk_id==1 and g.initiation>0 and g.root_result.is_empty() and g.action not in ["books","test_root"]
 	if roll:
 		if g.cultivation.can_roll():action(h,608,722,202,"Trắc linh miễn phí [R]","root_roll")
 		else:text(h,708,744,"Miễn phí lúc 00:00",19,GOLD,true)
 	var label=g.choice+" [E]"
 	var width=clampf(face.get_string_size(label,0,-1,22).x+32,169,290 if roll else 488)
 	action(h,1115-width,722,width,label,"ok",true)
+
+static func books(h,c):
+	h.box(357,59,726,506,.98,GOLD,Color("0b1d28"))
+	h.tx(720,111,"Ngũ Hành Luyện Khí Quyết",32,GOLD,1,h.serif)
+	h.tx(720,148,c.active_root()+"    ·    "+c.names(c.elements),18,JADE,1)
+	var order=c.elements.duplicate()
+	for i in 5:
+		if not i in order:order.append(i)
+	for j in 5:
+		var i=order[j]
+		var y=175+j*64
+		var hue=Color(c.HUES[i])
+		var rect=Rect2(395,y,650,54)
+		var hover=h.add(rect,"book_"+str(i))
+		h.draw_rect(rect,Color(hue,.22 if hover else .06))
+		h.draw_rect(rect,Color(hue,.9 if hover else .38),false,1.)
+		h.diamond(422,y+27,8,hue)
+		h.tx(450,y+35,"[%d]   Bản "%(i+1)+c.ROOT_ELEMENTS[i],21,hue,0,h.bold)
+		h.tx(645,y+34,c.SPELLS[i],20,Color("fff1d2"))
+		h.tx(1015,y+34,"Đề cử  ·  ×3" if c.fits(i) else "Có thể học  ·  ×2",17,JADE if c.fits(i) else GOLD,2)
+	h.tx(720,533,"Hệ số áp dụng cho điểm luyện phép của bản đã chọn. Các phép khác ×1.",16,GOLD,1)
 

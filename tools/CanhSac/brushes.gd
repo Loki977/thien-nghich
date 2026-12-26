@@ -14,8 +14,9 @@ static func sheet(file,cells):
 static func prepare():
 	if not textures.is_empty():return textures
 	sheet("spirits",{
-		"lion":Rect2i(0,0,638,595),"axe":Rect2i(652,0,576,594),
+		"lion":Rect2i(0,0,638,595),
 		"palm":Rect2i(0,596,622,658)})
+	textures.spear=preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd").spear_art()
 	sheet("elements",{
 		"sword":Rect2i(204,0,220,620),"petal":Rect2i(765,16,334,602),
 		"seal":Rect2i(0,626,626,626),"flame":Rect2i(632,626,622,626)})

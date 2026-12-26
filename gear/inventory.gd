@@ -158,6 +158,7 @@ func preview_unit(rect,pet_mode,framed=true):
 		puppet.model.wardrobe=g.hero.wardrobe
 		puppet.model.coat_skin=g.hero.coat_skin
 		puppet.model.female=g.hero.female
+		puppet.model.song_hanh=g.hero.song_hanh
 		puppet.portrait=true
 		puppet.model.realm=g.cultivation.realm
 		puppet.model.phase=time
@@ -753,6 +754,15 @@ func run(cmd):
 	if cmd.begins_with("tab"):
 		reset()
 		tab=int(cmd.substr(3))
+		return
+	if cmd=="basic_book":
+		g.cultivation.tab=3
+		g.menu("cultivation")
+		return
+	if cmd in ["use_basic","use_basic_key"] and page==4 and current in canopy.PAGES[4] and g.panel in ["arts","tree"]:
+		var old=g.panel
+		g.panel=""
+		if not g.basic_magic.cast(g,current-600,"key" if cmd=="use_basic_key" else "mouse"):g.panel=old
 		return
 	if cmd.begins_with("page"):
 		page=int(cmd.substr(4))

@@ -90,11 +90,9 @@ func run():
 	assert(gate.selected==2)
 	assert(gate.page==1 and gate.score.current==1)
 	assert(gate.PATHS==["Tu Tiên","Tu Thần"])
+	assert(gate.hair_id()==15 and gate.puppet.model.song_hanh)
 	gate.sex(1)
-	for id in [36,37,38,39,18]:
-		assert(gate.hair_id()==id)
-		gate.cycle_hair(1)
-	assert(gate.hair_id()==19)
+	assert(gate.hair_id()==36 and gate.puppet.model.song_hanh)
 	for i in 8:gate.rotate_preview(1)
 	assert(gate.heading==0 and gate.puppet.model.direction.is_equal_approx(Vector2.DOWN))
 	gate.pick(1)
@@ -106,17 +104,20 @@ func run():
 	g.music.score.switch_to(3)
 	if DisplayServer.get_name()!="headless":assert(g.music.score.voices[g.music.score.active].playing)
 	g.music.score.switch_to(2)
-	assert(g.hunts.starter_hair==19)
+	assert(g.hunts.starter_hair==36)
 	var pixel=preload("res://tools/CanhSac/Pixel/actor.gd")
-	assert(pixel.hair==19 and g.hero.coat_skin==-1)
+	assert(pixel.hair==36 and g.hero.coat_skin==-1)
 	assert(pixel.atlas.get_width()==4096)
 	assert(g.gear.stats.skill==g.gear.calculate_stats().skill)
+	g.hunts.starter_hair=19
 	g.hunts.market.style.hair=6
 	g.boutique.shop.update(g)
 	assert(pixel.atlas.get_width()==4096)
+	assert(g.hero.song_hanh and pixel.hair==36 and g.hunts.starter_hair==19)
+	g.hunts.starter_hair=36
 	g.hunts.market.style.erase("hair")
 	g.boutique.shop.update(g)
-	assert(pixel.hair==19)
+	assert(pixel.hair==36)
 	g.cultivation.realm=5
 	g.boutique.shop.update(g)
 	assert(g.hero.coat_skin==12)
@@ -175,7 +176,7 @@ func run():
 	g.load_state()
 	assert(g.cultivation.breath==16. and g.cultivation.breath_seconds()==25.)
 	assert(g.settings.moonlight==2 and g.estate.is_night() and g.estate.clock_text()=="02:00")
-	assert(g.hunts.starter_hair==19)
+	assert(g.hunts.starter_hair==36)
 	assert(g.titles.current(g)==3 and g.hero_name()=="Tuyết Nhi" and g.story.dao==1)
 	g.test=true
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))

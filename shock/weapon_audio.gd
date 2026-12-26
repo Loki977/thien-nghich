@@ -2,7 +2,7 @@ extends RefCounted
 
 # Original mono Foley, synthesised once. Keep cosmetic randomness out of combat rolls.
 const RATE=24000
-const LENGTH={"sword":.166,"axe":.205,"fist":.113,"flesh":.148,"metal":.29,
+const LENGTH={"sword":.166,"spear":.205,"fist":.113,"flesh":.148,"metal":.29,
 	"stone":.193,"wood":.166,"ice":.235,"fire":.226,"bolt":.177}
 var rng=RandomNumberGenerator.new()
 var last={}
@@ -32,7 +32,7 @@ func sample(cue,variant):
 	var body=0.
 	var phase=0.
 	var ratio=[.93,1.,1.09][variant]
-	var rush=cue in ["sword","axe","fist"]
+	var rush=cue in ["sword","spear","fist"]
 	for i in samples.size():
 		var t=float(i)/RATE
 		var u=t/LENGTH[cue]
@@ -49,7 +49,7 @@ func sample(cue,variant):
 			band+=f*(n-low-.38*band)
 			phase+=TAU*hz/RATE
 			v=(band*.66+body*1.45+.09*sin(phase)+hiss*.1)*sweep
-			v+=body*(.62 if cue=="axe" else .23)*sin(PI*u)
+			v+=body*(.62 if cue=="spear" else .23)*sin(PI*u)
 		else:
 			var strike=hiss*exp(-164.*t)
 			var thump=sin(TAU*ratio*(96.*t+2.6*(1.-exp(-85.*t))))*exp(-29.*t)

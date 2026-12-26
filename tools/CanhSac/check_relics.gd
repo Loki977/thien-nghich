@@ -10,11 +10,11 @@ func start():
 	var c=g.cultivation
 	for realm in [1,5,13,14,24,25,35,36,45,46,54]:
 		c.realm=realm
-		var ceiling=4+int(realm>=14)+int(realm>=25)+int(realm>=36)+int(realm>=46)
+		var ceiling=5
 		assert(c.grade_from_draw(999)==ceiling)
 		assert(c.grade_from_draw(0)==0)
 		c.root_grade=ceiling
-		assert(c.heavenly() and c.breath_seconds()==10.)
+		assert(c.heavenly() and is_equal_approx(c.breath_seconds()*1.2,10.))
 	c.realm=7
 	c.root_grade=4
 	g.change_zone(2)

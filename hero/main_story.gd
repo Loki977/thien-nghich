@@ -283,7 +283,7 @@ func text_for(g,s):
 	if k.begins_with("kill"):return "Hạ "+g.z.PEOPLE[int(k.substr(4))]+" ×%d"%n
 	match k:
 		"stage":return {1:"Nhận túi của Tạ Vân",2:"B · Mở túi gấm",3:"Gặp A Đào xin giống",4:"E · Gieo một luống",5:"E · Hái cây đã chín",6:"Giao thuốc cho A Đào",8:"Hạ 4 Hỏa hồ",9:"Nhận ấn từ Lyra",10:"Hạ Dực Vệ tại Trúc Lâm",11:"Gặp Tạ Vân nhận Đạo Ấn"}[n]
-		"init":return ["","Trắc linh căn","Học Dẫn Khí Quyết","N · Dẫn khí · "+g.cultivation.breath_span(),"","U · Luyện Hồi Xuân Đan"][n]
+		"init":return ["","Trắc linh căn","Học Ngũ Hành Luyện Khí Quyết","N · Dẫn khí · "+g.cultivation.breath_span(),"","U · Luyện Hồi Xuân Đan"][n]
 		"realm":return "U · Đạt "+g.cultivation.data.realms[n-1].name_vi.get_slice(" (",0)
 		"survey":return g.estate.SURVEY[n-1][3]
 		"talk":return "Gặp "+g.z.PEOPLE[n]

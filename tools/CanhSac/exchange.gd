@@ -28,6 +28,7 @@ func mannequin(h):
 	actor.model.direction=Vector2.from_angle(PI*.5+(floorf(actor.model.phase/2.) if fitting_angle<0 else fitting_angle)*PI*.25)
 	actor.model.equip(h.g.gear.kit)
 	actor.model.female=h.g.hero.female
+	actor.model.song_hanh=h.g.hero.song_hanh
 	actor.model.realm=h.g.hero.realm
 	actor.model.wardrobe=h.g.hero.wardrobe
 	actor.model.coat_skin=h.g.hero.coat_skin

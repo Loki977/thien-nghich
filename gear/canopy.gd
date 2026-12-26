@@ -9,12 +9,14 @@ const PAGES=[
 	[18,100,19,20,22,114,21,23,24,101,25,26,115,27,0,1,2,3,400,401],
 	[4,5,6,7,8,9,10,11,12,13,14,15,16,17],
 	[300,302,303,304,28,29,30],
-	[400,401]]
-const GROUPS=["Chiêu thức","Nội công","Tâm pháp","Tuyệt kỹ"]
+	[400,401],
+	[603,602,604,600,601]]
+const GROUPS=["Chiêu thức","Nội công","Tâm pháp","Tuyệt kỹ","Cơ bản"]
 var textures={}
 const EXTRA=[100,101,114,115,300,301,302,303,400,401]
 
 func icon(id):
+	if id in [114,115]:return preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd").icon(id-107)
 	if id==304:id=503
 	var n=id if id<31 else (41+id-500 if id>=500 else 31+EXTRA.find(id))
 	if not textures.has(n):
@@ -57,7 +59,7 @@ func paint(v,id,mid,size,rank):
 
 const TALENTS=["+6 công và thuật mỗi bậc","Vạn Kiếm phòng hộ [R]","+24 sinh lực mỗi bậc","Giảm hồi chiêu R 0,9 giây"]
 const NOTES=["Quét quanh người","Chém chéo hai lần","Hồi máu và đỡ đòn trong 3,5 giây","Kiếm xoay quanh người","Xé đất dọc đường kiếm","Hút máu khi xuất chiêu","Truy kích nhiều mục tiêu","Làm choáng trong 2 giây","Kiếm rơi liên tiếp","Bùng nổ diện rộng"]
-const WEAPONS={100:"Phóng kiếm khí xuyên hàng địch",101:"Nhật thực bùng nổ quanh thân",114:"Bổ rìu gây choáng 1 giây",115:"Ba đợt hỏa diễm quanh thân"}
+const WEAPONS={100:"Phóng kiếm khí xuyên hàng địch",101:"Nhật thực bùng nổ quanh thân",114:"Giáng thương gây choáng 1 giây",115:"Ba đợt hỏa diễm quanh thân"}
 func level(h,id):
 	if id==304:return h.g.shadow.rank
 	if id>=300: return h.g.tree[id-300]
@@ -182,22 +184,133 @@ func draw(h):
 	h.btn(1165,46,61,40,"×","close")
 	v.draw_line(Vector2(55,96),Vector2(1225,96),Color("ae986754"))
 	v.draw_line(Vector2(699,119),Vector2(699,631),Color("ae986762"))
-	for i in 4:
-		var pos=Vector2(98,168+i*132)
+	for i in GROUPS.size():
+		var pos=Vector2(98,158+i*108)
 		var on=h.page==i
 		var rect=Rect2(pos-Vector2(51,42),Vector2(102,98))
 		var tone=GOLD if on or rect.has_point(h.mouse) else MIST
-		if i<3:v.draw_line(pos+Vector2(0,62),pos+Vector2(0,97),Color("827966"))
+		if i<4:v.draw_line(pos+Vector2(0,60),pos+Vector2(0,73),Color("827966"))
 		v.diamond(pos.x,pos.y,29,tone)
 		v.diamond(pos.x,pos.y,27,Color("20383a") if on else Color("101b22"))
-		glyph(h,[100,9,302,400][i],pos,31,on)
+		if i==4:emblem(v,pos,3,16.,time)
+		else:glyph(h,[100,9,302,400][i],pos,31,on)
 		h.tx(pos.x,pos.y+49,GROUPS[i],15,tone)
 		h.targets.append([rect,"page"+str(i)])
+	if h.page==4:
+		basic_spells(h,time)
+		return
 	var entries=h.g.path_arts.ORDER if h.g.story.dao==1 and h.page==0 else PAGES[h.page]
 	for i in entries.size():card(h,entries[i],i,time)
 	var footer="Thánh quang · Triệu hồi · Vong linh · Độc thuật" if h.g.story.dao==1 else "Kiếm khí · Kiếm trận · Kiếm ý"
 	h.tx(412,672,footer if h.page==0 else "%s · %d môn"%[GROUPS[h.page],entries.size()],16,PAPER)
 	details(h)
+
+func emblem(v,at,i,r,time):
+	var hue=Color(["ffcf75","74efaf","67dcff","ff8035","e1ad78"][i])
+	v.draw_circle(at,r*1.09,Color("07131c"))
+	v.draw_arc(at,r,0.,TAU,48,Color(hue,.68),1.25,true)
+	for j in 5:v.draw_circle(at,r*(.93-.11*j),Color(hue,.07))
+	for j in 3:
+		var u=time*.68+2.094*j
+		v.draw_arc(at,r*.86,u,u+1.1,16,Color(hue,.85),1.4,true)
+	if i==3:
+		for j in 3:
+			var flame=PackedVector2Array()
+			for k in 32:
+				var a=TAU*k/32.
+				var q=Vector2(cos(a)*.49,sin(a)*.51)
+				q.y-=pow(maxf(0.,-q.y*2.),4.)*.34
+				q.x+=sin(q.y*5.+time*4.)*maxf(-q.y,0.)*.25
+				flame.append(at+r*(q*(1.-.27*j)+Vector2.DOWN*(.14+.066*j)))
+			v.draw_colored_polygon(flame,Color(["ef4022","ffac1d","fff6bd"][j]))
+	elif i==2:
+		var drop=PackedVector2Array()
+		for k in 40:
+			var a=k*TAU/40.
+			var p=Vector2(cos(a)*(.42+.20*sin(a)),sin(a)*.56)
+			p.y-=pow(maxf(0.,-sin(a)),7.)*.16
+			drop.append(at+p*r)
+		v.draw_colored_polygon(drop,hue)
+		v.draw_arc(at+Vector2(0,r*.14),r*.29,.4,2.6,16,Color("176a96"),r*.09,true)
+		v.draw_circle(at+Vector2(-.145,.02)*r,r*.093,Color("edffff"))
+	elif i==0:
+		for j in 3:
+			var a=j*TAU/3.+time*.68
+			var d=Vector2.from_angle(a)
+			var mid=at+d*r*.55
+			var w=d.orthogonal()*r*.21
+			v.draw_colored_polygon([mid+d*r*.18,mid+w,mid-d*r*.23,mid-w],hue)
+			v.draw_arc(at,r*.56,a+.34,a+1.45,13,Color(hue,.71),1.4,true)
+		v.diamond(at.x,at.y,r*.26,PAPER)
+	elif i==1:
+		for j in 3:
+			var a=time+j*TAU/3.
+			for k in 12:
+				var p=at+Vector2.from_angle(a+k*.15)*(.7-k*.041)*r
+				v.draw_circle(p,(.04+k*.009)*r,hue)
+	else:
+		for j in 3:
+			var p=at+Vector2((j-1)*r*.37,0)
+			var d=Vector2.UP*r*(.67 if j==1 else .43)
+			v.draw_colored_polygon([p+d,p+Vector2.RIGHT*r*.18,p-d*.83,p-Vector2.RIGHT*r*.18],hue.lerp(PAPER,j*.22))
+
+func basic_spells(h,time):
+	var g=h.g
+	var v=h.view
+	var c=g.cultivation
+	var magic=g.basic_magic
+	var learned=c.manual>=0 and g.initiation>=2
+	var selected=h.current-600
+	var level=c.spell_level(selected)
+	var tint=Color(c.HUES[selected])
+	for n in 5:
+		var i=PAGES[4][n]-600
+		var y=119+104*n
+		var tone=Color(c.HUES[i])
+		var rect=Rect2(178,y,485,87)
+		var active=i==selected
+		h.frame(rect,Color("20383e") if active else Color("0b1b24"),tone if active or rect.has_point(h.mouse) else Color("37505a"),8)
+		emblem(v,Vector2(228,y+43),i,30.,time)
+		h.tx(278,y+36,c.SPELLS[i],21,PAPER,0)
+		h.tx(278,y+64,c.ROOT_ELEMENTS[i]+("   ·   Chuyên tu" if i==c.manual else ""),16,tone,0)
+		h.tx(631,y+35,"[%d]"%(5+i),19,GOLD,2)
+		h.tx(631,y+64,"Cấp %d / 5"%c.spell_level(i) if learned else "Chưa học",16,JADE if learned else MIST,2)
+		h.targets.append([rect,"skill"+str(i+600)])
+	h.tx(418,667,"Ngũ Hành Luyện Khí Quyết   ·   Phím 5 – 9",17,GOLD)
+	v.tx(742,159,c.SPELLS[selected],30,PAPER,0,v.serif)
+	emblem(v,Vector2(1138,157),selected,45.,time)
+	h.tx(744,195,"Hệ "+c.ROOT_ELEMENTS[selected]+"   ·   Cơ bản   ·   Phím %d"%(5+selected),17,tint,0)
+	var a=magic.stats(selected,level)
+	var info=["Cuốn các mảnh vật chất rồi phóng về phía địch.","Tụ gió dưới chân và nhảy theo hướng di chuyển.","Ngưng tụ hơi nước thành cầu, làm chậm kẻ địch.","Tụ hỏa trước mặt, bắn về địch gần nhất trong tầm.","Dựng gai đá dưới chân mục tiêu."][selected]
+	h.tx(744,254,info,17,PAPER,0)
+	h.tx(744,292,"%d MP     ·     Hồi %.1f giây     ·     Tầm %d"%[a.mp,a.cool*g.gear.cooldown_factor(),a.reach if selected!=1 else 180+32*(level-1)],17,JADE,0)
+	if selected==3:
+		h.tx(744,334,"Hợp nhất  ·  Một đại hỏa cầu" if a.final else "%d cầu lửa  ·  Nổ trong bán kính %d"%[a.count,a.radius],19,GOLD,0)
+		h.tx(744,368,"Tổng ×%.2f Thuật   ·   Nung %.1f giây"%[a.damage,a.burn_time],17,PAPER,0)
+		h.tx(744,401,"Ngày vàng  ·  Đông lam  ·  Đêm đỏ tím",16,tint,0)
+		h.tx(744,438,"Cấp 1–4 tăng số cầu. Cấp 5 hợp thành một cầu lớn.",16,MIST,0)
+	elif selected==2:
+		h.tx(744,334,"%d cầu nước   ·   Chậm 45%% trong %.1f giây"%[a.count,a.slow],19,GOLD,0)
+		h.tx(744,368,"Tổng ×%.2f Thuật   ·   Bán kính %d"%[a.damage,a.radius],17,PAPER,0)
+		h.tx(744,401,"Cấp 5   ·   Nhả sớm để bắn, giữ 2 giây hóa rồng.",16,tint,0)
+		h.tx(744,438,"Thủy long bay quanh người 6 giây, không gây sát thương.",15,MIST,0)
+	elif selected==1:
+		h.tx(744,352,"Độ cao %d   ·   Tăng độ cao và tầm xa mỗi cấp."%(46+10*(level-1)),17,GOLD,0)
+	else:
+		h.tx(744,352,"×%.2f Thuật    ·    Bán kính %d"%[magic.POWER[selected]*(1.+.15*(level-1)),magic.RADIUS[selected]],17,GOLD,0)
+	v.draw_line(Vector2(743,467),Vector2(1213,467),Color("cbb78460"))
+	if not learned:
+		h.tx(744,512,"Gặp Tạ Vân, chọn một bản Luyện Khí Quyết.",17,GOLD,0)
+		h.btn(744,559,292,52,"Xem linh căn","basic_book",true)
+		return
+	var xp=c.spell_xp[selected]%c.XP_STEP
+	h.tx(744,508,"Cấp %d / 5"%level,19,GOLD,0)
+	h.tx(1206,508,"Viên mãn" if level==5 else "Điểm luyện  %d / %d"%[xp,c.XP_STEP],16,JADE,2)
+	for j in 5:
+		v.draw_rect(Rect2(745+j*93,526,86,5),tint if j<level else Color("384952"))
+	var ready=magic.ready[selected]<=0. and g.qi>=a.mp
+	h.btn(744,568,289,52,"Thi triển   [%d]"%(5+selected) if ready else ("Đang hồi chiêu" if magic.ready[selected]>0 else "Thiếu MP"),"use_basic",true,ready)
+	h.tx(744,655,"Thi triển thành công sẽ tích điểm luyện phép.",16,MIST,0)
 
 func details(h):
 	var v=h.view

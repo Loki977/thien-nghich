@@ -542,18 +542,9 @@ func weapon(hand):
 	orb(GOLD,-11,0,2)
 	pix(SUN,-12,-1,2,1)
 	if held==7:
-		line(INK,6.,[7,0,41,0])
-		line(BRONZE,3.,[7,0,41,0])
-		for x in [11,29,32,41]: pix(GOLD,x,-2,2,4)
-		poly(INK,[26,-16,35,-11,42,-12,46,-6,41,0,45,8,40,15,31,17,23,14,29,10,32,3,32,-5])
-		poly(DEEP,[29,-13,36,-9,41,-10,44,-6,39,1,43,8,39,13,31,15,26,14,32,9,34,2,34,-5])
-		poly(tint.darkened(.25),[29,14,34,7,39,3,42,8,37,12])
-		line(tint,2.,[29,-13,35,-11,41,-10,44,-6])
-		line(tint,3.,[26,14,32,15,39,13,43,8])
-		line(SILK,1.8,[30,-13,39,-10,42,-10])
-		star(GOLD,37,0,6.)
-		orb(tint,37,0,2.2)
-		if grade>=4:line(GOLD,2.,[31,-6,38,-3,38,6,32,11])
+		var shaft=Vector2.from_angle(angle)*64.
+		pixel_actor.Song.draw_spear(self,hand*Vector2(mirror,1.),(hand+shaft)*Vector2(mirror,1.))
+		frame(hand,angle)
 	else:
 		poly(INK,[5,-4,44,-3,54,0,43,4,6,4])
 		poly(tint.darkened(.44),[7,-2,44,-2,52,0,43,3,8,3])

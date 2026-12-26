@@ -6,7 +6,7 @@ const JADE=Color("79e4cd")
 const PALE=Color("d6e7e9")
 const DIM=Color("90afb9")
 const DIR=["Nam","Đông Nam","Đông","Đông Bắc","Bắc","Tây Bắc","Tây","Tây Nam"]
-const VERB={"idle":"Đứng","walk":"Đi bộ","run":"Chạy","strike":"Tấn công","storm":"Bão","invoke":"Triệu hồi","hurt":"Trúng đòn","land":"Hạ đất","fly":"Bay","dodge":"Né","cast":"Thi triển","sit":"Thiền","ride":"Cưỡi","plant":"Cắm kiếm","sky":"Ngự kiếm","cut_none":"Chém tay","thrust_none":"Đấm","cut_sword":"Chém kiếm","thrust_sword":"Đâm kiếm","cut_axe":"Bổ rìu","thrust_axe":"Đâm rìu"}
+const VERB={"idle":"Đứng","walk":"Đi bộ","run":"Chạy","strike":"Tấn công","storm":"Bão","invoke":"Triệu hồi","hurt":"Trúng đòn","land":"Hạ đất","fly":"Bay","dodge":"Né","cast":"Thi triển","sit":"Thiền","ride":"Cưỡi","plant":"Cắm kiếm","sky":"Ngự kiếm","cut_none":"Chém tay","thrust_none":"Đấm","cut_sword":"Chém kiếm","thrust_sword":"Đâm kiếm","cut_spear":"Chém thương","thrust_spear":"Đâm thương"}
 var db
 var ui=Control.new()
 var table=Tree.new()
@@ -318,6 +318,9 @@ func show_entry(row):
 			for j in int(data.get("pages",1)):
 				sheets.append(ImageTexture.create_from_image(Image.load_from_file(path+("" if j==0 else "_"+str(j))+".png")))
 			if row.kind=="hero":
+				for verb in ["cut","thrust"]:
+					clips.erase(verb+"_axe")
+					clips[verb+"_spear"]=clips[verb+"_none"]
 				anchors=Data.P.Couture.female_anchors if row.key.to_int()>=18 else Data.P.Couture.anchors
 			note="Khớp trang phục và vũ khí" if row.kind=="hero" else "Điểm neo gốc của từng khung"
 			if tab=="Boss":update_boss_info()
@@ -491,6 +494,10 @@ func paint():
 		var span=Vector2(f[2],f[3])
 		var page=int(f[7]) if chosen.kind=="atlas" and f.size()>7 else 0
 		art.draw_texture_rect_region(sheets[page],Rect2(Vector2(f[4],f[5]),span*ratio),Rect2(Vector2(f[0],f[1]),span))
+		if chosen.kind=="hero" and clips.keys()[action.selected].ends_with("_spear"):
+			var source=clips[clips.keys()[action.selected].replace("_spear","_sword")][direction.selected][frame]
+			var hand=Vector2(f[6],f[7])
+			Data.P.Song.draw_spear(art,hand,hand+Vector2(source[8]-source[6],source[9]-source[7])*1.36)
 		if chosen.key=="deva" and f[6].has("flame0"):Data.P.Pixel.fox_fire(art,f,1.,frame/24.)
 	elif chosen.kind=="crowd":
 		var i=int(chosen.key)

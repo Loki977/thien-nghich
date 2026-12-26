@@ -132,10 +132,9 @@ func update(g):
 	g.gear.kit.rules.items.slots+=40*int(d.owned.has("ring195"))+30*int(d.owned.has("bag110"))
 	g.gear.kit.rules.items.slots=mini(200,int(g.gear.kit.rules.items.slots)+int(d.get("extra_space",0)))
 	g.hero.wardrobe=d.style
-	var look=int(d.style.get("hair",g.hunts.get("starter_hair",6 if g.hero.female else 0)))
-	# Wardrobe IDs remain stable. The same item has a separate female rig.
-	if g.hero.female and look in range(1,15):look+=20
-	preload("res://tools/CanhSac/Pixel/actor.gd").switch_hair(look)
+	# Retain old IDs and purchased cosmetics in the save, render only Song Hành.
+	g.hero.song_hanh=true
+	preload("res://tools/CanhSac/Pixel/actor.gd").switch_hair(36 if g.hero.female else 15)
 	g.gear.kit.condition=d.wear
 	if last_mount!=int(d.mount):
 		var pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")

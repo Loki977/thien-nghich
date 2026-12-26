@@ -47,14 +47,12 @@ func _init(lite=false):
 	for id in Z.PEOPLE.size():
 		if A.is_creep(id):
 			add("Quái thường",Z.PEOPLE[id],"creep",id,"\n".join(locations.get(id,["Chưa có bãi quái"]))+"\nChân  %d    Cánh  %d"%[A.PAWS.get(id,[]).size(),A.WINGS.get(id,[]).size()])
-	var entry=preload("res://hero/entry.gd").new()
-	var styles={}
-	for sex in entry.HAIR.size():
-		entry.gender=sex
-		for j in entry.HAIR[sex].size():
-			entry.haircut=j
-			styles["Style"+str(entry.hair_id())]=("Nữ" if sex else "Nam")+" · "+entry.HAIR[sex][j]
-	entry.free()
+	# Legacy atlases remain inspectable independently of character creation.
+	var styles={
+		"Style15":"Nam · Mặc Phong","Style16":"Nam · Bạch Vân","Style17":"Nam · Tùng Ảnh",
+		"Style36":"Nữ · Thanh Liên","Style37":"Nữ · Hồng Kết","Style38":"Nữ · Kim Chi","Style39":"Nữ · Song Điệp",
+		"Style18":"Nữ · Song Bện","Style19":"Nữ · Nguyệt Sương","Style20":"Nữ · Song Hoàn","Style35":"Nữ · Tuyết Liên"
+	}
 	add("Nhân vật","Vân Trì","hero","VanTri","Mẫu gốc")
 	var bosses=preload("res://foe_rules.gd").BOSSES
 	for file in DirAccess.get_files_at(ROOT+"Bestiary"):
@@ -77,7 +75,7 @@ func _init(lite=false):
 			if key=="VanTri":continue
 			var prefix=FileAccess.open(ROOT+file,FileAccess.READ).get_buffer(32).get_string_from_utf8()
 			if not prefix.begins_with('{"idle":') and not read("tools/CanhSac/Pixel/"+key).has("idle"):continue
-			add("Nhân vật",styles.get(key,key),"hero",key,"Pixel / "+key)
+			add("Nhân vật",styles.get(key,key),"hero",key,"Atlas cũ / "+key)
 	for i in (crowd.get_height()/88/8)*4:
 		add("Nhân vật","Dân làng %02d"%(i+1),"crowd",i,"Thôn Vân Khê · Chợ")
 	items()

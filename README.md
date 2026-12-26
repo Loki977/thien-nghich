@@ -8,7 +8,7 @@ Tài liệu này dành cho người phát triển và AI tiếp tục dự án. 
 
 1. Mở [Choi Van Khe 2.5D.bat](Choi%20Van%20Khe%202.5D.bat) ở thư mục gốc. Tệp này tìm Godot 4.7.2 trong `..\Luminara-tools\godot` và nhập tài nguyên khi cần. Cũng có thể mở [project.godot](project.godot) bằng Godot 4.7.2 và bấm F5.
 2. Đăng ký tài khoản trên máy hoặc dùng tài khoản nội bộ `test` với mật khẩu `123`. Tài khoản này truy cập các nhân vật có sẵn trên máy. Dùng tài khoản riêng nếu muốn bắt đầu một lượt chơi mới.
-3. Chọn máy chủ. Mỗi tài khoản có ba ô máy chủ cục bộ, mỗi ô chứa một nhân vật. Máy chủ có nhân vật sẽ tải thẳng vào thế giới. Máy chủ trống mở màn tạo nhân vật. Dùng hai mũi tên bên cạnh nhân vật để xem tám hướng và hai mũi tên ở mục tóc để đổi kiểu tóc.
+3. Chọn máy chủ. Mỗi tài khoản có ba ô máy chủ cục bộ, mỗi ô chứa một nhân vật. Máy chủ có nhân vật sẽ tải thẳng vào thế giới. Máy chủ trống mở màn tạo nhân vật. Chọn nam hoặc nữ rồi dùng hai mũi tên bên cạnh nhân vật để xem tám hướng.
 
 Game hiện chạy ngoại tuyến. Tên máy chủ dùng để phân biệt các hồ sơ trên thiết bị. Dữ liệu không đồng bộ giữa các máy.
 
@@ -25,16 +25,74 @@ Game hiện chạy ngoại tuyến. Tên máy chủ dùng để phân biệt cá
 | F3, F5, F7 | Sổ hành trình, danh hiệu, cửa hàng |
 | Esc | Đóng bảng hoặc mở tùy chọn |
 
-Một số chức năng mở theo tiến độ. Một giờ thực tương ứng một ngày trong game. Dẫn khí lần đầu kéo dài 10–30 giây thực theo linh căn. Thời gian kể trong đoạn dẫn khí chỉ mang ý nghĩa cốt truyện.
+Một số chức năng mở theo tiến độ. Một giờ thực tương ứng một ngày trong game. Dẫn khí lần đầu kéo dài 8,33–30 giây thực theo linh căn. Thời gian kể trong đoạn dẫn khí chỉ mang ý nghĩa cốt truyện.
+
+## Trắc linh và Ngũ Hành Luyện Khí Quyết
+
+Gặp Tạ Vân ở sân đình Vân Khê, nhấn **E** để trắc, đợi rãnh trên thạch bàn sáng tới mép rồi xác nhận. Chỉ những ô có trong kết quả mới sáng. Chọn một trong năm bản bằng chuột hoặc phím **1–5**. Phím **E** nhận bản đề cử đầu tiên. Bản lưu đã qua nhập môn có thể chọn sách tại **U → Linh căn**. Nhấn **N** để ngồi thiền.
+
+| Loại | Hành | Tỉ lệ | Hệ số chỉ số | Hệ số tu luyện |
+| --- | --- | ---: | ---: | ---: |
+| Tạp | 5 | 55% | 1,00 | 1,00 |
+| Tứ | 4 | 30% | 1,04 | 1,10 |
+| Tam | 3 | 12% | 1,08 | 1,22 |
+| Song | 2 | 2,7% | 1,14 | 1,38 |
+| Thuần | 1 | 0,2% | 1,22 | 1,60 |
+| Tiên thiên | Hợp cả 5 | 0,1% | 1,464 | 1,92 |
+
+Các giá trị mặc định trong [cultivation.gd](hero/cultivation.gd) giữ năm hệ số đầu của game, chia 3 phần nghìn cuối cho thuần và tiên thiên. Mọi cảnh giới dùng chung sáu bậc. Tiên thiên nhân 1,20 lên **tổng** của thuần. Hệ số chỉ số áp dụng sau trang bị, phái và bảo vật, trước tùy chỉnh thử nghiệm, cho HP, MP, Công, Thuật và Thủ. Hệ số tu luyện dùng cho linh khí thiền và offline, giữ phần lẻ. Lượng khí từ hạ quái và EXP cấp nhân vật tính riêng.
+
+Mỗi nhân vật có một lượt mỗi ngày theo lịch máy, tính cả lần đầu. Kết quả được lưu ngay khi trắc. Đóng bảng hoặc tải lại rồi gặp Tạ Vân để xem tiếp lượt đang chờ. **R** khi nói chuyện để trắc lại vào ngày mới. Nếu tốt hơn, **R** để giữ, **E** xem hậu quả và **E** lần nữa để đổi. Chỉ khi đổi mới mất điểm tinh lọc, điểm luyện của năm phép và một đại cảnh giới. Giữ tầng trong giới hạn mới, bỏ qua các ID đã nghỉ 2–4 và dừng ở Phàm Nhân. Sách, vật phẩm và võ học độc lập được giữ. Kỹ năng chưa đủ điều kiện cảnh giới dùng quy tắc tạm khóa của game.
+
+Trong **U → Linh căn**, Tẩy Linh Sa cho 10 điểm mỗi viên, nhận 1 mỗi 5 quái. Đủ lần lượt 30, 60, 100, 150, 240 điểm thì dùng 1 Phá Cảnh Ấn để nâng một bậc. Nhận 1 Ấn mỗi 30 quái hoặc khi hạ boss. Hai vật phẩm được lưu bằng số lượng trong phần tu luyện như Linh Thạch. Giữ hành của sách nếu có, rồi ưu tiên theo thứ tự ngũ hành. Tiên thiên tương hợp toàn bộ. Tinh lọc không phạt cảnh giới hoặc điểm phép.
+
+### Năm phép nhập môn
+
+Quy ước tạm trong [five_arts.gd](hero/five_arts.gd) cho phép học đủ năm phép với bất kỳ bản nào. Mỗi lần thi triển hợp lệ tăng 1 điểm luyện. Phép chuyên tu tăng 2 điểm, hoặc 3 nếu hợp linh căn. Mỗi 10 điểm lên 1 cấp, tối đa cấp 5. Bấm nút trên thanh phép hoặc dùng phím số. Các phép công kích hướng về địch gần nhất trong tầm, nếu không có địch thì dùng hướng mặt. Bấm **L → Cơ bản** để xem mô tả, cấp, điểm luyện, MP và thời gian hồi. Chọn phép rồi bấm **Thi triển** hoặc dùng phím tương ứng. Cả hai phái dùng chung bảng này. Kỹ năng ở các trang khác vẫn dùng ô riêng.
+
+| Phím | Bản | Phép | Tác dụng |
+| --- | --- | --- | --- |
+| 5 | Kim | Khu vật thuật | Dùng khí cuốn và phóng mảnh vật chất |
+| 6 | Mộc | Ngự phong | Tụ gió ở chân và nhảy theo hướng di chuyển hoặc hướng mặt, cấp cao tăng độ cao và tầm xa |
+| 7 | Thủy | Khống Thủy Thuật | Nhấn để bắn cầu nước, cấp 5 giữ 2 giây để hóa rồng |
+| 8 | Hỏa | Hỏa Cầu Thuật | Tụ lửa, phóng cầu về phía địch, gây nổ và nung khi chạm |
+| 9 | Thổ | Địa thứ | Gai đá trồi lên dưới mục tiêu |
+
+Bản lưu cũ giữ mã tóc và ngoại trang. Linh căn cũ giữ hành gốc, bổ sung các hành thiếu theo thứ tự cố định để tải lại cho cùng kết quả. Các phẩm cũ từ ID 5 trở lên quy về tiên thiên, giữ ID gốc trong `legacy_root`. Mục `root_v=2` lưu loại, phẩm, danh sách hành, ngày, lượt chờ, sách, điểm phép và vật phẩm trong save phiên bản 7.
+
+Kiểm tra tại thư mục gốc với Godot 4.7.2. Bỏ `--headless` và thêm `shots` sau `offline` ở lệnh thứ hai để lưu ảnh từ game vào `.godot/root_*.png`.
+
+```powershell
+$godot = '..\Luminara-tools\godot\Godot_v4.7.2-stable_win64_console.exe'
+& $godot --headless --path . --script hero/check_roots.gd -- test offline
+& $godot --headless --path . --script hero/check_root_flow.gd -- test offline
+```
+
+### Khống Thủy Thuật
+
+Nhấn 7 hoặc bấm ô phép để bắn 1–5 cầu tùy cấp. Mỗi lần tốn 7 MP, hồi cơ sở 2,2 giây, tầm 355. Các cầu chia tổng sát thương. Nước văng trong bán kính 76 khi trúng, giảm 45% tốc độ di chuyển trong 0,8–1,6 giây và làm mới khi trúng tiếp. Tinh anh chịu nửa thời gian, boss và địch cốt truyện miễn làm chậm.
+
+Cấp 5 giữ liên tục 2 giây để đổi loạt bắn thành thủy long bay theo nhân vật trong 6 giây. Khi rồng hiện diện, phép nước tạm khóa và rồng chỉ tạo hiệu ứng. Nhả trước 2 giây vẫn phóng đủ 5 cầu. Xem thông số qua `game-data.cmd get skill/main/602/5`. Chạy Godot với `--path . --script hero/check_water.gd -- test offline shots` để kiểm tra các cấp và xem ảnh trong `.godot/water_*.png`.
+
+### Hỏa Cầu Thuật
+
+[Điều khiển và va chạm](hero/fireball.gd) dùng hệ tọa độ mặt đất của kỹ năng. Nhân vật quay về địch gần nhất trong tầm nhìn, tụ lửa 0,58 giây rồi phóng liên tiếp, lệch nhau 0,065 giây. Hướng cầu bám theo mục tiêu với tốc độ quay giới hạn. Không có mục tiêu thì bắn theo hướng mặt. Địch khác có thể chắn đường. Cầu trượt, gặp vật cản hoặc đi hết tầm sẽ tắt. Các cầu chạm cùng địch làm mới một hiệu ứng nung, không cộng dồn nhiều bản.
+
+| Cấp | Số cầu | Hệ số Thuật cả lượt trước nung | Bán kính nổ |
+| --- | ---: | ---: | ---: |
+| 1 | 1 | 1,45 | 61 |
+| 2 | 2 | 1,88 | 61 |
+| 3 | 3 | 2,35 | 61 |
+| 4 | 4 | 2,92 | 61 |
+| 5 | 1 đại hỏa cầu | 3,95 | 105 |
+
+Mặc định tiêu hao 8 MP một lần, tầm 410, hồi cơ sở 2 giây. Mỗi nhịp nung gây 5% hệ số cả lượt, cách nhau 0,5 giây trong 2,1 giây. Chỉnh từng cấp trong Đồ Giám, ví dụ `game-data.cmd get skill/main/603/5`.
+
+[Hiệu ứng](shock/fireball_fx.gd) và [shader](shock/fireball.gdshaderinc) chốt màu lúc niệm. Ban ngày dùng vàng, ngày mùa đông dùng lam, đêm mọi mùa dùng đỏ tím. Cấp 5 có lõi sáng trắng lam, vành tím và đuôi theo màu lúc niệm. Xem thử bằng Godot với `--path . --script hero/check_fireball.gd -- test offline shots`. Ảnh từng pha nằm ở `.godot/fire_*.png`. Chạy kiểm thử logic với `--headless` và bỏ `shots`.
 
 ## Quy ước nhân vật
 
-| Phái | Lợi thế cơ bản | Đạo phục sau khi vào Luyện Khí |
-| --- | --- | --- |
-| Tu Tiên | Công +12% | Lam bạc, viền sáng |
-| Tu Thần | Thuật +12% | Tím đen, chỉ vàng |
-
-- Chỉ có hai phái. Chọn phái khi tạo nhân vật. Giới tính và kiểu tóc chỉ thay ngoại hình. Nhân vật mới mặc vải thô xám. Mẫu nữ dùng áo cổ mở và váy xếp nếp ngắn với lớp quần đùi bên trong, kể cả khi đổi ngoại trang. Giữ cổ, vai và đùi tách khỏi vùng nhuộm áo. Khi đạt Luyện Khí, đạo phục phái hiện tự động nếu chưa mặc ngoại trang. Ngoại trang có sẵn vẫn được ưu tiên.
+- Tu Tiên tăng Công 12%, Tu Thần tăng Thuật 12%. Phái và giới tính độc lập. Nam dùng Mặc Phong, nữ dùng Thanh Liên, kể cả khi mở nhân vật có dữ liệu tóc cũ. Đổi trang bị giữ nguyên trang phục, chỉ vũ khí đổi theo ô đang mặc.
 - Kiếm Tu và Thể Tu cũ được đọc thành Tu Tiên. Pháp Tu và Phù Tu cũ được đọc thành Tu Thần. Bí kíp, vũ khí phòng thủ dùng chung. Nhân vật cũ chưa chọn phái có thể xác nhận ở nhiệm vụ Chọn đạo. Giữ nguyên mã vật phẩm và mã nhiệm vụ khi cập nhật.
 - Chỉ phát triển nhánh 2.5D. Giữ boss ngoài dã ngoại, tuyến tán tu lập tông và tiến trình Phàm Nhân → Luyện Khí → Trúc Cơ. Đừng khôi phục nhiệm vụ gánh nước hoặc các cảnh giới khởi đầu đã bỏ.
 
@@ -176,6 +234,10 @@ node tools/CanhSac/Pixel/stitches.cjs 0
 
 - Nam dùng ID 15–17. Nữ có bốn kiểu tóc theo ảnh tham khảo, lần lượt là Thanh Liên (36), Hồng Kết (37), Kim Chi (38), Song Điệp (39). Các kiểu còn lại là Song Bện (18), Nguyệt Sương (19), Song Hoàn (20) và Tuyết Liên (35). Các ID 21–34 là phiên bản nữ của tóc cửa hàng 1–14. Dữ liệu mua bán vẫn ghi ID cũ. ID 0 là Vân Trì gốc. Cặp PNG và JSON phải đi cùng nhau. Mỗi kiểu có 1.356 khung, 12 khung mỗi chu kỳ, tám hướng cho các động tác di chuyển và chiến đấu. Thiền dùng một hướng. Đứng yên chạy 8 FPS, đi bộ và chạy có nhịp mẫu 12 và 16,8 FPS. Khi chơi, pha bước chân phụ thuộc quãng đường để giảm trượt chân.
 - Cả hai mẫu dùng pixel HD ở mật độ gấp đôi và cùng bộ vẽ mặt `muse.cjs`. Khung nam 160 × 144 (320 × 288 pixel), điểm đặt chân (80, 107). Mẫu nữ dùng dáng tham khảo từ `maiden.cjs`, khung 160 × 156 (320 × 312 pixel) và gốc chân (80, 119) theo đơn vị logic. `muse.cjs` vẽ mắt, mi, khuôn mặt, tóc mái và trang sức theo góc nhìn. Cùng nhịp, hướng và mốc ra đòn, mỗi dáng có tỷ lệ khớp và điểm neo riêng. `Stitches.json` và `StitchesFemale.json` cấp điểm neo cho `couture.gd`. Các cột 0–3 của mỗi hàng atlas là tọa độ và kích thước pixel thực, cột 4–9 là độ lệch, tay cầm và mũi kiếm theo đơn vị logic. `dye.gdshader` đọc mã vùng trang phục trong kênh alpha. Tránh nén mất dữ liệu hoặc làm mịn atlas. Kiểm tra cả chân dung, màn tạo, di chuyển, ngồi thiền, cưỡi và tung chiêu.
+
+### Nhân vật chính mặc định
+
+Mọi nhân vật chính mới và cũ dùng [bộ Song Hành](art/song_hanh/README.md). Xem tài liệu này để dựng lại atlas 60 fps và hai gói dữ liệu Godot. Thông số khung của các kiểu cũ ở trên chỉ áp dụng cho bộ cũ. Đổi giáp giữ nguyên trang phục. Xích Viêm Thương thay rìu và giữ mã vật phẩm 7.
 
 ### Mẫu chuẩn cho hoạt ảnh nhân vật mới
 

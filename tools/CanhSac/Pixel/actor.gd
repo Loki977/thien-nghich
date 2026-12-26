@@ -3,6 +3,7 @@ extends RefCounted
 # the tick when an attack ends. The camera has already rotated model.direction.
 const PATH="res://tools/CanhSac/Pixel/"
 const SCALE=1.5
+const Song=preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd")
 # Shared by body, wardrobe, wrist and sword. Includes the tallest hair ornaments.
 const FEMALE_SCALE=.81
 const Adjust=preload("res://codex_rules.gd")
@@ -55,18 +56,32 @@ static func prepare():
 	avatar=ImageTexture.create_from_image(face)
 	atlas=ImageTexture.create_from_image(image)
 
-static func portrait_texture():
+static func portrait_texture(model=null):
+	if model and model.song_hanh:return Song.get_set(model.female).avatar()
 	prepare()
 	return avatar
 
 func _init():
 	prepare()
 
+# Old optional hairstyles use the unarmed artwork with a separate spear.
+static func combat_row(clip,d,index):
+	if not clip.ends_with("_spear"):return clips[clip][d][index]
+	var pose=clips[clip.replace("_spear","_none")][d][index].duplicate()
+	var axis=clips[clip.replace("_spear","_sword")][d][index]
+	pose[8]=pose[6]+(axis[8]-axis[6])*1.36
+	pose[9]=pose[7]+(axis[9]-axis[7])*1.36
+	pose[10]=axis[10]
+	return pose
+
+var spear=false
 func select(clip:String,d:int,u:float):
-	var frames=clips[clip][d]
+	spear=clip.ends_with("_spear")
+	var source=clip.replace("_spear","_none")
+	var frames=clips[source][d]
 	var index=clampi(floori(u*frames.size()),0,frames.size()-1)
-	row=frames[index]
-	joints=(Couture.female_anchors if hair>=18 else Couture.anchors)[clip][d][index]
+	row=combat_row(clip,d,index)
+	joints=(Couture.female_anchors if hair>=18 else Couture.anchors)[source][d][index]
 	grip=Vector2(row[6],row[7])*SCALE*figure_scale
 	tip=Vector2(row[8],row[9])*SCALE*figure_scale
 
@@ -77,7 +92,11 @@ func sample(p):
 	var m=p.model
 	var d=heading(m.direction)
 	var u=clampf(1.-m.swing,0.,1.)
-	if m.swing>0. and not p.portrait:
+	if m.song_hanh:
+		row=Song.get_set(m.female).sample(p,d)
+		grip=Song.point(row,6)
+		tip=Song.point(row,8)
+	elif m.swing>0. and not p.portrait:
 		action(p,d,u)
 	elif m.gait.amount>.18 and not m.mounted and m.lift<.1 and m.elevation<1.:
 		select("walk" if m.gait.blend<.5 else "run",d,m.gait.phase)
@@ -102,7 +121,7 @@ func action(p,d,u):
 		return
 	var held=m.spirit_weapon if m.spirit_weapon>=0 else m.weapon
 	if m.spell_motion in [18,21,24]:held=0
-	var weapon="none" if held<0 else ("axe" if held==7 else "sword")
+	var weapon="none" if held<0 else ("spear" if held==7 else "sword")
 	var t=u*m.duration
 	match m.action:
 		&"dash":select("dodge",d,u)
@@ -150,8 +169,12 @@ func dye(p):
 		p.material.set_shader_parameter(["coat","pants","crown","weapon"][i],color)
 
 func paint(p,base=Vector2.ZERO):
-	dye(p)
-	if p.model.coat_skin>=0 or hair>=15:p.material.set_shader_parameter("pivot",Vector2(row[0]-row[4]*DENSITY,row[1]-row[5]*DENSITY))
+	if p.model.song_hanh:
+		p.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		p.material=null
+		colors=-1
+	else:dye(p)
+	if not p.model.song_hanh and (p.model.coat_skin>=0 or hair>=15):p.material.set_shader_parameter("pivot",Vector2(row[0]-row[4]*DENSITY,row[1]-row[5]*DENSITY))
 	var style=p.model.wardrobe
 	var glow=int(style.get("aura",0))
 	if glow and not p.portrait:
@@ -164,6 +187,10 @@ func paint(p,base=Vector2.ZERO):
 			var u=fposmod(p.t*.44+i*.618,1.)
 			var spot=Vector2(36*cos(p.t+2.4*i),-u*(42 if glow<3 else 108))
 			p.draw_circle(spot,1.8,Color(tint,sin(u*PI)))
+	if p.model.song_hanh:
+		var texture=Song.get_set(p.model.female).texture(row)
+		p.draw_texture_rect(texture,Rect2(base+Song.point(row,4),Vector2(row[2],row[3])*Song.SCALE),false)
+		return
 	p.draw_set_transform(base,0.,Vector2.ONE*SCALE*figure_scale)
 	if p.model.coat_skin>=0:Couture.layers(p,joints,true)
 	var size=Vector2(row[2],row[3])
@@ -179,6 +206,8 @@ func paint(p,base=Vector2.ZERO):
 		else:
 			p.draw_texture_rect_region(jewels,Rect2(face-Vector2(w*.5,12),Vector2(w,24)),Rect2(512,0,64,64),Color.WHITE if mask==2 else Color("48316b"))
 	p.draw_set_transform(Vector2.ZERO)
+	if spear and tip.distance_to(grip)>1.:
+		Song.draw_spear(p,grip,tip)
 	var amount=row[10]*.01
 	if amount<=0.:return
 	var edge=p.DYES[p.model.blade_grade] if p.model.blade_grade>0 else p.ICE
@@ -188,7 +217,9 @@ func paint(p,base=Vector2.ZERO):
 		p.draw_line(grip,tip,Color(edge,.19),7.,false)
 
 func meditate(p):
-	select("sit",0,fposmod(p.t/2.8,1.))
+	if p.model.song_hanh:
+		row=Song.get_set(p.model.female).frame("sit",0,fposmod(p.t/2.8,1.))
+	else:select("sit",0,fposmod(p.t/2.8,1.))
 	paint(p)
 
 const Pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")
@@ -213,5 +244,9 @@ func mount(p):
 	if i==0 and m.wardrobe.get("steed")==1:tint=Color("736a98")
 	p.draw_texture_rect_region(Pixel.sets[key].texture,r,Rect2(pose[0],pose[1],pose[2],pose[3]),tint*Adjust.tint("atlas/"+key))
 	if i==6:Pixel.fox_fire(p,pose,scale,p.t)
+	if m.song_hanh:
+		row=Song.get_set(m.female).frame("ride",d,fposmod(p.t/1.5,1.))
+		paint(p,seat+Vector2(0,48*Song.SCALE))
+		return
 	select("ride",d,fposmod(p.t/1.5,1.))
 	paint(p,seat+Vector2(0,46*figure_scale))

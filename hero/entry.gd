@@ -10,8 +10,6 @@ const Story=preload("res://hero/main_story.gd")
 const PATHS=Story.PATHS
 const BOONS=Story.GIFTS
 const LINES=[["Ngự kiếm đón gió","Áp sát, liên trảm"],["Nguyện thành Thần Minh","Thánh quang · Gọi hồn"]]
-const HAIR=[["Mặc Phong","Bạch Vân","Tùng Ảnh"],["Thanh Liên","Hồng Kết","Kim Chi","Song Điệp","Song Bện","Nguyệt Sương","Song Hoàn","Tuyết Liên"]]
-var haircut=0
 var heading=0
 const VANKHE=preload("res://tools/CanhSac/play.gd")
 var page=0
@@ -399,7 +397,6 @@ func select_slot(i):
 	page=1
 	dao=0
 	gender=0
-	haircut=0
 	heading=0
 	puppet=load("res://hero/van_tri.gd").new()
 	puppet.model=load("res://hero/motion.gd").new()
@@ -420,7 +417,6 @@ func select_slot(i):
 		choices.append(b)
 	for side in [-1,1]:
 		var mark="<" if side<0 else ">"
-		button(188+106*side,483,56,54,mark,cycle_hair.bind(side)).tooltip_text="Kiểu tóc trước" if side<0 else "Kiểu tóc tiếp theo"
 		button(688+181*side,430,64,56,mark,rotate_preview.bind(side)).tooltip_text="Xoay nhân vật"
 	field=edit_box(546,686,348,"Nhập tên nhân vật")
 	field.alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -441,18 +437,13 @@ func rotate_preview(step):
 	puppet.queue_redraw()
 
 func hair_id():
-	return [[15,16,17],[36,37,38,39,18,19,20,35]][gender][haircut]
-
-func cycle_hair(step):
-	haircut=posmod(haircut+step,HAIR[gender].size())
-	preload("res://tools/CanhSac/Pixel/actor.gd").switch_hair(hair_id())
-	puppet.queue_redraw()
-	queue_redraw()
+	return 36 if gender else 15
 
 func sex(n):
 	gender=n
 	puppet.model.female=n==1
-	cycle_hair(0)
+	puppet.model.song_hanh=true
+	preload("res://tools/CanhSac/Pixel/actor.gd").switch_hair(hair_id())
 	pick(dao)
 
 func pick(n):
@@ -663,12 +654,9 @@ func _draw():
 		text(216,198,"CHỌN PHÁI",37,GOLD)
 		ornament(216,217,98)
 		ornament(216,423,92)
-		text(216,464,"KIỂU TÓC",32,GOLD)
-		text(216,519,HAIR[gender][haircut],26,PALE)
-		for j in HAIR[gender].size():
-			draw_set_transform(Vector2(216+26*(j-(HAIR[gender].size()-1)*.5),568),PI*.25)
-			draw_rect(Rect2(-5,-5,10,10),JADE if haircut==j else Color("46616a"))
-		draw_set_transform(Vector2.ZERO)
+		text(216,474,"NHÂN VẬT",32,GOLD)
+		text(216,525,"Thanh Liên" if gender else "Mặc Phong",30,JADE)
+		text(216,575,"Dùng ‹  › để xoay xem",22,PALE)
 		panel(Rect2(1048,138,334,488))
 		text(1215,198,"ĐƯỜNG TU",34,GOLD)
 		ornament(1215,217,98)

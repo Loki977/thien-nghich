@@ -35,12 +35,29 @@ var notice_time=0.
 var root_grade=0
 var root_element=0
 var root_day=""
-const ROOT_NAMES=["Hạ phẩm","Trung phẩm","Thượng phẩm","Cực phẩm","Thiên phẩm","Tiên phẩm","Thần phẩm","Thánh phẩm","Đạo phẩm"]
+const ROOT_NAMES=["Hạ phẩm","Trung phẩm","Thượng phẩm","Cực phẩm","Thiên phẩm","Tiên thiên"]
+const TYPES=["Tạp","Tứ","Tam","Song","Thuần","Tiên thiên"]
 const ROOT_ELEMENTS=["Kim","Mộc","Thủy","Hỏa","Thổ"]
-const ROOT_COLORS=["e5cba2","81e7bb","83d8ff","c3a4ff","ffcf64","7dfff6","ff8e87","ff9ede","fff8bc"]
-const ROOT_CHANCES=[550,300,120,27,3] # out of 1000
-const ROOT_STATS=[0,4,8,14,22,32,44,58,74]
-const ROOT_SPEED=[0,10,22,38,60,85,115,150,190]
+const ROOT_COLORS=["e5cba2","81e7bb","83d8ff","c3a4ff","ffcf64","ffefe0"]
+const HUES=["ffda86","74efaf","69d5ff","ff8860","e1ad78"]
+const ROOT_CHANCES=[550,300,120,27,2,1]
+const STATS=[0,4,8,14,22]
+const SPEED=[0,10,22,38,60]
+const REQUIRED=[30,60,100,150,240]
+const DUST_POINTS=10
+const DUST_KILLS=5
+const SEAL_KILLS=30
+const SPELLS=["Khu vật thuật","Ngự phong","Khống Thủy Thuật","Hỏa Cầu Thuật","Địa thứ"]
+const XP_STEP=10
+const MAX_LEVEL=5
+var elements=[0,1,2,3,4]
+var legacy_root={}
+var pending={}
+var refinement=0
+var dust=0
+var seals=0
+var manual=-1
+var spell_xp=[0,0,0,0,0]
 const FIELDS=["realm","step","energy","stones","cores","gather","foundation","kills","reserve"]
 
 func serialize():
@@ -56,6 +73,17 @@ func serialize():
 	result.root_grade=root_grade
 	result.root_element=root_element
 	result.root_day=root_day
+	result.root_v=2
+	result.root_type=TYPES[root_grade]
+	result.root_quality=ROOT_NAMES[root_grade]
+	result.elements=elements.duplicate()
+	result.pending=pending.duplicate(true)
+	result.legacy_root=legacy_root.duplicate(true)
+	result.manual=manual
+	result.spell_xp=spell_xp.duplicate()
+	result.refinement=refinement
+	result.dust=dust
+	result.seals=seals
 	return result
 
 func restore(record,offline,now=int(Time.get_unix_time_from_system())):
@@ -69,10 +97,26 @@ func restore(record,offline,now=int(Time.get_unix_time_from_system())):
 	played=maxf(0.,float(record.get("played",7200. if realm>=5 else 0.)))
 	fraction=clampf(float(record.get("fraction",0.)),0.,.999999)
 	seconds=maxf(0.,float(record.get("seconds",0)))
-	root_grade=clampi(int(record.get("root_grade",0)),0,4+world_index())
+	var original=int(record.get("root_grade",0))
+	legacy_root=record.get("legacy_root",{}).duplicate(true)
+	if not record.has("root_v") and record.has("root_grade"):
+		legacy_root={"grade":original,"element":record.get("root_element",0)}
+	var first=clampi(int(record.get("root_element",0)),0,4)
+	set_root(clampi(original,0,5),record.get("elements",[first]))
+	root_element=first if first in elements else elements[0]
 	breath=clampf(float(record.get("breath",0)),0.,breath_seconds())
-	root_element=clampi(int(record.get("root_element",0)),0,ROOT_ELEMENTS.size()-1)
 	root_day=str(record.get("root_day",""))
+	manual=clampi(int(record.get("manual",-1)),-1,4)
+	var xp=record.get("spell_xp",[])
+	for i in 5:spell_xp[i]=clampi(int(xp[i]) if i<xp.size() else 0,0,(MAX_LEVEL-1)*XP_STEP)
+	refinement=clampi(int(record.get("refinement",0)),0,points_needed())
+	dust=maxi(0,int(record.get("dust",0)))
+	seals=maxi(0,int(record.get("seals",0)))
+	pending={}
+	var saved=record.get("pending",{})
+	if saved is Dictionary and saved.has("grade") and saved.get("elements") is Array:
+		var grade=clampi(int(saved.grade),0,5)
+		pending={"grade":grade,"elements":normalize(grade,saved.elements),"intro":bool(saved.get("intro",false))}
 	settle_offline(record,offline,now)
 
 var offline_day=-1
@@ -127,44 +171,112 @@ func credit_time(span):
 	energy+=amount
 	return amount
 
+func factor(table,grade):
+	return (1.+table[mini(grade,4)]*.01)*(1.2 if grade==5 else 1.)
+
+func bonus(table,grade):
+	return str(snappedf((factor(table,grade)-1.)*100.,.1)).trim_suffix(".0").replace(".",",")+"%"
+
 func root_rate():
-	return 1.+ROOT_SPEED[root_grade]*.01
+	return factor(SPEED,root_grade)
 
 func can_roll():
-	return root_day<Time.get_date_string_from_system()
+	return pending.is_empty() and root_day<Time.get_date_string_from_system()
 
 const WORLD_START=[1,14,25,36,46]
 func world_index():
 	return WORLD_START.bsearch(realm,false)-1
 
 func chance(i):
-	if i>4+world_index():return 0
-	if i==0:return ROOT_CHANCES[0]-world_index()*10
-	return ROOT_CHANCES[i] if i<5 else 10
+	return ROOT_CHANCES[i]
 
 func grade_from_draw(draw):
-	for grade in 5+world_index():
+	for grade in ROOT_CHANCES.size():
 		if draw<chance(grade):return grade
 		draw-=chance(grade)
-	return 4+world_index()
+	return 5
 
-func roll_root():
-	var day=Time.get_date_string_from_system()
-	if root_day>=day:return {}
-	var grade=grade_from_draw(randi_range(0,999))
-	var element=randi_range(0,ROOT_ELEMENTS.size()-1)
-	var improved=grade>root_grade
+func normalize(grade,source):
+	var result=[]
+	for e in source+range(5):
+		var id=int(e)
+		if id in range(5) and not id in result:result.append(id)
+		if result.size()==(5 if grade==5 else 5-grade):break
+	result.sort()
+	return result
+
+func set_root(grade,source):
+	root_grade=grade
+	elements=normalize(grade,source)
+	root_element=elements[0]
+
+func make_root(grade):
+	var pool=range(5)
+	pool.shuffle()
+	return {"grade":grade,"elements":normalize(grade,pool)}
+
+func roll_root(intro=false,day=Time.get_date_string_from_system(),draw=-1):
+	if not pending.is_empty() or root_day>=day:return {}
+	pending=make_root(grade_from_draw(randi_range(0,999) if draw<0 else draw))
+	pending.intro=intro
 	root_day=day
-	if improved:
-		root_grade=grade
-		root_element=element
-	return {"grade":grade,"element":element,"improved":improved}
+	return pending.duplicate(true)
 
-func root_label(grade,element):
-	return "Tạp linh căn" if grade==0 else ROOT_ELEMENTS[element]+" linh căn"
+func resolve_root(change):
+	if pending.is_empty():return false
+	if change:
+		if not pending.intro:
+			if pending.grade<=root_grade:return false
+			refinement=0
+			spell_xp.fill(0)
+			if realm>1:
+				realm=1 if realm<=5 else realm-1
+				step=mini(step,limit())
+				page=mini(page,world_index())
+		set_root(pending.grade,pending.elements)
+	elif pending.intro:return false
+	pending={}
+	return true
+
+func root_label(grade,group):
+	return "Thuần "+ROOT_ELEMENTS[group[0]] if grade==4 else TYPES[grade]+" linh căn"
+
+func names(group):
+	return " · ".join(group.map(func(e):return ROOT_ELEMENTS[e]))
 
 func active_root():
-	return root_label(root_grade,root_element)+"  ·  "+ROOT_NAMES[root_grade]
+	return root_label(root_grade,elements)+("  ·  "+ROOT_NAMES[root_grade] if root_grade!=5 else "")
+
+func fits(book):
+	return book in range(5) and (root_grade==5 or book in elements)
+
+func choose_book(book):
+	if manual!=-1 or book not in range(5):return false
+	manual=book
+	return true
+
+func spell_level(i):
+	return 1+int(spell_xp[i]/XP_STEP)
+
+func points_needed():
+	return REQUIRED[root_grade] if root_grade<5 else 0
+
+func refine(advance):
+	if root_grade>=5 or not pending.is_empty():return false
+	if advance:
+		if seals<1 or refinement<points_needed():return false
+		var pool=elements.duplicate()
+		if manual in pool:
+			pool.erase(manual)
+			pool.push_front(manual)
+		seals-=1
+		refinement=0
+		set_root(root_grade+1,pool)
+	else:
+		if dust<1 or refinement>=points_needed():return false
+		dust-=1
+		refinement=mini(points_needed(),refinement+DUST_POINTS)
+	return true
 
 func limit():
 	return int(data.realms[realm-1].substage_count)
@@ -215,7 +327,7 @@ func barrier(g):
 
 func missing_steps(g):
 	var needs=[]
-	if g.initiation<3:needs.append("Dẫn Khí Quyết")
+	if g.initiation<3:needs.append("Ngũ Hành Luyện Khí Quyết")
 	var wait=missing_time()
 	if wait!="":needs.append(wait.split(" · ")[0])
 	if energy<cost():needs.append("%d khí"%(cost()-energy))
@@ -240,7 +352,7 @@ func ascend(g):
 		realm=int(data.realms[realm-1].next_realm_id)
 		if realm in WORLD_START:
 			page=world_index()
-			g.say("Mở Tiên lộ   ·   "+data.realms[realm-1].world_tier+"   ·   Linh căn "+ROOT_NAMES[4+page])
+			g.say("Mở Tiên lộ   ·   "+data.realms[realm-1].world_tier)
 		step=1
 	else:step+=1
 	g.season.gain_xp(g,0)
@@ -264,13 +376,19 @@ func rank_points():
 	return count
 
 func apply_stats(stats):
+	add_realm_stats(stats)
+	apply_root(stats)
+
+func add_realm_stats(stats):
 	var n=rank_points()
 	stats.hp+=n*4
 	stats.mana+=n*2
 	stats.atk+=int(n/2)
 	stats.skill+=n
 	stats.def+=int(n/3)
-	var multiplier=1.+ROOT_STATS[root_grade]*.01
+
+func apply_root(stats):
+	var multiplier=factor(STATS,root_grade)
 	for key in ["hp","mana","atk","skill","def"]:
 		stats[key]*=multiplier
 
@@ -284,11 +402,11 @@ func heavenly():
 	return root_grade>=4
 
 func breath_seconds():
-	return 30.-mini(4,root_grade)*5.
+	return 10./1.2 if root_grade==5 else 30.-root_grade*5.
 
 # This duration belongs to the story, never the world's clock.
 func breath_span():
-	return ["1 tháng","21 ngày","14 ngày","7 ngày","1 ngày"][mini(4,root_grade)]
+	return ["1 tháng","21 ngày","14 ngày","7 ngày","1 ngày","20 giờ"][root_grade]
 
 func breath_progress():
 	return clampf(breath/breath_seconds(),0.,1.)
@@ -314,6 +432,12 @@ func meditate(g,dt):
 
 func defeat(g,e):
 	kills+=1
+	if kills%DUST_KILLS==0:
+		dust+=1
+		g.received("Tẩy Linh Sa",1,"7cefc8")
+	if kills%SEAL_KILLS==0 or e.k==6:
+		seals+=1
+		g.received("Phá Cảnh Ấn",1,"ffda86")
 	var boss=e.k==6
 	var count=4 if boss else 1
 	cores+=count
@@ -343,6 +467,14 @@ func act(g,cmd):
 	if cmd in ["prev","next"]:
 		page=clampi(page+(1 if cmd=="next" else -1),0,world_index())
 		return
+	if cmd in ["dust","seal"]:
+		if g.initiation<1 or not refine(cmd=="seal"):
+			report("Kiểm tra lượt trắc đang chờ, điểm và vật phẩm cần thiết.")
+			return
+		g.refresh_root()
+		report(active_root()+"   ·   "+names(elements) if cmd=="seal" else "Tinh lọc   +%d điểm"%DUST_POINTS)
+		if not g.save_state():report("Chưa ghi được bản lưu. Hãy kiểm tra ổ đĩa.")
+		return
 	match cmd:
 		"claim":
 			if reserve<=0 or offline_qi(mini(reserve,int(cfg.paid_seconds)))<1:return
@@ -356,7 +488,7 @@ func act(g,cmd):
 		"advance":
 			if maximum():return
 			if g.initiation<3:
-				report("Học Dẫn Khí Quyết từ Tạ Vân rồi nhấn N để dẫn khí nhập thể.")
+				report("Học Ngũ Hành Luyện Khí Quyết từ Tạ Vân rồi nhấn N để dẫn khí nhập thể.")
 				return
 			if realm==5 and step==limit() and g.stage<8:
 				report("Hoàn thành nhiệm vụ Hỏa hồ ở Đồng Kim Diệp.")

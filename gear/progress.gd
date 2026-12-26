@@ -14,7 +14,7 @@ var potion=0
 var strength=0.0
 var old_cp=0
 var treasury=preload("res://gear/treasury.gd").new()
-const BASE_NAMES=["Thanh Vân Kiếm","Ngọc Thanh Quan","Lưu Vân Pháp Y","Huyền Tơ Khố","Đạp Phong Ngoa","Tụ Linh Bội","Bảo Hạp","Xích Viêm Phủ","Ngự Thú Hoàn","Lân Giáp","Hộ Tâm Phù","Hoàn Huyết Đan","Hồi Nguyên Đan","Kim Cương Tán","Thanh Mộc Tán","Nhược Thủy Tán","Tị Hỏa Tán","Hậu Thổ Tán","Trừ Ma Tán","Tịnh Quang Tán","Hổ Lực Đan","Thần Hành Đan","Hộ Thể Đan"]
+const BASE_NAMES=["Thanh Vân Kiếm","Ngọc Thanh Quan","Lưu Vân Pháp Y","Huyền Tơ Khố","Đạp Phong Ngoa","Tụ Linh Bội","Bảo Hạp","Xích Viêm Thương","Ngự Thú Hoàn","Lân Giáp","Hộ Tâm Phù","Hoàn Huyết Đan","Hồi Nguyên Đan","Kim Cương Tán","Thanh Mộc Tán","Nhược Thủy Tán","Tị Hỏa Tán","Hậu Thổ Tán","Trừ Ma Tán","Tịnh Quang Tán","Hổ Lực Đan","Thần Hành Đan","Hộ Thể Đan"]
 static var NAMES=preload("res://codex_rules.gd").names("gear/",BASE_NAMES)
 const ARTS=["Kiếm khí","Thiên kiếm","Mưa kiếm","Vạn kiếm quy tông","Máu tối đa","Hồi máu","Bạo kích","Hút máu","Linh lực","Hồi linh lực","Tỉ lệ rơi rương","Phẩm chất","Thêm xu","May mắn","Tốc độ","Liên kích","Thi triển","Giảm hồi chiêu","Nguyệt Trảm","Song Nhận","Hộ Phong","Kiếm Lốc","Địa Liệt","Hồng Liên","Ảnh Kiếm","Sư Tử Hống","Vạn Kiếm","Thái Dương","Thiết Giáp","Huyết Ấn","Kiếm Tâm"]
 const ATTR=["Sức mạnh","Sinh lực","Trí lực","Nhanh nhẹn","Thể lực","Giáp"]
@@ -181,10 +181,11 @@ func raw_stats():
 	values.hp+=g.tree[2]*24
 	values.atk+=g.tree[0]*6
 	values.skill+=g.tree[0]*6
-	g.cultivation.apply_stats(values)
+	g.cultivation.add_realm_stats(values)
 	g.story.stats(values)
 	g.boutique.shop.apply(g,values)
 	g.relics.stats(g,values)
+	g.cultivation.apply_root(values)
 	g.customizer.apply_stats(values)
 	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
 	journey.total+=bonus
@@ -321,7 +322,7 @@ func resist(index):
 func cooldown_factor():
 	return journey.remaining(stats.haste,kit.canopy.cdr_cap)
 
-const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Chấn Địa",115:"Bão Rìu"}
+const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Chấn Địa",115:"Bão Thương"}
 
 func art_name(id):
 	if g and g.story.dao==1:

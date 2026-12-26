@@ -10,7 +10,7 @@ const FIELDS=[
 	["atk","Công",1,999999],["skill","Thuật",1,999999],["def","Phòng thủ",0,999999],
 	["crit","Chí mạng (%)",0,100],["lifesteal","Hút máu (%)",0,100],["haste","Giảm hồi chiêu (%)",0,90],
 	["hp_regen","Hồi máu / giây",0,99999],["mp_regen","Hồi linh / giây",0,99999],["speed","Tốc độ",1,20],
-	["resist","Kháng mọi hệ (%)",0,85],["root","Linh căn (1–9)",1,9],["points","Điểm kỹ năng",0,9999],
+	["resist","Kháng mọi hệ (%)",0,85],["root","Linh căn (1–6)",1,6],["points","Điểm kỹ năng",0,9999],
 	["energy","Linh khí",0,999999999],["stones","Linh Thạch",0,99999999],["coins","Xu",0,99999999]]
 const PERCENT=["crit","lifesteal","haste"]
 var g
@@ -269,11 +269,10 @@ func apply_fields():
 		match k:
 			"lv","points","coins":g.set(k,v)
 			"realm","step","energy","stones":c.set(k,v)
-			"root":c.root_grade=mini(v-1,4+c.world_index())
+			"root":c.set_root(clampi(v-1,0,5),c.elements)
 			"cp":fixed_cp=v
 			_:overrides[k]=v/100. if k in PERCENT else v
 	if c.realm in [2,3,4]:c.realm=5
-	c.root_grade=mini(c.root_grade,4+c.world_index())
 	c.step=clampi(c.step,1,c.limit())
 	if changes.has("lv"):g.xp=0
 	refresh("Đã áp dụng")
@@ -284,7 +283,7 @@ func max_stats():
 		var k=f[0]
 		if g.gear.stats.has(k):overrides[k]=f[3]/100. if k in PERCENT else f[3]
 	g.lv=150
-	g.cultivation.root_grade=4
+	g.cultivation.set_root(4,g.cultivation.elements)
 	g.points=9999
 	refresh("Chỉ số tối đa")
 

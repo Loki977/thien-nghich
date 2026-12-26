@@ -111,6 +111,7 @@ var root_remaining=0.
 var root_revealed_at=0
 var root_result={}
 var root_intro=false
+var basic_magic=preload("res://hero/five_arts.gd").new()
 var note=""
 var note_t=0.0
 const RECALL_TIME=4.
@@ -195,6 +196,7 @@ func _ready():
 		hunts.starter_hair=identity.starter_hair
 		if story.dao<0:story.dao=identity.dao
 	hero.female=hunts.get("gender",0)==1
+	hero.song_hanh=true
 	if story.dao>=0:
 		hero.path_dye=hero.ROBES[story.dao]
 		gear.refresh()
@@ -290,6 +292,7 @@ func load_state():
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready(): close_game()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if basic_magic.water.source:basic_magic.water.release(self,basic_magic.water.source)
 		if is_node_ready():cancel_spell_target()
 		ui.pack.drag=""
 		focus=false
@@ -399,7 +402,7 @@ func boss_retreat(e,dt):
 	else:e.a.guard_pose.advance(scene,e,p,dt,e.p-before)
 
 func airborne():
-	return flight_level!=0 or hero.lift>0.
+	return flight_level!=0 or hero.lift>0. or basic_magic.jumping()
 
 func confirm_aim(at):
 	aiming.confirm(self,at)
@@ -463,6 +466,7 @@ func change_zone(zone):
 	path.clear()
 	click_use=false
 	dash=0.0
+	basic_magic.clear()
 	shadow.clear()
 	divine.clear()
 	path_arts.reset()
@@ -718,25 +722,33 @@ func find_root_keeper():
 	click_use=true
 	say("Đến sân đình gặp Tạ Vân  ·  E tương tác")
 
-func begin_root_roll():
-	if panel!="talk" or talk_id!=1 or root_remaining>0.:return
-	var result=cultivation.roll_root()
-	if result.is_empty():
-		say("Đã dùng lượt miễn phí hôm nay  ·  Lượt mới lúc 00:00")
-		return
-	root_result=result
-	root_intro=initiation==0
-	if root_intro:initiation=1
+func refresh_root():
 	var hp_fraction=hp/maxhp()
 	var qi_fraction=qi/maxqi()
-	gear.refresh()
+	hero.realm=cultivation.realm
+	hero.heavenly_root=cultivation.heavenly()
+	gear.open_arts()
 	hp=maxhp()*hp_fraction
 	qi=maxqi()*qi_fraction
+
+func begin_root_roll():
+	if panel!="talk" or talk_id!=1 or root_remaining>0.:return
+	if cultivation.pending.is_empty():
+		var previous=cultivation.root_day
+		if cultivation.roll_root(initiation==0).is_empty():
+			say("Đã dùng lượt miễn phí hôm nay  ·  Lượt mới lúc 00:00")
+			return
+		if not save_state():
+			cultivation.root_day=previous
+			cultivation.pending={}
+			say("Không lưu được lượt trắc. Vui lòng kiểm tra ổ đĩa.")
+			return
+	root_result=cultivation.pending.duplicate(true)
+	root_intro=root_result.intro
 	note_t=0.
 	root_remaining=ROOT_REVEAL_TIME
-	dialog(1,"Giữ tay trên đá. Từng luồng linh khí sẽ hiện rõ khi trận trắc linh ổn định.","","root_wait")
+	dialog(1,"Đặt tay lên tâm thạch bàn. Khi linh khí chạm hết các rãnh ngoài cùng, ta sẽ biết con mang những hành nào.","","root_wait")
 	music.play("ring",-7.,.71)
-	save_state()
 
 func tick_root_roll(dt):
 	if root_remaining<=0.:return
@@ -745,10 +757,38 @@ func tick_root_roll(dt):
 	root_revealed_at=Time.get_ticks_msec()
 	music.play("chime",-4.,1.+root_result.grade*.09)
 	if root_intro:
-		dialog(1,"Đá đã nhận ra linh căn của con. Mỗi ngày con có thể trở lại trắc linh một lần miễn phí. Bây giờ ta sẽ truyền Dẫn Khí Quyết.","Xin truyền Dẫn Khí Quyết","manual")
+		dialog(1,"Hãy xác nhận linh căn rồi chọn một bản Ngũ Hành Luyện Khí Quyết. Mỗi ngày con có thể trở lại trắc miễn phí một lần.","Xác nhận linh căn","manual")
+	elif root_result.grade>cultivation.root_grade:
+		dialog(1,"Con đang có "+cultivation.active_root()+". Linh căn vừa hiện tốt hơn. Giữ lại sẽ chỉ mất lượt trắc hôm nay.","Xem điều kiện đổi","root_offer")
 	else:
-		var body="Linh căn mới đã thay linh căn cũ. Hãy thử vận khí, con sẽ cảm thấy sự khác biệt." if root_result.improved else "Linh căn đang dùng vẫn được giữ nguyên. Hãy trở lại sau nửa đêm để nhận lượt miễn phí tiếp theo."
-		dialog(1,body,"Rời đá trắc linh","root_result")
+		dialog(1,"Phẩm chất không cao hơn linh căn hiện tại. Con giữ toàn bộ tiến độ. Lượt tiếp theo vào ngày mai.","Giữ linh căn cũ","root_result")
+
+func open_books():
+	if cultivation.manual!=-1 or initiation<1:return
+	root_result={}
+	var recommended=cultivation.elements[0]
+	dialog(1,"Chọn một bản để chuyên tu. Con học cả năm phép, phép theo bản đã chọn sẽ luyện nhanh hơn. Hãy xem dấu đề cử trước khi chọn.","Chọn bản "+cultivation.ROOT_ELEMENTS[recommended],"books")
+
+func learn_book(i):
+	if panel!="talk" or action!="books" or not cultivation.choose_book(i):return
+	if initiation==1:initiation=2
+	panel=""
+	say("Luyện Khí Quyết · "+cultivation.ROOT_ELEMENTS[i]+"   ·   Phép 5–9   ·   N ngồi thiền")
+	if not save_state():say("Chưa ghi được công pháp. Hãy kiểm tra ổ đĩa.")
+
+func finish_root(change):
+	if panel!="talk" or root_remaining>0. or cultivation.pending.is_empty():return
+	if change and action not in ["manual","root_confirm"]:return
+	if not cultivation.resolve_root(change):return
+	root_result={}
+	if change:
+		if root_intro:initiation=1
+		refresh_root()
+	if not save_state():say("Chưa ghi được kết quả. Hãy kiểm tra ổ đĩa.")
+	if root_intro:open_books()
+	else:
+		panel=""
+		say(("Đã đổi   ·   " if change else "Đã giữ   ·   ")+cultivation.active_root())
 
 func menu(key):
 	if key!="talk" and is_instance_valid(herbalist.voice):herbalist.voice.stop()
@@ -810,6 +850,9 @@ func converse(i):
 			menu("boutique")
 		return
 	root_result.clear()
+	if i==1 and not cultivation.pending.is_empty():
+		dialog(1,"Lượt trắc của con vẫn còn đây. Hãy đặt tay lên đá để xem lại.","Xem lượt đang chờ","test_root")
+		return
 	if story.kind()=="talk" and story.amount()==i:
 		var r=story.rows[story.pos]
 		if r.id=="3.5":
@@ -836,7 +879,7 @@ func converse(i):
 			if initiation==0:
 				dialog(i,"Con lội suối ba đêm để tìm đường lên núi sao? Đêm thú triều, Cổ Ngọc trên cổ con sáng lên. Đá trắc linh căn dưới suối cũng ấm theo. Đặt tay lên đi. Biết đâu cơ duyên con tìm vẫn nằm ngay dưới chân mình.","Đặt tay lên đá trắc linh","test_root")
 			elif initiation==1:
-				dialog(i,"Linh căn của con là "+cultivation.active_root()+". Hãy học Dẫn Khí Quyết để dẫn linh khí vào kinh mạch.","Xin truyền Dẫn Khí Quyết","manual")
+				dialog(i,"Linh căn của con là "+cultivation.active_root()+". Chọn một bản Ngũ Hành Luyện Khí Quyết để nhập môn.","Xem năm bản","manual")
 			elif initiation==2:
 				dialog(i,"Khép mắt, nghe tiếng nước dưới sân. Hít vào thật chậm, dẫn hơi ấm xuống đan điền. Với "+cultivation.active_root()+", con cần tĩnh tọa "+cultivation.breath_span()+" để dẫn khí nhập thể.","Ngồi thiền  ·  N","sit")
 			elif cultivation.realm==1:
@@ -877,6 +920,21 @@ func accept():
 	if action=="test_root":
 		begin_root_roll()
 		return
+	match action:
+		"manual":
+			if cultivation.pending.is_empty():open_books()
+			else:finish_root(true)
+			return
+		"books":
+			learn_book(cultivation.elements[0])
+			return
+		"root_offer":
+			var loss="Cảnh giới đang ở mức thấp nhất." if cultivation.realm==1 else "Hạ một cảnh giới về "+cultivation.data.realms[0 if cultivation.realm==5 else cultivation.realm-2].name_vi.get_slice(" (",0)+"."
+			dialog(1,"Đổi sẽ xóa điểm tinh lọc và đưa tiến độ luyện cả 5 phép về 0. "+loss+" Giữ lại chỉ mất lượt hôm nay.","Xác nhận đổi","root_confirm")
+			return
+		"root_confirm","root_result":
+			finish_root(action=="root_confirm")
+			return
 	panel=""
 	if action.begins_with("bach_"):return herbalist.answer(self,action)
 	match action:
@@ -890,9 +948,6 @@ func accept():
 				gear.refresh()
 				converse(21)
 			else:say("Cần 50 xu để mở kho. Hiện có %d xu."%coins)
-		"manual":
-			initiation=2
-			say(cultivation.active_root()+"   ·   [N] Dẫn khí nhập thể   ·   "+cultivation.breath_span())
 		"sit": toggle_meditation()
 		"practice","alchemy":
 			cultivation.tab=int(action=="alchemy")
@@ -1214,7 +1269,7 @@ func travel(to,confirmed=false):
 
 func practice_goal():
 	if stage==0:
-		if initiation==2:return ["Dẫn Khí Quyết","N  ·  Dẫn khí  ·  "+cultivation.breath_span()]
+		if initiation==2:return ["Ngũ Hành Luyện Khí Quyết","N  ·  Dẫn khí  ·  "+cultivation.breath_span()]
 		if initiation==3 and cultivation.realm==1:return ["Khai mạch","U  ·  Đột phá Luyện Khí"]
 	if stage==5 and initiation==4 and flowers>0:return ["Lửa lò đầu tiên","U  ·  Luyện Hồi Xuân Đan"]
 	if stage==6 and cultivation.realm<5:return ["Luyện khí tại thôn","N  ·  Thiền     U  ·  Đột phá Luyện Khí"]
@@ -1354,6 +1409,9 @@ func click_object(at):
 	return true
 
 func _input(event):
+	if basic_magic.water.source and not event.is_pressed():
+		if event is InputEventKey and event.keycode==KEY_7:basic_magic.water.release(self,"key")
+		if event is InputEventMouseButton and event.button_index==1:basic_magic.water.release(self,"mouse")
 	if panel=="barge":
 		scene.region.crowd.cruise.handle(self,event)
 		return
@@ -1378,6 +1436,7 @@ func _input(event):
 		customizer.handle(event)
 		return
 	if law.locked() or trial.active:return
+	if basic_magic.lock>0. and panel=="" and event.is_pressed():return
 	if event is InputEventKey and event.keycode==KEY_J and not event.pressed:law.held=false
 	if event is InputEventMouseButton and event.button_index==1 and not event.pressed:law.held_mouse=false
 	if exiting or not is_node_ready() or warp>=0 or warp_t>0: return
@@ -1471,9 +1530,11 @@ func _input(event):
 		if root_remaining>0.:return
 		if key==KEY_ESCAPE:
 			menu("")
+		elif action=="books" and key>=KEY_1 and key<=KEY_5:learn_book(key-KEY_1)
+		elif action in ["root_offer","root_confirm"] and key==KEY_R:finish_root(false)
 		elif key in [KEY_E,KEY_ENTER,KEY_SPACE]:
 			accept()
-		elif key==KEY_R and talk_id==1 and initiation>0 and root_result.is_empty():
+		elif key==KEY_R and action!="books" and talk_id==1 and initiation>0 and root_result.is_empty():
 			begin_root_roll()
 		return
 	if key==KEY_ESCAPE:
@@ -1515,6 +1576,9 @@ func _input(event):
 	elif key==KEY_F3: menu("journal")
 	elif key==KEY_T: configure("mute")
 	elif panel=="bag" and key in [KEY_E,KEY_ENTER]: open_gift()
+	elif panel in ["tree","arts"] and ui.pack.page==4 and key in [KEY_5,KEY_6,KEY_7,KEY_8,KEY_9]:
+		ui.pack.current=600+key-KEY_5
+		ui.pack.run("use_basic_key")
 	elif panel in ["tree","arts"] and key>=KEY_1 and key<=KEY_4:
 		if ui.pack.page==2: learn(key-KEY_1)
 		elif ui.pack.page==0 and ui.pack.k: ui.pack.run("bind"+str(key-KEY_1))
@@ -1535,6 +1599,7 @@ func _input(event):
 			KEY_H: cast(4)
 			KEY_G: guide()
 			KEY_J: cast(0)
+			KEY_5,KEY_6,KEY_7,KEY_8,KEY_9: basic_magic.cast(self,key-KEY_5,"key")
 			KEY_1,KEY_2,KEY_3,KEY_4: cast_martial(key-KEY_1)
 
 
@@ -1710,6 +1775,7 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 				show_text(e.p-Vector2(0,104),"Vỡ giáp  ×3","ffe280")
 		if seal_guard:dmg=emissary.clamp_hit(dmg)
 		if basic and dmg<=0:continue
+		if skill_data.has("confirmed"):skill_data.confirmed=dmg>0 or armored
 		var hp_before_leech=hp
 		
 		if not echo:hp=min(maxhp(),hp+min(e.hp,dmg)*gear.stats.lifesteal)
@@ -1893,6 +1959,7 @@ func hurt(n,source=null):
 		click_use=false
 		hero.meditating=false
 		dash=0.
+		basic_magic.clear()
 		vel=Vector2.ZERO
 		cancel_aim()
 		cancel_spell_target()
@@ -2214,6 +2281,7 @@ func tick_foes(dt):
 			a.scale.y=a.scale.x*(1.-.16*a.attack)
 
 func tick_magic(dt):
+	basic_magic.tick(self,dt)
 	divine.tick(self,dt)
 	path_arts.tick(self,dt)
 	for h in explosions.duplicate():
@@ -2293,6 +2361,12 @@ func movement_axis():
 	return Vector2(x,y*scene.region.D/scene.region.pitch_sine).normalized()
 
 func move_player(dt):
+	if hero.action in [&"fireball",&"water_hold"] and basic_magic.lock>0.:
+		hero.step(dt,Vector2.ZERO,face,scene)
+		return
+	if basic_magic.jumping():
+		basic_magic.move(self,dt)
+		return
 	var height=[0.,29.,83.][flight_level]
 	if flight_level==0:
 		hero.lift=move_toward(hero.lift,0.,dt*(148.+hero.lift*4.))
@@ -2350,7 +2424,7 @@ func move_player(dt):
 	hero.realm=cultivation.realm
 	hero.step(dt,p-start,face,scene)
 	if hero.basic:melee.advance(self)
-	if aiming==null and (Input.is_key_pressed(KEY_J) or mouse_attack): cast(0,mouse_attack)
+	if basic_magic.lock<=0. and aiming==null and (Input.is_key_pressed(KEY_J) or mouse_attack): cast(0,mouse_attack)
 
 func _process(dt):
 	if panel=="jade_shop":scene.region.crowd.shops.tick(dt)

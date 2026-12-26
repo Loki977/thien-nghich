@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiên Nghịch · Xem hoạt ảnh</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:20px;max-width:1020px;background:#10161e;color:#e0e7ee;font:15px/1.5 system-ui}
+header,.line,nav{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:14px}
+h1{font:normal 26px Georgia,serif;margin:0;color:#f8dcab}a{color:#a1e1d6}button,select{border:1px solid #405269;background:#1e2939;color:inherit;padding:8px 12px;border-radius:6px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#a1e1d6}button.active,#play{background:#9bdecf;color:#10161e}
+#view{width:100%;display:block;background:radial-gradient(#354556,#182330);border-radius:10px;margin:14px 0;image-rendering:pixelated}
+input{accent-color:#94dbc6;cursor:pointer}input[type=range]{width:100%}#read{font-variant-numeric:tabular-nums;margin-left:auto;color:#f8dcab}
+p{color:#a7bbd0;margin:10px 0}nav{margin-top:10px}small{color:#b0c4da}label{white-space:nowrap}
+@media(max-width:600px){body{padding:9px}button,select{font-size:13px;padding:7px}#view{min-height:270px;object-fit:contain}}
+</style>
+<header><h1>Thiên Nghịch <small> / Hoạt ảnh</small></h1><a href="README.md">Hướng dẫn</a></header>
+<div class="line">
+<select id="actor" aria-label="Nhân vật"><option value="nu">Nữ</option><option value="nam">Nam</option></select>
+<select id="action" aria-label="Động tác"></select>
+<select id="zoom" aria-label="Phóng to"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option></select>
+<select id="rate" aria-label="Tốc độ"><option value=".1">0,1×</option><option value=".25">0,25×</option><option value=".5">0,5×</option><option selected value="1">Tốc độ gốc</option></select>
+<a id="source" target="_blank">PNG</a> <a href="sprites.json" target="_blank">JSON</a>
+</div>
+<nav id="dirs" aria-label="Hướng"></nav>
+<canvas id="view" width="960" height="540"></canvas>
+<div class="line">
+<button id="play">Dừng</button><button id="prev" title="Khung trước">−1</button><button id="next" title="Khung sau">+1</button>
+<label><input type="checkbox" id="repeat" checked>Lặp xem thử</label>
+<label><input type="checkbox" id="travel">Dịch chuyển</label>
+<label><input type="checkbox" id="onion">Bóng khung trước</label>
+<output id="read"></output>
+</div>
+<input id="time" type="range" min="0" value="0" aria-label="Khung">
+<nav id="phases" aria-label="Mốc tư thế"></nav>
+<p id="meta"></p><small>Phím cách để phát hoặc dừng · ← → để bước từng khung · ↑ ↓ để đổi hướng · Đường ngang đi qua điểm neo chân. Dùng 1× để xem trọn đường thương và quãng di chuyển.</small>
+<script>
+const pack={"version":1,"fps":60,"cell":[512,512],"columns":8,"pivot":[256,336],"order":"row-major, zero based","density":2,"camera_pitch_rad":0.28,"directions":["S","SE","E","NE","N","NW","W","SW"],"actors":["nam","nu"],"anchors":["right_hand","left_hand","weapon_tip_if_armed"],"clips":{"idle":{"frames":60,"rows":8,"seconds":1,"loop":true,"weapon":"none","phase_frames":[0],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"walk":{"frames":54,"rows":7,"seconds":0.9,"loop":true,"weapon":"none","phase_frames":[0,14,27,41],"in_place":true,"forward_px":[0,1.8148,3.6296,5.4444,7.2593,9.0741,10.8889,12.7037,14.5185,16.3333,18.1481,19.963,21.7778,23.5926,25.4074,27.2222,29.037,30.8519,32.6667,34.4815,36.2963,38.1111,39.9259,41.7407,43.5556,45.3704,47.1852,49,50.8148,52.6296,54.4444,56.2593,58.0741,59.8889,61.7037,63.5185,65.3333,67.1481,68.963,70.7778,72.5926,74.4074,76.2222,78.037,79.8519,81.6667,83.4815,85.2963,87.1111,88.9259,90.7407,92.5556,94.3704,96.1852,98]},"run":{"frames":36,"rows":5,"seconds":0.6,"loop":true,"weapon":"none","phase_frames":[0,6,18,23],"in_place":true,"forward_px":[0,4.5556,9.1111,13.6667,18.2222,22.7778,27.3333,31.8889,36.4444,41,45.5556,50.1111,54.6667,59.2222,63.7778,68.3333,72.8889,77.4444,82,86.5556,91.1111,95.6667,100.2222,104.7778,109.3333,113.8889,118.4444,123,127.5556,132.1111,136.6667,141.2222,145.7778,150.3333,154.8889,159.4444,164]},"roll":{"frames":48,"rows":6,"seconds":0.8,"loop":false,"weapon":"none","phase_frames":[0,6,40],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0.2671,1.4045,3.386,6.1579,9.6668,13.8589,18.6809,24.0791,30,36.39,43.1956,50.3632,57.8393,65.5704,73.5027,81.5829,89.7573,97.9725,106.1748,114.3106,122.3266,130.169,137.7843,145.119,152.1195,158.7323,164.9039,170.5806,175.7089,180.2352,184.1061,187.2679,189.6671,191.2501,191.9634,192,192,192,192,192,192,192]},"dash":{"frames":30,"rows":4,"seconds":0.5,"loop":false,"weapon":"none","phase_frames":[0,5,23],"in_place":true,"forward_px":[0,0,0,0,0,0.0744,2.5812,8.3507,16.9802,28.0667,41.2076,56,72.0411,88.9281,106.2581,123.6285,140.6363,156.8788,171.9531,185.4565,196.9862,206.1393,212.513,215.7046,216,216,216,216,216,216,216]},"cast":{"frames":60,"rows":8,"seconds":1,"loop":false,"weapon":"none","phase_frames":[0,4,20,42],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"sword_thrust":{"frames":36,"rows":5,"seconds":0.6,"loop":false,"weapon":"sword","phase_frames":[0,11,19,25],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"sword_diagonal":{"frames":42,"rows":6,"seconds":0.7,"loop":false,"weapon":"sword","phase_frames":[0,12,25,29],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"sword_vertical":{"frames":48,"rows":6,"seconds":0.8,"loop":false,"weapon":"sword","phase_frames":[0,14,27,33],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"spear_thrust":{"frames":42,"rows":6,"seconds":0.7,"loop":false,"weapon":"spear","phase_frames":[0,12,22,29],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"spear_diagonal":{"frames":48,"rows":6,"seconds":0.8,"loop":false,"weapon":"spear","phase_frames":[0,14,29,33],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"spear_vertical":{"frames":54,"rows":7,"seconds":0.9,"loop":false,"weapon":"spear","phase_frames":[0,16,31,37],"in_place":true,"forward_px":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}}}
+const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d')
+const names=['Đứng','Đi bộ','Chạy nhanh','Lộn nhào','Dash','Niệm chú','Kiếm · Đâm thẳng','Kiếm · Chém chéo','Kiếm · Chém dọc','Thương · Đâm thẳng','Thương · Chém chéo','Thương · Chém dọc']
+Object.keys(pack.clips).forEach((name,i)=>$('action').add(new Option(names[i],name)))
+let dir=7,clip,img,position=0,playing=true,last=0,serial=0
+function buttons(id,items,fn){
+ $(id).replaceChildren(...items.map((name,i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>fn(i);return b}))
+}
+buttons('dirs',pack.directions,i=>{dir=i;load(true)})
+function play(flag){playing=flag;last=0;$('play').textContent=flag?'Dừng':'Phát'}
+function seek(n){play(false);position=(n+clip.frames)%clip.frames;draw()}
+async function load(keep=false){
+ const token=++serial,actor=$('actor').value,name=$('action').value
+ clip=pack.clips[name]
+ if(!keep)position=0
+ img=null;ctx.clearRect(0,0,960,540)
+ $('time').max=clip.frames-1
+ ;[...$('dirs').children].forEach((b,i)=>b.classList.toggle('active',i===dir))
+ const labels={idle:['Đầu vòng'],walk:['Chân phải','Qua trụ','Chân trái','Qua trụ'],run:['Chân phải','Rời đất','Chân trái','Rời đất'],roll:['Đứng','Cuộn','Hạ chân'],dash:['Lấy đà','Lao','Hãm'],cast:['Đứng','Đưa tay','Giữ ấn','Hạ tay']}[name]||['Thế thủ','Lấy đà','Ra đòn','Thu vũ khí']
+ buttons('phases',labels.map((l,i)=>l+' · '+clip.phase_frames[i]),i=>seek(clip.phase_frames[i]))
+ $('meta').textContent=clip.frames+' khung · '+(clip.seconds*1000).toFixed(0)+' ms · 60 fps · '+(clip.loop?'Vòng lặp':'Một lượt')+' · '+clip.forward_px.at(-1)+' px / chu kỳ'
+ let next=new Image()
+ $('source').href=next.src=actor+'/'+actor+'_'+pack.directions[dir]+'_'+name+'.png'
+ try{await next.decode()}catch{if(token===serial)$('meta').textContent='Không đọc được '+next.src;return}
+ if(token===serial){img=next;last=0;draw()}
+}
+function draw(){
+ if(!img)return
+ let n=Math.floor(position),z=+$('zoom').value,d=dir*Math.PI/4
+ ctx.clearRect(0,0,960,540);ctx.imageSmoothingEnabled=false
+ function stamp(i,alpha){
+  const r=$('travel').checked?(clip.forward_px[i]-clip.forward_px.at(-1)/2)*z:0
+  const x=480+Math.round(Math.sin(d)*r),y=(z===3?520:z===2?454:356)+Math.round(Math.cos(d)*r*Math.sin(pack.camera_pitch_rad))
+  if(alpha===1){ctx.fillStyle='#96bdbc44';ctx.fillRect(0,y,960,1);ctx.fillRect(x,0,1,540)}
+  ctx.globalAlpha=alpha
+  ctx.drawImage(img,(i%8)*512,Math.floor(i/8)*512,512,512,x-256*z,y-336*z,512*z,512*z)
+ }
+ if($('onion').checked)stamp((n+clip.frames-1)%clip.frames,.27)
+ stamp(n,1);$('time').value=n;$('read').value='Khung '+n+' / '+(clip.frames-1)
+}
+function toggle(){if(!playing&&position>=clip.frames-1)position=0;play(!playing)}
+$('actor').onchange=()=>load(true)
+$('action').onchange=()=>{if($('action').value.includes('_'))$('zoom').value='1';play(true);load()}
+$('zoom').onchange=$('travel').onchange=$('onion').onchange=draw
+$('time').oninput=()=>seek(+$('time').value)
+$('play').onclick=toggle
+$('prev').onclick=()=>seek(Math.floor(position)-1)
+$('next').onclick=()=>seek(Math.floor(position)+1)
+document.onkeydown=e=>{
+ if(['SELECT','INPUT'].includes(e.target.tagName)&&e.target.type!=='range')return
+ const fn={Space:toggle,ArrowLeft:$('prev').onclick,ArrowRight:$('next').onclick,ArrowUp:()=>{dir=(dir+1)%8;load(true)},ArrowDown:()=>{dir=(dir+7)%8;load(true)}}[e.code]
+ if(fn){e.preventDefault();fn()}
+}
+function tick(now){
+ if(playing&&img){
+  if(last)position+=(now-last)*pack.fps*Number($('rate').value)/1000
+  last=now
+  if(position>=clip.frames){
+   if($('repeat').checked)position%=clip.frames
+   else{position=clip.frames-1;play(false)}
+  }
+  draw()
+ }
+ requestAnimationFrame(tick)
+}
+load();requestAnimationFrame(tick)
+</script></html>

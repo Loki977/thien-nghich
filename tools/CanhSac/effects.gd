@@ -1,5 +1,6 @@
 extends Node2D
 var sim
+var water_fx=preload("res://shock/water_fx.gd").new()
 var g
 var z=1.
 var detail=2
@@ -14,7 +15,7 @@ const UP=Vector2.UP
 
 const PAPER=Color("fff4cc")
 const Brush=preload("res://tools/CanhSac/brushes.gd")
-enum Ink {PLAIN,LION,AXE,PALM,LOTUS,BLADE,BEHIND,SHADOW,SEAL,FLAME,SOLAR,ECLIPSE,WIND,CRESCENT,VEIL,MIST,RIFT,SHADE,PRINT}
+enum Ink {PLAIN,LION,SPEAR,PALM,LOTUS,BLADE,BEHIND,SHADOW,SEAL,FLAME,SOLAR,ECLIPSE,WIND,CRESCENT,VEIL,MIST,RIFT,SHADE,PRINT}
 var textures
 var grip=Vector2.ZERO
 var tip=Vector2.ZERO
@@ -187,6 +188,9 @@ func _draw():
 	z=g.scene.region.pixel_scale(g.p)
 	pitch=g.scene.region.pitch_sine
 	material.set_shader_parameter("seconds",g.clock)
+	g.basic_magic.draw(self)
+	water_fx.render(self,g.basic_magic.water)
+	preload("res://shock/fireball_fx.gd").draw(self,g.basic_magic.fire)
 	if not sim.events.is_empty():focus()
 	if sim.pending>=0:
 		var a=sim.spec(sim.pending)
@@ -212,10 +216,10 @@ func _draw():
 			114:palm(p,t,r,f.at)
 			101:eclipse(f,p,t,r)
 			27:sun(f,p,t,r)
-			115:axe(f,p,t,r)
+			115:spear(f,p,t,r)
 			25:lion(f,p,t,r)
 	for b in sim.burns:
-		if b.e in g.foes:fire(point(b.e.p),g.clock,61.*g.scene.region.pixel_scale(b.e.p)*minf(1.,b.end-g.clock))
+		if b.id!=g.basic_magic.fire.ID and b.e in g.foes:fire(point(b.e.p),g.clock,61.*g.scene.region.pixel_scale(b.e.p)*minf(1.,b.end-g.clock))
 	for m in sim.marks:
 		var p=point(m.at)
 		z=g.scene.region.pixel_scale(m.at)
@@ -501,7 +505,7 @@ func sun(f,p,t,r):
 	brush(Ink.SOLAR,disk,Vector2.ONE*298.*k,a)
 	sparkle(disk,27.*k,PAPER,a*.64)
 
-func axe(f,p,t,r):
+func spear(f,p,t,r):
 	var fade=1.-smoothstep(f.life-.48,f.life,t)
 	var dir=g.scene.screen_vector(f.axis*sim.PLANE).normalized()
 	var across=g.scene.screen_vector(f.axis.orthogonal()*sim.PLANE)
@@ -518,13 +522,13 @@ func axe(f,p,t,r):
 		var stage=pivot.lerp(target,.89*u)+side*(u-.71)*r*.52
 		var q=stage+sweep*(.41-.35*u)*r
 		var rotation=sweep.angle()+PI*.5
-		var span=Vector2(1.,1.08)*z*(102.+97.*build)
+		var span=Vector2(.31,1.3)*z*(102.+97.*build)
 		ray(q,hilt,FIRE,12*z,k)
 		light(q,177*z,FIRE,.64*k)
 		for j in range(3,0,-1):
 			var offset=side*r*.098*j
-			brush(Ink.AXE,q-offset,span,.115*k*u,rotation-j*.21,k,"axe",Vector2(.5,.34))
-		brush(Ink.AXE,q,span,k,rotation,k,"axe",Vector2(.5,.34))
+			brush(Ink.SPEAR,q-offset,span,.115*k*u,rotation-j*.21,k,"spear",Vector2(.5,.28))
+		brush(Ink.SPEAR,q,span,k,rotation,k,"spear",Vector2(.5,.28))
 		sparkle(q,20.*z,GOLD,k)
 		dust(q,r*.74,t*2.,FIRE,k)
 	if impact<0.:return

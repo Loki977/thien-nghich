@@ -63,7 +63,7 @@ func start():
 		g.cast(0,true,mob.p)
 		for i in 7:
 			g._process(.016)
-			if i==5 and row[0]==7:await sample_frame("axe")
+			if i==5 and row[0]==7:await sample_frame("spear")
 		await sample_frame(str(row[1]))
 		check_blade(g,"sample "+str(row[1]))
 	matrix(g)
@@ -104,7 +104,7 @@ func check_campaign():
 		game._process(.016)
 		if game.hitstop>0.:break
 	check(boss.armor<armor and marks(game).any(func(f):return f.txt=="metal"),"armored contact")
-	check(game.melee.visible and game.melee.edge==Color("ff492d"),"female axe in campaign")
+	check(game.melee.visible and game.melee.edge==Color("ff492d"),"female spear in campaign")
 	print("SLASH campaign armor ",armor," -> ",boss.armor)
 	await sample_frame("campaign")
 	check_blade(game,"campaign")
@@ -132,11 +132,9 @@ func check_blade(g,label):
 	if g.hero.basic.weapon=="sword":
 		check(start.distance_to(grip.lerp(tip,5.3/43.))<.1 and end.distance_to(tip)<.1,label+" blade span")
 	else:
-		# East-facing contact, in source pixels measured from the palm on the axe sprite.
-		var unit=r.cam.unproject_position(card.global_position+r.cam.global_basis.x*pixel).distance_to(trail.position)*actor.SCALE*actor.figure_scale
-		if g.hero.basic.dir==2 and g.hero.basic.frame==6 and g.combo==1:
-			check(((start-grip)/unit).distance_to(Vector2(18.93,12.81))<.65 and ((end-grip)/unit).distance_to(Vector2(35.21,8.64))<.65,label+" axe edge")
-		check(start.is_finite() and end.is_finite() and start.distance_to(end)>0. and start.distance_to(end)<20.*unit,label+" axe span")
+		check(g.hero.basic.weapon=="spear",label+" spear type")
+		check(start.distance_to(grip.lerp(tip,129./168.))<.1 and end.distance_to(tip)<.1,label+" spearhead span")
+		check(start.is_finite() and end.is_finite() and start.distance_to(end)>0.,label+" spear span")
 
 func check_resize(g):
 	var painter=g.scene.region.player[1]

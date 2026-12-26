@@ -1,6 +1,6 @@
 extends RefCounted
 
-const NAMES = ["BLADE","HOOD","ARMOR","PANTS","BOOTS","CHARM","CHEST","AXE","COLLAR","HARNESS","TALISMAN","P_HP","P_MP","METAL","WOOD","WATER","FIRE","EARTH","DARK","LIGHT","P_POWER","P_SPEED","P_ARMOR","SUNBLADE","SKYBOOTS","MOONCOLLAR","STAFF","WAND","CROSS","BOW","SPEAR","DART","CANNON","AUR0","AUR1","AUR2","AUR3","AUR4","AUR5","AUR6","AUR7","AUR8","AUR9","AUR10","AUR11","AUR12","AUR13","AUR14","AUR15","AUR16","AUR17","AUR18","AUR19"]
+const NAMES = ["BLADE","HOOD","ARMOR","PANTS","BOOTS","CHARM","CHEST","FIRE_SPEAR","COLLAR","HARNESS","TALISMAN","P_HP","P_MP","METAL","WOOD","WATER","FIRE","EARTH","DARK","LIGHT","P_POWER","P_SPEED","P_ARMOR","SUNBLADE","SKYBOOTS","MOONCOLLAR","STAFF","WAND","CROSS","BOW","SPEAR","DART","CANNON","AUR0","AUR1","AUR2","AUR3","AUR4","AUR5","AUR6","AUR7","AUR8","AUR9","AUR10","AUR11","AUR12","AUR13","AUR14","AUR15","AUR16","AUR17","AUR18","AUR19"]
 const ICONS = [4,5,6,7,8,9,10,16,17,18,19]
 var field: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/field.json"))
 var progression: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat_progression.json"))

@@ -367,7 +367,9 @@ func advance(dt):
 		if g.clock>=b.end or not b.e in g.foes:
 			burns.erase(b)
 		elif g.clock>=b.next:
-			hit(b.e,b.amount,b.id)
+			if b.id==g.basic_magic.fire.ID:
+				hit(b.e,b.amount,b.id,{"echo":true,"no_push":true,"tint":g.basic_magic.fire.PALETTE[b.palette],"sparks":3})
+			else:hit(b.e,b.amount,b.id)
 			if b.id==24:g.burst(b.e.p,5,"83ed76",58.)
 			b.next+=b.interval
 	for m in marks.duplicate():

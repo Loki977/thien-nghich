@@ -170,13 +170,28 @@ vec4 rift(vec2 p,float t,float pulse){
 	return vec4(light,dark*.97)*smoothstep(.0,.28,breadth)*smoothstep(.0,.25,1.-abs(p.y));
 }
 
+#include "res://shock/fireball.gdshaderinc"
+#include "res://shock/water.gdshaderinc"
+
 void fragment(){
 	// One draw list preserves front/back order. A zero green channel selects
 	// the procedural brush; blue encodes its own formation/decay parameter.
 	int kind=int(round(ink.r*255.));
 	vec4 out_color;
 	vec2 p=UV*2.-1.;
-	if(ink.g>0.001 || kind>18 || kind==0){
+	if(ink.g<.001 && kind==28){
+		out_color=water_drop(UV,seconds,ink.b)*ink.a;
+	}else if(ink.g<.001 && kind==29){
+		out_color=water_spine(UV,seconds)*ink.a;
+	}else if(ink.g<.001 && kind==30){
+		out_color=water_ripple(p,ink.b,seconds)*ink.a;
+	}else if(ink.g<.001 && kind==31){
+		out_color=water_crown(p,ink.b,seconds)*ink.a;
+	}else if(ink.g<.001 && kind>=25 && kind<=27){
+		out_color=fire_blast(UV,ink.b,kind-25)*ink.a;
+	}else if(ink.g<.001 && kind>=19 && kind<=24){
+		out_color=fire_orb(UV,seconds,ink.b,kind)*ink.a;
+	}else if(ink.g>0.001 || kind>18 || kind==0){
 		out_color=vec4(COLOR.rgb*COLOR.a,COLOR.a);
 	}else{
 		float stage=ink.b;

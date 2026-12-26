@@ -14,6 +14,7 @@ func art(index):
 	return cache[index]
 
 func item(id,rank):
+	if id==7:return preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd").icon(clampi(rank-1,0,6))
 	return art(id*7+maxi(rank-1,0) if id<=10 else 77+(id-11)*4+clampi(rank-1,0,3))
 
 func draw_item(view,id,rank,rect):

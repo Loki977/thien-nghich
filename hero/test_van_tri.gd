@@ -7,7 +7,7 @@ var elapsed=0.
 var gait_mode=0
 const GAIT_LABELS=["Chạy","Chạy · 0,35×","Đi bộ"]
 var page=8
-const TITLES=["Chính diện","Chạy","Sau lưng","Nguyên Anh","Lướt · Phủ","Liên trảm"]
+const TITLES=["Chính diện","Chạy","Sau lưng","Nguyên Anh","Lướt · Thương","Liên trảm"]
 const DIR=[Vector2.DOWN,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2.RIGHT,Vector2.RIGHT]
 const REALMS=[1,6,7,8,6,9]
 

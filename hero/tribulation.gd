@@ -84,6 +84,8 @@ func begin():
 	g.music.set_process(false)
 	g.music.play("ascend",-5.,.65)
 	body.model.equip(g.gear.kit)
+	body.model.female=g.hero.female
+	body.model.song_hanh=g.hero.song_hanh
 	spec=g.cultivation.trial_spec()
 	waves=int(spec[2])
 	finish=STRIKE+waves*GAP+2.

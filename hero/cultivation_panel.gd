@@ -76,6 +76,7 @@ func draw(h):
 	preview.model.heavenly_root=c.heavenly()
 	preview.model.equip(g.gear.kit)
 	preview.model.female=g.hero.female
+	preview.model.song_hanh=g.hero.song_hanh
 	preview.model.realm=g.hero.realm
 	preview.model.wardrobe=g.hero.wardrobe
 	preview.model.coat_skin=g.hero.coat_skin
@@ -87,7 +88,7 @@ func draw(h):
 	h.health_bar(g.hero,151,629,184,6,g.hp/g.maxhp(),"f47b75")
 	h.vital_bar(361,629,184,6,g.qi/g.maxqi(),"53c8ed")
 	h.button(150,650,398,"[N]   Thu công" if g.hero.meditating else "[N]   Ngồi thiền tại chỗ","meditate",true,43)
-	h.tx(349,715,"Chưa học Dẫn Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(),15,MUTED,1)
+	h.tx(349,715,"Chưa học Ngũ Hành Luyện Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(),15,MUTED,1)
 	for i in 4:
 		h.button(605+i*179,132,172,["Hành công","Đan phòng","Tiên lộ","Linh căn"][i],"tu_tab"+str(i),c.tab==i,43)
 	match c.tab:
@@ -103,7 +104,7 @@ func training(h,c):
 	h.tx(1288,226,c.ROOT_NAMES[c.root_grade] if h.g.initiation>0 else "Chưa trắc linh căn",16,JADE,2)
 	var threshold=c.requires_trial()
 	var hint="Lập đạo cơ cần 1 Trúc Cơ Đan. Đang có %d viên."%c.foundation if threshold and c.realm==5 else c.data.training[c.realm-1][2]
-	if h.g.initiation<2:hint="Đến sân đình gặp Tạ Vân để trắc linh căn và học Dẫn Khí Quyết."
+	if h.g.initiation<2:hint="Đến sân đình gặp Tạ Vân để trắc linh căn và học Ngũ Hành Luyện Khí Quyết."
 	elif h.g.initiation==2:hint="Dẫn khí nhập thể   ·   %s   ·   %d%%   [N]"%[c.breath_span(),int(c.breath_progress()*100)]
 	elif h.g.stage==5:hint="Luyện Hồi Xuân Đan rồi mang một viên về cho A Đào."
 	elif threshold and c.realm==5 and h.g.stage<8:hint="Hoàn thành nhiệm vụ Hỏa hồ để lập đạo cơ."
@@ -147,33 +148,46 @@ func training(h,c):
 
 func spirit_root(h,c):
 	var g=h.g
+	var known=g.initiation>=1
 	var ready=c.can_roll()
-	var tint=Color(c.ROOT_COLORS[c.root_grade]) if g.initiation>0 else MUTED
-	h.box(605,193,709,128,.97,LINE,Color("102b34"))
-	h.tx(629,227,c.active_root() if g.initiation>0 else "Chưa trắc linh căn",24,tint,0,h.serif)
-	h.tx(1290,225,"Hôm nay   %d / 1 lượt miễn phí"%int(ready),16,JADE if ready else MUTED,2,h.bold)
-	h.tx(629,264,"HP, MP, Công, Thuật, Thủ   +%d%%"%c.ROOT_STATS[c.root_grade],17,PAPER)
-	h.tx(629,295,"Tốc độ tu luyện tại chỗ và offline   +%d%%"%c.ROOT_SPEED[c.root_grade],17,PAPER)
-	h.box(605,330,709,240,.97,LINE,Color("0e222e"))
-	h.tx(629,363,"Phẩm cấp",16,MUTED,0,h.bold)
-	h.tx(940,363,"Tỷ lệ",16,MUTED,2,h.bold)
-	h.tx(1120,363,"Chỉ số",16,MUTED,2,h.bold)
-	h.tx(1290,363,"Tốc độ tu luyện",16,MUTED,2,h.bold)
-	for i in c.ROOT_NAMES.size():
-		var y=389+i*22.
-		h.draw_line(Vector2(629,y-17),Vector2(1290,y-17),Color("294951"),1.)
-		var grade_tint=Color(c.ROOT_COLORS[i])
-		h.diamond(637,y-6,4,grade_tint)
-		h.tx(651,y,c.ROOT_NAMES[i],17,grade_tint,0,h.bold)
-		h.tx(940,y,(str(c.chance(i)/10.).replace(".",",")+"%" if c.chance(i)>0 else "Khóa · "+c.data.realms[c.WORLD_START[i-4]-1].name_vi.get_slice(" (",0)),17,PAPER,2)
-		h.tx(1120,y,"+%d%%"%c.ROOT_STATS[i],17,PAPER,2)
-		h.tx(1290,y,"+%d%%"%c.ROOT_SPEED[i],17,PAPER,2)
-	h.tx(629,599,"Mỗi ngày có 1 lượt miễn phí, làm mới lúc 00:00 theo giờ trên máy.",17,JADE)
-	h.tx(629,626,"Gặp Tạ Vân ở sân đình Vân Khê. Chỉ phẩm cấp cao hơn được áp dụng.",17,PAPER)
-	if ready:
-		h.button(629,640,273,"Đến gặp Tạ Vân","root_keeper",true,42)
+	var wait=not c.pending.is_empty()
+	h.box(605,193,709,114,.97,LINE,Color("102b34"))
+	h.tx(626,225,c.active_root() if known else "Chưa trắc linh căn",22,Color(c.ROOT_COLORS[c.root_grade]),0,h.serif)
+	h.tx(1292,223,"Đang chờ quyết định" if wait else ("Còn 1 lượt miễn phí" if ready else "Lượt mới lúc 00:00"),16,JADE,2)
+	h.tx(626,259,c.names(c.elements) if known else "Gặp Tạ Vân tại sân đình Vân Khê",18,PAPER)
+	if known:h.tx(626,287,"HP, MP, Công, Thuật, Thủ +"+c.bonus(c.STATS,c.root_grade)+"    ·    Tu luyện +"+c.bonus(c.SPEED,c.root_grade),16,PAPER)
+	if ready or wait or not known:h.button(1086,242,206,"Xem lượt chờ" if wait else "Gặp Tạ Vân","root_keeper",true,42)
+	h.box(605,317,350,209,.97,LINE,Color("0e222e"))
+	h.box(964,317,350,209,.97,LINE,Color("0e222e"))
+	h.tx(625,346,"Loại",16,MUTED)
+	for i in 3:h.tx([775,856,939][i],346,["Tỉ lệ","Chỉ số","Tốc độ"][i],15,MUTED,2)
+	for i in 6:
+		var y=375+i*26
+		h.tx(625,y,c.TYPES[i],16,Color(c.ROOT_COLORS[i]))
+		h.tx(775,y,str(c.chance(i)/10.).replace(".",",")+"%",15,PAPER,2)
+		h.tx(856,y,"+"+c.bonus(c.STATS,i),15,PAPER,2)
+		h.tx(939,y,"+"+c.bonus(c.SPEED,i),15,JADE,2)
+	h.tx(983,346,"Luyện Khí Quyết"+(" · "+c.ROOT_ELEMENTS[c.manual] if c.manual>=0 else ""),18,GOLD,0,h.bold)
+	if c.manual<0:
+		h.tx(1138,399,"Chọn bản để mở 5 phép",18,PAPER,1)
+		if known and not wait:h.button(1000,432,275,"Chọn công pháp","root_books",true)
 	else:
-		h.tx(629,666,"Đã dùng lượt hôm nay. Lượt mới không cộng dồn.",16,MUTED)
+		for i in 5:
+			var y=378+i*31
+			h.tx(982,y,"[%d]  "%(5+i)+c.SPELLS[i],16,Color(c.HUES[i]))
+			var level=c.spell_level(i)
+			var progress="Tối đa" if level==c.MAX_LEVEL else "%d/%d"%[c.spell_xp[i]%c.XP_STEP,c.XP_STEP]
+			h.tx(1295,y,"Cấp %d    "%level+progress,15,PAPER,2)
+	h.box(605,537,709,142,.97,LINE,Color("102b34"))
+	var full=c.root_grade==5
+	var enough=c.refinement>=c.points_needed()
+	h.tx(625,566,"Tiên thiên · Hợp mọi công pháp" if full else "Tinh lọc   %d / %d   →   %s linh căn"%[c.refinement,c.points_needed(),c.TYPES[c.root_grade+1]],18,GOLD,0,h.bold)
+	h.tx(625,598,"Tẩy Linh Sa  ×%d   (+%d điểm)     ·     Phá Cảnh Ấn  ×%d   (cần 1)"%[c.dust,c.DUST_POINTS,c.seals],16,PAPER)
+	h.tx(625,630,"Hạ %d quái nhận 1 Sa. Hạ %d quái hoặc 1 boss nhận 1 Ấn."%[c.DUST_KILLS,c.SEAL_KILLS],15,JADE)
+	h.tx(625,658,"Xử lý lượt trắc đang chờ trước khi tinh lọc." if wait else "Ưu tiên giữ hành của công pháp đã chọn.",15,MUTED)
+	if known and not full and not wait:
+		if enough:h.button(1113,613,181,"Dùng 1 Ấn","tu_seal",c.seals>0)
+		else:h.button(1113,613,181,"Dùng 1 Sa","tu_dust",c.dust>0)
 
 func duration(sec):
 	return "%d giờ %02d phút"%[sec/3600,(sec%3600)/60]

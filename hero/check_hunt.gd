@@ -172,12 +172,13 @@ func check_garden():
 	g.p=farm.point(g,12)
 	farm.open(g,0)
 	farm.command(g,"seed_3")
+	var herb_id=farm.season()*4+3
 	g.menu("")
 	g.interact()
 	g.interact()
 	for day in 3:farm.advance_day()
 	g.interact()
-	check(g.flowers==before+2 and farm.stock(3)==2,"garden harvest")
+	check(g.flowers==before+2 and farm.stock(herb_id)==2,"garden harvest")
 	var old=g.cultivation.gather
 	g.cultivation.act(g,"gather")
 	check(g.cultivation.gather==old+1 and g.flowers==before+1,"harvest to pill")
