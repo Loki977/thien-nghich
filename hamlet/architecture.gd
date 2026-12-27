@@ -290,6 +290,16 @@ func portico():
 	# Projecting cross-gable over the entrance terrace.
 	anchor(314,125,L.HALL_Y)
 	for sg in [-1,1]:
+		# Twin jade streamers hung from the outer eaves, inside the hall's site.
+		var edge=sg*43.
+		box(edge,34,30,12,.9,1.2,GOLD)
+		box(edge,22,30,9.6,23,.55,"11676a")
+		for side in [-1,1]:
+			box(edge+side*4.25,22,30.4,.32,23,.2,"efce87")
+			for tip in [-1,1]:
+				bar(Vector3(edge,23+tip*5,30.6),Vector3(edge+side*3,23,30.6),.55,"ffe3a1")
+			post(Vector3(edge+side*2,11,30),Vector3(edge+side*2,7,30),.46,RED)
+		orb(Vector3(edge,23,30.8),Vector3(1.38,1.38,.58),"fff3b2",4)
 		var x=sg*18
 		post(Vector3(x,4,34),Vector3(x,36,34),1.45,RED)
 		for h in [6.8,8.5,30.5,32.]:

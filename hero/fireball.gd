@@ -48,11 +48,12 @@ func cast(g,a,enemy,axis):
 	var dir=(axis/PLANE).normalized()
 	var power=g.gear.stats.skill*a.damage
 	var radius=28. if a.final else (17. if a.count==1 else 13.)
+	var volley={"hit":false}
 	for j in a.count:
 		var off=j-(a.count-1)*.5
 		var b={"a":a,"enemy":enemy,"axis":dir,"age":0.,"delay":CHARGE+j*STAGGER,"offset":off,
 			"at":g.p,"distance":0.,"velocity":Vector2.ZERO,"height":44.,"radius":radius,
-			"palette":palette,"power":power,"trail":[],"flying":false,"index":j}
+			"palette":palette,"power":power,"trail":[],"flying":false,"index":j,"volley":volley}
 		gather(g,b)
 		balls.append(b)
 	g.hero.begin(&"fireball",a.duration,axis)
@@ -74,7 +75,7 @@ func gather(g,b,dt=0.):
 func impact(g,b,victim):
 	var tone=b.a.get("tint",PALETTE[b.palette])
 	var spec_data=b.a.duplicate()
-	spec_data.merge({"no_push":true,"confirmed":false,"tint":tone,"sparks":9})
+	spec_data.merge({"no_push":true,"confirmed":false,"tint":tone,"sparks":9,"element_foley":true})
 	var touched=false
 	for e in g.foes.duplicate():
 		if not eligible(g,e):continue
@@ -89,6 +90,12 @@ func impact(g,b,victim):
 			for burn in g.arts.burns:
 				if burn.id==ID and is_same(burn.e,e):burn.palette=b.palette
 	if touched:
+		if b.has("volley") and not b.volley.hit:
+			b.volley.hit=true
+			g.basic_magic.bloom(2 if b.a.get("skill")==602 else 3,b.at,b.a.count)
+		# Simultaneous projectiles share one impact voice for the volley.
+		if not blasts.any(func(f):return f.age<.085):
+			g.music.weapon_fx.play(g.music,"water" if b.a.get("skill")==602 else "fire",-10.,b.a.final,.78)
 		blasts.append({"at":b.at,"age":0.,"radius":b.a.radius,"palette":b.palette,"final":b.a.final,"height":b.height})
 		g.shake=maxf(g.shake,6. if b.a.final else 3.)
 		if b.a.has("burn_time"):g.arts.mark("chips",b.at,.32,Vector2.RIGHT,b.radius*2.)
@@ -149,7 +156,7 @@ func tick(g,dt):
 				b.span=maxf(1.,delta.length())
 				if delta.length()>1.:b.velocity=delta.normalized()
 			b.trail.append([b.at,b.height,b.age])
-			if b.index==0:g.music.play("ring",-12.,1.56)
+			if b.index==0:g.music.weapon_fx.play(g.music,"water" if b.a.get("skill")==602 else "ember",-11.,false,1.34)
 		var left=minf(dt,b.age-b.delay)
 		while left>.000001:
 			var h=minf(left,1./90.)

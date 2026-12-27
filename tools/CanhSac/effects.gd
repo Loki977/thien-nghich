@@ -1,4 +1,6 @@
 extends Node2D
+const SpearFx=preload("res://shock/spear_fx.gd")
+const SIZE=preload("res://skill_rules.gd").VISUAL
 var sim
 var water_fx=preload("res://shock/water_fx.gd").new()
 var g
@@ -159,9 +161,9 @@ func _process(_dt):
 	detail=int(g.settings.detail)
 	if detail>0 and g.panel=="":
 		for f in sim.events:
-			if f.id not in [25,115] or f.age<(.19 if f.id==25 else .54):continue
+			if f.id not in [25,114] or f.age<(.19 if f.id==25 else sim.Spear.DROP):continue
 			var size=get_viewport_rect().size
-			var magnify=g.scene.region.pixel_scale(f.at)
+			var magnify=g.scene.region.pixel_scale(f.at)*(SIZE if f.id==25 else 1.)
 			var width=f.a.radius*magnify
 			var shock=point(f.at)
 			var phase=0.
@@ -171,8 +173,8 @@ func _process(_dt):
 				phase=sqrt(clampf(age,0.,1.))
 				shock+=UP*110.*magnify*(1.-smoothstep(.0,1.,age))
 			else:
-				shock+=UP*39.*magnify
-				phase=smoothstep(.54,.91,f.age)
+				phase=smoothstep(sim.Spear.DROP,sim.Spear.DROP+.37,f.age)
+				if phase>=1.:continue
 			lens.position=shock-Vector2.ONE*width*1.25
 			lens.size=Vector2.ONE*width*2.5
 			lens.material.set_shader_parameter("center",shock/size)
@@ -185,7 +187,7 @@ func _process(_dt):
 
 func _draw():
 	if not g or not g.z:return
-	z=g.scene.region.pixel_scale(g.p)
+	z=g.scene.region.pixel_scale(g.p)*SIZE
 	pitch=g.scene.region.pitch_sine
 	material.set_shader_parameter("seconds",g.clock)
 	g.basic_magic.draw(self)
@@ -194,15 +196,19 @@ func _draw():
 	if not sim.events.is_empty():focus()
 	if sim.pending>=0:
 		var a=sim.spec(sim.pending)
-		var to=g.scene.from_screen(get_local_mouse_position())
+		var to=sim.aim_point(sim.pending,get_local_mouse_position())
 		var tone=CYAN if sim.valid_point(a,to) else Color("ff5c52")
-		ground_ring(g.p,a.reach,Color(ICE,.62),1.6)
-		seal(point(to),a.radius*g.scene.region.pixel_scale(to),g.clock*.42,.59)
-		ground_ring(to,a.radius,tone,2.4,true)
-		line(point(g.p),point(to),tone,1.3)
+		if sim.pending==115:
+			var axis=((to-g.p)/sim.PLANE).normalized()
+			SpearFx.aim(self,g.p,Vector2.DOWN if axis.is_zero_approx() else axis,a.radius,tone)
+		else:
+			ground_ring(g.p,a.reach,Color(ICE,.62),1.6)
+			seal(point(to),a.radius*g.scene.region.pixel_scale(to)*(1. if sim.pending==114 else SIZE),g.clock*.42,.59)
+			ground_ring(to,a.radius,tone,2.4,true)
+			line(point(g.p),point(to),tone,1.3)
 	for f in sim.events:
 		var p=point(f.at)
-		z=g.scene.region.pixel_scale(f.at)
+		z=g.scene.region.pixel_scale(f.at)*SIZE
 		if f.id!=101 and not get_viewport_rect().grow(720.*z).has_point(p):continue
 		var t=f.age
 		var r=f.a.radius*z
@@ -213,19 +219,20 @@ func _draw():
 			26:ward(f,p,t)
 			23:lotus(p,t*1.1/f.a.delay if t<f.a.delay else 1.1+t-f.a.delay,r,f.a.r)
 			21:twister(f,p,t,r)
-			114:palm(p,t,r,f.at)
+			114:SpearFx.drop(self,f,p,t,r/SIZE)
 			101:eclipse(f,p,t,r)
 			27:sun(f,p,t,r)
-			115:spear(f,p,t,r)
+			115:SpearFx.sweep(self,f,p,t,r/SIZE)
 			25:lion(f,p,t,r)
 	for b in sim.burns:
-		if b.id!=g.basic_magic.fire.ID and b.e in g.foes:fire(point(b.e.p),g.clock,61.*g.scene.region.pixel_scale(b.e.p)*minf(1.,b.end-g.clock))
+		if b.id!=g.basic_magic.fire.ID and b.e in g.foes:fire(point(b.e.p),g.clock,61.*SIZE*g.scene.region.pixel_scale(b.e.p)*minf(1.,b.end-g.clock))
 	for m in sim.marks:
 		var p=point(m.at)
-		z=g.scene.region.pixel_scale(m.at)
+		z=g.scene.region.pixel_scale(m.at)*SIZE
 		var u=m.age/m.life
 		var r=z*m.radius
 		match m.kind:
+			"paralysis":SpearFx.paralysis(self,m)
 			"blood":
 				sparkle(p+UP*38*z,17*z,Color("ff334f"),1.-u)
 				for i in 12:
@@ -405,46 +412,6 @@ func twister(f,p,t,r):
 		draw_polyline(arc,Color(CYAN.lerp(ICE,v),sin(v*PI)*rise*.74),1.+j%3,true)
 		if j%3==0:sparkle(arc[-1],9.*z,ICE,rise)
 		oval(arc[0],Vector2(6,2)*z,Color(GOLD,fade),-1.,t*6.+j)
-func palm(p,t,r,at):
-	var u=clampf(t/.78,0.,1.)
-	var ground=Vector2(1.46,1.58*pitch)*r
-	var contact=t-.78
-	var fade=1.-smoothstep(1.0,2.02,contact)
-	var after=1.-smoothstep(.0,.39,contact)
-	var k=.33+.67*u
-	var q=p+UP*(370.*z*(1.-u*u)+r*.12)
-	var size=Vector2(1.46,1.58*lerpf(1.,pitch,pow(u,6.)))*r*k
-	seal(p,r*1.04,t*.31,after*.75)
-	if contact<0.:
-		brush(Ink.PRINT,p+UP*r*.12,ground,smoothstep(0.,.56,t)*.59,0.,1.,"palm")
-	if t<1.17:
-		for i in 9:
-			var stream=q+Vector2(cos(i*4.)*.28,-.03+.19*sin(i))*size
-			ray(stream,stream+UP*r*(1.09+.61*absf(sin(i))),GOLD,2.*z,k*after*.67)
-		light(q,r*k*1.31,GOLD,k*after*.52)
-		brush(Ink.PALM,q,size,after,0.,smoothstep(.01,.39,t)*after,"palm")
-		sparkle(q+Vector2(.036,.12)*size,28.*z,GOLD,k*after)
-		dust(q,r*k,t*2.,GOLD,after)
-	if contact<0.:return
-	var slam=smoothstep(.0,.2,contact)
-	var imprint=p+UP*r*.12
-	if sim.terrain.water(at):
-		oval(p,Vector2(1.,pitch)*r*(.36+slam),Color(CYAN,fade),1.5*z)
-		return
-	brush(Ink.PRINT,imprint+UP*4.*z,ground,.72*fade*slam,0.,1.,"palm")
-	brush(Ink.PALM,imprint,ground,fade*(.48+.33*after),0.,1.,"palm")
-	for i in 18:
-		var d=Vector2.from_angle(i*2.4)*Vector2(1.,pitch)
-		var edge=imprint+d*r*.44
-		for j in 5:
-			var dest=edge+(d+d.orthogonal()*sin(i*7.+j*4.)*.77)*r*.12*slam
-			line(edge,dest,Color("341728",fade*.87),(5.-j)*z)
-			line(edge+UP*1.7,dest+UP*1.7,Color(GOLD,fade*(.32+after*.66)),1.6)
-			edge=dest
-		light(edge+UP*contact*49.,r*.44,Color("e9b670"),.37*fade)
-	sparks(p,r*1.38,contact/.82,GOLD,43)
-	oval(p,Vector2(1.,pitch)*r*(.4+slam*.73),Color(PAPER,after),2.2*z)
-
 func eclipse(f,p,t,r):
 	var size=get_viewport_rect().size
 	var a=smoothstep(0.,.48,t)*(1.-smoothstep(f.life-.62,f.life,t))
@@ -504,60 +471,6 @@ func sun(f,p,t,r):
 			sparks(end,62*z,u,GOLD,9)
 	brush(Ink.SOLAR,disk,Vector2.ONE*298.*k,a)
 	sparkle(disk,27.*k,PAPER,a*.64)
-
-func spear(f,p,t,r):
-	var fade=1.-smoothstep(f.life-.48,f.life,t)
-	var dir=g.scene.screen_vector(f.axis*sim.PLANE).normalized()
-	var across=g.scene.screen_vector(f.axis.orthogonal()*sim.PLANE)
-	var side=across.normalized()
-	var target=p+UP*39*z
-	var pivot=point(f.origin)+UP*48*z
-	var impact=t-.54
-	if t<.85:
-		var u=smoothstep(.19,.66,t)
-		var build=smoothstep(0.,.22,t)
-		var k=build*(1.-smoothstep(.55,.82,t))
-		var sweep=dir.rotated(-1.62+2.*u)
-		var hilt=grip if t<.38 else grip.lerp(pivot,smoothstep(.38,.47,t))
-		var stage=pivot.lerp(target,.89*u)+side*(u-.71)*r*.52
-		var q=stage+sweep*(.41-.35*u)*r
-		var rotation=sweep.angle()+PI*.5
-		var span=Vector2(.31,1.3)*z*(102.+97.*build)
-		ray(q,hilt,FIRE,12*z,k)
-		light(q,177*z,FIRE,.64*k)
-		for j in range(3,0,-1):
-			var offset=side*r*.098*j
-			brush(Ink.SPEAR,q-offset,span,.115*k*u,rotation-j*.21,k,"spear",Vector2(.5,.28))
-		brush(Ink.SPEAR,q,span,k,rotation,k,"spear",Vector2(.5,.28))
-		sparkle(q,20.*z,GOLD,k)
-		dust(q,r*.74,t*2.,FIRE,k)
-	if impact<0.:return
-	var a=smoothstep(.0,.09,impact)*fade
-	var width=r*across.length()*sqrt(fade)
-	brush(Ink.RIFT,target,Vector2(width*2.29,95.*z),a,side.angle(),.86+.13*sin(t*12.))
-	for i in 15:
-		var u=(i-7.)/7.
-		var base=target+side*width*u
-		var h=sin(i*5.+t*4.)
-		var q=base+dir*h*(1.-absf(u))*56.*z
-		var k=a*(.44+.32*sin(t*7.+i))
-		ray(base,q,FIRE,3.*z,k)
-		sparkle(q,z*7.,GOLD,k)
-	sparks(target,r*1.38,impact/.94,GOLD,52)
-	var fall=clampf(impact/1.44,0.,1.)
-	if fall>=1.:return
-	for i in 28+detail*9:
-		var angle=i*2.4+fall*(4.+i%9)
-		var v=Vector2.from_angle(angle)
-		var q=target+Vector2.from_angle(i*2.4)*r*Vector2(1.,.7)*(.33+.66*absf(sin(i*4.)))*sqrt(fall)
-		q+=Vector2.DOWN*r*(1.39*fall*fall-.64*fall)
-		var h=v*z*(5.+7.*absf(cos(i)))*(1.-fall)
-		if h.length_squared()<.64:continue
-		var w=h.orthogonal()*.35
-		draw_set_transform(q)
-		draw_polygon([-h,w,h,-w],[Color(FIRE,1.-fall),Color(GOLD,1.-fall),Color(PAPER,1.-fall),Color(FIRE,1.-fall)])
-		draw_set_transform(Vector2.ZERO)
-		if i%4==0:sparkle(q,z*9.,GOLD,1.-fall)
 
 func lion(f,p,t,r):
 	var a=smoothstep(0.,.24,t)*(1.-smoothstep(.97,1.54,t))

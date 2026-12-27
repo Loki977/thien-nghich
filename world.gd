@@ -71,19 +71,23 @@ func setup():
 		if region==regions.get(16) or region==regions.get(15):region.village.meadow.active(region,false)
 		region.set_active(false)
 		region.repair_sites()
-	if not regions.has(z.field_id):
+	# The EXP instance must never reuse the campaign's portals or destroyed scenery.
+	var key=-1 if g.rift.active else z.field_id
+	if not regions.has(key):
 		var resource=preload("res://hamlet/vankhe.gd")
 		if z.id==5: resource=preload("res://hamlet/outlands.gd")
 		if z.id in [1,2,6,7,8]: resource=Wilds
 		region=resource.new()
 		region.name="Field"+str(z.field_id) if z.field_id>=9 else ["VanKhe","KimDiep","TrucHai","ThienDai","HanTinh","ThanhVan","XichVan","HanNguyet","ThienKhuyet"][z.id]
-		regions[z.field_id]=region
+		regions[key]=region
 		add_child(region)
 		region.create(self)
+		region.drift.populate(region,z)
+		if not region.grove and not z.city:region.sunlight.field(region,z)
 		region.populate()
 		build_portals()
 	else:
-		region=regions[z.field_id]
+		region=regions[key]
 		if z.id>0: region.zone=z
 		region.set_active(true)
 	# Carry both ends of the camera interpolation across a map change.
@@ -139,10 +143,15 @@ func update_light():
 	var a=g.estate
 	var night=a.darkness()
 	var hour=a.hour()
+	if region.grove:
+		hour=region.grove.hour(hour)
+		night=region.grove.darkness(hour)
+		region.grove.light(region,hour)
 	if z.settlement():
 		hour=region.village.meadow.hour(hour)
 		night=region.village.meadow.darkness(hour)
 		region.village.meadow.light(region,hour)
+	region.sunlight.update(region,hour,night)
 	var dawn=1.-smoothstep(0.,2.,absf(hour-6.))
 	var dusk=1.-smoothstep(.05,2.2,absf(hour-17.7))
 	var shade=Vector3.ONE.lerp(Vector3(1.06,.97,.92),dawn).lerp(Vector3(1.16,.81,.69),dusk)
@@ -211,6 +220,16 @@ func _draw():
 		if rect.has_point(r): lit(r-Vector2(0,27)*region.pixel_scale(rock),45*region.pixel_scale(rock),"53e6ff62")
 	for f in g.fx:
 		var u=f.t/f.life
+		if f.kind in ["paw_glint","sky_wake"]:
+			preload("res://tools/CanhSac/Pixel/Astral/trail.gd").draw(self,f,u)
+			continue
+		if f.kind=="footfall":
+			var origin=pin(f.p)
+			var k=region.pixel_scale(f.p)*f.r
+			for i in 5:
+				var d=-f.v.rotated(i*1.43-2.8)
+				var pt=origin+(d*Vector2(1.,.48)*(4.+15.*u)+Vector2.UP*sin(PI*u)*(3.+i))*k
+				draw_circle(pt,k*(2.6-u),Color(f.color,.58*(1.-u)))
 		if f.kind=="crack":
 			for j in 9:
 				var dir=Vector2.from_angle(j*2.399)

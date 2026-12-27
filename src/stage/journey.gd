@@ -112,7 +112,7 @@ func score(s: Dictionary) -> float:
 	var w: Array = rules.attributes.weights
 	var r: Dictionary = rules.rating
 	var attack: float = (s.atk*w[1]+s.skill*w[2])*(1.+s.crit*crit_gain)/(.5+.5*remaining(s.haste,kit_haste_threshold))
-	var defense: float = (s.hp*w[0]+s.def*w[3])*(1.+s.lifesteal*r.drain)
+	var defense: float = (s.hp*w[0]+s.def*w[3])*(1.+s.lifesteal*r.drain)*(1.+s.get("evasion",0.))
 	var utility: float = s.speed*w[4]+s.mana*r.mana+s.stamina*r.stamina+(s.hp_regen+s.mp_regen)*r.regen
 	return attack*(1.+(s.tempo+s.cast)*.5)+defense+utility+s.resist.reduce(func(a,b):return a+b,0)*w[7]
 
@@ -125,7 +125,7 @@ func pet_score(s: Dictionary) -> float:
 	var w: Array = rules.attributes.weights
 	return s.pet_atk*w[5]+s.pet_hp*w[6]+s.pet_def*rules.rating.pet_def
 
-func build(kit) -> Dictionary:
+func build(kit,pet_enabled=true) -> Dictionary:
 	var r: Dictionary = rules.rating
 	kit.cleared = cleared
 	kit.hero_level = level
@@ -136,6 +136,7 @@ func build(kit) -> Dictionary:
 	kit.apply_progression(base,false,false)
 	var scaled: Dictionary = kit.stats(level)
 	apply(scaled)
+	scaled.evasion=minf(.25,scaled.evasion+kit.gear[4]*.005+kit.boost[4]*.002)
 	kit.specials(scaled)
 	var gear := scaled.duplicate(true)
 	kit.apply_progression(gear,true,false)
@@ -167,13 +168,14 @@ func build(kit) -> Dictionary:
 	for i in 3:
 		if kit.pet.unlocked(i):
 			pet += r.pet_skill
-	if kit.pet.count==0:
-		pet = 0.
-	var before := score(scaled)
-	kit.pet.passives(scaled)
-	pet += score(scaled)-before
-	for i in range(1,kit.pet.count):
-		pet += kit.pet.power(i)
+	if not pet_enabled or kit.pet.count==0:
+		pet=0.
+	else:
+		var before := score(scaled)
+		kit.pet.passives(scaled)
+		pet += score(scaled)-before
+		for i in range(1,kit.pet.count):
+			pet += kit.pet.power(i)
 	rating = [roundi(score(base)),roundi(score(gear)-score(base)+pet_score(gear)-pet_score(base)),roundi(skills),roundi(pet)]
 	total = rating.reduce(func(a,b):return a+b,0)
 	return scaled
@@ -191,6 +193,7 @@ func apply(s: Dictionary):
 	s.hp += (level-1)*lv.hp+spent.count(1)*a.vitality
 	s.def += (level-1)*lv.def+spent.count(5)*a.armor
 	s.crit = agility*a.crit
+	s.evasion=fraction*.18
 	s.atk += (level-1)*lv.atk
 	s.skill = s.atk+spent.count(2)*a.intellect
 	s.atk += spent.count(0)*a.strength

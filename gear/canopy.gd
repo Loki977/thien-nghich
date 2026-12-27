@@ -6,9 +6,9 @@ const PAPER=Color("f5f0db")
 const JADE=Color("95e4d6")
 const MIST=Color("a1b1b3")
 const PAGES=[
-	[18,100,19,20,22,114,21,23,24,101,25,26,115,27,0,1,2,3,400,401],
-	[4,5,6,7,8,9,10,11,12,13,14,15,16,17],
-	[300,302,303,304,28,29,30],
+	[],
+	[4,8,12,5,9,13,6,10,14,7,11,15,16,17],
+	[300,304,302,28,29,303,30],
 	[400,401],
 	[603,602,604,600,601]]
 const GROUPS=["Chiêu thức","Nội công","Tâm pháp","Tuyệt kỹ","Cơ bản"]
@@ -59,7 +59,7 @@ func paint(v,id,mid,size,rank):
 
 const TALENTS=["+6 công và thuật mỗi bậc","Vạn Kiếm phòng hộ [R]","+24 sinh lực mỗi bậc","Giảm hồi chiêu R 0,9 giây"]
 const NOTES=["Quét quanh người","Chém chéo hai lần","Hồi máu và đỡ đòn trong 3,5 giây","Kiếm xoay quanh người","Xé đất dọc đường kiếm","Hút máu khi xuất chiêu","Truy kích nhiều mục tiêu","Làm choáng trong 2 giây","Kiếm rơi liên tiếp","Bùng nổ diện rộng"]
-const WEAPONS={100:"Phóng kiếm khí xuyên hàng địch",101:"Nhật thực bùng nổ quanh thân",114:"Giáng thương gây choáng 1 giây",115:"Ba đợt hỏa diễm quanh thân"}
+const WEAPONS={100:"Phóng kiếm khí xuyên hàng địch",101:"Nhật thực bùng nổ quanh thân",114:"Thiên thương giáng xuống, gây tê liệt",115:"Quét ngang một lần theo hình quạt"}
 func level(h,id):
 	if id==304:return h.g.shadow.rank
 	if id>=300: return h.g.tree[id-300]
@@ -68,13 +68,20 @@ func level(h,id):
 func opened(h,id):
 	if not h.pr.permitted(id):return false
 	if id>=300: return id!=303 or level(h,26)>0
-	if id>=100: return id%2==0 or level(h,id-1)>0
+	if id>=100:return h.g.story.dao==1 or id%2==0 or level(h,id-1)>0
 	return h.k.unlocked(id)
 
+func talent_name(g,id):
+	if id!=304 and g.story.dao==1:return ["Thần Tâm","Thánh Thuẫn","Thần Thể","Thiên Ân"][id-300]
+	return g.ui.SKILLS[id-300]
+
 func title(h,id):
-	if id==304:return h.view.SKILLS[4]
-	if id>=300 and h.g.story.dao==1:return ["Thần Tâm","Thánh Thuẫn","Thần Thể","Thiên Ân"][id-300]
-	return h.view.SKILLS[id-300] if id>=300 else h.pr.art_name(id)
+	return talent_name(h.g,id) if id>=300 else h.pr.art_name(id)
+
+func entries(h):
+	if h.page!=0:return PAGES[h.page]
+	var branches=h.pr.DIVINE if h.g.story.dao==1 else h.pr.IMMORTAL
+	return [0,1,2,3] if h.branch==4 else branches[h.branch]
 
 
 func ridge(v,y,offset,col):
@@ -138,6 +145,7 @@ func need(h,id):
 func card(h,id,i,time):
 	var v=h.view
 	var pos=Vector2(161+(i%5)*104,114+(i/5)*134)
+	if h.page==0:pos.y+=62
 	var rect=Rect2(pos,Vector2(93,122))
 	var selected=h.current==id
 	var hot=rect.has_point(h.mouse)
@@ -159,10 +167,14 @@ func card(h,id,i,time):
 	if id>=400 and h.g.story.dao!=1:label=["Khai Thiên","Kiếm Trận"][id-400]
 	if id==3 and h.g.story.dao!=1:label="Quy Tông"
 	var size=14
-	while size>10 and v.font.get_string_size(label,0,-1,size).x>86:size-=1
-	h.tx(pos.x+46,pos.y+86,label,size,PAPER if learned or selected else MIST)
+	if id==114 and h.g.story.dao!=1:
+		h.tx(pos.x+46,pos.y+76,"Thiên Thương",12,PAPER if learned or selected else MIST)
+		h.tx(pos.x+46,pos.y+90,"Trấn Địa",12,PAPER if learned or selected else MIST)
+	else:
+		while size>10 and v.font.get_string_size(label,0,-1,size).x>86:size-=1
+		h.tx(pos.x+46,pos.y+86,label,size,PAPER if learned or selected else MIST)
 	var n=h.pr.slots.find(id)
-	var info="Chưa học"
+	var info="Cấp %d"%h.pr.min_level(id) if not h.pr.reached(id) else "Chưa học"
 	if learned:
 		if id>=400:info=["F","V"][id-400]
 		elif n>=0:info="Ô %d"%(n+1)
@@ -199,10 +211,21 @@ func draw(h):
 	if h.page==4:
 		basic_spells(h,time)
 		return
-	var entries=h.g.path_arts.ORDER if h.g.story.dao==1 and h.page==0 else PAGES[h.page]
-	for i in entries.size():card(h,entries[i],i,time)
-	var footer="Thánh quang · Triệu hồi · Vong linh · Độc thuật" if h.g.story.dao==1 else "Kiếm khí · Kiếm trận · Kiếm ý"
-	h.tx(412,672,footer if h.page==0 else "%s · %d môn"%[GROUPS[h.page],entries.size()],16,PAPER)
+	var list=entries(h)
+	if h.page==0:
+		var divine=h.g.story.dao==1
+		var names=["Thánh quang","Triệu hồi","Vong linh","Độc thuật","Thần ấn"] if divine else ["Kiếm","Thương","Pháp thuật","Kiếm ý"]
+		var width=520/names.size()
+		for i in names.size():h.btn(160+i*width,113,width-5,42,names[i],"branch"+str(i),h.branch==i)
+		var desc="Thần thuật không phụ thuộc vũ khí." if divine else ["Trang bị kiếm để thi triển.","Trang bị thương để thi triển.","Dùng với cả kiếm và thương.","Nội công bổ trợ kiếm pháp."][h.branch]
+		h.tx(416,476,desc,17,JADE)
+		h.tx(416,512,"Cấp hiển thị trên chiêu khóa là cấp nhân vật yêu cầu.",16,PAPER)
+		h.btn(163,548,247,42,"Trấn Yêu Tháp  [F12]","tower")
+		h.btn(420,548,247,42,"Khảm ngọc","sockets")
+		h.btn(163,600,504,42,"Mốc trưởng thành   ·   Cấp %d"%h.g.lv,"milestones")
+	for i in list.size():card(h,list[i],i,time)
+	var footer="Tu Thần" if h.g.story.dao==1 else ("Tu Tiên" if h.g.story.dao==0 else "Nhập môn")
+	h.tx(412,672,"%s   ·   %s   ·   %d môn"%[footer,GROUPS[h.page],list.size()],16,PAPER)
 	details(h)
 
 func emblem(v,at,i,r,time):
@@ -376,15 +399,24 @@ func details(h):
 	if pr.BOOK.has(id):
 		var row=pr.BOOK[id]
 		var step=row[2]
-		h.tx(735,433,"Phẩm %s  ·  %d MP  ·  Cần cấp nhân vật %d  ·  %s"%[["I","II","III","IV"][row[1]],(pr.spell(id).mp if id<400 else (h.g.sunder.MANA if id==400 else h.g.formation.MANA)),pr.LEVEL[step],pr.LESSON[step]],16,GOLD,0)
+		h.tx(735,433,"%s  ·  Phẩm %s  ·  %s"%[pr.threshold(id),["I","II","III","IV"][row[1]],pr.LESSON[step]],16,GOLD,0)
 		if not known:
 			var parent=pr.missing_parent(id)
-			h.tx(735,468,"Cần học "+pr.art_name(parent)+" trước" if parent>=0 else pr.LESSONS[tier],16,GOLD if parent>=0 else JADE,0)
+			var wait=pr.LESSONS[tier] if pr.tier<tier else ("Học "+pr.art_name(parent)+" trước" if parent>=0 else "Đủ điều kiện" if pr.reached(id) else "Chưa đủ cấp, cảnh giới hoặc tiến độ")
+			if pr.reached(id) and parent<0 and h.g.points<pr.PRICE[step]:wait="Thiếu %d Điểm kỹ năng"%(pr.PRICE[step]-h.g.points)
+			h.tx(735,468,wait,16,JADE if pr.can_study(id) else GOLD,0)
+			if id==18 or pr.learned.has(str(id)):
+				h.tx(735,518,"Tự mở lại khi đủ điều kiện" if id!=18 else "Tự học khi đủ điều kiện",17,PAPER,0)
+				return
 			var ready_sp=pr.can_study(id)
 			h.btn(732,490,275,46,"Học   ·   %d Điểm kỹ năng"%pr.PRICE[step],"learn_sp",ready_sp,ready_sp)
 			return
-	else:h.tx(735,433,"Lĩnh ngộ",19,GOLD,0)
-	h.tx(735,468,pr.LESSONS[tier],17,JADE if known else Color("e5b48a"),0)
+	else:h.tx(735,433,pr.threshold(id),19,GOLD,0)
+	var condition=pr.LESSONS[tier]
+	if known and not pr.weapon_ok(id):condition="Trang bị thương để dùng" if id in pr.SPEAR else "Trang bị kiếm để dùng"
+	elif known:condition="Đã lĩnh ngộ"
+	elif id==303 and not pr.permitted(26):condition="Cần học "+pr.art_name(26)
+	h.tx(735,468,condition,17,JADE if known and pr.weapon_ok(id) else Color("e5b48a"),0)
 	if ult:
 		h.tx(735,518,"Đã lĩnh ngộ" if known else "Tự học khi đủ điều kiện",18,PAPER,0)
 		return
@@ -405,7 +437,11 @@ func details(h):
 			var r=Rect2(x-52,592,107,68)
 			var on=slot==id
 			h.frame(r,Color("11232c"),GOLD if on or r.has_point(h.mouse) else Color("42555b"),5)
-			if known and k.available(id):h.targets.append([r,"bind"+str(i)])
-			if slot>=0:glyph(h,slot,Vector2(x,617),36,true)
+			if known and pr.usable(id):h.targets.append([r,"bind"+str(i)])
+			var long_name=slot==114 and h.g.story.dao!=1
+			if slot>=0:glyph(h,slot,Vector2(x,609 if long_name else 617),29 if long_name else 36,true)
 			h.tx(x-38,615,str(i+1),14,GOLD)
-			h.tx(x,650,pr.art_name(slot) if slot>=0 else "Trống",13,PAPER if slot>=0 else MIST)
+			if long_name:
+				h.tx(x,636,"Thiên Thương",13,PAPER)
+				h.tx(x,651,"Trấn Địa",13,PAPER)
+			else:h.tx(x,650,pr.art_name(slot) if slot>=0 else "Trống",13,PAPER if slot>=0 else MIST)

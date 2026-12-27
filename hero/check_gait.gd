@@ -8,6 +8,7 @@ var failures := 0
 var worst_slip := 0.
 
 class Ground:
+	var region={"D":.58,"L":{"S":3.6}}
 	func screen_vector(v):
 		return v
 
@@ -95,7 +96,36 @@ func check_beasts():
 		check(actor.wind==phase and actor.stride==0.,"Idle paw sliding %s"%kind)
 	actor.free()
 
+func song_hanh_steps():
+	var m=Motion.new()
+	m.song_hanh=true
+	var ground=Ground.new()
+	var range_hz=[100.,0.]
+	for fps in [30,60,120]:
+		for i in 8:
+			m.reset_motion()
+			var dir=Vector2.from_angle(i*PI/4.)
+			var cycles=0.
+			for frame in fps*2:
+				var before=m.sprite_phase
+				m.step(1./fps,dir*308./fps,dir,ground)
+				cycles+=fposmod(m.sprite_phase-before,1.)
+			# Two contacts per cycle over two seconds.
+			range_hz[0]=minf(range_hz[0],cycles)
+			range_hz[1]=maxf(range_hz[1],cycles)
+			check(cycles>=2.7 and cycles<=3.25,"Run cadence "+str(cycles))
+			var hold=m.sprite_phase
+			m.step(.05,Vector2.ZERO,dir,ground)
+			m.lift=29.
+			m.step(.05,dir*20.,dir,ground)
+			check(m.sprite_phase==hold,"Stationary/air step")
+			m.lift=0.
+	check(range_hz[1]-range_hz[0]<.001,"Direction or frame rate changed cadence")
+	print("GAIT Song Hanh contacts/sec ",range_hz)
+	m.free()
+
 func _initialize():
+	song_hanh_steps()
 	check(Track.RUN.size()==Track.COUNT*Track.WIDTH and Track.WALK.size()==Track.RUN.size(),"Incomplete BVH data")
 	for fps in [30,60,120]:
 		for speed in [108.,307.,460.]:

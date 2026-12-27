@@ -10,7 +10,8 @@ func _ready():
 	rival.finished.connect(_done)
 	for key in FileAccess.get_file_as_string(ROOT+"names.tsv").split("\n",false):
 		var id=key.get_slice("\t",0)
-		var clip=AudioStreamMP3.load_from_file(ROOT+id+".mp3")
+		var file=key.get_slice("\t",2) if key.get_slice_count("\t")>2 else id
+		var clip=AudioStreamMP3.load_from_file(ROOT+file.strip_edges()+".mp3")
 		if clip:clips[id]=clip
 	set_process(false)
 	finished.connect(_done)

@@ -92,5 +92,9 @@ func trail(s,feet):
 func anchor(g):
 	var region=g.scene.region
 	var at=g.scene.camera.unproject_position(region.player[0].global_position).round()
-	at.y-=roundf((119. if g.mounted else 82.)*region.pixel_scale(g.p))
+	if g.mounted:
+		var top=region.player[1].pixel_actor.rider_top
+		# A fresh viewport has no measured saddle until its first draw.
+		at.y+=roundf((top-10.)*region.player_pixel_scale()) if top<0. else -roundf(119.*region.pixel_scale(g.p))
+	else:at.y-=roundf(82.*region.figure_scale(g.p))
 	return at

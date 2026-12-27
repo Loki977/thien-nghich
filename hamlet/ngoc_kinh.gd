@@ -41,8 +41,6 @@ var lake=PackedVector2Array()
 var plots={}
 var planted=[]
 var meadow=preload("res://hamlet/sea_meadow.gd").new()
-var shafts
-var beams=[]
 
 var boats=[]
 const BORDER=[32,72,83,41,222,38,349,32,530,41,607,70,612,212,594,360,476,370,306,365,79,366,32,298]
@@ -340,31 +338,16 @@ func garden(v):
 		var h=rng.randf_range(40,131)
 		v.orb(p,Vector3(36,h,49),v.vary("465f61"),6)
 		v.pine(p+Vector3.UP*h*.84,.86,2)
-	shafts=ShaderMaterial.new()
-	shafts.shader=preload("res://hamlet/jade_sun.gdshader")
-	var quad=QuadMesh.new()
-	quad.size=Vector2(119,193)
 	for q in [Vector2(279,203),Vector2(362,216),Vector2(134,193),Vector2(197,226),
 			Vector2(463,226),Vector2(344,294),Vector2(238,102),Vector2(516,219),Vector2(484,149),Vector2(538,98),Vector2(252,315),Vector2(396,315)]:
 		meadow.shade(q,Vector2(23,13),3,1.)
-		var beam=MeshInstance3D.new()
-		beam.mesh=quad
-		beam.position=v.pt(q.x,q.y,95.)
-		beam.extra_cull_margin=19.
-		beam.material_override=shafts
-		beam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		v.add_child(beam)
-		beams.append(beam)
+		v.sunlight.place(v,v.pt(q.x,q.y),119.)
 
 func weather(v,h):
 	var g=v.w.g
 	var summer=g.estate.season()==1
 	if g.test and g.get("weather") and g.weather.override_season>=0:summer=g.weather.override_season==1
 	var strength=smoothstep(6.,8.,h)*(1.-smoothstep(16.,18.,h)) if summer else 0.
-	shafts.set_shader_parameter("sun",Vector2((h-12.)/6.,strength))
-	shafts.set_shader_parameter("clock",v.w.g.clock)
-	shafts.set_shader_parameter("wind",meadow.wind)
-	for i in beams.size():beams[i].visible=strength>0. and (meadow.quality or i%2==0)
 	return strength
 
 func censer(v,x,z):

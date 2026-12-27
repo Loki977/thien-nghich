@@ -23,6 +23,7 @@ var chat
 var line
 var history
 var messages=[]
+var unread=0
 var editor
 var status
 var badge
@@ -156,14 +157,24 @@ func handle(event):
 		elif k==KEY_ENTER and event.alt_pressed and not opened():
 			g.configure("full")
 		elif k in [KEY_ENTER,KEY_KP_ENTER] and not opened() and g.panel=="":
-			pause_actions()
-			chat.show()
-			line.grab_focus()
-			line.edit()
+			open_chat()
 		else:return opened()
 		get_viewport().set_input_as_handled()
 		return true
 	return opened()
+
+func open_chat():
+	pause_actions()
+	unread=0
+	chat.show()
+	line.grab_focus()
+	line.edit()
+
+func receive(text):
+	messages.append(text)
+	if messages.size()>50:messages.pop_front()
+	if not chat.visible:unread=mini(50,unread+1)
+	history.text="\n".join(messages)
 
 func submit(msg):
 	if not chat.visible:return
@@ -175,9 +186,7 @@ func submit(msg):
 		show_editor()
 		return
 	if value!="":
-		messages.append(g.hero_name()+"   ·   "+value)
-		if messages.size()>50:messages.pop_front()
-		history.text="\n".join(messages)
+		receive(g.hero_name()+"   ·   "+value)
 	line.grab_focus()
 	line.edit()
 

@@ -542,8 +542,8 @@ func weapon(hand):
 	orb(GOLD,-11,0,2)
 	pix(SUN,-12,-1,2,1)
 	if held==7:
-		var shaft=Vector2.from_angle(angle)*64.
-		pixel_actor.Song.draw_spear(self,hand*Vector2(mirror,1.),(hand+shaft)*Vector2(mirror,1.))
+		var shaft=Vector2.from_angle(angle)*64.*pixel_actor.Song.Shaft.REACH
+		pixel_actor.Song.draw_spear(self,hand*Vector2(mirror,1.),(hand+shaft)*Vector2(mirror,1.),grade,t)
 		frame(hand,angle)
 	else:
 		poly(INK,[5,-4,44,-3,54,0,43,4,6,4])
@@ -660,12 +660,22 @@ func blade_tip():return pixel_actor.tip
 func flying_blade():
 	var k=smoothstep(0.,9.,model.lift)
 	var dir=model.direction
-	var pitch=atan2(dir.y*.34,absf(dir.x)+.55)
-	draw_set_transform(Vector2(0,5),pitch*model.facing,Vector2(model.facing*k,k))
-	for i in [-1,1]:
-		var y=5*i
-		line(Color("43ffeb77"),3,[-46,y,-75,y+sin(t*8.+i)*3,-109,y+i*6])
-		line(ICE,1,[-51,y,-73,y+cos(t*7.+i)*2,-89,y+i*4])
+	var bearing=Vector2(dir.x,dir.y*.61)
+	draw_set_transform(Vector2(0,5),bearing.angle(),Vector2(bearing.length()*k,k))
+	# Tapered streams leave the guard along the projected flight direction.
+	for side in [-1.,1.]:
+		var outside=PackedVector2Array()
+		var inside=PackedVector2Array()
+		for i in 16:
+			var u=i/15.
+			var offset=side*(7.+u*6.)+u*4.*sin(7.*u-t*8.+side)
+			var center=Vector2(-47.-u*(52.+model.air_speed*42.),offset)
+			var width=Vector2.DOWN*(1.9-.85*u)*sin(PI*u)
+			outside.append(center+width)
+			inside.append(center-width)
+		inside.reverse()
+		outside.append_array(inside)
+		draw_colored_polygon(outside,Color("9fffeece"))
 	poly(INK,[-52,-6,42,-6,76,0,42,7,-52,7])
 	poly(CYAN,[-50,-5,43,-5,74,0,44,5,-50,5])
 	poly(MILK,[-48,-4,42,-4,70,0,-48,0])

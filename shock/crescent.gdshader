@@ -27,19 +27,21 @@ void fragment() {
 	float profile=pow(max(0.,sin(pow(x,1.64)*3.14159)),.62);
 	float distance_to_edge=abs(y+(mist-.5)*.22*(1.-x));
 	// The front of the mesh already spans the blade. Only taper the wake.
-	float blade=armed ? smoothstep(.38,.98,x) : 0.;
+	float blade=armed ? smoothstep(.56,.98,x) : 0.;
 	float width=mix(profile*(.33+.23*mist),1.6,blade);
 	float cut=distance_to_edge/(width+.012);
 	float erosion=mix(smoothstep(.44,.7,mist*.39+hair*.46+x*.62-phase*.16),1.,blade);
-	float core=(1.-smoothstep(.06,.45,cut))*smoothstep(.12,.62,x);
+	float core=(1.-smoothstep(.02,.27,cut))*smoothstep(.12,.62,x);
 	float edge=(1.-smoothstep(.64,1.13,cut))*erosion;
 	float wisps=(1.-smoothstep(.62,1.98,cut))*smoothstep(.49,.76,hair)*.9;
 	float thread=abs(y+profile*(.74-.26*x)+.045*mist);
 	wisps=max(wisps,(1.-smoothstep(.01,.055,thread))*smoothstep(.2,.62,mist)*profile);
 	float bloom=exp(-distance_to_edge*3.7)*profile*.36;
-	float alpha=max(max(edge,core),wisps)+bloom;
+	float slip=abs(y-profile*(.86+.12*mist));
+	float filament=(1.-smoothstep(.008,.086,slip))*profile*smoothstep(.16,.47,x);
+	float alpha=max(max(.73*edge,core),max(wisps,filament))+.63*bloom;
 	vec3 ink=mix(pow(COLOR.rgb,vec3(2.1))*.61,COLOR.rgb*1.2,1.-smoothstep(.25,1.1,cut));
-	ink=mix(ink,vec3(1.,1.,.99),core);
+	ink=mix(ink,vec3(1.,1.,.99),max(core,.8*filament));
 	float cap=armed ? 1. : 1.-smoothstep(.987,1.,x);
 	COLOR=vec4(ink,clamp(alpha,0.,1.)*fade*smoothstep(0.,.26,x)*cap);
 }

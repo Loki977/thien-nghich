@@ -50,6 +50,11 @@ func refresh():
 	dawn=1.-smoothstep(.4,2.9,absf(estate.hour()-6.6))
 	sunset=1.-smoothstep(.2,2.5,absf(estate.hour()-17.6))
 	night=estate.darkness()
+	if w.region.grove:
+		var h=w.region.grove.hour(estate.hour())
+		dawn=1.-smoothstep(.4,2.9,absf(h-6.6))
+		sunset=1.-smoothstep(.2,2.5,absf(h-17.6))
+		night=w.region.grove.darkness(h)
 	material.set_shader_parameter("clock",w.t)
 	material.set_shader_parameter("daylight",w.daylight)
 	queue_redraw()
@@ -79,10 +84,6 @@ func weather():
 			var drift=Vector2(88.*sin(w.t*.086+phase*TAU),18.*sin(w.t*.15+x))*scale_px
 			if seed%3!=0:
 				paint(16+seed%2,Rect2(at+drift-size*.5,size),.065+dawn*.19+night*.095,phase)
-			if seed%4==0:
-				var shaft=Vector2(810,623)*scale_px
-				paint(18,Rect2(at-shaft*Vector2(.37,.86),shaft),(.105+.3*dawn)*(1.-night)*(1.-sunset),phase)
-				paint(19,Rect2(at-shaft*Vector2(.68,.86),shaft),.39*sunset,phase)
 			if seed%3==1 and night>.05:
 				paint(21,Rect2(at-size*.5,size),.46*night,phase)
 			if not VIEW.grow(550.*scale_px).has_point(at):continue
@@ -109,7 +110,7 @@ func contact_shadow(p,radius):
 
 func _draw():
 	if not w or not w.region:return
-	if w.g.settings.shadows:
+	if w.g.settings.shadows or w.region.grove:
 		contact_shadow(w.g.p,49.)
 		for actor in w.region.actor_screens:
 			contact_shadow(actor.position,115. if actor.kind==6 else 27.*actor.scale.x)

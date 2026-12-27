@@ -18,8 +18,8 @@ const BASE_NAMES=["Thanh Vân Kiếm","Ngọc Thanh Quan","Lưu Vân Pháp Y","H
 static var NAMES=preload("res://codex_rules.gd").names("gear/",BASE_NAMES)
 const ARTS=["Kiếm khí","Thiên kiếm","Mưa kiếm","Vạn kiếm quy tông","Máu tối đa","Hồi máu","Bạo kích","Hút máu","Linh lực","Hồi linh lực","Tỉ lệ rơi rương","Phẩm chất","Thêm xu","May mắn","Tốc độ","Liên kích","Thi triển","Giảm hồi chiêu","Nguyệt Trảm","Song Nhận","Hộ Phong","Kiếm Lốc","Địa Liệt","Hồng Liên","Ảnh Kiếm","Sư Tử Hống","Vạn Kiếm","Thái Dương","Thiết Giáp","Huyết Ấn","Kiếm Tâm"]
 const ATTR=["Sức mạnh","Sinh lực","Trí lực","Nhanh nhẹn","Thể lực","Giáp"]
-const ATTR_GAIN=["+2 công","+15 máu","+2,5 thuật","Tốc, chí mạng, hồi chiêu","Thể lực lướt","+1 thủ"]
-const LABELS={"hp":"Máu","def":"Thủ","atk":"Công","skill":"Thuật","mana":"Linh lực","mp_regen":"Hồi linh","hp_regen":"Hồi máu","mana_pct":"Linh lực %","vitality_pct":"Máu %","lifesteal":"Hút máu","speed":"Tốc","pet_atk":"Công thú","pet_hp":"Máu thú","pet_def":"Thủ thú","crit":"Chí mạng","haste":"Giảm hồi chiêu"}
+const ATTR_GAIN=["+2 công","+15 máu","+2,5 thuật","Tốc, chí mạng, né, hồi chiêu","Thể lực lướt","+1 thủ"]
+const LABELS={"hp":"Máu","def":"Thủ","atk":"Công","skill":"Thuật","mana":"Linh lực","mp_regen":"Hồi linh","hp_regen":"Hồi máu","mana_pct":"Linh lực %","vitality_pct":"Máu %","lifesteal":"Hút máu","speed":"Tốc","pet_atk":"Công thú","pet_hp":"Máu thú","pet_def":"Thủ thú","crit":"Chí mạng","evasion":"Né","haste":"Giảm hồi chiêu"}
 
 func _init():
 	for i in kit.rules.items.bonus.size():
@@ -30,7 +30,7 @@ func _init():
 
 # The two requirements are cumulative. Training ahead cannot bypass the story.
 const LESSONS=["","","Mở túi gấm","Cứu mẹ A Đào","Trừ tà Hỏa hồ","Luyện Khí · Nhận ấn Lyra","Trúc Cơ"]
-const GIFTS=["","","Kiếm khí [Q], lướt [Shift], Nguyệt Trảm","L học chiêu chủ lực","Vạn Kiếm [R]","Luyện Khí · L xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · L xem Kiếm Trận"]
+const GIFTS=["","","Chiêu cơ bản [Q] · Lướt [Shift]","L xem chiêu chủ lực","L xem chiêu phòng hộ [R]","Luyện Khí · L xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · L xem tuyệt kỹ"]
 const TIERS=[2,3,4,5,2,2,3,4,2,3,3,4,2,3,3,4,4,5,2,3,3,4,3,4,4,5,5,6,3,4,5]
 const SPECIAL={100:2,101:4,114:3,115:5,300:2,301:4,302:3,303:5,304:2}
 var dormant={}
@@ -38,7 +38,16 @@ var tier=1
 
 const BASE=[8,18,24,32]
 const FACTOR=[100,125,155,200]
-const LEVEL=[1,3,6,10,15]
+const FEATURES={"pet":5,"mount":10,"relic":20,"sets":30,"roles":35,"tower":40}
+const FEATURE_NAMES={"pet":"Linh thú","mount":"Tọa kỵ","relic":"Pháp bảo","sets":"Bộ chiêu","roles":"Vai trò linh thú","tower":"Trấn Yêu Tháp · Khảm ngọc"}
+# Mỗi 10 cấp thuộc một đại cảnh giới, bắt đầu từ Luyện Khí. Giữ ID giữa hai đạo.
+const MIN_LEVEL=[1,5,12,21,1,2,5,11,1,3,6,12,1,4,6,12,15,21,1,4,6,11,3,13,15,9,18,23,5,12,21]
+const EXTRA_LEVEL={100:3,101:17,114:8,115:21,300:1,301:18,302:5,303:21,304:1,400:28,401:35}
+const SWORD=[18,100,19,21,24,101,26]
+const SPEAR=[114,115]
+const SPELLS=[22,20,25,23,27]
+const IMMORTAL=[SWORD,SPEAR,SPELLS,[0,1,2,3]]
+const DIVINE=[[18,20,25,26,27],[100,101,115],[19,114,21,24],[22,23]]
 const PRICE=[0,1,2,2,3]
 const STORY=[0,6,8,9,10]
 const LESSON=["Túi gấm","Cứu A Đào","Trừ Hỏa hồ","Gặp Lyra","Hạ Dực Vệ"]
@@ -58,22 +67,49 @@ static func cost(kind,grade):
 static func fee(id):
 	return cost(BOOK[id][0],BOOK[id][1])
 
+func feature(key):
+	return g.lv>=FEATURES[key]
+
+func min_level(id):
+	return MIN_LEVEL[id] if id<MIN_LEVEL.size() else EXTRA_LEVEL[id]
+
+func min_realm(id):
+	return 5+(min_level(id)-1)/10
+
+func threshold(id):
+	return "Cấp %d · %s"%[min_level(id),g.cultivation.data.realms[min_realm(id)-1].name_vi]
+
+func reached(id):
+	if g.customizer.skills:return true
+	if tier<requirement(id) or g.lv<min_level(id) or g.cultivation.realm<min_realm(id):return false
+	return not BOOK.has(id) or g.stage>=STORY[BOOK[id][2]]
+
+func weapon_ok(id):
+	if g.story.dao==1:return true
+	if id in SPEAR:return g.hero.weapon==7
+	if id in SWORD or id in [400,401]:return g.hero.weapon==0
+	return true
+
+func usable(id):
+	return permitted(id) and weapon_ok(id) and (id>=400 or kit.available(id))
+
 func missing_parent(id):
-	if g.story.dao!=1 or not g.path_arts.PARENTS.has(id):return -1
-	var parent=g.path_arts.PARENTS[id]
+	var parents=g.path_arts.PARENTS if g.story.dao==1 else {101:100,115:114}
+	if not parents.has(id):return -1
+	var parent=parents[id]
 	return -1 if permitted(parent) else parent
 
 func can_study(id):
-	if not BOOK.has(id) or permitted(id) or missing_parent(id)>=0:return false
+	if not BOOK.has(id) or learned.has(str(id)) or permitted(id) or missing_parent(id)>=0:return false
 	var step=BOOK[id][2]
-	return tier>=requirement(id) and g.stage>=STORY[step] and g.lv>=LEVEL[step] and g.points>=PRICE[step]
+	return reached(id) and g.points>=PRICE[step]
 
 func study(id):
 	if not can_study(id):return
 	g.points-=PRICE[BOOK[id][2]]
 	learned[str(id)]=true
 	open_arts()
-	if id<400 and not slots.has(id) and slots.has(-1):
+	if id<400 and weapon_ok(id) and not slots.has(id) and slots.has(-1):
 		slots[slots.find(-1)]=id
 		refresh()
 	g.music.play("pick")
@@ -85,7 +121,7 @@ func requirement(id):
 	return SPECIAL[id] if id>=100 else TIERS[id]
 
 func permitted(id):
-	return tier>=requirement(id) and (not BOOK.has(id) or id==18 or learned.has(str(id)))
+	return reached(id) and (not BOOK.has(id) or id==18 or learned.has(str(id)))
 
 func sync_rank(row,i,id):
 	var key=str(id)
@@ -108,12 +144,13 @@ func open_arts():
 		var pair=kit.mastery.get(key,[0,0])
 		for i in 2:sync_rank(pair,i,100+2*int(key)+i)
 		kit.mastery[key]=pair
+	# Ô đã gán vẫn được lưu khi tụt cấp. Thanh chiêu chỉ kích hoạt ô đủ điều kiện.
 	for i in 4:
-		if slots[i]>=0 and not permitted(slots[i]):slots[i]=-1
+		if slots[i] not in BOOK or slots[i]>=400:slots[i]=-1
 	if stance>=0 and not permitted(stance):stance=-1
 	for id in [18,22,24,26]:
 		if not slots.has(-1):break
-		if permitted(id) and not slots.has(id):slots[slots.find(-1)]=id
+		if permitted(id) and (g.story.dao==1 or id not in SWORD or kit.types[0]==0) and not slots.has(id):slots[slots.find(-1)]=id
 	refresh()
 
 func starter():
@@ -131,7 +168,7 @@ func refresh():
 	journey.level=g.lv
 	journey.coins=g.coins
 	journey.cleared=2 if g.stage>=2 else 0
-	kit.bars[0]=[0,1,2,3]+slots.filter(func(id): return id>=0 and kit.available(id))
+	kit.bars[0]=[0,1,2,3]+slots.filter(func(id): return id>=0 and usable(id))
 	if stance>=0: kit.bars[0].append(stance)
 	stats=calculate_stats()
 	g.hp=min(g.hp,stats.hp)
@@ -172,11 +209,14 @@ func calculate_stats():
 		journey.total+=gain
 	else:
 		power.apply(journey,g.cultivation.realm)
+	var gem_power=g.tower.power_bonus(g,journey.total)
+	journey.total+=gem_power
+	journey.rating[1]+=gem_power
 	g.customizer.apply_power(journey)
 	return values
 
 func raw_stats():
-	var values=journey.build(kit)
+	var values=journey.build(kit,feature("pet"))
 	var before=journey.score(values)
 	values.hp+=g.tree[2]*24
 	values.atk+=g.tree[0]*6
@@ -186,6 +226,7 @@ func raw_stats():
 	g.boutique.shop.apply(g,values)
 	g.relics.stats(g,values)
 	g.cultivation.apply_root(values)
+	g.tower.stats(g,values)
 	g.customizer.apply_stats(values)
 	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
 	journey.total+=bonus
@@ -206,9 +247,46 @@ func compare(it):
 	journey.rating=rating
 	return {"old":old,"values":values,"delta":delta}
 
+func menu_notice(i):
+	match i:
+		1:
+			if not feature("relic"):return false
+			var d=g.relics.state(g)
+			if not d.second and g.cultivation.realm>=7 and d.boss>=3:return true
+			for n in g.relics.LIST.size():
+				var relic=g.relics.LIST[n]
+				if not g.relics.owns(d,n) and g.cultivation.realm>=relic[2] and g.cultivation.kills>=relic[5]:return true
+			for slot in (2 if d.second else 1):
+				if g.relics.equipped(g,slot)>=0:continue
+				for n in g.relics.LIST.size():
+					if g.relics.owns(d,n) and n not in d.slots and g.cultivation.realm>=g.relics.LIST[n][2]:return true
+		2:
+			if g.stage==1:return true
+			for item in kit.bag:
+				if item.x==6:return true
+				if kit.potion(item.x):
+					if item.x==11 and g.hp>=g.maxhp():continue
+					if item.x==12 and (mp_wait>0. or g.qi>=g.maxqi()):continue
+					if item.x==potion and potion_time>0.:continue
+					return true
+				var dest=kit.slot_for(item.x)
+				if dest<0 or (dest>=6 and not g.pet.owned()) or not kit.wearable(item):continue
+				var old=kit.worn(dest)
+				if old.y==0 or kit.gear_bonus(item.x,item.y%10,kit.level_of(item.y))>kit.gear_bonus(old.x,old.y%10,kit.level_of(old.y)):return true
+		3:
+			if g.points<=0:return false
+			for id in BOOK:
+				if can_study(id):return true
+	return false
+
+func breakthrough_notice():
+	var c=g.cultivation
+	return g.initiation>=3 and not c.maximum() and c.energy>=c.cost() and c.missing_steps(g).is_empty()
+
 func quick_equip():
 	var changed=0
 	for dest in 9:
+		if dest>=6 and not g.pet.owned():continue
 		var best=-1
 		var gain=0
 		var score=journey.score(stats)+journey.pet_score(stats)
@@ -322,7 +400,7 @@ func resist(index):
 func cooldown_factor():
 	return journey.remaining(stats.haste,kit.canopy.cdr_cap)
 
-const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Chấn Địa",115:"Bão Thương"}
+const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Thiên Thương Trấn Địa",115:"Bão Thương"}
 
 func art_name(id):
 	if g and g.story.dao==1:
@@ -378,7 +456,7 @@ func cast(slot):
 	if id<18:
 		g.menu("arts")
 		return
-	if not permitted(id) or not kit.available(id):
+	if not usable(id):
 		g.say("Hãy trang bị đúng vũ khí cho chiêu này.")
 		return
 	if timers[slot]>0: return
@@ -463,7 +541,7 @@ var presets=[{},{}]
 var preset_note=""
 
 func sets_open():
-	return g.story.pos>g.story.index["3.5"]
+	return feature("sets") and g.story.pos>g.story.index["3.5"]
 
 func can_change():
 	if g.casting() or g.aiming!=null or g.warp>=0 or g.hp<=0 or g.dash>0:return false
@@ -490,7 +568,7 @@ func preset(index,save):
 		var posture=int(row.stance)
 		for id in next:
 			if id==-1:continue
-			if id not in BOOK or id>=400 or not permitted(id) or not kit.available(id) or next.count(id)>1 or (id>=100 and g.hero.weapon!=(id-100)/2):
+			if id not in BOOK or id>=400 or not usable(id) or next.count(id)>1:
 				preset_note="Kiểm tra chiêu đã học và vũ khí của bộ này."
 				return
 		if next.size()!=4 or (posture!=-1 and (posture not in [28,29,30] or not permitted(posture))):return
@@ -522,7 +600,10 @@ func draw_presets(h):
 				var x=260+j*183
 				if id in BOOK and id<400:
 					h.pack.canopy.paint(h,id,Vector2(x,y+47),51,1)
-					h.tx(x,y+98,str(j+1)+" · "+art_name(id),17,h.IVORY,1)
+					if id==114 and g.story.dao!=1:
+						h.tx(x,y+86,str(j+1)+" · Thiên Thương",15,h.IVORY,1)
+						h.tx(x,y+103,"Trấn Địa",15,h.IVORY,1)
+					else:h.tx(x,y+98,str(j+1)+" · "+art_name(id),17,h.IVORY,1)
 				else:h.tx(x,y+61,str(j+1)+" · Trống",16,h.EDGE,1)
 		h.button(948,y+4,267,"Lưu bộ hiện tại","storysavekit_"+str(i))
 		h.button(948,y+65,267,"Dùng bộ này","storyusekit_"+str(i),not row.is_empty())

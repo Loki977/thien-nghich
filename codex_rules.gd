@@ -1,4 +1,5 @@
 extends RefCounted
+const FIGURE=.8 # In-world characters, independent of per-asset editor overrides.
 # Store only differences from game defaults, keyed by persistent IDs.
 static var storage="res://data/codex_edits.json"
 static var snapshot=read_file()

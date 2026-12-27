@@ -204,7 +204,7 @@ func _draw():
 	for i in Cast.DOORS.size():
 		var d=Cast.DOORS[i]
 		var spot=g.z.xy(d[0],d[1])
-		if spot.distance_to(g.p)>485. or (speaker and speaker.pos.distance_to(spot/L.S)<76.):continue
+		if g.airborne() or spot.distance_to(g.p)>320. or (speaker and speaker.pos.distance_to(spot/L.S)<76.):continue
 		if region.pixel_scale(spot)>.98:continue
 		var pt=g.scene.camera.unproject_position(region.world_point(spot,52.)/8.)
 		if not Rect2(170,89,1100,552).has_point(pt):continue

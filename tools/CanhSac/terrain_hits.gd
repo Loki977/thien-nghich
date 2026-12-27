@@ -35,6 +35,7 @@ func touch(at,id,dir,r):
 		if affected.size()>=10:break
 		var delta=Vector2(tree.foot.x-foot.x,tree.foot.z-foot.z)
 		if delta.length_squared()>radius2 or tree.has("active"):continue
+		if id==115 and not preload("res://shock/spear.gd").covers(delta*3.6,13.,r,dir):continue
 		var point=Vector2(tree.foot.x,tree.foot.z*.58)*3.6
 		var burn=id in [23,27,86]
 		var cut=id in [18,115]

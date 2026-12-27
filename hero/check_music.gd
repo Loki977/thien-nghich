@@ -107,6 +107,8 @@ func start():
 	g._process(.016)
 	check(g.flight_level==2 and score.current==score.Track.NGU_KIEM,"high flight")
 	g.change_height()
+	check(g.flight_level==3,"cloud flight")
+	g.change_height()
 	g._process(.016)
 	check(g.flight_level==0 and score.current==score.Track.TIEN_CANH,"landing")
 	await create_timer(.96).timeout
@@ -145,6 +147,10 @@ func start():
 	await create_timer(.48).timeout
 	check(not score.voices[0].playing and not score.voices[1].playing,"fade out on exit")
 	check(tested==12,"missing tracks")
+	g.music.shutdown()
+	g.scene.river.stop()
+	await create_timer(.26).timeout
+	check(not g.music.forest.playing and not score.barge.playing and score.voices.all(func(v):return v.stream==null),"audio shutdown")
 	print("MUSIC tracks=",tested," errors=",errors)
 	AudioServer.remove_bus(bus)
 	quit(1 if errors else 0)

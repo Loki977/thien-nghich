@@ -8,7 +8,8 @@ const JOURNEYS={6:["Lửa trong cốc",11,6,600],7:["Băng phách thất lạc",
 var basin=Vector2(95,124)
 var roads=[]
 const SC=[Village.S,8.6*sqrt(2.),7.3*sqrt(2.),2.38,2.44,6.6,10.7,11.2,11.8]
-const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ","Nguyệt Hồ","Lôi Lang","Vân Miêu","Liên Tinh","Hỏa Nha Trư","Ngọc Giác Lộc","Ảnh Báo","Thạch Giáp Quy","Bạch Hổ","Chu Tước","Dạ Bức","Thủy Long","Kim Điệp","Băng Linh","Lục An · Thủ kho","Tô Cẩm · Vạn Bảo Các","Sơn Quy Cự Thú","Huyền Quy Hai Đầu","Khương đại sư"]
+const PEOPLE=["","Tạ Vân","A Đào","Lyra","Hỏa hồ","U linh","Dực Vệ","Nguyệt Hồ","Lôi Lang","Vân Miêu","Liên Tinh","Hỏa Nha Trư","Ngọc Giác Lộc","Ảnh Báo","Thạch Giáp Quy","Bạch Hổ","Chu Tước","Dạ Bức","Thủy Long","Kim Điệp","Băng Linh","Lục An · Thủ kho","Tô Cẩm · Vạn Bảo Các","Sơn Quy Cự Thú","Huyền Quy Hai Đầu","Khương đại sư","Hỏa Lão · Lò rèn","Lão Trương · Tạp hóa","Ẩn Khách · Hắc Thị","Mộc Nương · Thực Quán"]
+const TRADERS={26:[21,2],27:[22,0],28:[3,12],29:[2,13]}
 const MOUNTAIN=23
 const TWIN=24
 # Slots 3 and 4 stay reserved for legacy saves and first-kill rewards.
@@ -55,7 +56,7 @@ const STEP=20.0
 
 func default_zoom():
 	if field_id==14:return .76
-	return .79 if id in [1,2,6,7,8] else (1.04 if id==0 else .86)
+	return .79 if id in [1,2,6,7,8] else (.81 if field_id==0 else .86)
 
 func xy(x,y):
 	return Vector2(x,y)*s
@@ -108,7 +109,7 @@ func settlement():
 	return field_id in [15,16]
 
 func npc_name(kind):
-	return SERVICES[kind] if settlement() else PEOPLE[kind]
+	return SERVICES[kind] if settlement() and SERVICES.has(kind) else PEOPLE[kind]
 
 # Shortest unlocked route, including both ends.
 static func route(g,start,goal):
@@ -144,7 +145,10 @@ const ANCHORS=[[[218,149],[507,113],[370,319]],[[172,128],[516,227],[298,317]],[
 const HUNTS=[[1,4,7,10],[2,4,7,9],[1,5,6,10],[2,4,8,10],[2,3,7,9]]
 const SPECIES=[[5,12,17],[18,20,14],[4,11,13],[8,16,11],[19,10,5]]
 
+var instance_name=""
+
 func field_name():
+	if instance_name:return instance_name
 	if forest and gaze>0:return preload("res://hero/herbalist.gd").GAZES[gaze-1]
 	return NAMES[field_id]
 
@@ -193,6 +197,17 @@ func setup(zone,origin=-1):
 		blocks=[[234,179,22,15],[320,179,23,15],[406,179,22,15]]
 	elif field_id>=9:trial_ground(field_id-9)
 	else:setup_field()
+	if zone==0:
+		# Preserve the quest indices and the herbalist at the end of the list.
+		npcs.insert(4,[26,xy(208,228)])
+		npcs.insert(5,[27,xy(426,220)])
+		npcs.insert(6,[28,xy(375,166)])
+		npcs.insert(7,[29,xy(274,239)])
+	elif zone==5:
+		npcs=[[26,xy(235,258)],[27,xy(285,258)],[28,xy(390,258)],[29,xy(342,277)]]
+	elif settlement():
+		npcs.append([28,xy(365,246)])
+		npcs.append([29,xy(276,246)])
 	if origin>=0 and zone!=5:
 		for g in gates:
 			if g.dest==origin:

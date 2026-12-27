@@ -75,5 +75,13 @@ func start():
 	v.confirm(g,g.scene.pin(g.lair.p)-g.cam-Vector2(0,38))
 	v.tick(g,1.7)
 	assert(voice.playing and voice.stream==voice.clips["401"])
+	for id in ["114","115"]:
+		voice.say(id)
+		assert(voice.playing and voice.stream==voice.clips[id])
+		assert(voice.stream.data==FileAccess.get_file_as_bytes(voice.ROOT+id+"_spear.mp3"))
+		g.configure("skill_voice")
+		voice.say(id)
+		assert(not voice.playing)
+		g.configure("skill_voice")
 	print("CALLS_PASS")
 	g.close_game()

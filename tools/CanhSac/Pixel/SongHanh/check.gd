@@ -32,12 +32,18 @@ func start():
 		g.boutique.shop.update(g)
 		check(m.song_hanh,"starter selection")
 		var bank=Pixel.Song.get_set(m.female)
+		var joints=actor.pixel_actor.robes.skeleton(m.female).rows
+		var motion=actor.pixel_actor.robes.motion
 		check(bank.avatar().get_size()==Vector2(256,256),"avatar")
 		for key in bank.clips:
 			var views=bank.clips[key]
-			check(views.size()==(1 if key=="sit" else 8),key)
+			check(views.size()==8,key)
 			for row_set in views:
 				for row in row_set:
+					motion.select(m.female,row)
+					check(motion.point(motion.HAND).distance_to(Vector2(row[6],row[7]))<1.,[key,"grip",row[0]])
+					var joint=joints.get(str(int(row[0])),[])
+					check(joint.size()==10 and joint[9]>=0 and joint[9]<8,[key,"head joint",row[0]])
 					var a=Pixel.Song.point(row,4)*actor.scale+actor.position
 					var b=a+Vector2(row[2],row[3])*Pixel.Song.SCALE*actor.scale
 					check(a.x>=0 and a.y>=0 and b.x<view[2].size.x and b.y<view[2].size.y,[key,a,b])
@@ -90,7 +96,12 @@ func start():
 				var row=bank.frame("sit",0,.2)
 				check(bank.image(row).get_used_rect().size.y>80,"sit image")
 			if j==2 and live:check(actor.pixel_actor.row==bank.frame("sit",0,.19/2.8),"sit pose")
-	if live:proof.save_png("res://.godot/song_live.png")
+	if live and not "memory" in OS.get_cmdline_user_args():proof.save_png("res://.godot/song_live.png")
+	g.music.shutdown()
+	g.scene.river.stop()
+	await create_timer(.26).timeout
+	g.queue_free()
+	await process_frame
 	print("SONG_RUNTIME frames=",count," failures=",failures," live=",live)
 	quit(int(failures!=0))
 

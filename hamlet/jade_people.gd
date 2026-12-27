@@ -41,7 +41,10 @@ const CAST=[
 	["Yên Nhi · Hàng hoa",10,578,204,0,0,"sell","Thược dược mới về sáng nay.|Ta kết hoa cho đoàn ca múa.|Đêm nay thuyền lại lên đèn."],
 	["Trần Nhị · Hương liệu",7,280,110,0,0,"sell","Trầm này lấy từ núi xa.|Đốt một chút thôi cũng đủ.|Hương nhẹ giúp tĩnh tâm."],
 	["Lục Tỷ · Hàng trà",1,350,110,0,0,"sell","Mời khách nếm trà.|Trà này ướp nhụy sen.|Đừng để nước quá sôi."]]
-const SERVICES={2:["Để ta bắt mạch.","Vết thương đã lành rồi.","Nhớ điều tức sau khi ngự kiếm."],21:["Lò vừa đủ nóng.","Đặt kiếm lên đe nào.","Ta xem lại chuôi kiếm nhé."],22:["Hàng mới về từ sáng.","Mời khách xem qua.","Đường xa, nhớ mang đan dược."]}
+const SERVICES={
+	28:["Khách quen mới biết lối tới đây.","Xem kỹ món hàng rồi hẵng trả giá."],
+	29:["Cháo sen còn nóng đây.","Một chén trà linh tuyền cho đường dài nhé."],
+	2:["Để ta bắt mạch.","Vết thương đã lành rồi.","Nhớ điều tức sau khi ngự kiếm."],21:["Lò vừa đủ nóng.","Đặt kiếm lên đe nào.","Ta xem lại chuôi kiếm nhé."],22:["Hàng mới về từ sáng.","Mời khách xem qua.","Đường xa, nhớ mang đan dược."]}
 var stage
 var people=[]
 var residents=[]
@@ -238,7 +241,7 @@ func tick(dt,rot):
 		if n[1]==a.pos+a.offset:continue
 		n[1]=a.pos+a.offset
 		for actor in g.actors.get_children():
-			if actor!=g.hero and actor.get("kind")==n[0]:actor.position=n[1]
+			if actor!=g.hero and actor.get_meta("npc_id",-1)==n[0]:actor.position=n[1]
 
 func tile(id,dir,frame):
 	if id>=12:return Rect2((frame%4)*64,((id-12)*4+roundi(dir*.5)%4)*88,64,88)

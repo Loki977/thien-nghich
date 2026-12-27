@@ -11,7 +11,12 @@ func start():
 	g.set_process_input(false)
 	g.initiation=5
 	g.stage=11
-	g.cultivation.realm=9
+	# This isolated late-game profile has finished the five outdoor trials.
+	g.cultivation.realm=14
+	g.story.ending=0
+	g.story.wins=1
+	g.pilgrimage.cleared=31
+	g.herbalist.step=5
 	g.discovered.fill(true)
 	g.panel=""
 	g.cam=g.camera_point()
@@ -61,11 +66,16 @@ func start():
 	assert(g.ui.press(Vector2(1240,30)) and g.panel=="bag")
 	g.menu("")
 	var error=0.
-	for zone in g.Zones.REALM:
+	var itinerary=g.Zones.REALM.keys()
+	# Keep the original encounter with the boss of zone 8 before travel to 7.
+	itinerary.erase(8)
+	itinerary.append(8)
+	for zone in itinerary:
 		if zone!=0:g.change_zone(zone)
-		assert(g.z.id==zone)
+		assert(g.z.field_id==zone,"Failed to enter field %d"%zone)
+		print("FIELD camera ",zone," theme ",g.z.id)
 		r=g.scene.region
-		if zone!=0:
+		if zone in [1,2,5,6,7,8]:
 			assert(r.tower_bases.size()=={1:2,2:2,5:1,6:2,7:3,8:4}[zone])
 			for base in r.tower_bases:
 				var key=Vector2i(roundi(base.x),roundi(base.y))
@@ -129,7 +139,7 @@ func start():
 		assert((inset.chart*g.p).distance_to(Vector2(1317,143))<.1,"minimap must follow player")
 		assert(r.get_node("PortalRings").get_child_count()==2*g.z.portals.size())
 		assert(g.dangerous(6) and not g.dangerous(0) and not g.dangerous(5))
-		if zone>=6:assert(g.threat(zone)==g.lair.rating)
+		if zone in [6,7,8]:assert(g.threat(zone)==g.lair.rating)
 	g.travel(7)
 	g.ui.queue_redraw()
 	await process_frame

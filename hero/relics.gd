@@ -47,12 +47,15 @@ func owns(d,i):
 	return (int(d.mask)&(1<<i))!=0
 
 func equipped(g,slot):
+	if not g.gear.feature("relic"):return -1
 	var d=state(g)
 	if slot and not d.second:return -1
 	var i=int(d.slots[slot])
 	return i if i>=0 and i<LIST.size() and owns(d,i) and g.cultivation.realm>=LIST[i][2] else -1
 
 func change(g,action,i,slot=0):
+	if not g.gear.feature("relic") and action not in ["card","premium"]:
+		return "Pháp bảo mở ở cấp %d"%g.gear.FEATURES.relic
 	var d=state(g)
 	var shop=g.boutique.shop
 	var m=shop.state(g)
@@ -86,6 +89,11 @@ func change(g,action,i,slot=0):
 	shop.commit(g)
 	return "Đã cập nhật · "+("Thẻ đổi tên" if action in ["card","premium"] else "Pháp khí")
 
+# The same passive coefficients drive the inventory preview and combat.
+func ratio(i):
+	var a=LIST[i]
+	return .32+a[4]*.004 if a[3] else .02+a[4]*.001
+
 func stats(g,v):
 	for slot in 2:
 		var i=equipped(g,slot)
@@ -104,7 +112,9 @@ func absorb(g,n):
 		if i<0 or LIST[i][3] or cooldown.get(i,0.)>g.clock:continue
 		cooldown[i]=g.clock+6.
 		sparks.append({"p":g.p,"end":g.clock+.72,"slot":slot,"id":i})
-		n=maxi(0,n-ceili(g.maxhp()*(.02+LIST[i][4]*.001)))
+		var blocked=mini(n,ceili(g.maxhp()*ratio(i)))
+		n-=blocked
+		g.received("Hộ thể",blocked,LIST[i][1])
 		g.effect("ring",g.p,.55,LIST[i][1],Vector2.ZERO,68.)
 		g.burst(g.p,12,LIST[i][1],90.)
 		if n==0:break
@@ -128,7 +138,7 @@ func tick(g):
 		cooldown[i]=g.clock+3.
 		sparks.append({"p":target.p,"end":g.clock+.72,"slot":slot,"id":i})
 		g.single_victim=target
-		g.strike(target.p,1.,g.gear.stats.atk*(.32+LIST[i][4]*.004))
+		g.strike(target.p,1.,g.gear.stats.atk*ratio(i))
 		g.single_victim=null
 
 func draw(w):

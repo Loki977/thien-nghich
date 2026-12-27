@@ -1,55 +1,37 @@
 extends RefCounted
 
-# The illustrations use a shared 64-unit viewBox. Rasterize once per design.
+# Original 64-unit silhouettes. Each path is a layer of lacquer, enamel or gilt.
+# Keep large negative spaces at the 24 px tab size. Shapes are rasterised once.
 const ART={
-	"bag": ["ffb456", """<path fill="url(#red)" d="M26 20L16 7Q24 1 32 8Q40 1 48 7L38 20C68 40 56 58 32 58S-4 40 26 20Z"/>
-	<path fill="url(#gold)" d="M20 17Q32 21 44 17L42 24H22Z M10 40Q31 58 54 40L52 47Q32 62 12 47Z"/>
-	<path fill="none" stroke="#ffe699" stroke-width="3" d="M38 22Q58 21 51 32L54 39M23 28Q15 34 16 39"/>
-	<circle cx="32" cy="37" r="11" fill="url(#gold)"/><path fill="#8c381d" d="M32 31L38 37L32 43L26 37Z"/>"""],
-	"tree": ["63ddff", """<path fill="url(#blue)" d="M13 42L41 7L58 4L55 20L21 48Z"/>
-	<path fill="#e0ffff" stroke="none" d="M14 44L42 9L56 6L23 41Z"/>
-	<path fill="#218ebc" stroke="none" d="M21 40L51 11L27 40Z"/>
-	<path fill="url(#gold)" d="M6 26L15 32L24 31L31 39L31 48L38 57L24 52L20 44L9 58L4 53L17 41L10 38Z"/>
-	<path fill="url(#jade)" d="M23 34L30 40L23 47L16 40Z"/>
-	<path fill="#fff8cf" stroke="none" d="M22 5L24 13L32 15L24 17L22 25L20 17L12 15L20 13ZM51 30L54 38L61 40L54 42L51 50L49 42L42 40L49 38Z"/>"""],
-	"boutique": ["ff836d", """<path fill="url(#gold)" d="M10 24H54V54H10Z"/><path fill="#943135" d="M15 31H49V49H15Z"/>
-	<path fill="url(#red)" d="M3 17Q18 20 32 5Q48 20 61 17L55 26H9Z M3 32L13 22H51L61 32Q55 43 48 34Q41 42 32 35Q24 42 16 34Q10 42 3 32Z"/>
-	<path fill="url(#gold)" d="M10 22H54L51 26H13ZM5 52H59V58H5ZM16 34L20 25H26L24 37ZM40 37L38 25H44L48 34Z"/>
-	<path fill="url(#jade)" d="M25 40H39V52H25Z"/>"""],
-	"artifacts": ["8fffcc", """<path fill="url(#jade)" d="M23 6H41L38 24C40 31 57 33 51 49Q47 56 32 56Q16 56 13 49C7 33 25 31 26 24Z"/>
-	<path fill="url(#gold)" d="M21 5H43V11H21ZM23 20H41V26H23ZM18 52Q32 55 46 52V59H18ZM13 34Q32 44 51 34L53 40Q32 50 11 40Z"/>
-	<path fill="none" stroke="#ffdf89" stroke-width="3" d="M25 23C6 18 2 37 12 40M39 23C58 18 62 37 52 40"/>
-	<path fill="url(#red)" d="M32 33L39 41L32 49L25 41Z"/><path fill="#fff" stroke="none" d="M28 12H32V19H28ZM21 31L30 27L24 34Z"/>"""],
-	"pause": ["adcaff", """<path fill="url(#gold)" d="M26 4H38L40 12L46 14L53 11L60 22L54 28V36L60 42L53 53L45 50L40 53L38 60H26L24 53L18 50L11 53L4 42L10 36V28L4 22L11 11L18 14L24 12Z"/>
-	<circle cx="32" cy="32" r="17" fill="url(#blue)"/><path fill="#fffada" d="M32 16Q49 26 32 32T32 48A16 16 0 0 1 32 16Z"/>
-	<circle cx="32" cy="24" r="3" fill="#194065"/><circle cx="32" cy="40" r="3" fill="#ffffde"/>"""],
-	"cultivation": ["ff93c9", """<path fill="url(#gold)" d="M32 5Q54 31 32 47Q10 31 32 5Z"/>
-	<path fill="url(#pink)" d="M32 50Q10 48 10 15Q31 20 32 50Q33 20 54 15Q54 48 32 50Z"/>
-	<path fill="url(#pink)" d="M32 53Q8 57 2 33Q23 32 32 53Q41 32 62 33Q56 57 32 53Z M32 53Q16 41 32 21Q48 41 32 53Z"/>
-	<path fill="url(#jade)" d="M32 53Q48 48 56 53Q40 63 32 56Q24 63 8 53Q16 48 32 53Z"/>"""],
-	"meditate": ["7dfce6", """<circle cx="32" cy="23" r="18" stroke="#ffe39b" fill="#2c746c"/>
-	<circle cx="32" cy="10" r="6" fill="url(#gold)"/><circle cx="32" cy="19" r="9" fill="url(#gold)"/>
-	<path fill="url(#jade)" d="M8 41Q18 41 22 30Q32 25 42 30Q46 41 56 41L55 46L40 42L47 46Q61 44 57 54Q32 60 7 54Q3 44 17 46L24 42L9 46Z"/>
-	<path fill="none" stroke="#ffffd4" stroke-width="3" d="M24 31L32 41L40 31M17 49L40 55M47 49L32 52"/>"""],
-	"mount": ["ffd28c", """<path fill="url(#red)" d="M22 16Q50 0 60 34L53 31L60 49Q46 41 43 58L25 51Z"/>
-	<path fill="url(#gold)" d="M18 22L15 6L26 13L32 4L35 15Q53 23 46 56L21 54Q32 43 29 33L16 46L5 41Z"/>
-	<path fill="#603923" d="M18 22L28 21L22 26ZM7 37L16 40L13 45L5 41Z"/>
-	<path fill="none" stroke="#d35731" stroke-width="4" d="M13 29L25 36Q40 35 44 26"/>
-	<circle cx="26" cy="35" r="5" fill="url(#jade)"/>"""],
-	"home": ["76efdb", """<path fill="url(#red)" d="M14 28H50V54H14Z"/><path fill="url(#gold)" d="M6 54H58V59H6ZM24 54V38H40V54Z"/>
-	<path fill="url(#jade)" d="M8 15Q23 19 32 3Q41 19 56 15L48 24H16ZM2 28Q19 31 32 17Q45 31 62 28L53 36H11Z"/>
-	<path fill="url(#gold)" d="M11 32Q32 28 53 32L51 36H13ZM26 13L32 6L38 13L32 21Z"/>
-	<path fill="#3f3541" d="M29 44H35V54H29Z"/>"""],
-	"journal": ["ffd099", """<path fill="url(#gold)" d="M12 9H52V55H12Z"/><path fill="#fff1c0" d="M13 14H50V49H13Z"/>
-	<path fill="url(#red)" d="M7 6H57V15H7ZM7 49H57V58H7Z"/>
-	<path fill="none" stroke="#805330" stroke-width="3" d="M20 22H42M20 29H35M20 36H30"/>
-	<path fill="url(#jade)" d="M30 43L43 23L58 15L53 30Z"/><path fill="#c22c2e" d="M39 39H46V46H39Z"/>"""],
-	"arts": ["90beff", """<path fill="url(#blue)" d="M8 9Q18 6 32 15Q46 6 56 9V52Q42 49 32 57Q22 49 8 52Z"/>
-	<path fill="#fff1c0" d="M4 15L32 23L60 15V46L32 54L4 46Z"/>
-	<path fill="url(#red)" d="M32 45Q15 35 28 26Q27 33 31 32Q38 23 34 14Q52 32 32 45Z"/>
-	<path fill="none" stroke="#915629" stroke-width="3" d="M10 23L18 26M10 31L18 34M10 39L21 42M54 23L47 26M54 31L47 34M54 39L43 42"/>"""]
+	"metal":["ffda86","gold","M32 2L48 32L32 62L16 32ZM2 20L11 30L17 48L6 41ZM62 20L53 30L47 48L58 41Z","pearl","M32 8V51L22 31Z"],
+	"wood":["74efaf","jade","M8 50Q-4 8 60 5Q56 59 16 52L43 20Z","pearl","M5 59Q19 32 47 16L13 59Z"],
+	"water":["69d5ff","blue","M32 2C40 18 56 24 56 39C56 68 8 68 8 39C8 24 24 18 32 2Z","pearl","M15 34Q20 51 39 51Q14 62 15 34Z"],
+	"fire":["ff8860","red","M30 3Q50 16 43 36L54 24Q70 52 33 61Q-3 52 14 17L20 33Q32 24 30 3Z","gold","M32 27Q51 51 32 58Q16 52 32 27Z"],
+	"earth":["e1ad78","gold","M3 51L19 20L24 29L35 4L61 51Z","pearl","M35 9L48 39L34 30L24 40Z","red","M5 53H60L50 60H15Z"],
+	"bag":["ff9674","red","M15 7L26 12L32 5L39 12L50 7L43 23Q61 37 55 50Q50 61 32 59Q13 61 8 48Q5 37 21 23Z","gold","M18 17Q33 23 45 17L46 23Q31 28 17 23ZM32 25L47 39L32 54L17 39Z","jade","M32 31L41 39L32 48L23 39Z","pearl","M27 39L32 33L34 39L32 44Z"],
+	"tree":["8ddaff","blue","M50 6L59 4L56 17L24 48L15 39Z","pearl","M54 10L23 42L20 39Z","gold","M6 27L17 31L24 39L33 46L36 57L23 49L14 56L8 50L16 42Z","jade","M16 40L22 35L28 41L22 47Z","gold","M17 3L20 12L29 15L20 18L17 27L14 18L5 15L14 12Z"],
+	"boutique":["ff8974","gold","M11 23H53V55H11ZM6 53H58V59H6Z","red","M7 14L32 5L57 14L62 27Q58 37 49 30Q43 36 37 30Q32 36 27 30Q22 36 15 30Q7 36 2 27Z","pearl","M22 13L28 10L26 28Q20 35 15 28ZM36 10L42 13L49 28Q43 35 38 28Z","ink","M17 37H47V52H17Z","jade","M23 36H41V47L32 53L23 47Z","gold","M32 37L37 42L32 47L27 42Z"],
+	"artifacts":["74f5c3","gold","M25 3H39L36 12Q55 23 40 31Q64 46 42 59H22Q0 46 24 31Q9 23 28 12Z","jade","M32 13Q49 21 37 28H27Q15 21 32 13ZM32 30Q57 45 39 55H25Q7 45 32 30Z","red","M19 26H43L58 35L49 37L53 48L38 32H20Z","gold","M32 34L42 43L32 53L22 43Z","ink","M32 39L36 43L32 47L28 43Z"],
+	"pause":["b5dcfd","gold","M25 3H39L41 11L47 14L55 12L62 24L55 30V35L62 41L55 52L46 50L41 53L39 61H25L23 53L17 50L9 52L2 41L9 35V29L2 23L9 12L17 14L23 11Z","ink","M32 14A18 18 0 1 1 31.9 14Z","pearl","M32 16A16 16 0 0 1 32 48A8 8 0 0 1 32 32A8 8 0 0 0 32 16Z","jade","M32 20A4 4 0 1 1 31.9 20Z","ink","M32 36A4 4 0 1 1 31.9 36Z"],
+	"cultivation":["ffa6c9","jade","M2 37Q22 31 32 50Q42 31 62 37Q53 56 32 55Q11 56 2 37Z","pink","M32 50Q5 48 8 17Q24 21 32 40Q40 21 56 17Q59 48 32 50Z","pearl","M32 47Q13 31 32 6Q51 31 32 47Z","gold","M32 19L39 34L32 44L25 34ZM11 55L32 49L53 55L32 60Z"],
+	"meditate":["99ffdb","gold","M5 32A27 27 0 1 1 59 32A27 27 0 1 1 5 32ZM10 32A22 22 0 1 0 54 32A22 22 0 1 0 10 32Z","pearl","M25 16A7 7 0 1 1 39 16A7 7 0 1 1 25 16Z","jade","M24 23H40L49 38L58 36Q55 46 43 43L39 35V42Q62 47 50 56H14Q2 47 25 42V35L21 43Q9 46 6 36L15 38Z","gold","M32 29L37 36L32 42L27 36Z"],
+	"mount":["ffcf87","red","M26 8Q56 7 60 43L51 39L54 57L24 57L33 28Z","gold","M15 21L12 3L25 13L34 6L41 20Q48 31 45 52L31 48L31 33L21 41L12 43L4 34Z","pearl","M13 28L19 18L29 18L21 25Z","ink","M14 23L24 21L19 27Z","jade","M6 31L13 26L25 37L18 43ZM27 38L41 29L44 36L29 45Z"],
+	"home":["70e1c2","gold","M11 28H53V54H11ZM5 52H59V58H5Z","jade","M2 16Q18 24 32 4Q46 24 62 16L54 29L32 23L10 29Z","red","M5 28L32 18L59 28L55 35L32 28L9 35ZM15 34H21V52H15ZM43 34H49V52H43Z","ink","M25 37H39V53H25Z","pearl","M32 8L37 15L32 20L27 15Z"],
+	"journal":["ffd691","pearl","M10 9H48V51H10Z","gold","M5 4H53V13H5ZM5 46H42V56H5Z","red","M12 13H21V38L16 33L12 38Z","ink","M26 20H41V23H26ZM26 28H38V31H26Z","jade","M28 53L35 38L59 18L55 36L43 43H49Z"],
+	"arts":["8dccff","blue","M3 14L32 22L61 14V52L32 60L3 52Z","pearl","M8 8Q21 7 32 16Q43 7 56 8V45Q41 44 32 52Q23 44 8 45Z","gold","M29 15H35V55H29Z","red","M31 43Q13 36 25 21L29 28L36 9Q51 30 31 43Z","gold","M32 27L37 35L32 41L27 35Z"],
+	"tab0":["99dfef","blue","M7 13L22 5L32 14L42 5L57 13L62 32L49 37L46 28L49 56H15L18 28L15 37L2 32Z","gold","M19 6L25 6L40 24L36 30ZM42 5L48 8L22 48L17 43ZM15 36H49V44H15Z","jade","M32 32L39 40L32 48L25 40Z"],
+	"tab1":["ffcba9","pearl","M4 6L24 16Q32 12 40 16L60 6L55 34L60 41L42 51L32 59L22 51L4 41L9 34Z","red","M9 13L20 19L12 27ZM55 13L44 19L52 27ZM32 19L37 27L32 34L27 27Z","ink","M10 33L27 37L23 42ZM54 33L37 37L41 42ZM26 46H38L32 52Z"],
+	"tab2":["ffac74","red","M9 49L39 19L47 27L17 57Z","gold","M13 15L28 3L60 33L47 47L31 30L21 32Z","pearl","M43 37L53 26L60 33L48 45Z"],
+	"tab5":["ffdb85","gold","M5 36H17V57H5ZM25 23H37V57H25ZM45 7H57V57H45Z","jade","M3 22L22 6L34 10L9 30Z"],
+	"tab6":["77ffd3","jade","M32 3L48 24L32 58L16 24ZM4 25L15 28L23 56L5 46ZM60 25L49 28L41 56L59 46Z","pearl","M32 6V48L22 23Z"],
+	"tab7":["ffca82","gold","M3 22L21 6V16H55V28H21V38Z","jade","M61 42L43 58V48H9V36H43V26Z"],
+	"close":["ff9e87","red","M5 16L16 5L32 22L48 5L59 16L42 32L59 48L48 59L32 42L16 59L5 48L22 32Z"],
+	"sys_0":["78e9cd","gold","M4 9H60V48H4ZM18 54H46V59H18Z","ink","M10 15H54V42H10Z","jade","M11 41L25 21L34 33L42 24L53 41Z","pearl","M35 20L40 14L45 20L40 25Z"],
+	"sys_1":["ffc975","gold","M5 23H17L36 7V57L17 41H5Z","jade","M42 21Q56 32 42 43V35Q46 32 42 29ZM49 11Q73 32 49 53L45 48Q63 32 45 16Z"],
+	"sys_2":["9dd1ff","blue","M10 15H54L61 48L53 55L41 43H23L11 55L3 48Z","pearl","M10 26H16V20H23V26H29V33H23V39H16V33H10Z","gold","M42 22L49 29L42 36L35 29Z"],
+	"sys_3":["ffd681","gold","M33 4A28 28 0 1 0 60 35Q27 48 33 4Z","pearl","M47 4L51 15L62 19L51 23L47 34L43 23L32 19L43 15Z"]
 }
-const PALETTE={"gold":["fffaca","ffc764","b26125"],"jade":["eefff7","48edbc","107676"],"blue":["ffffff","70dfff","3055b6"],"pink":["fff7ff","ff95cf","b43876"],"red":["ffcca0","ff6441","a82439"]}
+const PALETTE={"gold":["fff8cd","ffce74","b05b29"],"jade":["e4fff0","46dabb","137481"],"blue":["f0ffff","79caff","35508c"],"pink":["ffebf1","fd8faa","ac3566"],"red":["ffd693","ec624c","902e39"],"pearl":["fffef1","fff3c8","dfb383"],"ink":["245565","142e45","13162d"]}
 static var textures={}
 
 static func texture(id):
@@ -58,7 +40,11 @@ static func texture(id):
 		for key in PALETTE:
 			var c=PALETTE[key]
 			svg+='<linearGradient id="%s" x2="25%%" y2="100%%"><stop stop-color="#%s"/><stop offset=".52" stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient>'%[key,c[0],c[1],c[2]]
-		svg+='</defs><g stroke="#301e30" stroke-width="1.8" stroke-linejoin="round">'+ART[id][1]+'</g></svg>'
+		svg+='</defs><g stroke="#111c2b" stroke-width="1.9" stroke-linejoin="round">'
+		var layers=ART[id]
+		for i in range(1,layers.size(),2):
+			svg+='<path fill="url(#%s)" d="%s"/>'%[layers[i],layers[i+1]]
+		svg+='</g></svg>'
 		var img=Image.new()
 		if img.load_svg_from_string(svg,2.)!=OK:return null
 		img.generate_mipmaps()

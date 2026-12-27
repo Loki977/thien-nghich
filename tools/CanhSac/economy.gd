@@ -1,7 +1,7 @@
 extends RefCounted
+const VanY=preload("res://tools/CanhSac/Pixel/VanY/collection.gd")
 var arts=preload("res://tools/CanhSac/manuals.gd").new()
 var atelier=preload("res://tools/CanhSac/atelier.gd").new()
-const MOUNTS=["Truy Phong Mã","Bạch Lộc","Thanh Ngưu","Linh Hạc","Hỏa Phượng Câu","Thanh Loan","Cửu Vỹ Hồ Yêu"]
 const SPEED=[1.5,1.6,1.45,2.1,2.5,2.9,2.9]
 const COATS=["29988f","e6f5ff","302845","eb3651","45acdc","f2b337","ab65fe","2943ad","95dbea","423051","ffc357","568ec3","412438"]
 const UNIQUE=["bond","kiln","formula","dress","secret","relic","bag","coat","trail","mount","book","sword","title"]
@@ -9,7 +9,6 @@ const RANK=[0,100,500,1500,4000]
 const UNITS={"NL":1,"Hạ":1,"Trung":100,"Cực":1000000,"Thượng":10000,"Ngọc":1,"Cống":1}
 var db=JSON.parse_string(FileAccess.get_file_as_string("res://tools/CanhSac/market.json"))
 var index={}
-var last_mount=-1
 var capacity=0
 var stamp=-1
 var faction=0
@@ -66,8 +65,12 @@ func _init(custom=true):
 			db.products.append(row)
 			index[row.key]=row
 
+	VanY.append(db,index)
 	if custom:
 		for product in db.products:preload("res://codex_rules.gd").apply_fields(product,"shop/"+product.key)
+
+func mount_name(i):
+	return index["mount"+str(163+i)].name
 
 func state(g):
 	if not g.hunts.has("market") or not g.hunts.market.has("version"):
@@ -132,15 +135,11 @@ func update(g):
 	g.gear.kit.rules.items.slots+=40*int(d.owned.has("ring195"))+30*int(d.owned.has("bag110"))
 	g.gear.kit.rules.items.slots=mini(200,int(g.gear.kit.rules.items.slots)+int(d.get("extra_space",0)))
 	g.hero.wardrobe=d.style
-	# Retain old IDs and purchased cosmetics in the save, render only Song Hành.
+	# The player's original sex, school and old cosmetic IDs remain intact.
 	g.hero.song_hanh=true
 	preload("res://tools/CanhSac/Pixel/actor.gd").switch_hair(36 if g.hero.female else 15)
 	g.gear.kit.condition=d.wear
-	if last_mount!=int(d.mount):
-		var pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")
-		var rides=preload("res://tools/CanhSac/Pixel/actor.gd").RIDES
-		if last_mount>=0:pixel.sets.erase(rides[last_mount])
-		last_mount=int(d.mount)
+	# The seven shop IDs are stable. Legacy spirit_forms flags no longer select a skin.
 	g.hero.mount_id=int(d.mount)
 	g.hero.coat_skin=int(d.coat)
 	# New disciples receive a school robe. An equipped cosmetic always wins.
@@ -251,6 +250,7 @@ func owned(g,a):
 func active(g,a):
 	var d=state(g)
 	if not owned(g,a):return false
+	if a.get("slot")=="locks" and d.style.has("vesture"):return false
 	match a.effect:
 		"bond":return d.get("bond",0)==a.n
 		"kiln":return d.get("kiln",0)==a.n
@@ -270,10 +270,16 @@ func rank(d,s):
 func lock(g,a):
 	var d=state(g)
 	var c=g.cultivation
+	if a.effect=="mount":
+		if not g.gear.feature("mount"):return "Tọa kỵ mở ở cấp %d"%g.gear.FEATURES.mount
+		# Buying equips immediately, too. A flying rider must land before switching.
+		if g.mounted:return "Xuống thú trước khi đổi"
+	if a.effect=="relic" and not g.gear.feature("relic"):return "Pháp bảo mở ở cấp %d"%g.gear.FEATURES.relic
+	if a.effect in ["pen","egg","capture","feed","meal"] and not g.gear.feature("pet"):return "Linh thú mở ở cấp %d"%g.gear.FEATURES.pet
+	if a.effect=="secret" and not arts.same_path(g,a.n):return "Bí pháp thuộc đường tu khác"
 	if a.effect=="bond" and a.dao!=2 and g.story.dao!=a.dao:return "Cần "+g.story.PATHS[a.dao]
 	if owned(g,a):
 		if a.effect in ["book","bag","formula"]:return "Đã sở hữu"
-		if a.effect=="mount" and g.mounted:return "Xuống thú trước khi đổi"
 		return ""
 	if a.key=="mount169":return "Hạ đủ 9 mạng tại Thiên Khuyết"
 	if a.effect=="revive":
@@ -399,6 +405,7 @@ func trade(g,key,count,method=""):
 			g.qi=g.maxqi()
 		"hp":g.hp=minf(g.maxhp(),g.hp+(a.n if a.n>0 else g.maxhp()*.35))
 		"mp":g.qi=minf(g.maxqi(),g.qi+a.n)
+		"exp_rift":g.rift.ledger(g).stock[a.n]+=1
 		"cure":d.poison=maxi(0,d.poison-(50 if key=="pure" else 30))
 		"qi":
 			for pill in count:

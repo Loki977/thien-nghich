@@ -298,7 +298,7 @@ func check_villages():
 		var v=r.village
 		var z=g.z
 		check(z.field_id==id,"field")
-		if id==16:check(z.npcs.size()==3 and g.foes.is_empty(),"settlement")
+		if id==16:check(z.npcs.size()==5 and g.foes.is_empty(),"settlement")
 		else:check(z.npcs.is_empty() and g.foes.size()>0,"hostile forest")
 		var pier=Vector2(196,211)
 		if id==14:
@@ -506,7 +506,7 @@ func check_map():
 	check(g.z.npcs.is_empty() and not g.foes.is_empty() and g.z.gaze==1,"forbidden forest")
 	for id in [15,16]:
 		if g.z.field_id!=id:g.change_zone(id)
-		check(g.foes.is_empty() and g.z.npcs.size()==3 and g.hp==g.maxhp(),"safe "+str(id))
+		check(g.foes.is_empty() and g.z.npcs.size()==5 and g.hp==g.maxhp(),"safe "+str(id))
 		if id==15:await preview(g.z.xy(320,245)-Vector2(140,0),"city")
 		check(g.estate.state is Dictionary and g.z.field_id!=5,"not an estate")
 		for n in g.z.npcs:

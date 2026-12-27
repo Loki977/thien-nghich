@@ -1,24 +1,48 @@
 extends RefCounted
 
-# Original mono Foley, synthesised once. Keep cosmetic randomness out of combat rolls.
+# Mono Foley. Keep cosmetic randomness out of combat rolls.
 const RATE=24000
+const FOOTSTEPS="res://audio/soft_steps.wav"
+const FLOORS=["paving","soil","plank","snow"]
 const LENGTH={"sword":.166,"spear":.205,"fist":.113,"flesh":.148,"metal":.29,
-	"stone":.193,"wood":.166,"ice":.235,"fire":.226,"bolt":.177}
+	"stone":.193,"wood":.166,"ice":.235,"fire":.226,"bolt":.177,
+	"soil":.128,"paving":.116,"plank":.154,"snow":.164,"hoof":.162,
+	"wind":.36,"water":.32,"ember":.27,"rock":.31,"chime_edge":.28,"thrust":.17}
 var rng=RandomNumberGenerator.new()
 var last={}
 
 func prepare(banks):
 	rng.seed=7437
+	var bank=load(FOOTSTEPS) if ResourceLoader.exists(FOOTSTEPS) else AudioStreamWAV.load_from_file(FOOTSTEPS)
+	var clips=bank.data if bank and bank.format==AudioStreamWAV.FORMAT_16_BITS and not bank.stereo and bank.mix_rate==RATE else PackedByteArray()
+	var block=RATE/2 # 250 ms of mono signed 16-bit PCM.
 	for cue in LENGTH:
-		for i in 3:banks[cue+str(i)]=sample(cue,i)
+		for i in 3:
+			var key=cue+str(i)
+			if cue in FLOORS and clips.size()==block*3*FLOORS.size():
+				var start=(FLOORS.find(cue)*3+i)*block
+				var step=AudioStreamWAV.new()
+				step.mix_rate=RATE
+				step.format=AudioStreamWAV.FORMAT_16_BITS
+				step.data=clips.slice(start,start+block)
+				banks[key]=step
+			else:banks[key]=sample(cue,i)
+	var hooves=AudioStreamWAV.load_from_file("res://tools/CanhSac/Pixel/Astral/clops.wav")
+	for i in 4:
+		var clop=AudioStreamWAV.new()
+		clop.mix_rate=RATE
+		clop.format=AudioStreamWAV.FORMAT_16_BITS
+		clop.data=hooves.data.slice(i*block,(i+1)*block)
+		banks["clop"+str(i)]=clop
 	rng.randomize()
 
-func play(audio,cue,db,heavy=false):
+func play(audio,cue,db,heavy=false,rate=1.):
 	if audio.muted or audio.mix.get("effects",80)<=0:return
-	var index=(last.get(cue,-1)+rng.randi_range(1,2))%3
+	var count=4 if cue=="clop" else 3
+	var index=(last.get(cue,-1)+rng.randi_range(1,count-1))%count
 	last[cue]=index
 	var pitch=rng.randf_range(.94,1.06)
-	audio.play(cue+str(index),db+(1.2 if heavy else 0.),pitch*(.89 if heavy else 1.))
+	audio.play(cue+str(index),db+(1.2 if heavy else 0.),pitch*(.89 if heavy else 1.)*rate)
 
 func sample(cue,variant):
 	var stream=AudioStreamWAV.new()
@@ -32,7 +56,8 @@ func sample(cue,variant):
 	var body=0.
 	var phase=0.
 	var ratio=[.93,1.,1.09][variant]
-	var rush=cue in ["sword","spear","fist"]
+	var rush=cue in ["sword","spear","fist","thrust","wind"]
+	var step=cue in ["soil","paving","plank","snow","hoof"]
 	for i in samples.size():
 		var t=float(i)/RATE
 		var u=t/LENGTH[cue]
@@ -40,21 +65,49 @@ func sample(cue,variant):
 		body=lerpf(body,n,.066)
 		var hiss=n-body
 		var v=0.
-		if rush:
+		if step:
+			# Heel transient, then the toe compresses the surface.
+			var a=TAU*ratio*t
+			var sole=exp(-72.*t)+.53*exp(-absf(t-.041)*101.)
+			v=(body*2.2+.65*sin(136.*a))*sole
+			match cue:
+				"soil":v+=(body+.18*hiss)*sin(PI*u)*.86
+				"paving":v+=(hiss*.68+sin(683.*a)*.42)*exp(-112.*t)
+				"plank":v+=sin(312.*a)*exp(-35.*t)+.47*sin(573.*a)*exp(-48.*t)
+				"snow":v=v*.46+(.35*hiss+body)*sin(PI*u)*(.7+.31*cos(81.*a))
+				"hoof":v+=(sin(442.*a)+.72*sin(751.*a)+hiss)*sole
+		elif rush:
 			# A moving bandpass gives the leading edge a whistle and a softer air tail.
 			var sweep=exp(-pow((u-.33-variant*.035)*4.3,2.))
 			var hz=(390.+1400.*sweep)*(1. if cue=="sword" else .55)*ratio
+			if cue=="thrust":hz=(1220.-690.*u)*ratio
+			if cue=="wind":hz=(270.+330.*sin(PI*u))*ratio
 			var f=2.*sin(PI*hz/RATE)
 			low+=f*band
 			band+=f*(n-low-.38*band)
 			phase+=TAU*hz/RATE
 			v=(band*.66+body*1.45+.09*sin(phase)+hiss*.1)*sweep
 			v+=body*(.62 if cue=="spear" else .23)*sin(PI*u)
+			if cue=="sword":v+=.14*sin(phase*1.88)*sweep+.14*hiss*sweep*sweep
+			if cue=="spear":v+=.41*body*sin(PI*u)*sin(205.*t)
+			if cue=="thrust":v+=.61*hiss*exp(-pow(13.*(u-.32),2.))
+			if cue=="wind":v=.49*v+(.15*hiss+body*2.)*sin(PI*u)
 		else:
 			var strike=hiss*exp(-164.*t)
 			var thump=sin(TAU*ratio*(96.*t+2.6*(1.-exp(-85.*t))))*exp(-29.*t)
 			var a=t*TAU*ratio
 			match cue:
+				"water":
+					v=body*1.64*sin(PI*u)+.28*hiss*exp(-10.*t)
+					for j in 3:
+						var age=t-.044*j
+						if age>=0.:v+=sin(TAU*ratio*age*(480.+j*212.+1850.*age))*exp(-33.*age)
+				"ember":
+					v=body*2.6*sin(PI*u)+hiss*(.18+pow(absf(sin(a*48.)),18.)*.6)*exp(-7.*t)
+				"rock":
+					v=1.43*thump+body*2.6*exp(-9.*t)+(.6*hiss+sin(294.*a))*exp(-15.*t)*pow(absf(cos(a*22.)),10.)
+				"chime_edge":
+					v=(sin(1578.*a)+.45*sin(2443.*a)+.3*sin(4292.*a))*exp(-15.*t)+strike
 				"flesh":
 					v=thump+body*2.7*exp(-30.*t)+strike*.73+hiss*.38*exp(-39.*t)
 				"metal":

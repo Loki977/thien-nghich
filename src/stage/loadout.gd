@@ -671,10 +671,10 @@ func move_rank(id: int,slot: int) -> int:
 func move_price(id: int,slot: int) -> int:
 	return ceili(move(id,slot).price*pow(progression.upgrade_factor,move_rank(id,slot)))
 
-func learn(id: int,slot: int,journey) -> bool:
+func learn(id: int,slot: int,journey,require_first:=true) -> bool:
 	if not profession().weapons.has(float(id)) or slot not in [0,1] or not skill_open(100+slot):
 		return false
-	if move_rank(id,slot)>=(4 if 100+id*2+slot in [101,114,115] else int(progression.max_rank)) or (slot==1 and not move_rank(id,0)):
+	if move_rank(id,slot)>=(4 if 100+id*2+slot in [101,114,115] else int(progression.max_rank)) or (require_first and slot==1 and not move_rank(id,0)):
 		return false
 	var price := move_price(id,slot)
 	if journey.coins<price:

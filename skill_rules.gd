@@ -1,4 +1,5 @@
 extends RefCounted
+const VISUAL=.8
 const Store=preload("res://codex_rules.gd")
 const PET_NAMES=["Tinh Vũ","Nguyệt Thực","Địa Liệt","Sơn Lâm","Đạn thường","Cắn thường","Hóa hình"]
 const PET=[

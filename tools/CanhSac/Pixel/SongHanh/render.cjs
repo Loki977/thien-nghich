@@ -1,6 +1,6 @@
 // Orthographic pixel rasterizer. One unit = one sheet pixel. Local +Z faces S, +Y is up.
 const fs=require('node:fs')
-const {PNG}=require('pngjs')
+const zlib=require('node:zlib')
 const {sin,cos,PI,hypot,sqrt,round,min,max,abs,floor,ceil,atan2}=Math, tau=PI*2
 const W=512,H=512,X=256,Y=336, pitch=.28,co=cos(pitch),si=sin(pitch)
 const add=([x,y,z],[a,b,c])=>[x+a,y+b,z+c], mul=([x,y,z],n)=>[x*n,y*n,z*n]
@@ -40,7 +40,32 @@ const metal=pal('243451 406583 729bb3 94cce0 caf5ff f7feff ffffff')
 const skin=pal('754450 b16e6a da9d89 f4bfa8 ffdac6 ffe6d4 fff2e4')
 const red=pal('4b1127 821d37 a82b42 c43b43 ed5851 ff835e ffbb86')
 function fade(a,b,u){return a.map((c,i)=>[0,8,16].reduce((v,n)=>v|(round(mix(c>>n&255,b[i]>>n&255,u))<<n),0))}
-const atlas=PNG.sync.read(fs.readFileSync(__dirname+'/heads.png'))
+// The project's fixed RGBA8 non-interlaced sheet. Baking the extra moves
+// only needs Node builtins, even on machines without the gallery dependencies.
+function readHeads(buf){
+ const width=buf.readUInt32BE(16),height=buf.readUInt32BE(20),stride=width*4
+ if(buf[24]!==8||buf[25]!==6||buf[28]!==0)throw Error('heads.png must be RGBA8, non-interlaced')
+ const parts=[]
+ for(let p=8;p+12<=buf.length;){
+  const n=buf.readUInt32BE(p)
+  if(buf.toString('ascii',p+4,p+8)==='IDAT')parts.push(buf.subarray(p+8,p+8+n))
+  p+=n+12
+ }
+ const rows=zlib.inflateSync(Buffer.concat(parts)),data=Buffer.alloc(height*stride)
+ if(rows.length!==(stride+1)*height)throw Error('Invalid head atlas')
+ for(let y=0,i=0,k=0;y<height;y++){
+  let filter=rows[i++]
+  if(filter>4)throw Error('Invalid scanline filter')
+  for(let x=0;x<stride;x++,k++){
+   const a=x<4?0:data[k-4],b=y?data[k-stride]:0,c=x<4||!y?0:data[k-stride-4]
+   const pa=abs(b-c),pb=abs(a-c),pc=abs(a+b-2*c)
+   const paeth=pa<=pb&&pa<=pc?a:pb<=pc?b:c
+   data[k]=rows[i++]+(filter===0?0:filter===1?a:filter===2?b:filter===3?(a+b)>>1:paeth)
+  }
+ }
+ return {width,data}
+}
+const atlas=readHeads(fs.readFileSync(__dirname+'/heads.png'))
 function headTile(g,d){
  const cx=[[202,602,1004,1389,1779],[202,601,986,1375,1764]][g][d],cy=g?599:199
  const out=[]
@@ -63,7 +88,7 @@ function headTile(g,d){
 }
 const heads=[0,1].map(g=>[0,1,2,3,4].map(i=>headTile(g,i)))
 const depth=new Float32Array(W*H),color=new Uint32Array(W*H)
-function render(f,dir,clip,t,carry=''){
+function render(f,dir,clip,t,carry='',separate=false,detached=false){
  depth.fill(-1000)
  let l=W,r=0,top=H,bot=0
  const a=dir*PI/4, ca=cos(a),sa=sin(a),P=pose(f,clip,t,carry),{roll,hip}=P
@@ -205,8 +230,10 @@ function render(f,dir,clip,t,carry=''){
    sweep(path,f?purple:gold,7)
   }
  }
- if(f)mantle()
- streamers()
+ if(!separate){
+  if(f)mantle()
+  streamers()
+ }
  for(let i=0;i<2;i++){
   let s=i*2-1,h=[s*8,0,0],k=knees[i],q=feet[i],bootMat=f?boot:black
   sweep([[h,8],[k,7],[lerp(k,q,.81),6],[q,4.5]],bootMat)
@@ -341,7 +368,7 @@ function render(f,dir,clip,t,carry=''){
   sweep([[at(base),spear?2.8:3.6,1.7],[at(base+(spear?9:7)),spear?5:3.6,1.6],[at(spear?153:99),spear?2.4:2.6,1.3],[at(spear?168:112),.1,.1]],metal,8,.1,edge)
   for(let s of [-1,1])line(add(at(base),mul(right,s*1.65)),add(at(spear?158:103),mul(right,s)),metal[5])
  }
- if(attack&&!fist)weapon()
+ if(attack&&!fist&&!(detached&&P.spear))weapon()
  for(let i=0;i<2;i++){
   const {shoulder:p,elbow:q,wrist:w,hand:h}=arms[i],s=i*2-1
   const seal=i===0?cast:0, armed=attack&&(i===0||P.spear&&!carry)
@@ -406,11 +433,11 @@ function render(f,dir,clip,t,carry=''){
  // Sample a continuous local head plane at pixel centres; never leave holes from forward rotation.
  const stamp=stampFor(tile)
  let cx=round(center[0]),cy=round(center[1])
- for(let y=-55;y<=55;y++)for(let x=-55;x<=55;x++){
+ if(!separate)for(let y=-55;y<=55;y++)for(let x=-55;x<=55;x++){
   let u=round((x*cs+y*sn)*(d>4?-1:1)),v=round(y*cs-x*sn-14*crown)
   if(abs(u)>41||abs(v)>43)continue
   let c=stamp[(v+44)*84+u+42]
-  if(seated){
+  if(seated&&d===0){
    // Closed eyelids, drawn below the existing brow in local face coordinates.
    const x=abs(u),y=v-(f?1:0)
    if(x>=3&&x<=(f?14:15)&&y>=6&&y<=14){
@@ -434,8 +461,24 @@ function render(f,dir,clip,t,carry=''){
   const j=((y-top)*w+x-l)*4
   rgba[j]=c>>16;rgba[j+1]=c>>8;rgba[j+2]=c;rgba[j+3]=255
  }
+ if(detached&&P.spear){
+  // Sample the extended shaft against the same depth surface as the fingers.
+  const visible=[]
+  // The old low running carry pointed at the camera in the South sector.
+  // Raise only the free end, leaving both hands and every attack untouched.
+  const lift=Math.asin(P.axis[1])+(clip==='run'?.42:.24)
+  const axis=carry?yaw([0,sin(lift),cos(lift)],-.39):P.axis
+  const tip=project(add(P.grip,mul(axis,168*1.28)))
+  let open=false
+  for(let i=0;i<=256;i++){
+   const [x,y,z]=project(add(P.grip,mul(axis,(.75-i/256)*224*1.28)))
+   const front=i<256&&(x<0||x>=W||y<0||y>=H||depth[round(y)*W+round(x)]<=z+2)
+   if(front!==open){visible.push(i);open=front}
+  }
+  return {l,top,w,h,rgba,visible,tip:[round(tip[0]-X),round(tip[1]-Y)]}
+ }
  const point=v=>project(v).slice(0,2).map(round)
- return {l,top,w,h,rgba,anchors:[point(arms[0].hand),point(arms[1].hand),...(attack&&!fist?[point(add(P.grip,mul(P.axis,P.spear?168:112)))]:[])]}
+ return {l,top,w,h,rgba,skull:[cx-X,cy-Y,Math.round(angle*1000),d],anchors:[point(arms[0].hand),point(arms[1].hand),...(attack&&!fist?[point(add(P.grip,mul(P.axis,P.spear?168:112)))]:[])]}
 }
 const stamps=new Map()
 function stampFor(tile){
@@ -457,7 +500,15 @@ function pose(f,clip,t,carry=''){
  const phase=t*tau,beat=sin(phase),breath=1-cos(phase)
  let hip=(f?78:80)+.7*breath,shift=0,lean=f?-.034:.008,twist=0,roll=0,fold=0,flow=.03*breath
  let feet=[],knees=[],arms=[],grip,axis,gap,effort=0,load=0,drive=0
- const cast=clip==='cast'?smooth(.06,.34,t)*smooth(.98,.72,t):0
+ const flight=clip==='hover'||clip==='soar'||clip==='launch'||clip==='land'
+ const air=clip==='launch'?smooth(0,.88,t):clip==='land'?1-smooth(.04,.72,t):1
+ const speed=clip==='soar'?1:0
+ const brace=clip==='land'?sin(PI*t)**2:0
+ const recoil=clip==='hurt'?smooth(0,.25,t)*smooth(1,.28,t):0
+ const vault=clip==='vault'?sin(PI*t):0
+ const seal=clip==='metal'||clip==='earth'||clip==='channel'||clip==='release'
+ const cast=clip==='channel'?1:clip==='release'?1-smooth(0,.32,t):
+  clip==='cast'||seal?smooth(.06,.34,t)*smooth(.98,.72,t):0
  if(moving){
   const duty=running?.335:.54
   hip+=(running?5.4:2.6)*-cos(2*(phase-PI*duty))-(running?5:3)-.7*breath
@@ -475,7 +526,17 @@ function pose(f,clip,t,carry=''){
    feet.push([(i*2-1)*(f?6:9),8+lift-hip,foot])
   }
  }else{
-  if(dashing){
+  if(flight){
+   hip-=air*(4+speed*6)+brace*15
+   lean+=air*(.08+.32*speed+.026*beat)+brace*.25
+   twist+=air*(.32+.035*beat)
+   flow+=air*(.48+.68*speed+.09*beat)+.38*brace
+  }else if(clip==='hurt'){
+   hip-=7*recoil;shift=-11*recoil;lean-=.24*recoil;twist+=.29*recoil
+   flow=.4*sin(PI*t)**2
+  }else if(clip==='vault'){
+   hip-=vault*12;lean+=.37*vault;twist=-.32*beat;flow=1.15*vault
+  }else if(dashing){
    ;[load,drive,effort]=curve([[0,0,0,0],[.16,1,0,.4],[.33,0,1,1],[.62,0,.96,1],[.79,0,.38,.66],[1,0,0,0]],t)
    hip-=load*19+drive*15+11*effort;lean+=.4*load+.91*drive+.17*effort
    shift=-9*load+5*drive;flow=1.55*effort;twist=-.33*effort
@@ -483,6 +544,11 @@ function pose(f,clip,t,carry=''){
    fold=smooth(.02,.29,t)*smooth(.99,.72,t)
    roll=t>=.85?0:tau*smooth(.13,.85,t);lean+=.90*fold;flow=fold*.63
    hip-=fold*39
+  }else if(seal){
+   load=clip==='channel'?1:clip==='release'?1-smooth(0,.3,t):smooth(0,.42,t)*smooth(.72,.42,t)
+   drive=clip==='channel'?0:smooth(clip==='release'?0:.42,clip==='release'?.48:.78,t)*smooth(1,.8,t)
+   hip-=load*4+drive*(clip==='earth'?20:7);lean+=.035*load+drive*(clip==='earth'?.54:.21)
+   twist=.14*load-.4*drive;flow=.17*load+.62*drive
   }else if(clip==='cast'){
    hip-=4*cast;twist=.14*cast;lean+=cast*.035;flow=.17*cast
   }else if(attack){
@@ -495,6 +561,9 @@ function pose(f,clip,t,carry=''){
   }
   for(let i=0;i<2;i++){
    let s=i*2-1,x=s*(f?4.3:12),z=f?s*3:0,lift=0
+   if(flight){x=mix(x,4*s,air);z=mix(z,s*(14+4*speed),air)}
+   if(vault){z+=s*25*vault;lift=(i?27:12)*vault}
+   if(seal){z-=s*drive*21;lift=4*sin(drive*PI)}
    if(attack){
     const step=smooth(.16,.44,t)*smooth(.96,.7,t)
     if(i===(spear?1:0)){z+=step*35;lift=sin(PI*step)*7;x+=s*5*step}
@@ -542,6 +611,17 @@ function pose(f,clip,t,carry=''){
   let s=i*2-1,p=body(s*16,41,f?-2.4:0)
   let h=body(s*(f?27:29),-9-.35*breath,2+breath),w
   let pole=[s*.31,-.55,-1]
+  if(flight){
+   h=lerp(h,body(i?41:-7,i?1+4*beat:29+beat,i?-21-7*speed:28),air)
+   h=lerp(h,body(s*43,3,17),brace)
+  }
+  if(vault)h=lerp(h,body(s*43,22+s*beat*20,-s*20),vault)
+  if(recoil)h=lerp(h,body(s*24,12,30),recoil)
+  if(seal){
+   h=lerp(h,i?[28,1,16]:add(head,[-3.4,-25.8,26]),load)
+   h=lerp(h,body(s*(i?36:14),clip==='earth'?-5:35,i?-8:46),drive)
+   if(clip==='channel')h=add(h,[s*beat*2,breath,beat*1.5])
+  }
   if(moving){
    const swing=s*cos(phase-.1)
    h=body(s*(running?27:26),-8+(running?25:7)*swing*swing+(running?11:4)*swing,(running?40:25)*swing+6)
@@ -553,9 +633,10 @@ function pose(f,clip,t,carry=''){
   if(attack)h=i?(spear?add(grip,mul(axis,gap)):lerp(h,[32,9,-23],drive)):grip
   if(carry&&!i){
    h=add([-29,6,14],[(moving?2:1)*sin(phase),breath*1.5,(moving?9:2)*cos(phase)])
+   h=add(h,[recoil*2,12*recoil,-7*recoil])
    if(running)h=add(h,[-1,2,2])
    grip=h
-   const lift=(spear?(running?.25:.54):-.43)+.035*sin(phase+.6)
+   const lift=(spear?(running?.25:.54):-.43)+.035*sin(phase+.6)+recoil*.24
    axis=yaw([0,sin(lift),cos(lift)],-.26)
   }
   if(clip==='cast')h=i?lerp(h,[28,1,16],cast):lerp(h,add(head,[-3.4,-25.8,26]),cast)
@@ -563,7 +644,7 @@ function pose(f,clip,t,carry=''){
   const arm=unit(sub(h,p))
   let along=unit(add(arm,[0,.14,.29]))
   if(clip==='sit')along=unit([s*.12,-.52,1])
-  if(!i&&clip==='cast')along=unit(lerp(along,[.22,1,.15],cast))
+  if(!i&&(clip==='cast'||seal||flight))along=unit(lerp(along,[.22,1,.15],flight?air:cast))
   if(attack&&(i===0||spear))along=unit(add(arm,[0,.05,.15]))
   w=sub(h,mul(along,8))
   let q=bend(p,w,pole,22)
@@ -577,5 +658,5 @@ function pose(f,clip,t,carry=''){
  }
  return {roll,hip,shift,body,head,nod,arms,feet,knees,flow,phase,fold,attack:attack||!!carry,cast,lean,twist,grip,axis,spear}
 }
-module.exports={render,clips,dirs,loop,distance,pose,W,H,X,Y,pitch}
+module.exports={render,clips,dirs,loop,distance,pose,W,H,X,Y,pitch,readHeads}
 

@@ -50,10 +50,13 @@ func local(h,rect):
 			h.tx(1086,y+17,g.z.NAMES[id],18,h.IVORY,1,h.bold)
 			h.tx(1086,y+37,"Khóa · "+requirement(g,id),15,h.EDGE,1)
 		y+=53
-	if g.z.settlement():
+	if g.z.field_id in g.Zones.SAFE_AREAS:
 		h.tx(1085,443,"Dịch vụ trong vùng",19,h.JADE,1,h.bold)
+		var row=0
 		for n in g.z.npcs:
-			h.button(952,455+g.z.npcs.find(n)*43,268,g.z.npc_name(n[0]),"service_"+str(n[0]),false,37)
+			if not g.z.settlement() and n[0] not in g.Zones.TRADERS:continue
+			h.button(952,455+row*43,268,g.z.npc_name(n[0]),"service_"+str(n[0]),false,37)
+			row+=1
 
 func unlocks(g):
 	var mask=0

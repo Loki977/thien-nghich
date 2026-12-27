@@ -42,6 +42,11 @@ static func recover_armor(e,dt):
 	e.broken=maxf(0.,e.broken-dt)
 	if e.broken<=0.:restore_armor(e)
 
+# Editor uses percentages. Combat reads probabilities. Bosses and tutorial foxes
+# default to zero so timing-critical boss mechanics and the first hunt stay intact.
+static func evasion_pct(key):
+	return {7:4.,8:3.,9:5.,12:3.,13:5.,15:3.,16:4.,17:4.,19:5.}.get(key,0.)
+
 static func apply(e,area):
 	var key=e.species
 	if e.k==6:key="twin" if key==Zones.TWIN else BOSSES.find_key(area)
@@ -49,6 +54,7 @@ static func apply(e,area):
 	if not e.has("natural"):e.natural=[e.cap,e.damage,e.get("arts",0)]
 	var row=Storage.get_row(e.rule_id)
 	e.tuning=row
+	e.evasion=clampf(float(row.get("evasion",evasion_pct(key)))*.01,0.,1.)
 	if row.get("hp",0)>0:
 		e.cap=int(row.hp)
 		e.hp=e.cap

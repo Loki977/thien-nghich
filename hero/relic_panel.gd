@@ -33,6 +33,7 @@ func rename(g,value):
 	return "Đã đổi tên thành "+clean
 
 func act(g,id):
+	if g.panel=="artifacts" and not g.gear.feature("relic"):return
 	var key=id.get_slice("/",0)
 	var n=int(id.get_slice("/",1))
 	var prev=pending
@@ -92,6 +93,10 @@ func draw(h):
 	h.button(1038,70,180,"Pháp khí" if profile else "Hồ sơ","artifacts" if profile else "profile",true)
 	h.button(1230,70,99,"Đóng","")
 	if profile:profile_page(h,m)
+	elif not g.gear.feature("relic"):
+		h.tx(720,330,"Pháp bảo · Cấp %d"%g.gear.FEATURES.relic,32,GOLD,1,h.serif)
+		h.tx(720,380,"Pháp khí đã sở hữu sẽ tự có hiệu lực khi đủ cấp và cảnh giới.",20,PALE,1)
+		h.button(584,422,272,"Xem mốc trưởng thành","tower_milestones",true)
 	else:collection(h)
 	h.draw_line(Vector2(110,679),Vector2(1330,679),Color("786850"),1.)
 	if profile and not editing():
@@ -186,22 +191,22 @@ func attributes(h):
 	var special=[
 		["Tỷ lệ bạo kích",s.crit],["Sát thương bạo kích",gear.kit.progression.crit_multiplier],
 		["Hút máu",s.lifesteal],["Giảm hồi chiêu",s.haste],
-		["Tốc độ liên kích",s.tempo],["Tốc độ thi triển",s.cast]]
+		["Tốc độ liên kích",s.tempo],["Tốc độ thi triển",s.cast],["Tỷ lệ né",s.evasion]]
 	for section in 2:
 		var rows=special if section else basic
-		var top=434 if section else 287
+		var top=426 if section else 287
 		h.tx(534,top,"Thuộc tính đặc biệt" if section else "Thuộc tính cơ bản",22,GOLD)
 		for i in rows.size():
 			var x=531+(i%2)*392
-			var y=top+30+(i/2)*30
+			var y=top+28+(i/2)*(27 if section else 30)
 			if i%4<2:h.draw_rect(Rect2(x,y-20,375,27),Color("afdaff10"))
 			h.tx(x+10,y,rows[i][0],19,PALE)
 			var value=("%.1f%%"%(rows[i][1]*100)) if section else String.num(rows[i][1],2).trim_suffix(".0")
 			h.tx(x+363,y,value,20,JADE if section else GOLD,2)
-	h.tx(534,556,"Kháng nguyên tố",22,GOLD)
+	h.tx(534,568,"Kháng nguyên tố",22,GOLD)
 	for i in 8:
 		var x=548+(i%4)*195
-		var y=590+(i/4)*37
+		var y=599+(i/4)*33
 		var tint=Color(h.pack.hues[i])
 		h.diamond(x,y-6,7,tint)
 		h.diamond(x,y-6,3,Color("182d46"))
@@ -255,8 +260,8 @@ func collection(h):
 	var realm=g.cultivation.data.realms[a[2]-1].name_vi.get_slice(" (",0)
 	h.tx(965,237,("Tấn công" if a[3] else "Phòng ngự")+"  ·  "+realm,19,GOLD)
 	h.tx(965,276,("Công +%d    Thuật +%d"%[a[4],2*a[4]]) if a[3] else "Thủ +%d    HP +%d"%[a[4],5*a[4]],18,PALE)
-	h.tx(965,320,"Tự đánh địch gần mỗi 3 giây" if a[3] else "Tự đỡ một đòn mỗi 6 giây",17,JADE)
-	h.tx(965,351,("%.1f%% Công"%[32.+a[4]*.4]) if a[3] else "Chắn %.1f%% HP tối đa"%[2.+a[4]*.1],17,PALE)
+	h.tx(965,320,"Bị động · Hộ công mỗi 3 giây" if a[3] else "Bị động · Hộ thể mỗi 6 giây",17,JADE)
+	h.tx(965,351,("%.1f%% Công"%[100.*r.ratio(selected)]) if a[3] else "Chắn %.1f%% HP tối đa"%[100.*r.ratio(selected)],17,PALE)
 	h.tx(965,399,"Quà nhập môn" if selected==7 else "Săn yêu thú   %d / %d"%[mini(a[5],g.cultivation.kills),a[5]],17,DIM)
 	h.tx(965,434,"Đủ cảnh giới" if g.cultivation.realm>=a[2] else "Cần "+realm+" để dùng",17,JADE if g.cultivation.realm>=a[2] else GOLD)
 	if r.owns(d,selected):

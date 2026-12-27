@@ -57,7 +57,7 @@ func stats(g,d,v):
 		if not totals[j]:continue
 		if j==5:v.crit+=totals[j]*RATES[j]
 		else:v[FIELDS[j]]*=1.+totals[j]*RATES[j]
-	if d.active_pet>=0:
+	if g.gear.feature("pet") and d.active_pet>=0:
 		var pet=d.pets[int(d.active_pet)]
 		var factor=1.+pet.type*.04+int(pet.xp/100.)*.01
 		v.pet_hp*=factor
@@ -66,6 +66,8 @@ func stats(g,d,v):
 
 func change(g,d,op,i):
 	if g.panel!="boutique" or i<0:return "Lệnh không hợp lệ"
+	if op in ["hatch","follow"] and not g.gear.feature("pet"):return "Linh thú mở ở cấp %d"%g.gear.FEATURES.pet
+	if op=="refine" and not g.gear.feature("relic"):return "Pháp bảo mở ở cấp %d"%g.gear.FEATURES.relic
 	var row=d.sockets[slot]
 	match op:
 		"hatch":
@@ -207,6 +209,10 @@ func grant(g,d,a,count):
 			else:d.guard_pill=a.n
 			if a.n>=7:d["week"+a.key]=int(d.day/7)
 		"dress","secret","relic":
+			if a.slot=="locks" and d.style.has("vesture"):
+				d.style.erase("vesture")
+				d.style.locks=a.n
+				return "Đã mặc · "+a.name
 			if d.style.get(a.slot,0)==a.n:
 				d.style.erase(a.slot)
 				return "Đã tháo · "+a.name
@@ -230,6 +236,9 @@ func grant(g,d,a,count):
 	return ""
 
 func invoke(g,d):
+	if not g.gear.feature("relic"):
+		g.say("Pháp bảo mở ở cấp %d"%g.gear.FEATURES.relic)
+		return
 	var id=int(d.style.get("relic",0))
 	if not id:
 		g.say("F7 · Chọn pháp bảo ở Bách Bảo Các")

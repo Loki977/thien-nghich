@@ -108,9 +108,7 @@ func cast(g,id,slot=-1):
 		if g.cooldown[2]>0.:return
 	else:
 		if slot<0 or slot>=4 or g.gear.slots[slot]!=id or g.gear.remaining(slot)>0.:return
-		if not g.gear.kit.available(id) or (id>=100 and g.hero.weapon!=(id-100)/2):
-			g.say("Hãy trang bị đúng vũ khí.")
-			return
+		if not g.gear.usable(id):return
 	var s=spec(g,id)
 	if g.qi<s.mp:
 		g.say("Cần %d linh lực"%s.mp)
@@ -204,7 +202,7 @@ func draw(w):
 		var src=Rect2(Vector2(n%4,n/4)*cell,cell).grow(-4.)
 		var at=w.pin(w.g.p if id in [20,26] else e.p)
 		if not Rect2(-480,-480,2400,1770).has_point(at-w.g.cam):continue
-		var z=w.region.pixel_scale(e.p)
+		var z=w.region.pixel_scale(e.p)*preload("res://skill_rules.gd").VISUAL
 		var t=e.age
 		var u=t/e.life
 		var angle=0.

@@ -3,6 +3,7 @@ render_mode unshaded, blend_premul_alpha;
 
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 uniform sampler2D silhouette : filter_nearest, repeat_disable;
+uniform vec4 actor_rect = vec4(128.,168.,256.,224.);
 uniform vec2 feet;
 uniform float pixels;
 uniform float seconds;
@@ -40,6 +41,10 @@ vec4 spirit(vec4 m,vec2 p,int kind,float form,float t,float vap,float dust){
 	float white=pow(l,4.);
 	vec3 cold=kind==1?vec3(1.,.26,.04):EMBER;
 	vec3 hot=SUN;
+	if(kind==2){
+		cold=m.rgb*.84+vec3(.035,.055,.09);
+		hot=mix(cold,vec3(.95,1.,1.),.61);
+	}
 	if(kind==3){cold=vec3(1.,.37,.01);hot=vec3(1.,.82,.26);}
 	if(kind==4){cold=ROSE;hot=vec3(1.,.48,.70);}
 	if(kind==5 || kind==6){cold=vec3(.015,.53,.82);hot=ICE;}
@@ -220,7 +225,7 @@ void fragment(){
 			out_color=vec4(vec3(.046,.016,.031),1.)*m.a;
 		}
 		if(kind==6 || kind==8){
-			vec2 at=((SCREEN_UV*vec2(1440.,810.)-feet)/max(pixels,.01)+vec2(128.,168.))/vec2(256.,224.);
+			vec2 at=((SCREEN_UV*vec2(1440.,810.)-feet)/max(pixels,.01)+actor_rect.xy)/actor_rect.zw;
 			if(all(greaterThanEqual(at,vec2(0.))) && all(lessThanEqual(at,vec2(1.))))out_color*=1.-texture(silhouette,at).a;
 		}
 		out_color*=ink.a;

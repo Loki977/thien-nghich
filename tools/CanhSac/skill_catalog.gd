@@ -38,8 +38,8 @@ func populate(rows):
 			var data
 			if id in Arts.IDS:
 				data=Arts.base_spec(id,grade)
-				if id not in [21,26,101,114,115]:data.erase("hold")
-				if id not in [21,24,25,26,27,115]:data.erase("hits")
+				if id not in [21,26,101,114]:data.erase("hold")
+				if id not in [21,24,25,26,27]:data.erase("hits")
 				if id not in Arts.AIMED and id not in [18,24]:data.erase("reach")
 				if id==24:data.erase("radius")
 				if id==26:data.erase("damage")
@@ -70,7 +70,7 @@ func defaults(rows,id):
 func limits(id,k):
 	var bounds=LIMITS[k].duplicate()
 	var parts=id.split("/")
-	if k=="hits" and parts[1]=="main" and parts[2] in ["24","25","27","115"]:bounds[0]=2
+	if k=="hits" and parts[1]=="main" and parts[2] in ["24","25","27"]:bounds[0]=2
 	if k=="hits" and parts[1]=="pet":bounds[1]=12
 	return bounds
 

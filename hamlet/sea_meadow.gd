@@ -17,6 +17,7 @@ var preview=-1.
 var last_hour=-100.
 var hud_elapsed=0.
 var panel
+var mode
 var lens
 var rng=RandomNumberGenerator.new()
 
@@ -89,8 +90,8 @@ func brushes(leaves):
 func shade(q,r,channel,strength):
 	var center=Vector2i(q*2.)
 	var size=Vector2i(r*2.)
-	for y in range(-size.y,size.y+1):
-		for x in range(-size.x,size.x+1):
+	for y in range(maxi(-center.y,-size.y),mini(occlusion.get_height()-center.y,size.y+1)):
+		for x in range(maxi(-center.x,-size.x),mini(occlusion.get_width()-center.x,size.x+1)):
 			var p=center+Vector2i(x,y)
 			var d=Vector2(x,y)/Vector2(size)
 			if d.length_squared()>=1.:continue
@@ -258,7 +259,7 @@ func handle(event):
 			return true
 	return panel.visible and event is InputEventMouse and panel.get_global_rect().has_point(panel.get_canvas_transform().affine_inverse()*event.position)
 
-func controls(v):
+func controls(v,place=""):
 	lens=ColorRect.new()
 	lens.top_level=true
 	lens.size=Vector2(1440,810)
@@ -285,11 +286,11 @@ func controls(v):
 	box.add_theme_constant_override("separation",8)
 	panel.add_child(box)
 	var title=Label.new()
-	title.text=("NGỌC KINH" if city else "VỌNG HẢI")+"    ·    F10 để đóng"
+	title.text=(place if place else ("NGỌC KINH" if city else "VỌNG HẢI"))+"    ·    F10 để đóng"
 	title.modulate=Color("ffda93")
 	title.add_theme_font_size_override("font_size",23)
 	box.add_child(title)
-	var mode=Button.new()
+	mode=Button.new()
 	mode.text="Đồ họa  ·  Cao" if quality else "Đồ họa  ·  Thấp"
 	mode.pressed.connect(func():
 		quality=not quality

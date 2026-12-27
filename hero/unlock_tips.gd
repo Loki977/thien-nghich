@@ -16,7 +16,7 @@ func offer(key,target,title,how,benefit):
 
 func capture(g):
 	var gear=g.gear
-	var signature=[g.initiation,g.stage,g.cultivation.realm,gear.tier,gear.treasury.unlocked,
+	var signature=[g.lv,g.initiation,g.stage,g.cultivation.realm,gear.tier,gear.treasury.unlocked,
 		g.pet.owned(),g.story.pos,g.relics.state(g).second,gear.learned.size(),g.pilgrimage.cleared,g.story.wins,g.story.ending,g.story.challenge,g.herbalist.step]
 	if signature==previous:return
 	previous=signature
@@ -33,12 +33,14 @@ func capture(g):
 		offer("combat","cast1","Chiến đấu","Nhấn Q để tấn công, Shift để lướt.","Lướt để tránh đòn rồi phản công bằng Q.")
 		offer("tree","tree","Kỹ năng","Nhấn K để xem các nhánh kỹ năng.","Dùng điểm để tăng sức mạnh nhân vật.")
 	if g.pet.owned():offer("pet","pet_z","Linh thú","Nhấn Z hoặc X để ra lệnh cho linh thú.","Nhấn C để đổi hình dạng và bộ chiêu.")
-	if g.stage>=8:offer("mount","mount","Cưỡi thú","Nhấn Y trên mặt đất để lên hoặc xuống thú.","Di chuyển nhanh hơn giữa các khu vực.")
+	if gear.feature("mount") and g.stage>=8:offer("mount","mount","Cưỡi thú","Nhấn Y trên mặt đất để lên hoặc xuống thú.","Di chuyển nhanh hơn giữa các khu vực.")
+	if gear.feature("relic"):offer("relic","artifacts","Pháp bảo","Mở Hồ sơ → Pháp khí để chọn pháp bảo.","Mỗi món còn có điều kiện cảnh giới riêng.")
+	if gear.feature("tower"):offer("tower","arts","Trấn Yêu Tháp","Nhấn F12 để so lực chiến và vượt ải.","Nhận tinh sa và ngọc để khảm vào 90 lỗ.")
 	if g.cultivation.complete():offer("fly","fly","Ngự kiếm","Nhấn Space để bay thấp, bay cao và hạ kiếm.","Bay qua chướng ngại rồi hạ tại đất trống.")
 	if gear.treasury.unlocked:offer("vault","bag","Kho đồ","Nhấn P để tìm Thủ kho và gửi hoặc rút đồ.","Cất vật phẩm để dành chỗ trong túi.")
 	if gear.sets_open():offer("presets","journal","Bộ chiêu","Nhấn F3, chọn Bộ chiêu và lưu bộ hiện tại.","Đổi nhanh bốn chiêu và tư thế ngoài giao tranh.")
 	if g.pet.trained():offer("roles","journal","Vai trò linh thú","Trong F3, chọn Bộ chiêu rồi nhấn Thú.","Chọn tấn công, đỡ đòn hoặc hồi máu.")
-	if g.relics.state(g).second:offer("second","artifacts","Ô pháp khí thứ hai","Mở Pháp khí và chọn ô thứ hai.","Trang bị cùng lúc hai pháp khí khác nhau.")
+	if gear.feature("relic") and g.relics.state(g).second:offer("second","artifacts","Ô pháp khí thứ hai","Mở Pháp khí và chọn ô thứ hai.","Trang bị cùng lúc hai pháp khí khác nhau.")
 	if gear.permitted(26):offer("ultimate","cast2",gear.art_name(26),"Nhấn R khi đủ MP và chiêu đã hồi.","Dùng tuyệt chiêu giữa giao tranh.")
 	for i in 2:
 		var id=400+i
@@ -99,7 +101,8 @@ func draw(h):
 	var arrow=Vector2(center.x,edge+dir*(8.+pulse*7.+enter*18.))
 	var origin=Vector2(clampf(center.x-204.,14.,1018.),edge+dir*(44.+enter*20.)-(0. if below else 108.))
 	if center.x<430. and below:
-		origin.x=307.
+		# Vân Khê's left stack is drawn at 1:1, the other maps at ui_scale.
+		origin.x=344. if g.z.field_id==0 else 307.
 		if center.y<400.:origin.y=minf(origin.y,222.)
 		if tip[0]=="pet_z":origin.y=175.
 		if tip[0]=="fly":origin.x=435.

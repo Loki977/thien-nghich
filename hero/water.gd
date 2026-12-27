@@ -81,4 +81,4 @@ func tick(g,dt):
 		g.basic_magic.lock=0.
 		g.basic_magic.ready[2]=maxf(LIFE,g.basic_magic.ready[2])
 		g.hero.swing=0.
-		g.music.play("ring",-9.,.86)
+		g.music.weapon_fx.play(g.music,"water",-9.,true,.74)

@@ -514,7 +514,7 @@ func journal_panel(h):
 		var color=h.JADE if milestones[i] else (h.GOLD if active==i else Color("93a4ab"))
 		h.diamond(209,y-5,8,color)
 		if not milestones[i]:h.diamond(209,y-5,5,h.INK)
-		h.tx(233,y,["Nhập môn Vân Khê","Khôi phục vườn thuốc","Trừ tà · Thuần Bạch Lộc","Lyra trao ấn","Truy tìm khế ước","Luyện Khí · Mở Gia viên","Đánh bại Dực Vệ","Trúc Cơ · Nhận Đạo Ấn","Xây sơn môn","Chiêu mộ hai đồng môn","Tranh mạch với Hắc Nham"][i],17,color)
+		h.tx(233,y,["Nhập môn Vân Khê","Khôi phục vườn thuốc","Trừ tà · Thuần Lam Giác Lộc","Lyra trao ấn","Truy tìm khế ước","Luyện Khí · Mở Gia viên","Đánh bại Dực Vệ","Trúc Cơ · Nhận Đạo Ấn","Xây sơn môn","Chiêu mộ hai đồng môn","Tranh mạch với Hắc Nham"][i],17,color)
 	h.button(199,624,305,"Theo nhiệm vụ","track_story",true)
 	h.tx(579,195,"Ủy thác thương hội",24,h.GOLD,0,h.serif)
 	h.tx(1262,194,"Đổi lượt sau %d phút"%ceili((1800.-fmod(c.played,1800.))/60.),16,h.JADE,2)

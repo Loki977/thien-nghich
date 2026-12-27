@@ -63,16 +63,19 @@ func prepare(region,zone):
 		elif zone.id!=5:
 			for i in 48:water.append((zone.basin+Vector2.from_angle(i*TAU/48.)*Vector2(66,53))*zone.s)
 
-func paint(ui):
+func paint(ui,decorated=true):
 	var g=ui.g
 	var zone=g.z
 	var region=g.scene.region
-	for i in 5:
-		var alert=(i==3 and g.points>0 and g.gear.tier>=2) or (i==2 and g.stage==1)
+	for i in (5 if decorated else 0):
+		var alert=g.gear.menu_notice(i)
 		ui.Icons.draw(ui,Vector2(1096+i*72,33),["boutique","artifacts","bag","tree","pause"][i],["Cửa hàng","Pháp khí","Túi đồ","Kỹ năng","Tùy chọn"][i],["F7","","B","K","Esc"][i],false,alert)
-	ui.tx(CENTER.x,226,zone.field_name()+"  [M]",18,PAPER,1,ui.bold)
-	ui.clock_face(1210,236,214)
-	ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[zone.REALM[zone.field_id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
+	if decorated:
+		ui.box(1210,207,214,27,.91,ui.EDGE,INK)
+		ui.tx(CENTER.x,226,zone.field_name()+"  [M]",18,PAPER,1,ui.bold)
+		ui.clock_face(1210,236,214)
+		ui.box(1210,267,214,27,.91,ui.EDGE,INK)
+		ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[zone.REALM[zone.field_id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
 	if zone.field_id in zone.JOURNEYS:
 		var task=zone.JOURNEYS[zone.id]
 		var n=int(g.boutique.shop.state(g).get("task"+str(zone.id),0))

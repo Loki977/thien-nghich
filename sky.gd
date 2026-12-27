@@ -97,6 +97,7 @@ func _draw():
 	var cam=g.cam
 	var z=g.z
 	var night=g.estate.darkness()
+	if w.region.grove:night=w.region.grove.darkness(w.region.grove.hour(g.estate.hour()))
 	if z.settlement():night=w.region.village.meadow.darkness(w.region.village.meadow.hour(g.estate.hour()))
 	moonlight(id,cam,night)
 	if z.gaze>0:

@@ -95,7 +95,7 @@ func foe_hit(e):
 		field_magic.impact(self,e.takeoff,site,enemy_element(e),e.spell,e.radius,site==e.sites[0])
 		burst(site,3,color,98.)
 	var dmg=e.damage*e.get("cast_power",1.)*[1.,1.32,1.13][e.spell]
-	if hit:hurt(dmg,e)
+	if hit:hit=hurt(dmg,e)==true
 	if companion and pet.live():pet.hurt(dmg*enemy_scale(e,0.,gear.resist(enemy_element(e))))
 	var dir=e.p.direction_to(e.target)
 	match z.id*10+e.spell:
@@ -187,7 +187,10 @@ const FoeRules=preload("res://foe_rules.gd")
 func add_foe(k,pos,species=6,pack=null,elite=false):
 	super.add_foe(k,pos,species,pack,elite)
 	var e=foes.back()
-	if z.forest:
+	if rift.active:
+		var rank=rift.tier
+		field_stats(e,clampi(lv,(rank-5)*10+1,(rank-4)*10),rank,elite,k)
+	elif z.forest:
 		field_stats(e,maxi(lv+5,30),maxi(cultivation.realm+1,9),elite,k)
 	elif pack!=null and pack.has("history") and z.field_id>=9:
 		var realm=z.field_id+1
@@ -295,16 +298,17 @@ func defeat(e):
 	e.lives=0
 	e.hp=0
 	super(e)
-	if first:say("Đã nhận Cửu Vỹ Hồ Yêu  ·  F7 → Thú Viên → Chọn")
+	if first:say("Đã nhận Vân Linh  ·  F7 → Thú Viên → Chọn")
 
 func hurt(n,source=null):
-	if customizer.god or panel=="death":return
+	if customizer.god or panel=="death":return false
 	if iframe>0 and dash>0 and story.dao==0 and source is Dictionary and source.get("k",0)==6:
 		path_arts.counter_until=clock+3.
 		say("Né chuẩn · Phản kiếm trong 3 giây")
-	if iframe>0 or warp>=0 or (z.id==5 and not z.forest):return
+	if iframe>0 or warp>=0 or (z.id==5 and not z.forest):return false
 	if boutique.shop.arts.ward>cultivation.played:n*=.6
 	if source is Dictionary and source.get("k")==4 and boutique.shop.arts.inside(self,130,p):return
+	if n>0 and source is Dictionary and source.has("k") and not knocked_down() and roll_evasion(gear.stats.evasion,p,105.+hero.ride*3.,hero):return false
 	interrupt_recall("Bị đánh trúng · Hồi thành gián đoạn")
 	var table=boutique.shop.atelier
 	if table.shield>0. and cultivation.played<table.shield_end:
@@ -344,6 +348,7 @@ func hurt(n,source=null):
 		hero.position=p
 		show_text(p,"Rơi kiếm · Choáng","ffcc72")
 	if hp<=1 or warp>=0:arts.clear()
+	return hp<before
 
 func tick_magic(dt):
 	if z.id==8:fox.tick(self,dt)
@@ -373,7 +378,7 @@ func move_player(dt):
 
 func learn(i):
 	if i==1:
-		say("L  ·  Vạn Kiếm phòng hộ [R]")
+		say("L  ·  "+gear.art_name(26)+" [R]")
 		return
 	super(i)
 

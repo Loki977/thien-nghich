@@ -246,6 +246,11 @@ void fragment(){
 			col=mix(jade,col,.12);
 			foam*=.14;
 		}
+		if(village_stream){
+			vec3 jade=mix(vec3(.045,.29,.34),vec3(.38,.82,.73),clamp(.65*shallow+.34*wave,0.,1.));
+			col=mix(col,jade,.58);
+			foam*=.76;
+		}
 		col=mix(col,foam_color,clamp(foam,0.,1.));
 		// Sparse pin lights fade in and out rather than sparkling every pixel.
 		vec2 cell=(village_stream?p-vec2(.12,.047)*t:flow)*1.68;

@@ -8,6 +8,7 @@ var previous_size=Vector2i.ZERO
 var previous_hp=0.
 var previous_aim
 var previous_wings=0
+var previous_flight=-1
 var cursor=0
 
 func setup(ui):
@@ -27,9 +28,12 @@ func update(ui,show):
 	var wing_state=wings.beat+1 if wings.active() else 0
 	# Quiet settlement strips can reuse their drawings between updates.
 	var harbour=g.z.settlement() and ui.get_process_delta_time()<.023
-	var all=not strips[0].visible or previous_zone!=g.z or size!=previous_size
+	# Direction, altitude and the travel button switch together, even in the
+	# slower settlement refresh cycle.
+	var all=not strips[0].visible or previous_zone!=g.z or size!=previous_size or previous_flight!=g.flight_level
 	previous_zone=g.z
 	previous_size=size
+	previous_flight=g.flight_level
 	# Rotate work at high frame rates. React immediately to damage, aiming
 	# and pointer transitions instead of delaying interactive feedback.
 	for i in strips.size():

@@ -26,10 +26,13 @@ func reward(g,d,e):
 				d.manuals[i]+=1
 				if i==2 and d.manuals[i]<5:g.say("Cổ Kiếm Tàn Phiến · %d/5"%d.manuals[i])
 
+func same_path(g,id):
+	return int(id) not in [144,145,146,147] or g.story.dao==(int(id)-144)/2
+
 func check(g,d,a):
 	if a.effect=="secret":
 		var i=a.n-143
-		if i in [1,2,3,4] and g.story.dao!=(i-1)/2:return "Cần "+g.story.PATHS[(i-1)/2]
+		if not same_path(g,a.n):return "Cần "+g.story.PATHS[(i-1)/2]
 		if d.manuals[i]<(5 if i==2 else 1):return "Hạ boss "+g.Zones.NAMES[[1,2,6,2,6,2,6][i]]+" · "+HINTS[i]+(" ×5" if i==2 else "")
 	if a.effect=="garden" and d.fields.size()>=8:return "Vườn đã đủ 8 luống"
 	if a.effect=="grow" and not d.fields.any(func(f):return f.due>g.cultivation.played):return "Không có cây đang lớn"
@@ -133,6 +136,12 @@ func tick(g):
 
 func cast(g,d,shop):
 	var id=int(d.style.get("secret",0))
+	if not same_path(g,id):
+		g.say("F7 · Chọn bí pháp đúng đường tu")
+		return
+	if id in [144,145] and g.hero.weapon!=0:
+		g.say("Bí pháp này cần trang bị kiếm")
+		return
 	if id==0:
 		g.say("F7 · Chọn bí pháp tại Tàng Kinh Các")
 		return

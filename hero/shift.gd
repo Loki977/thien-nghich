@@ -176,5 +176,7 @@ func body(sky,w,f,clip,frame,pixel,alpha,height):
 	for i in [-1,1]:
 		sky.draw_texture_rect_region(sheet,Rect2(rect.position+Vector2(1.5*i*scale_px,0),rect.size),src,Color(.3,2.,2.,alpha*.32))
 	sky.draw_texture_rect_region(sheet,rect,src,Color(.42,1.44,1.85,alpha))
-	if not m.song_hanh and clip.ends_with("_spear"):
-		Pixel.Song.draw_spear(sky,feet+Vector2(row[6],row[7])*scale_px,feet+Vector2(row[8],row[9])*scale_px)
+	if clip.ends_with("_spear"):
+		var hand=feet+Vector2(row[6],row[7])*scale_px
+		var tip=feet+Vector2(row[8],row[9])*scale_px
+		Pixel.Song.Shaft.paint(sky,hand,tip,m.blade_grade,m.phase,[0,256],alpha)

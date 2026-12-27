@@ -163,8 +163,9 @@ func _draw():
 		if active>=0 and not ready_to_claim():hint=prompt(current_place())+"    ·    "+PLACES[current_place()][2]
 		label(358,602,hint,16,JADE)
 	elif g.panel=="" and not g.casting():
-		var placard=g.scene.pin(location("board"))-g.cam-Vector2(0,114)
-		if placard.y>112 and placard.y<640 and absf(placard.x-720)<385:
+		var board=location("board")
+		var placard=g.scene.pin(board)-g.cam-Vector2(0,114)*g.scene.region.pixel_scale(board)
+		if not g.airborne() and g.p.distance_to(board)>68. and placard.y>112 and placard.y<601 and absf(placard.x-720)<385 and not Rect2(placard-Vector2(66,21),Vector2(132,29)).intersects(g.ui.player_labels().grow(28)):
 			plate(placard.x-66,placard.y-21,132,29)
 			label(placard.x,placard.y,"Bảng cáo thị",16,GOLD,1)
 		if active<0:return

@@ -22,6 +22,18 @@ var muted = false:
 func gain(bus):
 	return linear_to_db(maxf(.0001,float(mix.get(bus,100))*.01))
 
+func shutdown():
+	set_process(false)
+	score.set_process(false)
+	muted=true
+	# Paused loops can survive their players at scene shutdown. Let the mixer
+	# retire them silently, including both sides of a music crossfade.
+	for voice in [forest,score.barge,score.ui_voice]+score.voices:
+		voice.volume_db=-80.
+		voice.stream_paused=false
+		voice.stop()
+		voice.stream=null
+
 var area = 0
 var score=Score.new()
 var rng = RandomNumberGenerator.new()

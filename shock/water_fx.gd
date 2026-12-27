@@ -75,13 +75,14 @@ func liquid(v,p,r,axis,trail,t):
 
 func orb(v,b,merge):
 	var p=Project.project(v,b.at,b.height)
-	var z=v.g.scene.region.pixel_scale(b.at)
+	var z=v.g.scene.region.pixel_scale(b.at)*v.SIZE
 	var t=b.age
 	var r=z*b.radius*smoothstep(.03,.47,t)
 	var axis=(b.axis*Vector2(1.,v.pitch)).normalized()
 	if b.index==2:r*=1.+merge*.92
 	else:r*=1.-merge*.85
 	if not b.flying:
+		Project.gather_arc(v,b,p,z,SURF)
 		for j in 14:
 			var u=fposmod(t*1.9+j*.618,1.)
 			var d=Vector2.from_angle(j*2.4+u*u*2.2+b.index)
@@ -108,7 +109,7 @@ func curl(v,p0,p1,p2,p3,width,tint,alpha):
 
 func splash(v,f):
 	var u=f.age/.54
-	var z=v.g.scene.region.pixel_scale(f.at)
+	var z=v.g.scene.region.pixel_scale(f.at)*v.SIZE
 	var base=v.point(f.at)
 	var p=Project.project(v,f.at,f.height*pow(1.-u,3.))
 	var r=f.radius*z
@@ -157,7 +158,7 @@ func orbit(v,water):
 	var a=smoothstep(0.,.22,t)*smoothstep(0.,.65,water.dragon)
 	var region=v.g.scene.region
 	var feet=region.player[0].global_position
-	var z=region.scale_at(feet)
+	var z=region.scale_at(feet)*v.SIZE
 	var grow=smoothstep(0.,.78,t)
 	var center=region.cam.unproject_position(feet)+Vector2.UP*(48.-17.*grow)*z
 	var path=PackedVector2Array()

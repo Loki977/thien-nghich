@@ -12,7 +12,7 @@ const ROOT="res://tools/CanhSac/Pixel/"
 var tabs={"Quái thường":[],"Boss":[],"Nhân vật":[],"Linh thú":[],"Tọa kỵ":[],"Vật phẩm":[]}
 var crowd=ImageTexture.create_from_image(Image.load_from_file("res://tools/CanhSac/Cho/dan.png"))
 var max_gate=read("data/cultivation").realms.size()*10+9
-var market_art
+var market_art=Shop.new(false)
 var tiles=preload("res://gear/tiles.gd").new()
 
 func read(path):
@@ -55,13 +55,15 @@ func _init(lite=false):
 	}
 	add("Nhân vật","Vân Trì","hero","VanTri","Mẫu gốc")
 	var bosses=preload("res://foe_rules.gd").BOSSES
+	# Preserve atlas/<key> overrides even without the retired bestiary sheets.
+	for i in P.RIDES.size():
+		var row=add("Tọa kỵ",market_art.mount_name(i),"atlas",P.RIDES[i],"Tốc độ × "+str(Shop.SPEED[i]))
+		row.mount_id=i
 	for file in DirAccess.get_files_at(ROOT+"Bestiary"):
 		if not file.ends_with(".json"):continue
 		var key=file.get_basename()
-		if P.RIDES.has(key):
-			var i=P.RIDES.find(key)
-			add("Tọa kỵ",Shop.MOUNTS[i],"atlas",key,"Tốc độ × "+str(Shop.SPEED[i]))
-		elif key in ["moon","dragon"] or key.begins_with("cub"):
+		if P.RIDES.has(key):continue
+		if key in ["moon","dragon"] or key.begins_with("cub"):
 			var n=int(key.trim_prefix("cub")) if key.begins_with("cub") else 0
 			add("Linh thú",Lab.BREEDS[n] if n<Lab.BREEDS.size() else key,"atlas",key,"Hóa hình" if key=="dragon" else "Linh thú đồng hành")
 		else:
@@ -126,7 +128,6 @@ func items():
 	for i in Relics.BASE_LIST.size():
 		var r=Relics.BASE_LIST[i]
 		item(r[0],"Pháp bảo",i,"Cảnh giới  %s · %s"%[r[2],"Công" if r[3] else "Thủ"],"relic/"+str(i),{"name":r[0],"bonus":r[4],"hunt":r[5],"jade":r[6],"tint":r[1]})
-	market_art=Shop.new(false)
 	if not fast:market_art.setup_art()
 	var market=market_art.db
 	for a in market.products:

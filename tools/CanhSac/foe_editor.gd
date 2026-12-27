@@ -54,6 +54,7 @@ func open(view,reset=false):
 	field("speed","Tốc độ · đơn vị/s",36,226,0,0,3000)
 	field("reach","Tầm ra chiêu",36,274,0,0,4000)
 	host.label("0 dùng cách tính theo cấp và bãi quái",36,316,342,32,15,host.DIM,self)
+	field("evasion","Tỷ lệ né (%)",36,355,Rules.evasion_pct(unit.key),0,100,.01)
 	host.label("02   Kỹ năng",398,82,300,34,20,host.JADE,self)
 	for h in [["Bật",399],["Tên chiêu",466],["Tụ lực (s)",717],["Hồi (s)",886],["Sát thương %",1055],["Bán kính",1230]]:
 		host.label(h[0],h[1],126,154,30,16,host.DIM,self)

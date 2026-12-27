@@ -39,7 +39,7 @@ func _draw():
 		var radius=clampf(mark[5],60.,212.)*g.scene.region.pixel_scale(mark[2])
 		illuminate(g.scene.pin(mark[2]),radius,Color(g.field_magic.INK[mark[3]],power))
 	if g.emissary:g.emissary.lightning(self,g)
-	var hero_scale=g.scene.region.pixel_scale(g.p)
+	var hero_scale=g.scene.region.figure_scale(g.p)
 	var hero_screen=g.scene.camera.unproject_position(g.scene.region.player[0].global_position)+g.cam
 	g.path_arts.wings.light(self,g,hero_screen,hero_scale)
 	if g.gear.guard>0:
@@ -54,6 +54,7 @@ func _draw():
 		var u=clampf(f.t/f.life,0,1)
 		var a=g.scene.effect_origin(f)
 		var magnify=g.scene.region.pixel_scale(f.p)
+		if f.kind in ["pillar","sigil","array","arc","wave","slash"]:magnify*=preload("res://skill_rules.gd").VISUAL
 		var r=f.r*magnify
 		var aim=g.scene.screen_vector(f.v) if f.kind in ["slash","wave","arc"] else f.v
 		if f.kind=="arc": aim=g.scene.pin(f.p+f.v)-a

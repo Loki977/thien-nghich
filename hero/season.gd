@@ -175,10 +175,11 @@ func gain_xp(g,amount):
 		if g.xp<cost:break
 		g.xp-=cost
 		g.lv+=1
+		if g.lv==g.gear.FEATURES.pet:g.pet.enter_map()
 		if g.lv>g.sp_level:
 			g.points+=1
 			g.sp_level=g.lv
-		g.gear.refresh()
+		g.gear.open_arts()
 		g.hp=g.maxhp()
 		g.qi=g.maxqi()
 		g.music.play("pick")

@@ -37,29 +37,47 @@ func panel(canvas,rect,alpha,edge,fill):
 		shape.bg_color=bg
 		shape.border_color=border
 		shape.set_border_width_all(1)
-		shape.set_corner_radius_all(4)
+		shape.set_corner_radius_all(5)
 		shape.corner_detail=3
-		shape.shadow_color=Color("090c1b56")
+		shape.shadow_color=Color("020e1991")
 		shape.shadow_size=4
 		shape.shadow_offset=Vector2(0,2)
 		if panels.size()<96:panels[key]=shape
 	canvas.draw_style_box(shape,rect)
 
-	if rect.size.y>=90 and rect.size.x>=190 and canvas.has_method("diamond"):
-		canvas.draw_rect(rect.grow(-5),Color(border,.34),false,1.)
-		for x in [rect.position.x+5,rect.end.x-5]:
-			for y in [rect.position.y+5,rect.end.y-5]:
-				canvas.diamond(x,y,4,border)
+	if rect.size.y>=28 and rect.size.x>=65:
+		canvas.draw_line(rect.position+Vector2(6,2),Vector2(rect.end.x-6,rect.position.y+2),Color("e1fff71b"))
+	if rect.size.y>=90 and rect.size.x>=190:
+		canvas.draw_rect(rect.grow(-5),Color(border,.26),false,1.)
+		corners(canvas,rect.grow(-4),border,10.)
+
+func corners(h,r,tint,span):
+	for sx in [-1,1]:
+		for sy in [-1,1]:
+			var o=r.get_center()-Vector2(sx,sy)*r.size*.5
+			var a=Vector2(sx,0)*span
+			var b=Vector2(0,sy)*span
+			h.draw_polyline([o+a*1.55,o+a*.7,o+b*.7,o+b*1.55],tint,1.6,true)
+			h.draw_colored_polygon([o,o+a*.44,o+b*.44],tint)
+
+func tab_icon(h,r,id,label,font,size):
+	if not h.Icons.ART.has(id) or r.size.x<80 or r.size.y<36:return 0.
+	var w=font.get_string_size(label,0,-1,size).x
+	var d=minf(r.size.y*.59,r.size.x-w-21.)
+	if d<17.:return 0.
+	var center=r.get_center()-Vector2((w+7.)*.5,0.)
+	h.draw_texture_rect(h.Icons.texture(id),Rect2((center-Vector2.ONE*d*.5).round(),Vector2.ONE*d),false)
+	return (d+7.)*.5
 
 # One enamel surface for HUD actions, book tabs and inventory commands.
 func action(h,r,hot,active,enabled=true):
-	var base=Color("24405d") if enabled else Color("192834")
-	var rim=Color("7598ae") if enabled else Color("415566")
+	var base=Color("153847") if enabled else Color("152a34")
+	var rim=Color("629895") if enabled else Color("405c64")
 	if active and enabled:
-		base=Color("196562")
+		base=Color("125755")
 		rim=h.GOLD
 	if hot and enabled:
-		base=base.lightened(.14)
+		base=base.lerp(Color("30817a"),.42)
 		rim=Color("fff1bf")
 	var x=r.position.x
 	var y=r.position.y
@@ -67,11 +85,14 @@ func action(h,r,hot,active,enabled=true):
 	var b=r.end.y
 	var cx=r.get_center().x
 	panel(h,r,.98,rim,base)
-	h.draw_rect(r.grow(-3),Color(rim,.32),false,1.)
-	h.draw_rect(Rect2(x+4,y+4,w-8,r.size.y*.42),Color("dbfaff0e"))
-	h.draw_rect(Rect2(x+4,b-7,w-8,3),Color("030e243d"))
+	h.draw_rect(r.grow(-3),Color(rim,.29),false,1.)
+	h.draw_rect(Rect2(x+4,y+4,w-8,r.size.y*.36),Color("dbfaff09"))
+	h.draw_rect(Rect2(x+4,b-6,w-8,2),Color("030e245e"))
+	if w>=80 and r.size.y>=36:corners(h,r.grow(-3),rim,6.)
 	if active and enabled:
-		h.draw_colored_polygon([Vector2(cx-10,b-3),Vector2(cx,b+3),Vector2(cx+10,b-3)],rim)
+		h.draw_line(Vector2(cx-w*.23,b-3),Vector2(cx+w*.23,b-3),rim,1.)
+		h.diamond(cx,b-2,5,rim)
+		h.diamond(cx,b-2,2,base)
 	if hot and enabled:h.draw_rect(Rect2(x+3,y+5,3,r.size.y-10),rim)
 
 var sky
@@ -81,7 +102,7 @@ func landscape(h,r,shade=0.):
 	if sky==null:
 		sky=GradientTexture2D.new()
 		sky.gradient=Gradient.new()
-		sky.gradient.colors=PackedColorArray(["14253f","46658a","91b4c6","334e6a","101e35"])
+		sky.gradient.colors=PackedColorArray(["0c222f","236367","76a896","284556","091723"])
 		sky.gradient.offsets=PackedFloat32Array([0.,.32,.53,.76,1.])
 		sky.fill_to=Vector2(0,1)
 		for layer in 4:
@@ -115,9 +136,17 @@ func landscape(h,r,shade=0.):
 	for i in 48:
 		var pt=r.position+r.size*Vector2(fposmod(.618*i,1.),.02+.29*fposmod(.377*i,1.))
 		h.draw_circle(pt,1.+.45*sin(i*13.),Color("e7faff9a"))
-	if shade>0.:h.draw_rect(r.grow(-8),Color(Color("0b1b30"),shade))
-	h.draw_rect(r,Color("ffdea0"),false,2.)
-	h.draw_rect(r.grow(-7),Color("ffdea07d"),false,1.)
+	if shade>0.:h.draw_rect(r.grow(-8),Color(Color("081f2b"),shade))
+	h.draw_rect(r.grow(2),Color("06131e"),false,4.)
+	h.draw_rect(r,Color("d7ae6e"),false,2.)
+	h.draw_rect(r.grow(-7),Color("a5e1c4a0"),false,1.)
+	corners(h,r.grow(-6),Color("ffdb93"),20.)
+	for y in [r.position.y+4,r.end.y-4]:
+		var c=r.get_center().x
+		h.draw_line(Vector2(c-99,y),Vector2(c+99,y),Color("f6ce88"))
+		for i in [-1,0,1]:
+			h.diamond(c+i*14,y,8-abs(i)*4,h.GOLD)
+			h.diamond(c+i*14,y,5-abs(i)*3,Color("118275"))
 	for x in [r.position.x+7,r.end.x-7]:
 		for y in [r.position.y+7,r.end.y-7]:
 			h.diamond(x,y,9,h.GOLD)

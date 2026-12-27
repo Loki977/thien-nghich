@@ -132,7 +132,8 @@ func tick(g,dt):
 		var old=g.lv
 		g.lv=maxi(1,g.lv-5)
 		g.xp=mini(g.xp,g.need()-1)
-		g.gear.refresh()
+		g.gear.open_arts()
+		if not g.gear.feature("mount"):g.mounted=false
 		g.hp=minf(g.hp,g.maxhp())
 		g.qi=minf(g.qi,g.maxqi())
 		g.say("Dị chất phát tác · Mất %d cấp"%(old-g.lv))

@@ -24,7 +24,7 @@ func _init(db=null):
 				rows[Foe.id_for(unit.key)]={"name":unit.original,"fields":combat(unit.key),"kind":"combat"}
 
 func combat(key):
-	var values={"hp":0,"damage":0,"speed":0,"reach":0,"skills":{},"drops":[]}
+	var values={"hp":0,"damage":0,"evasion":Foe.evasion_pct(key),"speed":0,"reach":0,"skills":{},"drops":[]}
 	var moves=[]
 	var first=0
 	if key is int:
@@ -84,7 +84,7 @@ func check_fields(id,patch,base):
 			"power":ok=number(v,1,5000)
 			"speed":ok=number(v,0,3000)
 			"reach":ok=number(v,0,4000)
-			"stock":ok=number(v,0,100,false)
+			"stock","evasion":ok=number(v,0,100,false)
 			"gear_rate","elite_rate":ok=number(v,0,100,false) or number(v,-1,-1)
 			"mode":ok=number(v,0,2)
 			"elite":ok=number(v,0,3)
@@ -133,9 +133,9 @@ func sample(zone,k,species,pos,elite,boss=""):
 	if boss in ["twin","mountain"]:
 		if not e.tuning.get("speed",0):e.speed=91 if boss=="twin" else 78
 		if not e.tuning.get("reach",0):e.reach=660
-	return [zone.field_name(),zone.field_id+1 if zone.field_id>=9 else Z.REALM[zone.id],id,rows[id].name,"Boss" if boss else ("Tinh anh" if elite else "Thường"),roundi(pos.x),roundi(pos.y),e.realm,e.level,base,e.hp,damage,e.damage,e.speed,e.reach,e.defense,e.rating,e.hp*(9 if boss=="deva" else 1)]
+	return [zone.field_name(),zone.field_id+1 if zone.field_id>=9 else Z.REALM[zone.id],id,rows[id].name,"Boss" if boss else ("Tinh anh" if elite else "Thường"),roundi(pos.x),roundi(pos.y),e.realm,e.level,base,e.hp,damage,e.damage,e.speed,e.reach,e.defense,e.rating,e.hp*(9 if boss=="deva" else 1),snappedf(e.evasion*100.,.01)]
 
-const HEADER=["Bản đồ","Cảnh giới map","ID","Tên","Loại","X","Y","Cảnh giới","Cấp","HP gốc","HP","Công gốc","Công","Tốc độ","Tầm mở trận","Thủ","Lực chiến game","HP các mạng"]
+const HEADER=["Bản đồ","Cảnh giới map","ID","Tên","Loại","X","Y","Cảnh giới","Cấp","HP gốc","HP","Công gốc","Công","Tốc độ","Tầm mở trận","Thủ","Lực chiến game","HP các mạng","Né (%)"]
 func export_csv(path):
 	var file=FileAccess.open(path,FileAccess.WRITE)
 	if not file:return "Không ghi được CSV"

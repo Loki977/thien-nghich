@@ -26,7 +26,9 @@ func start():
 	g.stage=8
 	c.act(g,"foundation")
 	assert(c.foundation==1)
-	c.step=13
+	c.step=c.limit()
+	g.lv=g.season.cap(g)
+	g.xp=g.need()
 	c.played=36001
 	c.energy=100000
 	g.qi=g.maxqi()

@@ -34,7 +34,7 @@ func run():
 		g.pet.enter_map()
 		g.scene.refresh(.01)
 		root.title="Thiên Nghịch · Thử Gia viên và lập tông · Không ghi bản lưu"
-		g.say("Bản thử Trúc Cơ   ·   I quản lý trang viên   ·   F3 hành trình   ·   Y cưỡi Bạch Lộc")
+		g.say("Bản thử Trúc Cơ   ·   I quản lý trang viên   ·   F3 hành trình   ·   Y cưỡi Lam Giác Lộc")
 		return
 	g.stage=10
 	var c=g.cultivation

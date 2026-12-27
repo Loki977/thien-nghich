@@ -17,8 +17,8 @@ Game hiện chạy ngoại tuyến. Tên máy chủ dùng để phân biệt cá
 | Phím | Chức năng |
 | --- | --- |
 | WASD, E, G | Di chuyển, tương tác, theo nhiệm vụ |
-| Space | Từ Trúc Cơ, lần lượt ngự kiếm bay thấp, bay cao và hạ kiếm |
-| F10 | Tại Thôn Vọng Hải và Thành Ngọc Kinh, chỉnh mật độ cỏ, sức gió, giờ chiếu sáng và mức đồ họa |
+| Space | Từ Trúc Cơ, lần lượt ngự kiếm bay thấp, bay cao, tầng mây và hạ kiếm |
+| F10 | Tại Thôn Vọng Hải, Thành Ngọc Kinh và bản thử Thôn Vân Khê, chỉnh mật độ cỏ, sức gió, giờ chiếu sáng và mức đồ họa |
 | J, K, B | Đánh thường, kỹ năng, túi đồ và mặc nhanh |
 | N, U | Ngồi thiền, mở bảng tu luyện và đột phá |
 | M, I | Bản đồ, gia viên và tông môn |
@@ -58,6 +58,8 @@ Quy ước tạm trong [five_arts.gd](hero/five_arts.gd) cho phép học đủ n
 | 8 | Hỏa | Hỏa Cầu Thuật | Tụ lửa, phóng cầu về phía địch, gây nổ và nung khi chạm |
 | 9 | Thổ | Địa thứ | Gai đá trồi lên dưới mục tiêu |
 
+Khi sửa hiệu ứng, giữ cùng đồng hồ với [năm phép](hero/five_arts.gd). Kim cuộn mảnh vật chất về đích, Mộc cuốn lá từ chân khi nhảy, Thổ dựng bảy mũi đá quanh điểm đánh. Thủy và Hỏa theo cổ tay lúc tụ, chuyển sang đạn khi phóng. Mỗi loạt dùng chung tiếng phóng và giới hạn tiếng trúng dồn nhau. Chỉ phát tiếng trúng mục tiêu sau khi hệ thống chiến đấu xác nhận. Giữ tách biệt hiệu ứng tại điểm rơi với sát thương. Biểu tượng, số phím, tên hoặc thời gian hồi và vạch hồi phải cùng chỉ một phép.
+
 Bản lưu cũ giữ mã tóc và ngoại trang. Linh căn cũ giữ hành gốc, bổ sung các hành thiếu theo thứ tự cố định để tải lại cho cùng kết quả. Các phẩm cũ từ ID 5 trở lên quy về tiên thiên, giữ ID gốc trong `legacy_root`. Mục `root_v=2` lưu loại, phẩm, danh sách hành, ngày, lượt chờ, sách, điểm phép và vật phẩm trong save phiên bản 7.
 
 Kiểm tra tại thư mục gốc với Godot 4.7.2. Bỏ `--headless` và thêm `shots` sau `offline` ở lệnh thứ hai để lưu ảnh từ game vào `.godot/root_*.png`.
@@ -92,7 +94,7 @@ Mặc định tiêu hao 8 MP một lần, tầm 410, hồi cơ sở 2 giây. M�
 
 ## Quy ước nhân vật
 
-- Tu Tiên tăng Công 12%, Tu Thần tăng Thuật 12%. Phái và giới tính độc lập. Nam dùng Mặc Phong, nữ dùng Thanh Liên, kể cả khi mở nhân vật có dữ liệu tóc cũ. Đổi trang bị giữ nguyên trang phục, chỉ vũ khí đổi theo ô đang mặc.
+- Tu Tiên tăng Công 12%, Tu Thần tăng Thuật 12%. Phái và giới tính độc lập. Mặc định nam dùng Mặc Phong, nữ dùng Thanh Liên, kể cả khi mở nhân vật có dữ liệu tóc cũ. Đổi trang bị giữ nguyên trang phục, chỉ vũ khí đổi theo ô đang mặc. Có thể chọn [ngoại trang và tóc](#bàn-giao-ngoại-trang-vân-y) riêng trong F7.
 - Kiếm Tu và Thể Tu cũ được đọc thành Tu Tiên. Pháp Tu và Phù Tu cũ được đọc thành Tu Thần. Bí kíp, vũ khí phòng thủ dùng chung. Nhân vật cũ chưa chọn phái có thể xác nhận ở nhiệm vụ Chọn đạo. Giữ nguyên mã vật phẩm và mã nhiệm vụ khi cập nhật.
 - Chỉ phát triển nhánh 2.5D. Giữ boss ngoài dã ngoại, tuyến tán tu lập tông và tiến trình Phàm Nhân → Luyện Khí → Trúc Cơ. Đừng khôi phục nhiệm vụ gánh nước hoặc các cảnh giới khởi đầu đã bỏ.
 
@@ -123,12 +125,14 @@ Mở [TEST Don Thuong.cmd](TEST%20Don%20Thuong.cmd) hoặc mở [slash_lab.tscn]
 | Phím trong cảnh thử | Chức năng |
 | --- | --- |
 | Space, A, J | Đổi 0,25× / 1×, bật tắt tự đánh, đánh thủ công |
-| W, E, ← → | Đổi kiếm / rìu, đổi màu, xoay qua tám hướng |
+| W, E, ← → | Đổi kiếm / thương, đổi màu, xoay qua tám hướng |
 | H, R, M, Esc | Đổi trúng / hụt, đặt lại, bật tắt âm, thoát |
 
 J cận chiến dùng hồi chiêu trong `skill/main/j/1` có tính tốc độ trang bị. Với hoạt ảnh 0,31 giây, tiếng vung bắt đầu trước vệt khoảng 35 ms. [Vệt lưỡi liềm](shock/crescent.gdshader) xuất hiện từ 20% đến 56% động tác và lấy mũi vũ khí từ khung hình thật. [Đòn đánh](shock/melee.gd) xét trúng một lần ở 36%, theo vị trí lúc vung. Mục tiêu thoát tầm hoặc động tác bị ngắt trước đó sẽ không nhận đòn. Khựng 56 ms khi trúng, 72 ms ở nhát xoay cuối. Nhát cuối giữ hệ số sát thương và bán kính hiện có. Tay không dùng khớp tay. Tu Thần vẫn gọi phép ở điểm đích.
 
 Màu lấy từ ngoại hình Băng Lam, Xích Hồng, Tử Điện hoặc Thanh Ngọc. Tùy chỉnh màu và số hạt của J trong Đồ Giám vẫn có hiệu lực. Màu chỉ đổi hiệu ứng. [Âm thanh mới](shock/weapon_audio.gd) được tổng hợp tại chỗ bằng GDScript, gồm gió vung, va chạm với thân thể, giáp, đá, gỗ và lớp băng, lửa, lôi. Mỗi tiếng có ba biến thể và dao động cao độ ±6% quanh tông của đòn. Các tiếng này dùng thanh Hiệu ứng và nút tắt âm của game. Không dùng mẫu âm bên ngoài hay trích hình từ GIF tham khảo.
+
+Vệt J nội suy giữa các điểm mũi vũ khí, phân biệt đâm thương và quét ngang. Khi thêm âm thanh, dùng bộ sinh 24 kHz trong [weapon_audio.gd](shock/weapon_audio.gd), giữ ngẫu nhiên hiệu ứng riêng khỏi chiến đấu. [Bước chân](tools/CanhSac/east_game.gd) theo hai mốc mỗi chu kỳ di chuyển. Chọn nền lát hoặc đất theo vùng, ưu tiên tuyết rồi mặt cầu. Ba thú chạy dùng tiếng vó, bốn thú bay không phát tiếng vó. Khi đứng yên, lướt hoặc bay không phát bước. Dùng `music.shutdown()` khi thoát cảnh để giải phóng cả tiếng rừng và hai kênh nhạc đang chuyển hoặc tạm dừng.
 
 Kiểm tra bằng Godot 4.7.2 từ thư mục gốc. Lệnh thứ hai cần môi trường đồ họa và đo tín hiệu âm thanh trong bộ trộn Godot.
 
@@ -152,7 +156,7 @@ Khi thêm vùng hoặc hoạt động, ưu tiên dùng lại các bản dưới 
 | [Trúc Lâm](audio/truc_lam.ogg) | Trúc Lâm và Hư Trúc Uyển |
 | [Hàn Nguyệt](audio/han_nguyet.ogg) | Hàn Nguyệt Hồ, Hàn Tinh Động và Hồ Song Ấn |
 | [Tiên Cảnh](audio/tien_canh.ogg) | Thiên Khuyết, Thiên Đài, Lôi Đình Cốc, Thiên Môn Đài và Cấm khu |
-| [Ngự Kiếm](audio/ngu_kiem.ogg) | Bay thấp và bay cao, giữ nguyên câu nhạc khi đổi độ cao |
+| [Ngự Kiếm](audio/ngu_kiem.ogg) | Ba bậc bay, giữ nguyên câu nhạc khi đổi độ cao |
 | [Kiếm Ảnh](audio/kiem_anh.ogg) | Đánh hoặc bị quái đánh ngoài vùng an toàn. Các bản đồ hành hương 9–13 giữ Chiến Trận |
 | [Trấn Yêu](audio/tran_yeu.ogg) | Boss còn sống đã phát hiện người chơi và chưa rút về |
 | [Thiên Kiếp](audio/thien_kiep.ogg) | Đang độ kiếp |
@@ -202,6 +206,7 @@ Tham khảo bố cục trong `hamlet/villages.gd`, cách trồng cây và gom c�
 
 ### Ánh sáng và hiệu ứng thiên nhiên
 
+- [Vệt nắng](hamlet/day_shafts.gd) dùng mặt phẳng 3D neo chân tại địa hình, mặc định kiểm tra chiều sâu. Lấy độ nghiêng từ hướng mặt trời và giới hạn góc sát đường chân trời. Đỉnh và độ cao của [shader](hamlet/jade_sun.gdshader) cùng đơn vị với lưới, nút cha đã chia 8. Tránh áp tỷ lệ lần nữa hoặc dán vệt sáng theo màn hình. Giảm nắng khi có tuyết, giữ ngoại lệ Ngọc Kinh chỉ có vệt vào mùa hạ. Đây là mô phỏng tán xạ trên mặt phẳng.
 - Dùng một `DirectionalLight3D` cho mặt trời. Nắng vàng xiên, bóng ngả xanh. Bố trí xen kẽ khoảng nắng, vùng râm và **vùng ánh sáng xuyên tán**. Tạo cả vệt nắng trong không khí lẫn đốm sáng trên đất và cỏ. Cho chúng lay theo tán lá, đổi hướng và cường độ theo giờ, mờ khi mây che và tắt ban đêm.
 - Cho bóng mây lớn, mềm trôi chậm và liên tục qua đất, cỏ, thân và tán cây. Neo ánh sáng theo cảnh để vệt nắng không chạy theo camera. Dùng sương xa, bloom và xóa phông nhẹ, giữ rõ nhân vật, chữ và vùng báo chiêu.
 - Hoàn thiện hiệu ứng theo môi trường và thời điểm. Ví dụ, bụi sáng trong tia nắng, lá và cánh hoa theo gió, gợn nước và phản sáng ven bờ, đom đóm lúc chạng vạng, mưa hoặc tuyết theo mùa. Giảm mật độ ở mức Thấp nhưng giữ tương phản sáng tối và hướng gió.
@@ -237,7 +242,9 @@ node tools/CanhSac/Pixel/stitches.cjs 0
 
 ### Nhân vật chính mặc định
 
-Mọi nhân vật chính mới và cũ dùng [bộ Song Hành](art/song_hanh/README.md). Xem tài liệu này để dựng lại atlas 60 fps và hai gói dữ liệu Godot. Thông số khung của các kiểu cũ ở trên chỉ áp dụng cho bộ cũ. Đổi giáp giữ nguyên trang phục. Xích Viêm Thương thay rìu và giữ mã vật phẩm 7.
+Mọi nhân vật chính mới và cũ dùng [bộ Song Hành](art/song_hanh/README.md). Xem tài liệu này để dựng lại atlas 60 fps, hai gói gốc và [hai gói chuyển động bổ sung](art/song_hanh/README.md#gói-chuyển-động-dùng-chung). Thông số khung của các kiểu cũ ở trên chỉ áp dụng cho bộ cũ. Đổi giáp giữ nguyên trang phục. Xích Viêm Thương thay rìu và giữ mã vật phẩm 7.
+
+Ngoại lệ khi mặc [Vân Y hoặc tóc rời](art/song_hanh/README.md#ngoại-trang-vân-y-và-tóc) áp dụng cho nhân vật chính trên các bản đồ. Giữ khớp, nhịp và tỷ lệ Song Hành. Số tư thế giới hạn của bộ nguyên thân là phần đang hoàn thiện, không thay thế chuẩn hoạt ảnh bên dưới.
 
 ### Mẫu chuẩn cho hoạt ảnh nhân vật mới
 
@@ -261,6 +268,94 @@ Mẫu trong `docs/animation/` chỉ dùng để đối chiếu mỹ thuật. Cá
 2. Phối một khối lớn, một khối vừa và vài điểm nhấn nhỏ. Vẽ bù phần khuất phía dưới. Mẫu nam dùng `lock()` trong `bake.cjs`. Tóc nữ dùng một khối liên tục trong `mantle.cjs`, mái và mai được vẽ vào cùng khung hình trong `muse.cjs`. Mọi phần dùng tọa độ đầu và pha chuyển động của chính tư thế đó. Mẫu nữ trưởng thành có dáng đứng dồn trọng tâm sang một chân, một tay đặt bên eo. Dáng đứng chỉ áp dụng cho clip idle. Khi thay đổi chiều cao, vị trí vai hoặc khuỷu tay, tạo lại điểm neo nữ cho cả ngoại trang. Nhân vật nữ không cao hơn nam. Giữ tỷ lệ hiển thị chung `FEMALE_SCALE` trong `actor.gd` cho cơ thể, đồ mặc, tay cầm, vũ khí và điểm ngồi. `Pixel/verify.gd` kiểm tra đỉnh tóc và chiều cao của 22 mẫu nữ so với 18 mẫu nam ở từng hướng và khung đứng. Tỷ lệ đầu nữ do `skull` trong `bake.cjs` điều khiển, bao gồm mặt và phụ kiện. Giữ đuôi tóc dài nhất quanh hông và thu dần về ngọn. Phần tóc phía sau áp dụng tám dáng cho đứng, đi bộ, chạy, né, tấn công, thi triển, ngồi và cưỡi. Nơ thấp của Hồng Kết bám theo tiết diện thu nhỏ gần đuôi tóc.
 3. Giữ gốc tóc bám theo đầu. Tăng độ trễ dần về ngọn theo nhịp chạy và hướng quay. Khi chạy thẳng, giữ ngôi rẽ cố định để tóc không lật trái phải theo vai.
 4. Dùng màu nền trung tính, bóng lớn ở gáy và các chỗ chồng nhau, dải sáng cong theo sọ và viền sáng mảnh phía trên trái. Kiểm tra cả tám hướng ở kích thước thật trong thôn, đặc biệt lúc chạy, cưỡi và quay lưng.
+
+## Quy ước và bàn giao
+
+### Chuẩn chung
+
+- **Kích thước trong thế giới** · Đợt sửa chiêu thương giảm 20% so với mốc trước. `codex_rules.gd::FIGURE` áp dụng cho người chơi, người ngồi trên yên và NPC, gồm đám đông. Giữ chân hoặc yên làm mốc. Vùng bấm và nhãn NPC theo `figure_scale`. Cỡ chữ, camera, quái, boss, linh thú đồng hành và thân tọa kỵ giữ nguyên. `skill_rules.gd::VISUAL` điều chỉnh kích thước phần hình của chiêu người chơi. Giữ dấu báo, điểm đến và va chạm của các phép cũ. Riêng [hai chiêu thương](art/song_hanh/README.md#chiêu-thương) dùng bán kính mới cho cả hiệu ứng và vùng trúng.
+- Dùng [biểu tượng](tools/CanhSac/hud_icons.gd) và [khung bảng](tools/CanhSac/hud_ink.gd) chung. Nền xanh mực, viền đồng, chữ ngà, điểm nhấn ngọc. Thẻ đang chọn có viền vàng và dấu hình thoi để phân biệt cả khi khó nhận màu. Giữ nhãn chữ và phím tắt. Khi bay, đặt hướng và độ cao cùng hàng trên các bản đồ có chỉ hướng. Nhường vị trí này cho thanh boss. Bố cục và zoom riêng của Vân Khê được mô tả bên dưới.
+- Tra [nơi sửa và luồng nạp](#tìm-đúng-nơi-sửa) trước khi đổi mã. Giữ [quy ước nhân vật](#quy-ước-nhân-vật), [màu phẩm chất](#màu-phẩm-chất-và-độ-hiếm-của-vật-phẩm) và các quy tắc gameplay theo từng mục ở trên. Cập nhật tại nguồn khi có quyết định mới, ghi rõ phần thay thế và ngoại lệ.
+- Theo [chuẩn môi trường Vọng Hải](#đồ-họa-môi-trường) và [quy ước hoạt ảnh](#dựng-hình-và-hoạt-ảnh). Giữ nét pixel trên địa hình 3D, điểm neo chân, tay và yên cưỡi. Dùng tài nguyên có quyền sử dụng, ghi nguồn và giữ thông báo giấy phép khi có tài nguyên bên thứ ba.
+- Khi đổi camera hoặc HUD, kiểm tra phép chiếu hai chiều, nhãn và vùng bấm trên cùng khung hình. Trong `hud.gd`, dùng `add()` cho vùng bấm và cùng phép biến đổi với phần vẽ. Thử chuột, phím tắt, ẩn/hiện bằng F4 và đi qua cổng rồi quay lại. Khi sửa cảnh, làm đủ [kiểm thử cảnh](#kiểm-thử-cảnh-bắt-buộc).
+
+Ghi bàn giao theo phần việc ngay dưới quy ước liên quan. Giữ lý do, phạm vi và kết quả có thể kiểm tra lại, đánh dấu điều chưa thử. Chỉ đưa thử nghiệm vào chuẩn chung khi đã thống nhất phạm vi áp dụng.
+
+### Thử nghiệm riêng tại Thôn Vân Khê
+
+Chỉ áp dụng cho `field_id == 0`. Các thông số sau phục vụ thử nghiệm bố cục làng và độ dễ đọc ở quảng trường. Các vùng khác giữ thiết lập riêng.
+
+- **Cảnh và ánh sáng.** [khe_grove.gd](hamlet/khe_grove.gd) kế thừa `sea_meadow.gd`, dùng hạt giống cố định rồi trả trạng thái ngẫu nhiên. Viền hoa thấp, đá và cờ ngọc dẫn mắt về lối đi. Nắng ấm, bóng lam, nước ngọc và điểm san hô tách các lớp cảnh. Hòa vệt nắng với bóng mây, làm mờ mái che người chơi. Dùng F10 thử giờ sáng và gió độc lập với đồng hồ game.
+- **Tỷ lệ.** `zones.gd` đặt zoom mặc định 0,81 thay cho 1,04. [vankhe.gd](hamlet/vankhe.gd) dùng độ lệch 77 thay cho 111 để thấy thêm cảnh quanh nhân vật. Mốc thử ban đầu 8–9% chiều cao khung hình nay là 6,4–7,2% sau yêu cầu giảm 20%. Dùng chung phép chiếu cho NPC, linh thú, tọa kỵ và chiêu, giữ nguyên phạm vi tương tác. Đám đông trang trí có hệ số riêng trong `tools/CanhSac/Cho/crowd.gd`.
+- **HUD.** [khe_hud.gd](hamlet/khe_hud.gd) dùng khung logic 1440×810. Hồ sơ, HP/MP và nhiệm vụ bên trái, bản đồ và công cụ bên phải, thao tác ở đáy. Giữ số, biểu tượng, tên và phím khi trỏ. Theo `game-ui-ux` và tài liệu `color-expert`, dùng nền xanh mực `#0C2630` / `#164849`, chữ ngà `#FFF5DA`, hành động vàng `#FFDA8F`, gợi ý ngọc `#A9EFDA`. Sáu cặp chữ trên nền đặc đạt 7,62–14,47∶1. Khi thay màu, kiểm tra thêm trên nền cảnh thực có độ trong suốt.
+- **Nhãn.** Ưu tiên NPC đang trỏ, sau đó NPC gần nhất trong 166 đơn vị, mở đến 330 cho mục tiêu nhiệm vụ. Chỉ hiện tối đa một nhãn từ danh sách NPC, né HUD và người chơi. Khi đã có nút E, bỏ nhãn lặp của cùng NPC. Nhân vật có dấu ngọc và hiện danh hiệu khi trỏ, nhường chỗ cho lời nhắc tương tác.
+
+### Bàn giao bản thử Vân Khê
+
+Chơi theo [hướng dẫn Windows](#chạy-trên-windows). Từ gốc dự án, chạy bài thử có dựng hình với tài khoản thử ngoại tuyến bằng PowerShell.
+
+```powershell
+& "..\Luminara-tools\godot\Godot_v4.7.2-stable_win64_console.exe" --path . --disable-vsync --script hero/check_vankhe_view.gd -- test offline bench
+```
+
+- [Bài thử](hero/check_vankhe_view.gd) đã báo `VK DONE failures 0`. Ảnh cục bộ ở `.godot/vankhe_review/`. Lệnh tạo lại ảnh sau sửa, ảnh `before_*` là mốc cũ lưu riêng trên máy. So hai khung cùng thời điểm chỉ ẩn/hiện sprite nhân vật, loại chữ và bóng. Tại sân đình (319, 210), cao 80/720 px trước sửa, 60/720 px (8,33%) và 92/1080 px (8,52%) sau sửa.
+- Đã thử đường qua cầu, bay hai độ cao, hạ kiếm, Tạ Vân bằng E và chuột, dẫn đường, 10 nút HUD ở hai độ phân giải, F4, F10, bốn giờ sáng/tối, linh thú, Bạch Lộc, Hỏa Cầu và Khống Thủy. Rời làng và quay lại đạt cả bài `hero/check_village_return.gd`.
+- Godot 4.7.2 Compatibility, RTX 4060, 1280×720, HUD bật, VSync tắt, giới hạn thử 90 FPS. Trung bình đi bộ / bay thấp / bay cao lần lượt là 90,3 / 88,8 / 90,7 ở Cao và 90,1 / 90,4 / 90,5 ở Thấp. Mẫu ngắn 183–277 khung mỗi lượt, khung lâu nhất 16,1 ms gần cầu khi đi bộ ở Thấp.
+- **Đã xử lý ở lượt toàn game.** `tools/CanhSac/check_camera.gd` từng dừng ở vùng 9. Đã cấp đủ điều kiện cho hồ sơ thử và kiểm tra `field_id` thay vì mã địa hình dùng lại. Giữ luật mở vùng. Đã qua 15 vùng, sai số chiếu ngược lớn nhất 0,0384 đơn vị. Các việc còn mở được ghi dưới đây.
+
+### Bàn giao đợt nâng cấp toàn game
+
+**Điểm tiếp tục phiên sau · đang làm dở.** Đọc [ghi chú chính tuyến và QA](QA_lo_trinh_3_16.txt). Chủ dự án đã nghiệm thu bản thử trước, tạm dừng chơi 1–100 ở cấp 10. Không tự tiếp tục lượt cân bằng. Ưu tiên tiếp theo là xác minh Né và chữ sát thương, rồi hồi quy lò rèn. Đây là bản lưu tiến độ.
+
+- Chỉ hiện “Né” khi chỉ số làm vô hiệu tiếp xúc hợp lệ. Đánh hụt, lướt hoặc miễn đòn không hiện chữ này. “Chí mạng” dùng chữ pixel nhỏ dưới số âm trong [combat_numbers.gd](shock/combat_numbers.gd). Đang thử Nhanh nhẹn và giày, trần 25%. Quái dùng trường `evasion` theo % trong Đồ Giám. Chưa chốt hệ số hoặc xác minh bản cuối trong game.
+- Dịch vụ tại bốn vùng an toàn dùng ID riêng. F7 có Thực Quán và bình EXP ở Đan Phường. F12 mở Khảm ngọc hoặc Linh Cảnh từ Luyện Khí tại vùng an toàn. Lượt 10 phút, 12 đợt, 2 lượt/ngày. Trừ lượt và bình khi vào, thưởng theo điểm khi kết thúc. Thoát game giữa lượt mất thưởng. Hệ số thử 12% EXP một cấp ở đúng cảnh giới, giảm khi chọn bậc thấp. Giao diện khảm dùng khung đồng, ngọc và dấu chọn riêng theo [game-ui-ux](.agents/skills/game-ui-ux/SKILL.md), phù hợp cao với trạng thái ô và phân cấp thao tác.
+- Các vùng dùng chung lớp lá và đom đóm theo giờ, sương 3D chỉ ở bậc bay thứ ba. Chưa thiết kế lại riêng từng bản đồ. Giữ ngoại lệ Vân Khê. Đã cập nhật khớp chân thú chạy, hiệu ứng ngũ hành và pháp khí. Chưa nghiệm thu hình ảnh cuối, đầy đủ ngoại trang hoặc cân bằng. Các ghi chú dưới đây là mốc lịch sử.
+
+**Nghiệm thu giao diện cấp 40 và 100 · chờ chủ dự án xác nhận.** Bản sao trong `%TEMP%\ThienNghich-UI-7791648a185c4e0b870b97edaefc5665` có hai tệp `Thu-cap-40.cmd` và `Thu-cap-100.cmd`. Mỗi lần mở tạo nhân vật mới trong bộ nhớ. Godot dùng `OfflineMultiplayerPeer` và thư mục dữ liệu riêng. Đã tách `data/online`, `tests/online` khỏi bản chạy và bổ sung dữ liệu hoạt ảnh Pixel. Đã thử L, F7, F12, khảm và nâng ngọc ở lỗ 1 và 90, vượt tầng 1 và chặn càn quét lần hai. Bước tiếp theo sau nghiệm thu là rà thú cưỡi. Chỉ tối ưu theo bất cập ghi nhận khi chơi chính tuyến thực tế x4 hoặc x8. Bản đồ làm cuối.
+
+Áp dụng qua mã dùng chung cho cả 15 vùng. Giữ riêng thiết kế quảng trường, zoom, mật độ nhãn và bố cục HUD Vân Khê. Giữ thông số sát thương, thời gian hồi, tiêu hao và điều kiện tiến độ. Khi cổng từ chối chuyển vùng, giữ lại hiệu ứng pháp khí và trạng thái thức tỉnh đang chạy.
+
+| Phạm vi | Kết quả kiểm tra trong bản thử ngoại tuyến |
+| --- | --- |
+| [Song Hành](art/song_hanh/README.md) | 19.688 khung được kiểm tra dữ liệu, gồm 4.064 khung mới. Dựng mẫu nam và nữ, tám hướng, tay không, kiếm, thương, bay, nhảy và phản ứng mất HP. Thiền giữ hướng chính diện. Đã thử chọn đúng tư thế yên ở 224 tổ hợp của 7 tọa kỵ. |
+| [Chiến đấu](hero/check_slash.gd) | 480 trường hợp kiếm và thương, tám hướng, ba nhát, năm màu, trúng và trượt. Thử thêm tay không, ngắt đòn, giáp boss, kiểm tra không phát tiếng trúng khi hụt. |
+| [Ngũ hành và môi trường](hero/check_world_fields.gd) | 556 phép kiểm, 75 lượt thi triển, 0 lỗi. Ở mỗi vùng thử trừ MP, chặn lặp, hồi và kết thúc hiệu ứng, cả hai độ cao, hạ kiếm, ngày, đêm và tuyết. Tại Đồng Kim Diệp thử thêm bốn phép gây sát thương và Mộc di chuyển. Thủy, Hỏa có bài riêng đủ năm cấp. |
+| [Âm thanh](hero/check_world_sound.gd) | Đã đo nền lát, cầu, đất, tuyết và vó bằng bộ trộn Godot. Đỉnh 0,045–0,075, khi tắt Hiệu ứng bằng 0. Năm phép 0,165–0,224, toàn bộ hỗn âm bài J đạt đỉnh 0,362. [Bài nhạc](hero/check_music.gd) qua 12 bản và dừng luồng lặp khi thoát. |
+| [Giao diện](hero/check_world_art.gd) | 27 biểu tượng chức năng, kiểm tra bấm 6 thẻ túi và 4 thẻ cài đặt. 10 nút HUD ở 720p và 1080p tại Vân Khê. Đổi độ cao buộc các lớp HUD cập nhật cùng lúc, tránh hiện hướng hoặc gợi ý cũ. |
+
+Từ gốc dự án chạy từng bài cần kiểm tra, dùng cửa sổ Godot dựng hình ngoài màn hình. Tệp cục bộ tại `.godot/world_review/` gồm `hud/`, `fields/report.csv`, `fields/high_<ID>.png` và năm ảnh phép. Thư mục `before/` giữ mốc sau bản thử Vân Khê và trước đợt toàn game. `after/` có ảnh cùng kịch bản. Cặp `cut.gif` (đòn J 0,25×) và `flight.gif` ghép từ 76 và 48 khung thật, không âm thanh. Lệnh `film` chỉ ghi chuỗi PNG sau sửa.
+
+```powershell
+$godot = (Resolve-Path "../Luminara-tools/godot/*console.exe").Path
+& $godot --path . --disable-vsync --audio-driver Dummy --script hero/check_world_fields.gd -- test offline
+& $godot --path . --disable-vsync --audio-driver Dummy --script hero/check_world_sound.gd -- test offline
+& $godot --path . --disable-vsync --audio-driver Dummy --script hero/check_world_art.gd -- test offline film
+& $godot --path . --disable-vsync --audio-driver Dummy --script hero/check_vankhe_view.gd -- test offline bench world
+```
+
+- **Hiệu năng sau nâng cấp.** Trên cùng cấu hình Vân Khê ở trên, 180–275 khung mỗi lượt, HUD bật. Đi bộ / bay thấp / bay cao đạt lần lượt 86,7 / 90,0 / 89,2 FPS ở Cao và 89,9 / 90,2 / 90,7 ở Thấp. Khung lâu nhất 20,1 ms lúc bay cao gần cầu. Hạ kiếm hợp lệ ở hai mức. Tỷ lệ nhân vật vẫn 8,33% và 8,52%.
+- **Còn mở.** Nghe thử loa và tai nghe trên thiết bị thật, đo tuyến dài từng vùng, màn hình khác 16∶9, rà cảnh đông quái dưới HUD, kỹ năng nâng cao và ngoại trang cũ. Kiểm tra sát thương theo từng vùng và đường đi mở khóa bằng hồ sơ chơi từ đầu. Các vùng 3 và 4 chỉ còn mã lưu cũ.
+
+### Bàn giao tọa kỵ linh thú và thương
+
+**Đợt sửa chiêu thương** · Trang bị Xích Viêm Thương, mở **L → Chiêu thức**, gán **Thiên Thương Trấn Địa** hoặc **Bão Thương** vào ô 1–4. Nhấn phím ô rồi bấm trái chọn mục tiêu hoặc hướng, bấm phải để hủy. Giữ ID và thiết lập sát thương trong Đồ Giám. Xem [vùng trúng, thời điểm, giọng hô và cách thử](art/song_hanh/README.md#chiêu-thương). Đo nhân vật đứng ở quảng trường Vân Khê được 47/720 px (6,53%) và 72/1080 px (6,67%). Đã kiểm tra E, chuột, nút tương tác và ẩn hiện HUD. Các số đo trong những đợt trước là mốc lịch sử.
+
+Từ cấp 10, xuống thú rồi vào **F7 → Thú Viên → chọn thú đã sở hữu → Chọn → Xác nhận**. Đóng bảng và bấm **Y**. Bảy thú mới thay toàn bộ dáng cũ trên các bản đồ, giữ ID 163–169, quyền sở hữu và giá. Mỗi loài có chân dung riêng trong khung viền vàng. Thân thú còn 70% so với đợt trước, người cưỡi giữ nguyên tỉ lệ. Trên Hải Kình và Tử Loan, nhân vật ngồi khoanh chân theo tám hướng. Năm loài chạy vẫn cưỡi như trước.
+
+Đã kiểm tra trong Godot ở Vân Khê với HUD bật, gồm F7, hồ sơ thử, tư thế yên, cánh, dấu chân, hạt sáng và âm thanh. Đồ Giám giữ mã chỉnh cũ và hiển thị thú mới. Xem [nguồn chân dung, bảng đối chiếu, cách dựng và kiểm thử](art/song_hanh/README.md#tọa-kỵ-linh-thú-và-thương). Tiếp theo trong lộ trình là NPC ở khu an toàn. Phần khớp gối khi chạy còn ở mục 10. Tối ưu sau lượt chơi thực tế, nâng cấp bản đồ sau cùng.
+
+### Bàn giao ngoại trang Vân Y
+
+**Đợt đồng bộ chuyển động** · Đọc [quy ước, giới hạn và lệnh kiểm tra](art/song_hanh/README.md#điểm-tiếp-tục-hoạt-ảnh-vân-y) trước khi sửa tiếp. Đã sửa mặt trong suốt khi thử 27 kiểu tóc trong F7. Giữ lại mốc đầu, cằm, cổ và kích thước ban đầu, chỉ sửa alpha. Cả 8 bộ dùng khớp Song Hành và các lớp xoay riêng cho tay, tóc, vạt áo. Nhân vật chạy ở tốc độ 308 có 3 bước/giây, dùng 12 mẫu âm trên 4 loại nền. Không thay đổi tốc độ di chuyển, sát thương hoặc quy tắc vùng. Đợt này dùng chế độ `memory`, không xuất ảnh hoặc video.
+
+**Kết quả mới** · Trong game đã thử F7, lưu tải, 2.240 tổ hợp ngoại trang và tóc, đi, bay, hạ kiếm, cưỡi và ba lượt đánh trúng. Kim Ấn đứng tại Vân Khê cao 59/720 px (8,19%) khi tắt vòng sáng. Với HUD bật và giới hạn 90 FPS, đi bộ / bay thấp / bay cao đạt trung bình 87,3 / 89,3 / 90,1 ở Cao và 90,4 / 90,3 / 90,4 ở Thấp trên RTX 4060. Phép thử riêng đã vẽ 157.504 tổ hợp bộ và khung. Còn cần rà đường nối tay áo và vạt áo khi xoay nhanh. Chưa xác nhận 60 FPS ổn định trên mọi máy và mọi vùng.
+
+**Đợt tích hợp trước** · Các ảnh, GIF, số liệu và việc còn mở bên dưới ghi lại mốc trước khi đồng bộ chuyển động.
+
+- **Cách thử** — F7 → Y Phục Phường → Vân Y, Tóc nam hoặc Tóc nữ → Ảnh gốc. Xem [bảng nguồn, mốc căn mặt, cách lưu và lệnh thử](art/song_hanh/README.md#ngoại-trang-vân-y-và-tóc) cùng [ảnh và GIF](docs/animation/van_y/). Cổ điển vẫn giữ danh mục cũ. Tên và giá cơ sở 600 Xu/bộ, 300 Xu/tóc là lựa chọn tạm cho đợt này.
+- **Đã thử** — Godot 4.7.2 Compatibility, 1280 × 720, RTX 4060. Thử và mua bằng Xu ngoại tuyến cả 8 bộ và 27 tóc, tháo và mặc lại đại diện từng nhóm, lưu bộ phối và nạp lại tệp riêng với `vesture3` và `locks27`. Bài [check_van_y.gd](hero/check_van_y.gd) xác minh 512 tổ hợp cho bộ và 1.728 cho tóc. Ba đòn trong phòng thử trúng mục tiêu. Song Hành kiểm tra 19.688 khung và khớp đầu, hồi quy đòn thường 480 trường hợp, cửa hàng 333 giá, Đồ Giám 686 ID. Cập nhật cấp và EXP trong dữ liệu thử cửa hàng, dừng âm thanh trước khi thoát bài thử Song Hành.
+- **Hiển thị** — [Kim Ấn đứng tại Vân Khê](docs/animation/van_y/size.png) cao 60/720 px (8,33%) sau khi loại vòng sáng. Tuyến cầu, HUD bật, giới hạn 90 FPS, đi bộ / bay thấp / bay cao lần lượt 90,2 / 90,2 / 89,9 ở Cao và 62,7 / 90,1 / 90,3 ở Thấp. Hạ kiếm thành công ở cả hai mức. Lượt trước dao động 37,7–50,7 FPS nên chưa kết luận về độ ổn định hay chi phí riêng của skin.
+- **Còn mở** — Tóc dùng khung gốc. Các bộ dùng tư thế chính theo trạng thái, chưa khớp từng khung tóc, vạt áo và tay của mọi đòn. Cần xem lại lúc quay nhanh, hướng phản chiếu, điểm khuất khi cưỡi, độ rõ trên màn hình khác và kiểm thử bản xuất. Chưa kiểm chứng từng bộ trên từng bản đồ. Camera và quy tắc vùng vẫn giữ như trước.
 
 ## Quy trình cho AI
 

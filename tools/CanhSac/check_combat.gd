@@ -54,6 +54,10 @@ func run(g):
 			if id==24:assert(a.hits==rank*2+1)
 			if id==26:assert(a.hits==mini(20,rank*5+5))
 	print("BALANCE_AND_SHARED_R_PASS")
+	if "spear" in OS.get_cmdline_user_args():
+		if spear(g):print("SPEAR_PASS")
+		g.close_game()
+		return
 	if "matrix" in OS.get_cmdline_user_args():
 		if matrix(g):print("ALL_RANKS_PASS")
 		g.close_game()
@@ -144,6 +148,73 @@ func showcase(g):
 		else:assert(victim.hp<50000,str(id))
 		assert(g.arts.events.is_empty())
 		print("ART ",id," damage ",50000-victim.hp)
+	return true
+
+func spear(g):
+	g.p=g.z.xy(119,149)
+	g.hero.position=g.p
+	g.gear.kit.set_worn(0,Vector2i(7,g.gear.kit.pack(2,1)))
+	g.gear.kit.mastery["7"]=[1,1]
+	var enemies=g.foes.slice(0,8)
+	g.foes=enemies
+	for e in enemies:
+		e.k=4
+		e.elite=false
+		e.stun=0.
+		e.hp=50000
+		e.body_radius=0.
+	g.gear.slots=[115,114,-1,-1]
+	g.gear.refresh()
+	var a=g.arts.spec(115)
+	assert(a.hits==1,"Bão Thương must hit once")
+	assert(g.gear.art_name(114)=="Thiên Thương Trấn Địa")
+	print("SPEAR rank 1 multipliers ",g.arts.spec(114).damage," / ",a.damage)
+	for dt in [1./60.,.17,.78]:
+		for d in 8:
+			var axis=Vector2.RIGHT.rotated(PI*d/4.)
+			for j in enemies.size():
+				var e=enemies[j]
+				var angle=deg_to_rad([0.,-69.,69.,-71.,71.,180.,0.,0.][j])
+				var length=a.radius+(1. if j>=6 else -1.)
+				e.p=g.p+axis.rotated(angle)*g.arts.PLANE*length
+				e.a.position=e.p
+				e.hp=50000
+				e.body_radius=2. if j==7 else 0.
+			g.qi=200
+			g.arts.clear()
+			g.gear.timers.fill(0.)
+			g.gear.cast(0)
+			g.arts.launch(115,0,g.p+axis*g.arts.PLANE*50.)
+			assert(g.arts.events.size()==1)
+			g.arts.advance(.29)
+			assert(enemies.all(func(e):return e.hp==50000))
+			var count=[0,0,0,0,0,0,0,0]
+			while g.arts.events:
+				var before=enemies.map(func(e):return e.hp)
+				g.arts.advance(dt)
+				for j in enemies.size():
+					if enemies[j].hp<before[j]:count[j]+=1
+			assert(count==[1,1,1,0,0,0,0,1],str([d,dt,count]))
+	var victim=enemies[0]
+	victim.hp=50000
+	victim.stun=0.
+	victim.wind=.4
+	victim.p=g.p+Vector2(76,0)
+	g.foes=[victim]
+	var cursor=g.scene.pin(victim.p)-g.cam-Vector2(0.,26.)*g.scene.region.pixel_scale(victim.p)
+	assert(g.arts.aim_point(114,cursor)==victim.p)
+	g.qi=200
+	g.gear.cast(1)
+	g.arts.launch(114,1,victim.p)
+	victim.p+=Vector2(127,0)
+	g.arts.advance(.77)
+	assert(victim.hp==50000 and victim.stun==0.)
+	g.arts.advance(.02)
+	assert(victim.hp<50000 and victim.wind==0. and is_equal_approx(victim.stun,g.arts.spec(114).hold))
+	var hp=victim.hp
+	victim.p+=Vector2(24,0)
+	g.arts.advance(.5)
+	assert(victim.hp==hp and g.arts.events[0].at==victim.p-Vector2(24,0))
 	return true
 
 func matrix(g):

@@ -143,7 +143,7 @@ func refresh():
 		mat.set_shader_parameter("start",eye)
 		mat.set_shader_parameter("finish",eye.lerp(aim,descent*descent))
 		mat.set_shader_parameter("power",smoothstep(Art.BEAM,Art.BEAM+.065,t)*(1.-smoothstep(Art.HIT+.78,Art.RELEASE-.09,t)))
-		mat.set_shader_parameter("width_px",lerpf(15.,125.,power))
+		mat.set_shader_parameter("width_px",lerpf(15.,125.,power)*preload("res://skill_rules.gd").VISUAL)
 	queue_redraw()
 
 func glow(p,rad,col,alpha):
@@ -184,7 +184,7 @@ func draw_sword(i,a):
 	var planted=maxf(0.,age-Art.FIRST)
 	var bottom=blade_roots[i]
 	var top=screen(state.points[i],HEIGHT)
-	var length=bottom.distance_to(top)
+	var length=bottom.distance_to(top)*preload("res://skill_rules.gd").VISUAL
 	var center=foot+Vector2(0,-43)
 	var base=center.lerp(bottom,u)-Vector2(0,84.*sin(u*PI))
 	var settle=sin(planted*32.)*exp(-planted*14.)

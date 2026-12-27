@@ -10,6 +10,13 @@ var path_dye=0
 var female=false
 var song_hanh=false
 var sprite_phase=0.
+# Animation cycles (two contacts), independent of map Y compression.
+static func step_rate(speed):
+	if speed<=135.:return speed/135.
+	return minf(1.8,1.+(speed-135.)/346.)
+
+var air_time=0.
+var air_speed=0.
 var weapon=-1
 var blade_grade=0
 var crown_grade=0
@@ -21,6 +28,14 @@ var elevation=0.
 var lift=0.
 var mounted=false
 var mount_id=1
+const MOUNT_SCALE=.7
+
+func flying_mount():
+	return mount_id in [3,5]
+
+func mount_size():
+	return MOUNT_SCALE*(3. if flying_mount() else 2.)
+
 var ride_axis=Vector2.ZERO
 var coat_skin=-1
 var wardrobe={}
@@ -88,6 +103,8 @@ func cloth(dt,velocity):
 
 func reset_motion():
 	sprite_phase=0.
+	air_time=0.
+	air_speed=0.
 	spell_motion=-1
 	meditating=false
 	gait.reset()
@@ -123,6 +140,7 @@ func equip(kit):
 	coat_grade=path_dye
 
 var spell_motion=-1
+var spear_pitch=.61
 func begin(style,seconds,dir):
 	basic=null
 	spell_motion=-1
@@ -164,7 +182,7 @@ func step(dt,displacement,back,scene):
 	if lift>1.: run=0.
 	# During braking the input can already point the other way. Turn with
 	# the actual displacement until the velocity crosses zero.
-	var moving=displacement if run>.04 else back
+	var moving=displacement if run>.04 or (lift>.1 and travel>.01) else back
 	var target=aim if swing>.18 else moving
 	var previous=direction
 	turn(scene.screen_vector(target),dt)
@@ -172,18 +190,24 @@ func step(dt,displacement,back,scene):
 	turn_weight=move_toward(turn_weight,0.,dt*5.)
 	if stride>.25 and previous.dot(direction)<.25:turn_weight=1.
 	landing=maxf(0.,landing-dt)
-	if aloft and ride<=.5:landing=.24
-	aloft=ride>.5
+	var airborne=(lift>.1 or ride>.5) and not mounted
+	if aloft and not airborne:landing=.24
+	aloft=airborne
+	air_time=air_time+dt if aloft else 0.
+	air_speed=move_toward(air_speed,1. if aloft and travel>.01 else 0.,dt*9.)
 	var screen=scene.screen_vector(displacement)
-	var grounded=not (dashing or mounted or meditating or lift>1. or elevation>1. or ride>.5)
+	var grounded=not (dashing or action==&"roll" or mounted or meditating or lift>.1 or elevation>1. or ride>.5)
 	gait.advance(dt,screen,travel/maxf(.0001,dt),grounded)
-	if song_hanh and grounded and travel>0.:
-		# Match the new stride to the ground distance, including map depth.
-		var pixels=98. if gait.blend<.5 else 164.
-		var units=scene.region.L.S*2.*.1074*preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd").SCALE
-		sprite_phase=fposmod(sprite_phase+(displacement/Vector2(1.,scene.region.D)).length()/(pixels*units),1.)
+	if song_hanh and grounded and travel>0. and dt>0. and swing<=0. and flash<=0. and landing<=0.:
+		sprite_phase=fposmod(sprite_phase+dt*step_rate(travel/dt),1.)
 	cloth(dt,screen.normalized()*minf(1.5,travel/maxf(.001,dt*300.)))
-	if not dashing and lift<=1.: cycle=fposmod(cycle+TAU*travel/CYCLE_LENGTH,TAU)
+	if not dashing and lift<=1.:
+		var steps=travel/CYCLE_LENGTH
+		if mounted and not flying_mount():
+			var dist=(displacement/Vector2(1.,scene.region.D)).length()
+			steps=minf(dist/[238.,253.,276.,1.,260.,1.,284.][mount_id],dt*3.15)
+		cycle=fposmod(cycle+TAU*steps,TAU)
+	if song_hanh and not mounted:cycle=sprite_phase*TAU
 	if stride>.6 and run<.1 and not dashing: stop=.14
 	stop=maxf(0.,stop-dt)
 	stride=lerpf(stride,run,1.-exp(-dt*(20. if run>stride else 26.)))

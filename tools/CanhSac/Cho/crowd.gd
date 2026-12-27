@@ -2,7 +2,7 @@ extends Node3D
 
 const L=preload("res://hamlet/layout.gd")
 const SCALE=Vector2(1.,L.DEPTH)
-const PX=.322
+const PX=.29
 const FOLDER="res://tools/CanhSac/Cho/"
 const DOORS=[[702,190,9,"wine","Tửu quán Túy Nguyệt","Chủ quán Lục"],
 	[812,188,10,"inn","Khách điếm An Vân","Bà chủ An"]]
@@ -162,7 +162,7 @@ func tick(dt,rot):
 		if camera.is_position_behind(base/8.) or not view.has_point(camera.unproject_position(base/8.)):continue
 		var dir=posmod(roundi(atan2(a.dir.dot(right),a.dir.dot(front))*4./PI),8)
 		var id="crowd/"+str(a.id)
-		var scale_factor=a.size*preload("res://codex_rules.gd").zoom(id)
+		var scale_factor=a.size*preload("res://codex_rules.gd").zoom(id)*preload("res://codex_rules.gd").FIGURE
 		sprites.set_instance_color(count,preload("res://codex_rules.gd").tint(id))
 		sprites.set_instance_transform(count,Transform3D(rot.scaled(Vector3.ONE*scale_factor),
 			base+rot.y*32.*PX*scale_factor+rot.z*.49))

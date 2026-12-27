@@ -166,7 +166,8 @@ func blade_frame(progress):
 	var goal=end-final_h
 	var theta=atan2(goal.y,absf(goal.x))
 	var angle=lerpf(-1.45,theta,progress)+clampf(-theta-.54,0.,.9)*sin(progress*PI)
-	var length=lerpf(350.,maxf(goal.length(),40.),progress)+105.*sin(progress*PI)
+	const SIZE_FX=preload("res://skill_rules.gd").VISUAL
+	var length=lerpf(350.*SIZE_FX,maxf(goal.length(),40.),progress)+105.*SIZE_FX*sin(progress*PI)
 	return [h,h+Vector2(cos(angle)*right,sin(angle))*length]
 
 
@@ -181,7 +182,7 @@ func update_phantom():
 	hilt=blade[0]
 	point=blade[1]
 	var length=hilt.distance_to(point)
-	half_width=clampf(length*.068,21.,41.)*(.5+.5*wind)
+	half_width=clampf(length*.068,21.,41.)*(.5+.5*wind)*preload("res://skill_rules.gd").VISUAL
 	phantom.rotation=(point-hilt).angle()
 	phantom.position=hilt+Vector2(-length*.04,-half_width*2.5).rotated(phantom.rotation)
 	phantom.size=Vector2(length*1.08,half_width*5.)

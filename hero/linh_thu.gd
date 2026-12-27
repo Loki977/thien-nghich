@@ -78,7 +78,7 @@ var fired=0
 var flipped=false
 var aggro=0.
 
-func owned(): return g.gear.tier>=2 and g.gear.kit.pet.count>0
+func owned(): return g.gear.feature("pet") and g.gear.tier>=2 and g.gear.kit.pet.count>0
 func live(): return owned() and down<=0.
 func name_of_form():
 	if dragon:return FORMS[1]
@@ -94,7 +94,7 @@ var anchor=Vector2.ZERO
 var aid_cd=0.
 
 func trained():
-	return owned() and g.story.pos>=g.story.index["4.6"] and g.cultivation.realm>=7
+	return owned() and g.gear.feature("roles") and g.story.pos>=g.story.index["4.6"] and g.cultivation.realm>=7
 
 func command(kind):
 	if not trained():return
@@ -173,7 +173,7 @@ func enter_map():
 
 func available():
 	if not owned():
-		g.say("Mở lễ nhập môn để kết duyên với Huyền Nguyệt.")
+		g.say("Linh thú · Cấp %d và mở túi gấm"%g.gear.FEATURES.pet)
 		return false
 	if down>0. or stun>0.:
 		g.say("Linh thú đang %s   ·   %.1f giây"%["hồi sức" if down>0. else "choáng",maxf(down,stun)])

@@ -28,8 +28,8 @@ func setup(game):
 		button(t,names[i]+"  ·  "+g.Zones.NAMES[areas[i]],50,188+i*55,326,summon.bind(i))
 	button(t,"Về Thôn Vân Khê",50,518,326,home,true)
 	button(t,"Cửu Vỹ  ·  Dạng người",794,598,326,summon.bind(0,true))
-	for i in g.boutique.shop.MOUNTS.size():
-		button(t,g.boutique.shop.MOUNTS[i],422,188+i*55,326,ride.bind(i))
+	for i in g.boutique.shop.SPEED.size():
+		button(t,g.boutique.shop.mount_name(i),422,188+i*55,326,ride.bind(i))
 	god_button=button(t,"Bất tử  ·  TẮT",794,188,326,toggle_god,true)
 	button(t,"Đặt lại trận boss",794,243,326,retry)
 	button(t,"Xóa hồi chiêu",794,298,326,recharge)

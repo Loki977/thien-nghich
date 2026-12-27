@@ -14,6 +14,28 @@ static func orb(v,p,r,palette,fused,travel,angle,alpha):
 static func project(v,at,height):
 	return v.point(at)+UP*height*v.g.scene.region.pixel_scale(at)
 
+# All five orbs draw from the same animated palm, even across a turn.
+static func gather_arc(v,b,p,z,tint):
+	var region=v.g.scene.region
+	var actor=region.player[1]
+	var card=region.player[0]
+	var palm=actor.pixel_actor.grip*actor.scale*card.pixel_size/8.
+	var hand=region.cam.unproject_position(card.global_position+region.cam.global_basis*Vector3(palm.x,-palm.y,0.))
+	var alpha=smoothstep(.02,.2,b.age)*(1.-smoothstep(.43,b.delay,b.age)) if not b.get("held",false) else .65
+	if alpha<.01:return
+	var offset=Vector2.UP*z*(16.+sin(b.age*12.+b.index)*13.)
+	var path=PackedVector2Array()
+	var colors=PackedColorArray()
+	for i in 17:
+		var u=i/16.
+		var q=hand.bezier_interpolate(hand+offset,p+offset,p,u)
+		path.append(q)
+		colors.append(Color(tint.lightened(.53),sin(PI*u)*alpha*.72))
+	v.draw_polyline_colors(path,colors,maxf(1.,1.6*z),true)
+	var bead=path[int(fposmod(b.age*2.6+b.index*.32,1.)*16.)]
+	v.light(bead,9.*z,tint,alpha*.88)
+	if b.index==0:v.light(hand,24.*z,tint,alpha*.72)
+
 static func seed_flames(v,b,p,z,tone,hot):
 	var t=b.age
 	var n=16+v.detail*9
@@ -48,7 +70,7 @@ static func wake(v,b,p,r,z,tone,hot):
 		v.light(fleck,7.*z,tone,(1.-life)*.65)
 
 static func missile(v,b):
-	var z=v.g.scene.region.pixel_scale(b.at)
+	var z=v.g.scene.region.pixel_scale(b.at)*v.SIZE
 	var p=project(v,b.at,b.height)
 	var tone=Color(HOT[b.palette])
 	var hot=Color(WHITE[b.palette])
@@ -63,6 +85,7 @@ static func missile(v,b):
 		flight=smoothstep(0.,.065,b.age-b.delay)
 		wake(v,b,p,r,z,tone,hot)
 	else:
+		gather_arc(v,b,p,z,tone)
 		seed_flames(v,b,p,z,tone,hot)
 		r*=1.+.05*sin(b.age*16.+b.index)
 		for i in 6:
@@ -88,7 +111,7 @@ static func missile(v,b):
 		v.light(p,3.*r,Color("706aff"),.46)
 
 static func explosion(v,f):
-	var z=v.g.scene.region.pixel_scale(f.at)
+	var z=v.g.scene.region.pixel_scale(f.at)*v.SIZE
 	var t=f.age/.54
 	var p=project(v,f.at,f.height)
 	var hue=Color(HOT[f.palette])
@@ -113,7 +136,7 @@ static func draw(v,fire):
 	for f in fire.blasts:explosion(v,f)
 	for burn in v.sim.burns:
 		if burn.id!=fire.ID or not burn.e in v.g.foes:continue
-		var z=v.g.scene.region.pixel_scale(burn.e.p)
+		var z=v.g.scene.region.pixel_scale(burn.e.p)*v.SIZE
 		var p=v.point(burn.e.p)
 		var fade=clampf((burn.end-v.g.clock)*4.,0.,1.)
 		var palette=burn.get("palette",0)

@@ -13,7 +13,15 @@ var table=Tree.new()
 var query=LineEdit.new()
 var detail=RichTextLabel.new()
 var stage=Control.new()
-var art=Node2D.new()
+# The same mount rig as F7. The editor already applies zoom and tint on art.
+class PreviewArt extends Node2D:
+	var model=preload("res://hero/motion.gd").new()
+	var t=0.
+	func _init():
+		add_child(model)
+
+var art=PreviewArt.new()
+var mount=preload("res://tools/CanhSac/Pixel/Astral/rides.gd").new()
 var rig=Node2D.new()
 var actor=Data.A.new()
 var tab=""
@@ -311,6 +319,12 @@ func show_entry(row):
 	var path=Data.ROOT
 	var note=""
 	match row.kind:
+		"atlas" when row.has("mount_id"):
+			art.model.mounted=true
+			art.model.mount_id=row.mount_id
+			clips={"idle":null}
+			clips["fly" if art.model.flying_mount() else "run"]=null
+			note="Tọa kỵ · 8 hướng · Điểm neo yên"
 		"atlas","hero":
 			path+=("Bestiary/" if row.kind=="atlas" else "")+row.key
 			var data=JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
@@ -358,7 +372,7 @@ func change_action(i):
 	var last=maxi(0,direction.selected) if fox_layers.visible else 0
 	direction.clear()
 	var data=clips[clips.keys()[i]]
-	var n=data.size() if data!=null else (8 if chosen.kind=="crowd" or fox_layers.visible else 2)
+	var n=data.size() if data!=null else (8 if chosen.has("mount_id") or chosen.kind=="crowd" or fox_layers.visible else 2)
 	for j in n:direction.add_item(DIR[j] if n==8 else (["Phải","Trái"][j] if n==2 else str(j+1)))
 	direction.select(last)
 	reset_frames()
@@ -384,7 +398,7 @@ func step(delta):
 	refresh()
 
 func _process(dt):
-	if chosen and chosen.has("product") and chosen.product.icon in ["trail","mount"] and preview_icon:preview_icon.queue_redraw()
+	if chosen and chosen.has("product") and chosen.product.icon=="trail" and preview_icon:preview_icon.queue_redraw()
 	if is_instance_valid(combat_panel) and combat_panel.visible:return false
 	if chosen and stage.visible and playing:
 		elapsed+=dt*rate*total/(fox.period[clips.keys()[action.selected]] if fox_layers.visible else 1.45)
@@ -464,6 +478,13 @@ func refresh():
 		if fox_grid.button_pressed:
 			scale_px=2.
 			art.position.y=234
+	elif chosen.has("mount_id"):
+		var air=art.model.flying_mount()
+		scale_px=1.18 if air else 1.53
+		art.position.y=302 if air else 352
+		art.model.stride=float(k!="idle")
+		art.model.cycle=u*TAU*2.
+		art.t=u*TAU/(4.1 if chosen.mount_id==3 else 5.6) if air else u*1.45
 	elif actor.visible:
 		scale_px=4.8
 		actor.facing=1 if direction.selected==0 else -1
@@ -489,6 +510,9 @@ func paint():
 				fox.draw(art,d,clips.keys()[action.selected],frame,fox_layers.selected)
 			art.draw_set_transform(Vector2.ZERO)
 		else:fox.draw(art,direction.selected,clips.keys()[action.selected],frame,fox_layers.selected)
+	elif chosen.has("mount_id"):
+		mount.mount(art,chosen.mount_id,direction.selected,art.model.mount_size(),Color.WHITE)
+		mount.foreground(art,direction.selected)
 	elif frames:
 		var f=frames[frame]
 		var span=Vector2(f[2],f[3])
@@ -497,7 +521,7 @@ func paint():
 		if chosen.kind=="hero" and clips.keys()[action.selected].ends_with("_spear"):
 			var source=clips[clips.keys()[action.selected].replace("_spear","_sword")][direction.selected][frame]
 			var hand=Vector2(f[6],f[7])
-			Data.P.Song.draw_spear(art,hand,hand+Vector2(source[8]-source[6],source[9]-source[7])*1.36)
+			Data.P.Song.draw_spear(art,hand,hand+Vector2(source[8]-source[6],source[9]-source[7])*1.36*Data.P.Song.Shaft.REACH,0,frame/24.)
 		if chosen.key=="deva" and f[6].has("flame0"):Data.P.Pixel.fox_fire(art,f,1.,frame/24.)
 	elif chosen.kind=="crowd":
 		var i=int(chosen.key)
@@ -513,6 +537,10 @@ func overlay():
 				fox.overlay(rig,d,clips.keys()[action.selected],frame,width*.68)
 			rig.draw_set_transform(Vector2.ZERO)
 		else:fox.overlay(rig,direction.selected,clips.keys()[action.selected],frame,width)
+		return
+	if chosen.has("mount_id"):
+		rig.draw_circle(mount.seat,width*3.,GOLD)
+		rig.draw_circle(mount.seat,width*5.,JADE,false,width)
 		return
 	if chosen.kind=="creep":
 		var pts=actor.skin_points

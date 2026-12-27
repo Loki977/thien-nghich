@@ -53,8 +53,11 @@ func begin(g,skill,aim):
 	if m.duration<.16:wind(g,m.basic)
 
 func wind(g,b):
+	if b.wind:return
 	b.wind=true
-	g.music.weapon_fx.play(g.music,b.weapon,-9.,b.combo==0)
+	var cue="thrust" if b.weapon=="spear" and b.combo==1 else b.weapon
+	var rate=clampf(.24/g.hero.duration,1.,1.45)
+	g.music.weapon_fx.play(g.music,cue,-9.,b.combo==0,rate)
 
 func advance(g):
 	var m=g.hero
@@ -133,7 +136,7 @@ func refresh(g):
 	# Project the same billboard scale, lift and baked tip as the character.
 	position=r.cam.unproject_position(feet)
 	var scale_px=position.distance_to(r.cam.unproject_position(feet+r.cam.global_basis.x*px/8.))
-	var size=scale_px*Pixel.figure_scale
+	var size=scale_px*(1. if b.has("bank") else Pixel.figure_scale)
 	b.dir=Pixel.heading(m.direction)
 	head=tip(b,b.frame)*scale_px
 	# Keep the mark in world space after contact. Pick the part of the visible
@@ -152,7 +155,13 @@ func refresh(g):
 			var point=tip(b,i)*scale_px
 			if head.distance_squared_to(point)>head.distance_squared_to(tail):tail=point
 		tail=head+(tail-head).normalized()*maxf(137.*size,head.distance_to(tail)*1.14)
-	if b.frame>6:
+	if b.has("bank") and b.combo!=0:
+		# Sample the actual blade trajectory through the bank, independently
+		# of presentation FPS and the coarse twelve-step damage timeline.
+		var start=maxf(.12,u-.21)
+		tail=Pixel.Song.point(b.bank.basic_at(b,start),8)*scale_px
+		mid=Pixel.Song.point(b.bank.basic_at(b,lerpf(start,u,.54)),8)*scale_px
+	elif b.frame>6:
 		tail=tail.lerp(tip(b,5)*scale_px,.65)
 		mid=tip(b,6)*scale_px
 	var span=head-tail
@@ -164,7 +173,9 @@ func refresh(g):
 	var bend=normal.dot(mid-center)
 	var side=signf(bend) if absf(bend)>2.*size else (1. if b.combo==2 else -1.)
 	var weight=1.34 if b.combo==0 else 1.
-	lead=center+normal*side*clampf(absf(bend)*1.65,span.length()*.37,span.length()*.85)*weight
+	var thrust=b.weapon=="spear" and b.combo==1
+	var curvature=.09 if thrust else .32
+	lead=center+normal*side*clampf(absf(bend)*1.8,span.length()*curvature,span.length()*.79)*weight
 	flare=minf(size*weight*{"sword":17.,"spear":21.,"fist":6.}[b.weapon],span.length()*.27)
 	build_strip(blade_span(b,scale_px) if b.weapon!="fist" else [])
 	edge=b.color
@@ -187,7 +198,7 @@ func build_strip(blade):
 			vertices[2*j]=center-offset
 			vertices[2*j+1]=center+offset
 		else:
-			var attach=smoothstep(.38,1.,u)
+			var attach=smoothstep(.56,1.,u)
 			vertices[2*j]=center+(-offset).lerp(blade[0]-head,attach)
 			vertices[2*j+1]=center+offset.lerp(blade[1]-head,attach)
 

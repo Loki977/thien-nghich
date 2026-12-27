@@ -92,7 +92,7 @@ func interrupt(g):
 
 # Resolve the same footprint for preview and for the actual click. Only a
 # click on a monster's projected body picks its feet. The seal stays there.
-func resolve(g,cursor):
+func foe_at(g,cursor):
 	var r=g.scene.region
 	var selected=null
 	var best=1.
@@ -110,7 +110,11 @@ func resolve(g,cursor):
 		if distance<best:
 			best=distance
 			selected=e
-	var point=selected.p if selected!=null else r.sword_target(cursor,true)
+	return selected
+
+func resolve(g,cursor):
+	var selected=foe_at(g,cursor)
+	var point=selected.p if selected!=null else g.scene.region.sword_target(cursor,true)
 	return {"point":point,"enemy":selected,"valid":((point-g.p)/PLANE).length_squared()<=REACH*REACH}
 
 func confirm(g,cursor):

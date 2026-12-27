@@ -1,4 +1,6 @@
 extends Node2D
+const Spear=preload("res://shock/spear.gd")
+const Skills=preload("res://skill_rules.gd")
 const PLANE=Vector2(1.,.58)
 const IDS=[18,24,26,23,21,114,101,27,115,25]
 const AIMED=[21,23,114,101,115]
@@ -9,10 +11,10 @@ const BOOK={
 	26:["R · Vạn Kiếm phòng hộ",48.,0.,22.,4.],
 	23:["Hồng liên nở",132.,4.3,9.,2.3],
 	21:["Cắm kiếm · hút địch vào lốc",69.,3.8,9.,2.],
-	114:["Kim thủ · gây choáng",129.,1.5,8.,2.8],
+	114:["Thương giáng · Tê liệt",129.*Skills.VISUAL,1.5,8.,2.8],
 	101:["Nhật thực · làm mù",173.,1.1,13.,4.],
 	27:["Hóa mặt trời · thiêu đốt",172.,6.2,16.,3.8],
-	115:["Bổ ngang · xé không gian",158.,5.5,12.,3.6],
+	115:["Quét ngang · Quạt 140°",158.*Skills.VISUAL,5.5,12.,1.08],
 	25:["Sóng âm · đẩy lùi",164.,3.3,11.,1.55]}
 var g
 var view
@@ -23,7 +25,6 @@ var slot=-1
 var shield=0.
 var shield_level=0
 var guard_spec={}
-const Skills=preload("res://skill_rules.gd")
 var flash=0.
 var solar=false
 var sun_height=0.
@@ -67,7 +68,6 @@ func spec(id,rank=0):
 		a.cool=maxf(.1,a.cool-.9*g.tree[3])
 	if id==21:a.life=a.hold+.65
 	if id==101:a.life=a.hold+1.3
-	if id==115:a.life=a.hold+1.05
 	if id==23:a.life=a.delay+1.2
 	a.cool*=g.gear.cooldown_factor()
 	return a
@@ -102,10 +102,6 @@ static func base_spec(id,grade):
 			hold=2.+.5*r
 			duration=hold+1.3
 		114:hold=1.2+.3*r
-		115:
-			hold=1.5+.5*r
-			hits=4+r
-			duration=hold+1.05
 	var mp=roundi(preload("res://gear/progress.gd").fee(id)*[1.,1.15,1.32,1.52][r])
 	var result={"id":id,"r":r,"mp":mp,"damage":b[2]*[1.,1.18,1.40,1.65][r],"radius":radius,"reach":reach,"cool":cd,"life":duration,"hold":hold,"hits":hits}
 
@@ -120,7 +116,6 @@ static func base_spec(id,grade):
 		27:
 			result.burn_time=2.4
 			result.burn_pct=4.5
-		115:result.initial=58.
 	return result
 
 func describe(id):
@@ -139,11 +134,12 @@ func describe(id):
 	return [BOOK[id][0]+hold,stat,"Hồi %.1f s · %d MP"%[a.cool,a.mp]+next]
 
 func available(id,index):
+	if g.story.dao==1:return false
 	if g.knocked_down() or g.casting() or g.aiming!=null or solar or g.dash>0 or g.panel!="" or g.hp<=0 or g.warp>=0 or g.warp_t>0 or g.law.locked():return false
 	if not g.gear.permitted(id):
 		g.say("L · Học "+g.gear.art_name(id))
 		return false
-	if id!=26 and (index<0 or g.gear.slots[index]!=id or not g.gear.kit.available(id) or (id>=100 and g.hero.weapon!=(id-100)/2)):
+	if not g.gear.usable(id) or (id!=26 and (index<0 or g.gear.slots[index]!=id)):
 		g.say("Hãy trang bị đúng vũ khí.")
 		return false
 	if (g.cooldown[2] if id==26 else g.gear.timers[index])>0:return false
@@ -175,9 +171,15 @@ func input(e):
 		if e.button_index==2:pending=-1
 		elif e.button_index==1:
 			if g.ui.blocks_target(e.position):return true
-			launch(pending,slot,g.scene.from_screen(e.position))
+			launch(pending,slot,aim_point(pending,e.position))
 		return true
 	return false
+
+func aim_point(id,cursor):
+	if id in [114,115]:
+		var target=g.formation.foe_at(g,cursor)
+		if target!=null:return target.p
+	return g.scene.from_screen(cursor)
 
 func distance(a,b):return ((a-b)/PLANE).length()
 
@@ -231,15 +233,29 @@ func launch(id,index,point):
 	if id==24:at=enemy.p
 	var attack=g.power()
 	var event={"id":id,"a":a,"origin":g.p,"at":at,"axis":axis,"age":0.,"life":a.life,"next":0,"enemy":enemy if id==24 else null,"attack":attack,"power":attack*a.damage,"seen":{}}
+	if id in [114,115]:
+		event.lance_grade=g.hero.blade_grade
+		event.a.confirmed=false
+		if id==115:
+			event.at=g.p
+			g.hero.spear_pitch=g.scene.region.pitch_sine
+		else:
+			# A direct click locks a foe until impact. Empty ground stays fixed.
+			for e in g.foes:
+				if e.hp>0 and e.p.is_equal_approx(point):
+					event.enemy=e
+					break
 	events.append(event)
 	if id==26:terrain.touch(g.p,id,direction,a.radius)
 
 func mark(kind,pos,life,axis=Vector2.RIGHT,radius=1.):
 	if marks.size()>=64:marks.pop_front()
 	marks.append({"kind":kind,"at":pos,"life":life,"age":0.,"axis":axis,"radius":radius})
+	return marks.back()
 
 func hit(e,power,id,spec_data={}):
 	if not e in g.foes:return
+	if spec_data.has("confirmed"):spec_data.confirmed=false
 	g.single_victim=e
 	g.hit_element=id
 	g.strike(e.p,1.,power,Vector2.ZERO,-2,-1,null,null,spec_data)
@@ -257,32 +273,27 @@ func area(f,fraction):
 	var id=f.id
 	for e in g.foes.duplicate():
 		var v=(e.p-f.at)/PLANE
-		if id==115:
-			var pad=e.get("body_radius",0.)
-			if absf(v.dot(f.axis))>a.radius*.35+pad or absf(v.cross(f.axis))>a.radius+pad:continue
-		elif v.length()>a.radius+e.get("body_radius",0.):continue
+		if v.length()>a.radius+e.get("body_radius",0.):continue
 		hit(e,f.power*fraction,f.id,a)
 		if not e in g.foes:continue
 		var light=e.k!=6 and not e.has("story_id")
 		var resist=.5 if e.elite else 1.
 		if id==25:shift(e,e.p+v.normalized()*PLANE*a.push*resist)
-		if id==114 and light:
+		if id==114 and light and a.confirmed:
 			e.wind=0.
 			e.stun=maxf(e.stun,a.hold*resist)
+			mark("paralysis",e.p,a.hold*resist).enemy=e
 		if id==101 and light:
 			e.blind_until=maxf(e.get("blind_until",0.),g.clock+a.hold*resist)
 			e.wind=0.
 			e.stun=a.get("stun_time",0.)*resist
 		if id==27:
 			afflict(e,27,a.burn_time,.58,f.power*a.burn_pct*.01)
-		if id==115 and f.next==0:
-			g.shake=13.
-			g.hitstop=.055
 	if f.next>0 and id in [21,25,27] and terrain.water(f.at):
 		terrain.touch(f.at,id,f.axis,a.radius)
 	if f.next==0:
 		terrain.touch(f.at,id,f.axis,a.radius)
-		if id in [23,114,115]:
+		if id in [23,114]:
 			g.music.play("rupture",-7.,1.17)
 			g.shake=maxf(g.shake,8.)
 
@@ -300,6 +311,28 @@ func update_event(f,dt):
 	var a=f.a
 	var t=f.age
 	var id=f.id
+	if id==114 and f.next==0 and f.enemy!=null and f.enemy in g.foes:
+		if distance(f.origin,f.enemy.p)<=a.reach:f.at=f.enemy.p
+	if id==115:
+		if f.next>=1.:return
+		f.at=g.p
+		if t<=Spear.START:return
+		if f.next==0.:
+			g.music.play("cut",-5.,.81)
+			terrain.touch(f.at,id,f.axis,a.radius)
+		var end=Spear.progress(t)
+		for e in g.foes.duplicate():
+			var key=e.a.get_instance_id()
+			if f.seen.has(key):continue
+			var v=(e.p-f.at)/PLANE
+			if not Spear.covers(v,e.get("body_radius",0.),a.radius,f.axis,f.next,end):continue
+			f.seen[key]=true
+			hit(e,f.power,id,a)
+			if a.confirmed:
+				g.shake=maxf(g.shake,4.)
+				g.hitstop=maxf(g.hitstop,.036)
+		f.next=end
+		return
 	if id==26:
 		f.at=g.p
 		if t>=f.next+.45:
@@ -343,11 +376,10 @@ func update_event(f,dt):
 			if v.length()<a.radius and v.length()>18:
 				shift(e,e.p-v.normalized()*PLANE*minf(v.length()-18.,dt*a.pull*(47./122. if e.elite else 1.)))
 	if id==27:sun_height=smoothstep(0.,.55,t)*(1.-smoothstep(3.12,3.78,t))
-	var delay={21:.39,23:a.get("delay",1.1),25:.19,27:.84,101:.68,114:.78,115:.54}[id]
-	var span={21:a.hold,23:0.,25:.95,27:2.05,101:0.,114:0.,115:a.hold}[id]
+	var delay={21:.39,23:a.get("delay",1.1),25:.19,27:.84,101:.68,114:Spear.DROP}[id]
+	var span={21:a.hold,23:0.,25:.95,27:2.05,101:0.,114:0.}[id]
 	while f.next<a.hits and t>=delay+span*f.next/maxi(1,a.hits-1):
 		var fraction=1./a.hits
-		if id==115:fraction=a.initial*.01 if f.next==0 else (1.-a.initial*.01)/(a.hits-1)
 		area(f,fraction)
 		f.next+=1
 
@@ -391,5 +423,9 @@ func radiance(f):
 		21:return Vector3(.05,.42,.54)*wave*fade
 		101:return Vector3(.13,.03,.31)*wave*fade
 		27:return Vector3(.84,.38,.1)*sun_height*wave
-	var hit={25:.19,114:.78,115:.54}[f.id]
+	var hit={25:.19,114:Spear.DROP,115:(Spear.START+Spear.END)*.5}[f.id]
+	if f.id in [114,115]:
+		const Lance=preload("res://tools/CanhSac/Pixel/Astral/lance.gd")
+		var c=Lance.TINT[Lance.style(f.lance_grade)]
+		return Vector3(c.r,c.g,c.b)*fade*(wave*.24+exp(-absf(t-hit)*7.4))
 	return Vector3(.92,.32,.048)*fade*(wave*.29+exp(-absf(t-hit)*7.4))

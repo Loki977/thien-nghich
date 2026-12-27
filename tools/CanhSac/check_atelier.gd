@@ -29,6 +29,10 @@ func start():
 	c.step=13
 	c.played=36001
 	c.energy=100000
+	# Dẫn lôi cần đầy EXP tại trần Luyện Khí.
+	g.lv=g.season.cap(g)
+	g.xp=g.need()
+	g.gear.open_arts()
 	g.qi=g.maxqi()
 	assert(c.eligible(g))
 	c.ascend(g)
@@ -39,6 +43,7 @@ func start():
 	g.discovered.fill(true)
 	g.panel="boutique"
 	g.cultivation.realm=9
+	g.gear.open_arts()
 	g.cultivation.stones=1000000
 	g.coins=1000000
 	var shop=g.boutique.shop

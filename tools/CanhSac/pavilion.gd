@@ -18,6 +18,9 @@ static func draw(shop,h,mode):
 static func nursery(shop,h,a,d):
 	var g=h.g
 	h.tx(376,244,"Linh thú viên",25,GOLD,0,h.serif)
+	if not g.gear.feature("pet"):
+		h.tx(817,438,"Linh thú mở ở cấp %d"%g.gear.FEATURES.pet,24,GOLD,1,h.bold)
+		return
 	h.tx(727,241,"%d / %d chỗ"%( [d.pets.size()+d.eggs.size(),d.space] ),17,JADE,2)
 	h.button(770,216,172,"Mua trứng","store_shop/8")
 	h.button(955,216,355,"Gọi lại Huyền Nguyệt","store_follow/0",d.active_pet<0)
@@ -90,9 +93,10 @@ static func forge(shop,h,a,d):
 		shop.icon(h,shop.index["gem"+str(i)],x+74,518,65)
 		shop.label(h,x+74,575,a.GEM[i]+" ×"+str(int(d.gems[i])),15,GOLD,137)
 		shop.label(h,x+74,597,a.BONUSES[i],14,SOFT,138)
-	h.button(375,642,300,"Đục lỗ · %d Hạ"%[5,20,75][row.size()] if row.size()<cap else "Không thể đục thêm","store_drill/0")
-	h.button(691,642,300,"Khảm vào lỗ %d"%(a.socket+1),"store_inlay/0",true)
-	h.button(1007,642,300,"Tháo miễn phí","store_remove/0")
+	h.button(375,642,215,"Đục lỗ · %d Hạ"%[5,20,75][row.size()] if row.size()<cap else "Đã hết lỗ","store_drill/0")
+	h.button(600,642,215,"Khảm vào lỗ %d"%(a.socket+1),"store_inlay/0",true)
+	h.button(825,642,196,"Tháo miễn phí","store_remove/0")
+	h.button(1031,642,276,"Khảm ngọc nhân vật","tower_sockets")
 
 static func outfit(shop,h,a,d):
 	var g=h.g
@@ -112,10 +116,12 @@ static func outfit(shop,h,a,d):
 		h.button(526+i*316,530,144,"Mặc bộ "+str(i+1),"store_load/"+str(i),i<d.suits.size() and not d.suits[i].is_empty())
 	var id=int(d.style.get("relic",0))
 	var level=int(d.refine.get(str(id),0))
-	h.tx(378,620,"F8   ·   "+a.relic_names.get(id,"Chưa trang bị pháp bảo")+"   +"+str(level),20,GOLD)
+	var unlocked=g.gear.feature("relic")
+	h.tx(378,620,"F8   ·   "+a.relic_names.get(id,"Chưa trang bị pháp bảo")+"   +"+str(level) if unlocked else "Pháp bảo mở ở cấp %d"%g.gear.FEATURES.relic,20,GOLD)
 	var secret=shop.index.get("secret"+str(int(d.style.get("secret",0))))
+	if secret and not shop.arts.same_path(g,secret.n):secret=null
 	h.tx(378,663,"F9   ·   "+(secret.name if secret else "Chọn bí pháp tại Tàng Kinh Các"),16,SOFT)
-	h.button(761,633,271,"Luyện · %d Hạ"%(50*(level+1)) if level<10 else "Viên mãn","store_refine/0")
+	if unlocked:h.button(761,633,271,"Luyện · %d Hạ"%(50*(level+1)) if level<10 else "Viên mãn","store_refine/0")
 	h.button(1044,633,262,"Bách Bảo Các","store_shop/11")
 static func garden(shop,h,d):
 	var g=h.g

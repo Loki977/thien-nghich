@@ -25,6 +25,7 @@ var mouse
 var flash=-1.0
 var current=18
 var page=0
+var branch=0
 var canopy=preload("res://gear/canopy.gd").new()
 var icons=[]
 var targets=[]
@@ -68,7 +69,10 @@ func btn(x,y,w,h,s,cmd,active=false,enabled=true):
 	var over=r.has_point(mouse)
 	if enabled: targets.append([r,cmd])
 	view.ink.action(view,r,over,active,enabled)
-	if s!="": tx(x+w/2,y+h/2+5,s,16 if w<138 else 18,GOLD if active else (IVORY if enabled else DIM.darkened(0.36)))
+	if s!="":
+		var size=16 if w<138 else 18
+		var offset=view.ink.tab_icon(view,r,cmd,s,view.bold if size>16 else view.font,size) if y<=50 else 0.
+		tx(x+w/2+offset,y+h/2+5,s,size,GOLD if active else (IVORY if enabled else DIM.darkened(.25)))
 
 func title(it):
 	if it.x<0: return ""
@@ -197,8 +201,8 @@ func draw(h,arts=false):
 		btn(836,48,116,45,"Vật tư","tab6",tab==6)
 		btn(960,48,125,45,"Võ học","arts")
 		btn(1096,48,99,45,"Đóng","close")
-		view.box(622,108,590,568,.72,Color("7996ac"))
-		view.box(82,112,502,552,.8,Color("7996ac"),Color("142d44"))
+		view.box(622,108,590,568,.87,Color("659f99"),Color("0a202b"))
+		view.box(82,112,502,552,.87,Color("659f99"),Color("10333e"))
 		if tab==7:market.draw(self)
 		elif tab in [2,3,4,8]: forge_panel()
 		elif tab==1: pet_panel()
@@ -238,7 +242,7 @@ func compare_tip():
 	labels.merge({"tempo":"Liên kích","cast":"Thi triển","hp_regen":"Hồi HP","mp_regen":"Hồi MP","stamina":"Thể lực"})
 	for key in labels:
 		if not pr.stats.has(key):continue
-		var ratio=key in ["lifesteal","crit","haste","tempo","cast","mana_pct","vitality_pct"]
+		var ratio=key in ["lifesteal","crit","evasion","haste","tempo","cast","mana_pct","vitality_pct"]
 		var value=pr.stats[key]
 		var target=preview.values[key]
 		if is_equal_approx(float(target),float(value)):continue
@@ -329,6 +333,11 @@ func bag():
 
 func pet_panel():
 	var s=g.pet
+	if not s.owned():
+		tx(334,294,"Linh thú  ·  Cấp %d"%pr.FEATURES.pet,26,GOLD)
+		tx(334,340,"Mở túi gấm và đạt cấp yêu cầu để kết duyên.",17)
+		btn(183,388,302,44,"Xem mốc trưởng thành","milestones")
+		return
 	preview_unit(Rect2(110,132,182,182),true)
 	tx(429,167,s.name_of_form() if s.owned() else "Chưa kết duyên",20,GOLD)
 	tx(429,207,"Cấp %d    ·    Bậc %d"%[k.pet.level,k.pet.stars],17)
@@ -671,6 +680,15 @@ func press(at):
 	return true
 
 func run(cmd):
+	if cmd in ["tower","sockets","milestones"]:
+		if cmd=="sockets":g.menu("sockets")
+		else:
+			g.menu("tower")
+			g.tower.panel.select_tab(g,cmd)
+		return
+	if (cmd in ["train","star"] or (tab==1 and cmd in ["off","use"])) and not g.pet.owned():
+		report("Linh thú mở ở cấp %d"%pr.FEATURES.pet)
+		return
 	if cmd.begins_with("frag"):
 		if tab==8:fragment_action(cmd)
 		return
@@ -766,7 +784,11 @@ func run(cmd):
 		return
 	if cmd.begins_with("page"):
 		page=int(cmd.substr(4))
-		current=canopy.PAGES[page][0]
+		current=canopy.entries(self)[0]
+		return
+	if cmd.begins_with("branch"):
+		branch=int(cmd.substr(6))
+		current=canopy.entries(self)[0]
 		return
 	if cmd.begins_with("skill"):
 		current=int(cmd.substr(5))
@@ -776,7 +798,7 @@ func run(cmd):
 		return
 	if (cmd in ["study","stance"] or cmd.begins_with("bind")) and current>=400:return
 	if (cmd in ["study","stance"] or cmd.begins_with("bind")) and current>=0 and not pr.permitted(current):
-		report(pr.LESSONS[pr.requirement(current)])
+		report(pr.threshold(current)+" · "+pr.LESSONS[pr.requirement(current)])
 		return
 	if cmd=="study":
 		if current>=300:
@@ -801,7 +823,7 @@ func run(cmd):
 	var changed=false
 	if cmd.begins_with("bind"):
 		var idx=int(cmd.right(1))
-		if (current in range(18,28) or current in pr.WEAPON_NAMES) and k.available(current):
+		if (current in range(18,28) or current in pr.WEAPON_NAMES) and pr.usable(current):
 			if not pr.can_change():
 				report("Rời giao tranh và chờ hồi chiêu để đổi ô.")
 				return
@@ -838,7 +860,7 @@ func run(cmd):
 		changed=true
 	else:
 		match cmd:
-			"study": changed=k.learn((current-100)/2,current%2,j) if current>=100 else k.improve(current,j)
+			"study": changed=k.learn((current-100)/2,current%2,j,g.story.dao!=1) if current>=100 else k.improve(current,j)
 			"stance":
 				if k.rank(current)>0 and current>=28:
 					pr.stance=-1 if pr.stance==current else current

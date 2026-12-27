@@ -4,6 +4,10 @@ extends RefCounted
 const PATH="res://tools/CanhSac/Pixel/"
 const SCALE=1.5
 const Song=preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd")
+const Wardrobe=preload("res://tools/CanhSac/Pixel/VanY/collection.gd")
+var robes=preload("res://tools/CanhSac/Pixel/VanY/robes.gd").new()
+var spirit=preload("res://tools/CanhSac/Pixel/Astral/rides.gd").new()
+var rider_top=0.
 # Shared by body, wardrobe, wrist and sword. Includes the tallest hair ornaments.
 const FEMALE_SCALE=.81
 const Adjust=preload("res://codex_rules.gd")
@@ -57,7 +61,10 @@ static func prepare():
 	atlas=ImageTexture.create_from_image(image)
 
 static func portrait_texture(model=null):
-	if model and model.song_hanh:return Song.get_set(model.female).avatar()
+	if model and model.song_hanh:
+		var id=Wardrobe.portrait_id(model.wardrobe)
+		if id:return Wardrobe.avatar(id)
+		return Song.get_set(model.female).avatar()
 	prepare()
 	return avatar
 
@@ -69,8 +76,8 @@ static func combat_row(clip,d,index):
 	if not clip.ends_with("_spear"):return clips[clip][d][index]
 	var pose=clips[clip.replace("_spear","_none")][d][index].duplicate()
 	var axis=clips[clip.replace("_spear","_sword")][d][index]
-	pose[8]=pose[6]+(axis[8]-axis[6])*1.36
-	pose[9]=pose[7]+(axis[9]-axis[7])*1.36
+	pose[8]=pose[6]+(axis[8]-axis[6])*1.36*Song.Shaft.REACH
+	pose[9]=pose[7]+(axis[9]-axis[7])*1.36*Song.Shaft.REACH
 	pose[10]=axis[10]
 	return pose
 
@@ -102,6 +109,7 @@ func sample(p):
 		select("walk" if m.gait.blend<.5 else "run",d,m.gait.phase)
 	else:
 		select("idle",d,fposmod(p.t/1.5,1.))
+	tip=preload("res://shock/spear.gd").level_tip(m,tip)
 	# F, V and the skill painter multiply by mirror once after reading the wrist.
 	p.pivot=Vector2.ZERO
 	p.tilt=0.
@@ -132,7 +140,8 @@ func action(p,d,u):
 		&"cut",&"rise":
 			var phase=u
 			if m.spell_motion==115:
-				phase=remap(u,0.,.63,0.,.5) if u<.63 else remap(u,.63,1.,.5,1.)
+				const Sweep=preload("res://shock/spear.gd")
+				phase=.29*smoothstep(0.,Sweep.START,t)+.4*Sweep.progress(t)+.31*smoothstep(Sweep.END,m.duration,t)
 			elif m.action==&"rise":phase=fposmod(1.-u,1.)
 			select("cut_"+weapon,d,phase)
 		&"sunder":
@@ -168,9 +177,9 @@ func dye(p):
 		if chosen:color=Color(EDGES[chosen-1] if i==3 else DYES[chosen-1])
 		p.material.set_shader_parameter(["coat","pants","crown","weapon"][i],color)
 
-func paint(p,base=Vector2.ZERO):
+func paint(p,base=Vector2.ZERO,rider_scale=1.):
 	if p.model.song_hanh:
-		p.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+		p.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if p.model.mounted and p.model.mount_id==5 else CanvasItem.TEXTURE_FILTER_NEAREST
 		p.material=null
 		colors=-1
 	else:dye(p)
@@ -188,10 +197,16 @@ func paint(p,base=Vector2.ZERO):
 			var spot=Vector2(36*cos(p.t+2.4*i),-u*(42 if glow<3 else 108))
 			p.draw_circle(spot,1.8,Color(tint,sin(u*PI)))
 	if p.model.song_hanh:
+		var id=Wardrobe.portrait_id(style)
+		if id:
+			robes.paint(p,base,row,id,rider_scale)
+			return
+		robes.worn=0
 		var texture=Song.get_set(p.model.female).texture(row)
-		p.draw_texture_rect(texture,Rect2(base+Song.point(row,4),Vector2(row[2],row[3])*Song.SCALE),false)
+		p.draw_texture_rect(texture,Rect2(base+Song.point(row,4)*rider_scale,Vector2(row[2],row[3])*Song.SCALE*rider_scale),false)
+		Song.get_set(p.model.female).shaft.overlay(p,base,row,Song.SCALE*rider_scale)
 		return
-	p.draw_set_transform(base,0.,Vector2.ONE*SCALE*figure_scale)
+	p.draw_set_transform(base,0.,Vector2.ONE*SCALE*figure_scale*rider_scale)
 	if p.model.coat_skin>=0:Couture.layers(p,joints,true)
 	var size=Vector2(row[2],row[3])
 	p.draw_texture_rect_region(atlas,Rect2(Vector2(row[4],row[5]),size/DENSITY),Rect2(Vector2(row[0],row[1]),size),body_tint)
@@ -207,7 +222,7 @@ func paint(p,base=Vector2.ZERO):
 			p.draw_texture_rect_region(jewels,Rect2(face-Vector2(w*.5,12),Vector2(w,24)),Rect2(512,0,64,64),Color.WHITE if mask==2 else Color("48316b"))
 	p.draw_set_transform(Vector2.ZERO)
 	if spear and tip.distance_to(grip)>1.:
-		Song.draw_spear(p,grip,tip)
+		Song.draw_spear(p,grip,tip,p.model.blade_grade,p.t)
 	var amount=row[10]*.01
 	if amount<=0.:return
 	var edge=p.DYES[p.model.blade_grade] if p.model.blade_grade>0 else p.ICE
@@ -224,29 +239,33 @@ func meditate(p):
 
 const Pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")
 const RIDES=["courser","stag","bull","crane","ignis","luan","foxride"]
+
+# The billboard contains both silhouettes. Scale just the rider around the saddle.
+func rider(p,d,seat):
+	# Only the pose changes. Actual meditation would stop travel and hide the mount.
+	var lotus=p.model.flying_mount()
+	var cycle=fposmod(p.t/(2.8 if lotus else 1.5),1.)
+	if p.model.song_hanh:
+		row=Song.get_set(p.model.female).frame("sit" if lotus else "ride",d,cycle)
+		# The folded-leg frames are already grounded at the hips.
+		var offset=48.
+		# Long robes end at the hem. The default folded feet extend below the pivot.
+		if lotus:offset=9. if Wardrobe.portrait_id(p.model.wardrobe)>0 else 0.
+		var base=seat+Vector2(0,offset*Song.SCALE)*Adjust.FIGURE
+		rider_top=base.y+Song.point(row,4).y*Adjust.FIGURE
+		paint(p,base,Adjust.FIGURE)
+	else:
+		select("ride",d,fposmod(p.t/1.5,1.))
+		rider_top=seat.y-64.*Adjust.FIGURE
+		paint(p,seat+Vector2(0,46*figure_scale)*Adjust.FIGURE,Adjust.FIGURE)
+
 func mount(p):
 	var m=p.model
 	var i=m.mount_id
 	var key=RIDES[i]
 	var travel=m.ride_axis if m.ride_axis.length_squared()>.0001 else m.direction
 	var d=Pixel.heading(travel,2)
-	var move=m.stride>.14
-	var phase=m.cycle/TAU if move and i<3 else p.t*[.6,.52,.44,.84,1.15,.67,.82][i]
-	var pose=Pixel.sample(key,"walk" if move else "idle",d,phase)
-	var scale=[1.48,1.44,1.58,1.3,1.48,1.37,1.12][i]
-	scale*=Adjust.zoom("atlas/"+key)
-	var seat=Vector2(pose[6].seat[0],pose[6].seat[1])*scale
-	var r=Rect2(Vector2(pose[4],pose[5])*scale,Vector2(pose[2],pose[3])*scale)
-	p.draw_set_transform(Vector2.ZERO)
-	preload("res://tools/CanhSac/Pixel/ride_fx.gd").paint(p,i,pose,scale,travel,p.t)
-	var tint=Color.WHITE
-	if i==3 and m.wardrobe.get("plume")==1:tint=Color("ffe4ad")
-	if i==0 and m.wardrobe.get("steed")==1:tint=Color("736a98")
-	p.draw_texture_rect_region(Pixel.sets[key].texture,r,Rect2(pose[0],pose[1],pose[2],pose[3]),tint*Adjust.tint("atlas/"+key))
-	if i==6:Pixel.fox_fire(p,pose,scale,p.t)
-	if m.song_hanh:
-		row=Song.get_set(m.female).frame("ride",d,fposmod(p.t/1.5,1.))
-		paint(p,seat+Vector2(0,48*Song.SCALE))
-		return
-	select("ride",d,fposmod(p.t/1.5,1.))
-	paint(p,seat+Vector2(0,46*figure_scale))
+	var tint=Adjust.tint("atlas/"+key)*spirit.coat_tint(i,m.wardrobe)
+	var saddle=spirit.mount(p,i,d,Adjust.zoom("atlas/"+key)*m.mount_size(),tint)
+	rider(p,d,saddle)
+	spirit.foreground(p,d)

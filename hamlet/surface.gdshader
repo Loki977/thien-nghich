@@ -4,6 +4,11 @@ render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 uniform int family;
 uniform bool forbidden=false;
 uniform bool jade_city=false;
+uniform bool khe=false;
+uniform sampler2D canopy_map : filter_linear, repeat_disable;
+uniform vec2 khe_sun;
+uniform float breeze=1.;
+uniform float coverage=1.;
 uniform int season;
 uniform vec3 biome=vec3(1.0);
 uniform float map_unit;
@@ -61,6 +66,7 @@ void vertex(){
 		float strength=(family==2 ? UV.y : 1.);
 		wind+=.48*sin(wp.x*1.63+wp.z*.81-clock*3.1);
 		vec3 displacement=vec3(b*wind,.14*b*sin(3.12*clock+wp.z),b*wind*.32)*strength;
+		if(khe)displacement*=breeze;
 		if(family==2){
 			// All petals on a stem use its root so they stay attached.
 			vec2 root=UV2*map_unit;
@@ -77,6 +83,7 @@ void vertex(){
 			vec2 surge=root-gust.xy;
 			float blade=gust.z*(1.-smoothstep(.12,2.65,length(surge)));
 			float impact=skill_blast.w*(1.-smoothstep(.05,max(.1,skill_blast.z),length(root-skill_blast.xy)));
+			if(khe)thrust*=1.-riding;
 			float force=impact+thrust*(.29+.22*pace+.32*riding)+blade;
 			vec2 push=part*thrust*(.5+.38*pace+.47*riding)+normalize(surge+vec2(.001))*blade;
 			push+=normalize(root-skill_blast.xy+vec2(.001))*impact*1.8;
@@ -85,6 +92,7 @@ void vertex(){
 			displacement.y-=strength*.23*min(1.,force);
 		}
 		VERTEX+=(inverse(MODEL_MATRIX)*vec4(displacement,0.)).xyz;
+		if(khe && family==2 && hash(vec3(UV2,1.))>=coverage)VERTEX=vec3(UV2.x,-50.,UV2.y);
 	}
 }
 float jag(float x){
@@ -138,11 +146,15 @@ float brush(vec2 p){
 #include "res://hamlet/caldera.gdshaderinc"
 
 void fragment(){
-	// Dither only foreground branches over the rider, preserving depth elsewhere.
-	if(hero.y<50. && ((jade_city && (family==3 || family==4) && wp.y>hero.y+1.) || family==1 || family==5 || ((family==0 || family==10) && wp.y>hero.y+1.)) && VERTEX.z>rider.z+.1){
+	// The centre of the mask is above the feet and closer to the camera than
+	// the upright player billboard. Include that depth gap under the eaves.
+	bool obstacle=family==1 || family==5 || ((family==0 || family==10 || (jade_city && (family==3 || family==4))) && wp.y>hero.y+1.);
+	if(khe)obstacle=family!=8 && (wp.y>hero.y+.16 || family==1 || family==5);
+	if(hero.y<50. && obstacle && VERTEX.z>rider.z+(khe ? -.68 : .1)){
 		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
-		float fade=1.-smoothstep((forbidden || jade_city) ? 1.45 : .82,(forbidden || jade_city) ? 3.25 : 1.68,length(rel*vec2(1.,.78)));
-		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*.99)discard;
+		bool wide=forbidden || jade_city || khe;
+		float fade=1.-smoothstep(wide ? 1.45 : .82,wide ? 3.25 : 1.68,length(rel*vec2(1.,.78)));
+		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*(khe ? 1. : .99))discard;
 	}
 	if(pit.z>0. && wp.y<pit.w+1.95 && distance(wp.xz,pit.xy)<pit.z) discard;
 	float g=hash(floor(wp*18.));
@@ -165,6 +177,7 @@ void fragment(){
 		float shade=broad*.53+medium*.31+fine*.16;
 		float clearing=smoothstep(.24,.81,shade);
 		vec3 grass=mix(paint*vec3(.68,.78,.88),paint*vec3(1.16,1.13,1.04),clearing);
+		if(khe)grass=mix(vec3(.12,.39,.31),vec3(.69,.84,.40),clearing);
 		grass+=vec3(.059,.049,.022)*smoothstep(.62,.79,medium*.62+fine*.38);
 		grass*=.93+fine*.09+g*.05;
 		float edge=UV.x-6.55+UV.y*2.6+(medium-.5)*2.9+(fine-.5)*1.3;
@@ -174,7 +187,7 @@ void fragment(){
 		soil*=1.-.10*verge;
 		base=mix(grass*(1.-.12*verge),soil,track);
 		float cloud=brush(p*.072+vec2(clock*.034,clock*.022));
-		base*=mix(vec3(.79,.87,.95),vec3(1.02,1.,.96),smoothstep(.22,.64,cloud));
+		if(!khe)base*=mix(vec3(.79,.87,.95),vec3(1.02,1.,.96),smoothstep(.22,.64,cloud));
 	}
 	if(family==6){
 		float stratum=brush(vec2(wp.x+wp.z,wp.y*2.1)+brush(wp.xz*2.3));
@@ -192,7 +205,7 @@ void fragment(){
 	float from_focus=-VERTEX.z-focus_depth;
 	float mist=smoothstep(3.,48.,from_focus)*.83;
 	if(family==6) mist=max(mist,.22);
-	if(family!=4 && family!=7){
+	if(!khe && family!=4 && family!=7){
 		float cloud=brush(wp.xz*.119+vec2(clock*.02,clock*.011))+.14*sin(wp.z*.53);
 		float sun=smoothstep(.31,.72,cloud+.1*(patches-.5));
 		base*=vec3(.92,.96,.97)+vec3(.135,.078,.016)*sun;
@@ -210,8 +223,30 @@ void fragment(){
 		if(season==1)base*=vec3(.87,1.05,.97);
 		if(season==2){
 			float leaf=family==8?.16:.57;
+			if(khe)leaf=(family==1 || family==5) ? .54*smoothstep(.0,.2,paint.r-paint.g) : .04;
 			base=mix(base,vec3(1.18,.58,.16)*max(base.g,base.r)*1.36,leaf*(.63+patches*.44));
 		}
+	}
+	if(khe && family!=4 && family!=7){
+		vec2 p=wp.xz;
+		vec2 uv=(p*vec2(8.,4.64)+32.)/vec2(1088.,464.);
+		vec3 shade=texture(canopy_map,uv).rgb;
+		float grove=texture(canopy_map,uv+vec2(khe_sun.x*.018,-.009)).g;
+		float cloud=.5+.26*sin(p.x*.21+clock*.19)+.24*cos(p.y*.17+p.x*.11+clock*.14);
+		float sun=khe_sun.y*(.18+.82*smoothstep(.18,.72,cloud));
+		float dapples=brush(p*1.17+vec2(sin(clock*1.2+p.y),cos(clock*.81+p.x))*.14*breeze);
+		float canopy=grove*(1.-smoothstep(2.,6.,wp.y));
+		float spots=smoothstep(.50,.78,dapples)*canopy;
+		if(family==1 || family==5){
+			if(paint.g>paint.r)base*=vec3(.78,1.13,1.13);
+			else base=mix(base,vec3(1.,.57,.47),.18);
+		}
+		if(family==0 && paint.b>paint.r)base*=vec3(.88,1.27,1.19);
+		if(family==3 && wp.y<1.6)base=mix(base,vec3(.72,.74,.71)*(.81+.27*base.g),.28);
+		base*=1.-(.37*shade.r+.25*shade.b)*(1.-smoothstep(.7,3.,wp.y));
+		base*=mix(vec3(.73,.88,1.04),vec3(1.21,1.18,1.06),sun*(1.-canopy*.81));
+		base+=vec3(.39,.36,.17)*spots*sun;
+		mist=max(mist,.18*smoothstep(1.,19.,from_focus));
 	}
 	if(season==3 && family!=4 && family!=7 && family!=9){
 		float up=clamp((INV_VIEW_MATRIX*vec4(NORMAL,0.)).y,0.,1.);

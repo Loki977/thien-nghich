@@ -288,8 +288,8 @@ func text_for(g,s):
 		"survey":return g.estate.SURVEY[n-1][3]
 		"talk":return "Gặp "+g.z.PEOPLE[n]
 		"fly":return "Space · Bay ở "+g.z.NAMES[n]
-		"pet_order":return "Z hoặc X · Chọn điểm ra chiêu"
-		"ride":return "Y · Cưỡi lộc ở Kim Diệp"
+		"pet_order":return "Z/X · Chọn điểm ra chiêu" if g.gear.feature("pet") else "Đạt cấp 5 để gọi linh thú"
+		"ride":return "Y · Cưỡi lộc ở Kim Diệp" if g.gear.feature("mount") else "Đạt cấp 10 để cưỡi thú"
 		"sit":return "N · Thiền %d giây"%n
 		"skill":return "Q · %s ×%d"%[("Thần Vực" if wave_path()==1 else "Thánh Triệu") if dao==1 else ("Xuyên hàng" if wave_path()==0 else "Dùng kiếm khí"),n]
 		"herb":return "E · Hái Linh Thảo ×%d"%n
@@ -430,7 +430,7 @@ func command(g,id):
 			path_changed=true
 			pending=-1
 			g.hero.path_dye=g.hero.ROBES[dao]
-			g.gear.refresh()
+			g.gear.open_arts()
 			g.hp=minf(g.hp,g.maxhp())
 			g.qi=minf(g.qi,g.maxqi())
 			g.save_state()
@@ -449,7 +449,7 @@ func command(g,id):
 				g.hero.path_dye=g.hero.ROBES[n]
 			else:ending=n
 			sync(g)
-			g.gear.refresh()
+			g.gear.open_arts()
 			g.save_state()
 			g.music.play("ring")
 			return

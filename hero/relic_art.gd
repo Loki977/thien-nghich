@@ -232,6 +232,11 @@ func pose(i,t,u,attack):
 	angle+=m[4]*(smoothstep(0.,1.,u) if absf(m[4])==TAU else pulse)
 	return Vector3(x,y,angle)
 
+func prism(h,p,v,c):
+	var a=v.orthogonal()*.39
+	h.draw_colored_polygon([p+v,p+a,p-v],c)
+	h.draw_colored_polygon([p+v,p-a,p-v],Color(c.lightened(.63),c.a))
+
 func paint(h,i,tint,p,size,t,fx=true,angle=0.):
 	var s=size/160.
 	var tex=sprite(i,tint)
@@ -255,34 +260,40 @@ func paint(h,i,tint,p,size,t,fx=true,angle=0.):
 			var col=Color(tint.lightened(.35),a)
 			match element(i):
 				"Hỏa":
-					h.draw_line(q,q+Vector2(sin(t*7.+j)*3,12)*s,col,1.6)
+					prism(h,q,Vector2(sin(t*7.+j)*2,6)*s,col)
 					h.draw_circle(q,2.*s,Color("ffe496",a))
 				"Thủy":h.draw_arc(q,4*s,0,TAU,9,col,1.)
 				"Thổ":h.draw_rect(Rect2(q,Vector2(4,4)*s),col)
-				"Kim":h.draw_line(q,q+Vector2(0,10)*s,col,1.)
+				"Kim":prism(h,q,Vector2(0,6)*s,col)
 				"Quang":
-					h.draw_line(q-Vector2(4,0)*s,q+Vector2(4,0)*s,col,1.)
-					h.draw_line(q-Vector2(0,6)*s,q+Vector2(0,6)*s,col,1.)
+					prism(h,q,Vector2(4,0)*s,col)
+					prism(h,q,Vector2(0,6)*s,col)
 				"Lôi":
 					h.draw_polyline(PackedVector2Array([q+Vector2(-3,6)*s,q,q-Vector2(4,0)*s,q+Vector2(3,-7)*s]),col,1.)
 				"Mộc":h.draw_arc(q,4*s,t,t+PI,5,col,1.7)
 				"Băng":
 					for l in 3:
 						var v=Vector2.from_angle(l*PI/3.)*4.*s
-						h.draw_line(q-v,q+v,col,1.)
+						prism(h,q,v,col)
 			h.draw_circle(q,.65+s*a,col)
 	h.draw_texture_rect(tex,Rect2(-32*s*width_scale,-80*s,64*s*width_scale,160*s),false)
 	if fx:
 		var q=Vector2(0,70)*s
 		var r=(6.+4.*sin(4.*t))*s
-		h.draw_line(q-Vector2(r,0),q+Vector2(r,0),Color.WHITE,1.)
-		h.draw_line(q-Vector2(0,r),q+Vector2(0,r),Color.WHITE,1.)
+		prism(h,q,Vector2(r,0),tint)
+		prism(h,q,Vector2(0,r),Color.WHITE)
 	h.draw_set_transform(Vector2.ZERO)
 
 func trail(w,pts,c,k):
 	w.draw_polyline(pts,Color(c,c.a*.28),8*k)
 	w.draw_polyline(pts,c,3*k)
 	w.draw_polyline(pts,Color(c.lightened(.8),c.a),1.*k)
+
+func crescent(w,start,control,end,c,k):
+	var pts=PackedVector2Array()
+	for step in 11:pts.append(start.bezier_interpolate(control,control,end,step*.1))
+	trail(w,pts,c,k*.73)
+	prism(w,pts[5],(control-pts[5]).normalized()*k*4.,c)
 
 func unleash(w,i,origin,dest,u,k,col):
 	var fade=sin(PI*pow(u,.65))
@@ -313,24 +324,28 @@ func unleash(w,i,origin,dest,u,k,col):
 		var v=Vector2.from_angle(TAU*j/10.+i+u*(i%4))*k
 		var q=dest+v*(10.+u*36.)
 		match i:
-			0:w.draw_line(q,q-Vector2(0,16)*k,c,2.)
+			0:prism(w,q,Vector2(sin(j+u*8.)*4,-9)*k,c)
 			3:
-				w.draw_line(dest-side*48*k,dest+side*48*k,c,2.)
+				crescent(w,dest-side*48*k,dest+axis*33*k,dest+side*48*k,c,k)
 				break
 			14:
 				for offset in [-1,1]:
 					var slash=side.rotated(offset*.54)*k*42
-					w.draw_line(dest-slash,dest+slash,c,1.6)
+					crescent(w,dest-slash,dest+axis*offset*26*k,dest+slash,c,k)
 				break
 			5,11,12:w.draw_arc(dest,(18+u*26)*k,j*.628-u*5.,j*.628+.46-u*5.,6,c,2.*k)
 			8:w.draw_arc(q,5*k,u*3.,PI+u*3.,6,c,2.)
-			10,17:w.draw_line(q,q+v*(j%3*8+4),c,2.*k)
+			10,17:prism(w,q,v*(j%3*5+4),c)
 
 func shield(w,i,center,u,k,col):
 	var c=Color(col,sin(PI*pow(u,.7)))
 	var n={1:3,2:2,4:12,6:4,7:6,9:8,13:7,15:5,16:2}[i]
 	var radius=(32.+13.*sin(PI*u))*k
 	w.draw_circle(center,radius,Color(col,c.a*.12))
+	for step in 2:
+		var start=step*PI+u*TAU
+		w.draw_arc(center,radius*1.14,start,start+2.41,24,Color(col.lightened(.45),c.a*.75),2.*k,true)
+		prism(w,center+Vector2.from_angle(start)*radius*1.14,Vector2.from_angle(start+PI*.5)*k*7.,c)
 	w.draw_arc(center,radius,0,TAU,56,c,1.8*k)
 	for j in n:
 		var a=TAU*j/n-u*(1.+i%5)
@@ -340,13 +355,13 @@ func shield(w,i,center,u,k,col):
 		match i:
 			1:w.draw_arc(center,radius*(1.+.11*j),a,a+1.6,20,c,3.*k)
 			2:w.draw_arc(center,radius*1.14,a,a+2.6,24,c,4.*k)
-			4:w.draw_line(q,center+v*1.3,c,2.*k)
+			4:prism(w,q,v*.17,c)
 			6:w.draw_arc(q,10.*k,0,TAU,12,c,2.*k)
 			7:
-				w.draw_line(q,b,c,2.*k)
+				crescent(w,q,center+(q.lerp(b,.5)-center)*1.22,b,c,k)
 				w.draw_colored_polygon(PackedVector2Array([q-v.orthogonal()*.1,q+v.orthogonal()*.1,q+v*.36]),c)
-			9:w.draw_line(q,center+v.rotated(PI*.75),c,1.4*k)
-			13:w.draw_line(q,center+v.rotated(.4)*1.34,c,3.*k)
+			9:crescent(w,q,center+v.rotated(.42)*1.22,b,c,k)
+			13:crescent(w,q,q+v*.32,center+v.rotated(.4)*1.34,c,k)
 			15:trail(w,PackedVector2Array([q,q.lerp(b,.35)+v*.23,q.lerp(b,.52),b]),c,k)
 			16:w.draw_arc(center,radius*(1.1+.15*j),a,a+PI*.82,20,c,2.*k)
 		w.lit(q,18.*k,c)

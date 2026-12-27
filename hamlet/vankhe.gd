@@ -47,6 +47,9 @@ var actor_screens={}
 var scales={}
 var wheel
 var crowd
+var grove
+var sunlight=preload("res://hamlet/day_shafts.gd").new()
+var drift=preload("res://hamlet/season_drift.gd").new()
 var active=false
 var cam
 var ripple_pos=Vector3.ZERO
@@ -204,6 +207,8 @@ func backdrop():
 func create(scene):
 	w=scene
 	cam=w.camera
+	zoom=w.z.default_zoom()
+	target_zoom=zoom
 	prepare()
 	terrain()
 	court()
@@ -235,6 +240,8 @@ func create(scene):
 	add_child(crowd)
 	crowd.setup(self)
 	woodland()
+	grove=preload("res://hamlet/khe_grove.gd").new()
+	grove.build(self)
 	var seed_before=rng.state
 	for loc in [[621,58,4,.84],[651,111,3,.72],[765,98,5,.93],[932,101,4,.82]]:
 		for side in [-1,1]:
@@ -376,7 +383,7 @@ func draw_boss(src,feet):
 	if pose.key=="deva":
 		# Compare idle silhouettes at equal depth. Never rescale with each step,
 		# breathing frame, flash or spell. The tails foreshorten on rear views.
-		var base_height=80.*preload("res://tools/CanhSac/Pixel/actor.gd").SCALE*player[1].scale.y*player[0].pixel_size
+		var base_height=80.*preload("res://tools/CanhSac/Pixel/actor.gd").SCALE*.2148
 		var source_height=pose.MAIDEN_HEIGHT if pose.human else [170.,165.,152.,144.,129.,130.,139.,161.][pose.direction]
 		var factor=base_height*(3. if pose.human else 9.)/(.466*Beasts.SCALE[pose.key]*source_height)
 		sprite.scale=Vector3(factor,factor,1.)
@@ -396,6 +403,7 @@ func draw_boss(src,feet):
 	actor.queue_redraw()
 
 func set_active(on):
+	if grove:grove.active(self,on)
 	if on:
 		preload("res://tools/CanhSac/Pixel/beasts.gd").enter_map(w.z.id,w.g.pet.owned())
 	if on:field_sprites.prepare(w.z.camps)
@@ -452,6 +460,9 @@ func pixel_scale(pos):
 	if not scales.has(pos):scales[pos]=scale_at(actor_point(pos,0.)/8.)
 	return scales[pos]
 
+func figure_scale(pos):
+	return pixel_scale(pos)*Adjust.FIGURE
+
 func scale_at(point):
 	var p=cam.to_local(point)
 	return lens_zoom*depth/maxf(depth*.45,-p.z)
@@ -476,11 +487,37 @@ func pick(screen):
 		p=ray+dir*((h-ray.y)/dir.y)
 	return Vector2(p.x,p.z*D)*L.S
 
+func size_rider(g):
+	# Padding only. Long thrusts can reach ±152 px and overhead cuts -186 px.
+	var spear=not g.mounted and (g.hero.weapon==7 or g.hero.spirit_weapon==7 or g.hero.spell_motion in [114,115])
+	var frame_size=Vector2i(672 if spear else 512,512 if spear else 448)
+	var baseline=frame_size.y-112
+	var density=2.
+	if g.mounted:
+		var flying=g.hero.flying_mount()
+		# Keep the displayed world scale while limiting off-screen fill cost.
+		density=1.5
+		frame_size=Vector2i(1008,768) if flying else Vector2i(768,528)
+		baseline=564 if flying else 444
+	# A mounted frame includes the whole animal. Keep its original world scale.
+	player[0].pixel_size=.2148/density*(1. if g.mounted else Adjust.FIGURE)
+	if player[2].size!=frame_size:
+		player[1].scale=Vector2.ONE*density
+		player[2].size=frame_size
+		player[1].position=Vector2(frame_size.x*.5,baseline)
+		player[0].offset.y=player[1].position.y-frame_size.y*.5
+
+# HUD and silhouette must use the projected billboard scale at the actual altitude.
+func player_pixel_scale():
+	var point=player[0].global_position
+	return player[1].scale.x*player[0].pixel_size*810./(16.*tan(deg_to_rad(cam.fov*.5))*maxf(1.,-cam.to_local(point).z))
+
 # Hide ground effects only behind the actual pixels of the animated hero.
 func mask_hero(mat):
 	var point=player[0].global_position
-	var pixels=player[1].scale.x*player[0].pixel_size*810./(16.*tan(deg_to_rad(cam.fov*.5))*maxf(1.,-cam.to_local(point).z))
+	var pixels=player_pixel_scale()
 	mat.set_shader_parameter("silhouette",player[2].get_texture())
+	mat.set_shader_parameter("actor_rect",Vector4(player[1].position.x,player[1].position.y,player[2].size.x,player[2].size.y)/player[1].scale.x)
 	mat.set_shader_parameter("feet",cam.unproject_position(point))
 	mat.set_shader_parameter("pixels",pixels)
 	return pixels
@@ -490,6 +527,26 @@ func actor_point(pos,height):
 	var q=world_point(pos,height+preload("res://hamlet/transit.gd").lift(self,pos))
 	if is_instance_valid(pit): q.y-=pit.ground_drop(q)
 	return q
+
+var cloud_deck:MeshInstance3D
+
+func clouds(g,weight):
+	if weight<=0.:
+		if cloud_deck:cloud_deck.hide()
+		return
+	if not cloud_deck:
+		cloud_deck=MeshInstance3D.new()
+		cloud_deck.mesh=PlaneMesh.new()
+		cloud_deck.mesh.size=Vector2(1900,1900)
+		cloud_deck.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://hamlet/cloud_deck.gdshader")
+		cloud_deck.material_override=mat
+		add_child(cloud_deck)
+	cloud_deck.position=actor_point(g.p,60.)
+	cloud_deck.visible=true
+	cloud_deck.material_override.set_shader_parameter("opacity",weight)
+	cloud_deck.material_override.set_shader_parameter("haze",Color("495575") if g.estate.is_night() else Color("d1e5eb"))
 
 func set_view(dt):
 	var g=w.g
@@ -525,6 +582,9 @@ func set_view(dt):
 	framing=base_zoom if g.z.forest else lerpf(framing,arena_lens,arena_weight)
 	var sailing=g.panel=="barge" and crowd!=null
 	if sailing:framing=lerpf(framing,crowd.cruise.zoom,crowd.cruise.blend)
+	var cloud_weight=smoothstep(83.,132.,g.hero.lift)
+	clouds(g,cloud_weight)
+	framing*=1.-.075*cloud_weight
 	lens_zoom=framing
 	# Keep the camera on a fixed plane. Only the vertical field of view changes.
 	var angle=rad_to_deg(2.*atan(810./(2.*depth*L.S*8.*framing)))
@@ -545,7 +605,7 @@ func set_view(dt):
 	var shake=Vector2.from_angle(g.clock*432.)*g.shake
 	look.y+=g.hero.ride/8.*.68
 	if g.trial.active:look.y+=g.hero.elevation/8.*.65
-	var offset=lerpf(111.,172./arena_ratio,arena_weight)/base_zoom
+	var offset=lerpf(77. if grove else 111.,172./arena_ratio,arena_weight)/base_zoom
 	cam.position=look+rot.z*depth+rot.y*(offset/(L.S*8.))+(rot.y*shake.y-rot.x*shake.x)/(L.S*8.*framing)
 	if crowd:crowd.tick(dt,rot)
 	if wheel: wheel.rotation.x=g.clock*.39
@@ -563,11 +623,7 @@ func set_view(dt):
 	dye=dye.lerp(Color(1.8,1.64,1.32,dye.a),g.path_arts.wings.focus)
 	player[0].modulate=Color(dye,dye.a*presence)
 	player[0].alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED if presence<1. else SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	# Nine tails span up to 141 source pixels on either side of the saddle.
-	var rider_width=672 if g.mounted and g.hero.mount_id==6 else 512
-	if player[2].size.x!=rider_width:
-		player[2].size=Vector2i(rider_width,448)
-		player[1].position.x=rider_width*.5
+	size_rider(g)
 	player[0].visible=presence>.001 and (not g.arts.solar or g.arts.sun_height<.92)
 	if g.arts.solar:player[0].position.y+=g.arts.sun_height*68.
 	player[1].queue_redraw()
@@ -585,7 +641,7 @@ func set_view(dt):
 		var size=.46+.48*(1.-exp(-rank*.19))+.009*rank
 		var charge=g.recall_time/g.RECALL_TIME if recalling else -1.
 		if recalling:size=1.15+.31*smoothstep(0.,.18,charge)+.18*charge
-		seal_ring[0].scale=Vector3.ONE*size
+		seal_ring[0].scale=Vector3.ONE*size*(1. if g.mounted else Adjust.FIGURE)
 		seal_ring[1].sync(rank,g.hero.phase,charge)
 	var pet_on=not sailing and g.warp_t<=0. and not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
@@ -657,8 +713,9 @@ func set_view(dt):
 		pair[0].visible=true
 		pair[0].position=feet+rot.z*1.12
 		pair[0].scale=Vector3(src.scale.x,src.scale.y,1.)/(1.88 if src.kind in [1,2,3,21,22] else 1.68)
+		if not creep:pair[0].scale*=Adjust.FIGURE
 		pair[0].modulate=src.modulate
-		style_card(pair[0],("creep/" if creep else "npc/")+str(src.kind))
+		style_card(pair[0],("creep/" if creep else "npc/")+str(src.get_meta("npc_id",src.kind)))
 		var enemy=creep
 		pair[0].flip_h=enemy and src.facing<0
 		var texture=pair[2].get_texture()
