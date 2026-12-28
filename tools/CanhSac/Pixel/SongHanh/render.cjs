@@ -37,7 +37,7 @@ const wrap=pal('51526a 787e92 9da3b2 bbc4cc d5dde1 e6edef f2f7f9')
 const deep=pal('191534 241c51 372771 473591 5843b6 7761d8 a990f4')
 const gold=pal('51342b 875030 b07835 e3a547 f8cc70 ffe9a6 fff5d6')
 const metal=pal('243451 406583 729bb3 94cce0 caf5ff f7feff ffffff')
-const skin=pal('754450 b16e6a da9d89 f4bfa8 ffdac6 ffe6d4 fff2e4')
+const skinBase=pal('754450 b16e6a da9d89 f4bfa8 ffdac6 ffe6d4 fff2e4')
 const red=pal('4b1127 821d37 a82b42 c43b43 ed5851 ff835e ffbb86')
 function fade(a,b,u){return a.map((c,i)=>[0,8,16].reduce((v,n)=>v|(round(mix(c>>n&255,b[i]>>n&255,u))<<n),0))}
 // The project's fixed RGBA8 non-interlaced sheet. Baking the extra moves
@@ -65,8 +65,9 @@ function readHeads(buf){
  }
  return {width,data}
 }
-const atlas=readHeads(fs.readFileSync(__dirname+'/heads.png'))
+let atlas
 function headTile(g,d){
+ atlas??=readHeads(fs.readFileSync(__dirname+'/heads.png'))
  const cx=[[202,602,1004,1389,1779],[202,601,986,1375,1764]][g][d],cy=g?599:199
  const out=[]
  for(let j=-44;j<36;j++)for(let i=-42;i<42;i++){
@@ -86,9 +87,10 @@ function headTile(g,d){
  }
  return out
 }
-const heads=[0,1].map(g=>[0,1,2,3,4].map(i=>headTile(g,i)))
+const heads=[[],[]]
 const depth=new Float32Array(W*H),color=new Uint32Array(W*H)
-function render(f,dir,clip,t,carry='',separate=false,detached=false){
+function render(f,dir,clip,t,carry='',separate=false,detached=false,costume=null){
+ const skin=costume?costume.complexion[+f]:skinBase
  depth.fill(-1000)
  let l=W,r=0,top=H,bot=0
  const a=dir*PI/4, ca=cos(a),sa=sin(a),P=pose(f,clip,t,carry),{roll,hip}=P
@@ -230,6 +232,9 @@ function render(f,dir,clip,t,carry='',separate=false,detached=false){
    sweep(path,f?purple:gold,7)
   }
  }
+ const outfit=costume?.({f,P,clip,dir,body,trail,pipe,sweep,orb,line,quad,shade,add,sub,mul,unit,lerp,yaw,tilt,cross,skin,pal})
+ if(outfit)outfit.dress()
+ else{
  if(!separate){
   if(f)mantle()
   streamers()
@@ -294,10 +299,10 @@ function render(f,dir,clip,t,carry='',separate=false,detached=false){
  }
  skirt()
  // Robe, binding, overlapping cross collar.
- sweep([[body(0,5,0),14,11],[body(0,16,0),14,11],[body(0,22,f?2:0),f?17:16,f?14.5:11.5],[body(0,26,f?3:0),f?18.8:17,f?17.8:12],[body(0,30,f?4:0),f?19:18,f?18.5:12],[body(0,34,f?3:0),f?18.5:18,f?18:12],[body(0,41,f?1.1:0),18,11],[body(0,47,0),8,7]],cloth,24)
+ sweep([[body(0,5,0),14,11],[body(0,16,0),14,11],[body(0,22,f?1.5:0),f?16.5:16,f?13.5:11.5],[body(0,26,f?2:0),f?18:17,f?16:12],[body(0,30,f?3:0),18,f?16.5:12],[body(0,34,f?2:0),18,f?16:12],[body(0,41,f?1.1:0),18,11],[body(0,47,0),8,7]],cloth,24)
  pipe(body(0,43,0),body(0,58,0),6,6,skin)
  for(let s of [1,-1]){
-  const pts=s===1?[[ -8,48,5],[-6,40,11],[1,32,f?21:13],[4,24,14]]:[[9,48,4],[6,40,13],[1,30,f?22:15],[-5,20,f?15:14],[-8,13,12]]
+  const pts=s===1?[[ -8,48,5],[-6,40,11],[1,32,f?18:13],[4,24,14]]:[[9,48,4],[6,40,13],[1,30,f?19:15],[-5,20,14],[-8,13,12]]
   let strip=pts.map(p=>[body(...p),f?2.5:4.1,1.2])
   sweep(strip,f?deep:black,10,-1)
   sweep(strip.map(([p,w])=>[add(p,yaw([f?-1.1*s:-1.3,0,1.22],twist)),w*.83,1.22]),f?wrap:jade,10)
@@ -307,15 +312,21 @@ function render(f,dir,clip,t,carry='',separate=false,detached=false){
    const path=[]
    for(let k=0;k<=18;k++){
     const b=(k/18-.5)*PI
-    path.push([body(18.6*sin(b),25.2+j*5.0+sin(b)*(4+j*3),2.7+(j?20:18.3)*cos(b)),j?4.2:3.5,j?1.44:1.44])
+    path.push([body(17.7*sin(b),25.2+j*5.0+sin(b)*(4+j*3),2+(j?17.7:16.5)*cos(b)),j?4.2:3.5,1.44])
    }
    sweep(path,wrap,12,.06,up)
    if(j)for(let k=1;k<path.length;k++)
     line(add(path[k-1][0],[0,3,1]),add(path[k][0],[0,3,1]),wrap[1])
   }
+  // Follow the robe surface so the neckline turns and bends with the shoulders.
+  const opening=[[7,49,5],[7.6,45,10.5],[5.4,41,14.4],[0,36,18]]
   for(let s of [-1,1]){
-   sweep([[body(11*s,46,4),3.1],[body(15*s,39,10),3],[body(16*s,34,13),2.6],[body(16*s,25,10),1.4]],deep,10,-1.45)
-   const lapel=[body(s*7,49,5),body(s*6.6,45,10),body(s*4,41,14.2),body(s*.9,37,19.4)]
+   sweep([[body(11*s,46,4),3.1],[body(15*s,39,10),3],[body(16*s,34,11),2.6],[body(16*s,25,9),1.4]],deep,10,-1.45)
+   const lapel=opening.map(([x,y,z])=>body(s*x,y,z))
+   for(let i=1;i<opening.length;i++){
+    const center=([,y,z])=>body(0,y,z+.3)
+    quad(center(opening[i-1]),lapel[i-1],lapel[i],center(opening[i]),skin[i===1?3:5])
+   }
    sweep(lapel.map(p=>[p,1.6]),purple,8,-.8)
   }
  }
@@ -342,10 +353,12 @@ function render(f,dir,clip,t,carry='',separate=false,detached=false){
   orb(add(knot,[0,0,3]),3,purple);orb(add(knot,[0,0,5]),1.4,gold)
  }
 
+ }
  function weapon(){
   const {grip,axis,spear}=P
   const at=d=>add(grip,mul(axis,d)),rod=(a,b,w,h,m)=>pipe(at(a),at(b),w,h,m,10)
   const right=unit(cross(axis,abs(axis[0])<.91?side:up)),edge=unit(cross(axis,right))
+  if(outfit&&!spear)return outfit.sword(at,rod,right,edge)
   if(spear){
    rod(-52,130,2.15,1.85,black);rod(-56,-50,1,3,gold)
    for(let i of [-50,-14,4,64,68,113,119,126])rod(i,i+2,2.32,2.32,gold)
@@ -374,6 +387,8 @@ function render(f,dir,clip,t,carry='',separate=false,detached=false){
   const seal=i===0?cast:0, armed=attack&&(i===0||P.spear&&!carry)
   // Split bell sleeves: cuffs remain normal to the forearm through flexion.
   const below=unit(sub(w,q)),end=lerp(w,q,.24)
+  if(outfit)outfit.arm(p,q,w,s)
+  else{
   const path=[[p,7.2],[lerp(p,q,.36),7.6],[q,7],[lerp(q,end,.6),8.3],[end,f?11.8:10],[w,f?12.2:10.3]]
   orb(p,7.3,cloth)
   sweep(path,(k,j)=>k===5?trim:cloth,16,0,front)
@@ -385,6 +400,7 @@ function render(f,dir,clip,t,carry='',separate=false,detached=false){
    line(peak,left,deep[1]);line(peak,right,deep[2])
   }
   pipe(w,add(w,mul(below,.7)),f?10:8.5,8,f?deep:black)
+  }
   pipe(w,h,3.8,3.3,skin)
   if(armed){
    const ax=fist?side:P.axis
@@ -427,17 +443,17 @@ function render(f,dir,clip,t,carry='',separate=false,detached=false){
  }
  const pole=ca*sin(theta)*co+si*cos(theta)
  if(fold>.04&&abs(pole)>.77&&abs(sa)<.01)d=4
- const tile=heads[+f][min(d,8-d)]
+ const view=min(d,8-d)
  const cs=cos(angle),sn=sin(angle)
  const crown=fold>.04&&abs(sa)<.01?smooth(.67,.99,abs(pole)):0
  // Sample a continuous local head plane at pixel centres; never leave holes from forward rotation.
- const stamp=stampFor(tile)
+ const stamp=outfit?outfit.paintHead(view):stampFor(heads[+f][view]??=headTile(+f,view))
  let cx=round(center[0]),cy=round(center[1])
  if(!separate)for(let y=-55;y<=55;y++)for(let x=-55;x<=55;x++){
   let u=round((x*cs+y*sn)*(d>4?-1:1)),v=round(y*cs-x*sn-14*crown)
   if(abs(u)>41||abs(v)>43)continue
   let c=stamp[(v+44)*84+u+42]
-  if(seated&&d===0){
+  if(seated&&d===0&&!outfit){
    // Closed eyelids, drawn below the existing brow in local face coordinates.
    const x=abs(u),y=v-(f?1:0)
    if(x>=3&&x<=(f?14:15)&&y>=6&&y<=14){

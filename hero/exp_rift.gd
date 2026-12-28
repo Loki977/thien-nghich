@@ -6,6 +6,12 @@ const WAVES=12
 const POINTS=WAVES*7 # four ordinary targets and one elite worth three
 const RATE=[10,15,20,30]
 const LABEL=["×1","×1,5","×2","×3"]
+var daily=preload("res://hero/daily.gd").new()
+var run=""
+var smith=null
+var garden=Vector2.ZERO
+var vitality=100
+var seals=[]
 var active=false
 var tier=5
 var bottle=0
@@ -44,8 +50,36 @@ func reward(g):
 	return roundi(g.need()*.12*RATE[bottle]/(10.*(1+gap)))
 
 func command(g,action):
+	if active:
+		if g.panel!="" or seals.is_empty() or left<=0. or g.hp<=0:return
+		if action==seals.front():seals.pop_front()
+		elif run=="scroll" and action in ["Kim","Mộc","Thủy"]:left=maxf(0.,left-5.)
+		return
 	if g.panel!="exp_rift":return
 	note=""
+	if action in ["exp","runs","day","event","bonds","mail"]:
+		daily.page=action
+		return
+	if daily.page=="bonds" and action.begins_with("quest_"):
+		var key=action.trim_prefix("quest_")
+		if key in daily.Affinity.CAST and daily.state(g).get("bonds",{}).get(key,{}).get("count",0)>=3:
+			daily.selected=daily.Affinity.CAST[key].run
+			daily.page="runs"
+		return
+	if daily.page=="runs":
+		var key=action.trim_prefix("pick_")
+		if key in daily.RUNS:daily.selected=key
+		elif action in ["combine","feed"]:note=daily.use_reward(g,action)
+		elif action in ["enter","sweep"]:
+			note=daily.enter(g,action=="sweep")
+			if note=="" and action=="enter":
+				tier=g.cultivation.realm
+				bottle=0
+				begin(g,daily.selected)
+		return
+	if daily.page!="exp":
+		note=daily.act(g,action)
+		return
 	if action.begins_with("tier"):
 		tier=clampi(int(action.substr(4)),5,14)
 	elif action.begins_with("rate"):
@@ -61,36 +95,82 @@ func command(g,action):
 			if bottle:d.stock[bottle]+=1
 			note="Không lưu được lượt · Chưa trừ bình"
 			return
-		left=SECONDS
-		points=0
-		waves=0
-		delay=0.
-		budget=reward(g)
-		origin=g.z.field_id
-		g.menu("")
-		active=true
-		g.change_zone(1)
-		spawn(g)
+		begin(g,"")
+
+func begin(g,key):
+	run=key
+	vitality=100
+	seals.clear()
+	left=daily.RUNS[run].seconds if run else SECONDS
+	points=0
+	waves=0
+	delay=0.
+	budget=0 if run else reward(g)
+	origin=g.z.field_id
+	g.menu("")
+	active=true
+	g.change_zone(1)
+	spawn(g)
 
 func prepare(z):
-	z.instance_name="Linh Cảnh · Tu luyện"
+	z.instance_name=daily.RUNS[run].name if run else "Linh Cảnh · Tu luyện"
 	z.camps.clear()
 	z.herbs.clear()
 	z.rocks.clear()
 	z.gates.clear()
 	z.portals.clear()
 	z.spawn=Vector2(z.nearest(z.xy(305,187)))*z.STEP
+	if run=="garden":
+		garden=z.spawn
+		z.spawn=Vector2(z.nearest(garden+Vector2(0,152)))*z.STEP
+
+func plants():
+	return ceili(vitality/20.)
+
+func damage_garden(g,e):
+	if not active or run!="garden" or vitality<=0:return
+	var before=plants()
+	vitality=maxi(0,vitality-5)
+	g.effect("claw",garden,.26,"ff9973",e.p.direction_to(garden),38.)
+	g.burst(garden,7,"86efb0",95.)
+	if plants()<before:g.show_text(garden-Vector2(0,70),"Mất 1 luống","ff9275")
 
 func spawn(g):
 	waves+=1
-	var pack={"center":g.p,"radius":335.,"alert":true,"count":5}
+	var pack={"center":garden if run=="garden" else g.p,"radius":335.,"alert":true,"count":5}
 	g.packs.append(pack)
 	for j in 5:
 		var at=g.camp_spot(pack,j)
-		g.add_foe(5 if j==2 else 4,at,[4,11,13][(waves+j)%3],pack,j==4)
+		g.add_foe(5 if j==2 else 4,at,[4,11,13][(waves+j)%3],pack,j==4 or (run=="pet" and j==3))
+		if run=="garden" and j in [1,3]:
+			var raider=g.foes.back()
+			raider.crop_target=garden
+			raider.title="Thú phá vườn"
+			raider.wait=2.
+		if g.foes.back().has("smith"):
+			smith=g.foes.back()
+			g.packs.append(smith.pack)
 		g.burst(at,7,"8ef5e1",93.)
 
+# Apply the instance profile before Đồ Giám snapshots natural stats and applies overrides.
+func scale_wave(e):
+	if not run:return
+	var spec=daily.RUNS[run]
+	var final_guard=run=="forge" and waves==spec.waves and e.elite
+	if run=="forge":e.title="Thợ Rèn" if final_guard else "Khoáng Thú"
+	if final_guard:
+		e.smith=true
+		e.a.scale*=1.32
+		# Separate the last boss from the wave so retreat does not reset the other foes.
+		e.pack={"center":e.p,"radius":410.,"alert":true}
+	e.cap=roundi(e.cap*spec.life*(4.5 if final_guard else 1.))
+	e.hp=e.cap
+	e.damage=roundi(e.damage*spec.attack)
+
 func defeated(g,e):
+	if is_same(e,smith):
+		g.packs.erase(smith.pack)
+		smith=null
 	g.foes.erase(e)
 	e.a.field_death=0.
 	points+=3 if e.elite else 1
@@ -99,10 +179,25 @@ func defeated(g,e):
 	if g.foes.is_empty():
 		g.packs.clear()
 		delay=1.6
+		if run=="cave":seals=["chest"]
+		if run=="scroll":
+			seals=["Kim","Mộc","Thủy"]
+			seals.shuffle()
 
 func tick(g,elapsed):
 	left=maxf(0.,left-elapsed)
-	if points>=POINTS or left<=0. or g.hp<=0:
+	if run:
+		if left<=0. or g.hp<=0:
+			finish(g,"Bại trận" if g.hp<=0 else "Hết giờ")
+			return
+		if run=="garden" and vitality<=0:
+			finish(g,"Vườn đã bị phá")
+			return
+		if seals:return
+		if waves==daily.RUNS[run].waves and g.foes.is_empty():
+			finish(g,"Hoàn thành")
+			return
+	elif points>=POINTS or left<=0. or g.hp<=0:
 		finish(g,"Hoàn thành" if points>=POINTS else ("Hết giờ" if left<=0. else "Bại trận"))
 		return
 	if g.foes.is_empty() and g.panel=="":
@@ -112,10 +207,26 @@ func tick(g,elapsed):
 func finish(g,title):
 	if not active:return
 	active=false
+	smith=null
 	var previous=g.xp
 	var before=g.lv
 	g.panel=""
 	g.hp=maxf(1.,g.hp)
+	if run:
+		note=title+" · Không nhận thưởng"
+		if waves==daily.RUNS[run].waves and g.foes.is_empty() and seals.is_empty() and left>0 and title=="Hoàn thành":
+			var d=daily.state(g)
+			daily.complete(d,run,left,plants(),g)
+			var quest=daily.Affinity.finish(daily,d,run,plants())
+			note="3 sao · Đã mở quét nhanh · Quà trong thư" if not quest else "3 sao · Hoàn thành "+quest+" · Quà trong thư"
+			if not g.save_state():note="Quà trong thư · Chưa lưu được, hãy lưu lại"
+		g.change_zone(origin)
+		g.customizer.receive(daily.RUNS[run].name+" · "+note)
+		run=""
+		tier=mini(tier,14)
+		seals.clear()
+		g.menu("exp_rift")
+		return
 	var amount=floori(budget*float(points)/POINTS)
 	if amount>0:g.season.gain_xp(g,amount)
 	var credited=g.xp-previous
@@ -127,28 +238,4 @@ func finish(g,title):
 	bottle=0
 
 func draw(h):
-	var g=h.g
-	if active:
-		h.box(482,109,476,47,.95,h.GOLD)
-		h.tx(494,139,"Linh Cảnh   %02d:%02d   ·   Đợt %d/%d   ·   %d/%d"%[ceili(left)/60,ceili(left)%60,waves,WAVES,points,POINTS],18,h.IVORY)
-		h.button(844,115,105,"Rời ải","rift_leave",false,34)
-		return
-	var d=ledger(g)
-	var why=reason(g)
-	h.draw_rect(Rect2(0,0,1440,810),Color("04111bcb"))
-	h.ink.landscape(h,Rect2(164,93,1112,624))
-	h.box(185,112,1070,585,.93,h.GOLD,Color("102732"))
-	h.tx(230,170,"Linh Cảnh  ·  Phó bản EXP",34,h.GOLD,0,h.serif)
-	h.tx(1040,166,"Còn %d/2 lượt hôm nay"%(2-int(d.used)),20,h.JADE,2)
-	h.button(1084,134,126,"Đóng","close")
-	h.tx(230,222,"10 phút   ·   12 đợt   ·   Quái thường 1 điểm, tinh anh 3 điểm   ·   Hết giờ nhận EXP theo điểm",19,h.IVORY)
-	for i in 10:
-		var name=g.cultivation.data.realms[4+i].name_vi.get_slice(" (",0)
-		h.button(228+i%5*198,248+i/5*58,188,("Khóa · " if 5+i>g.cultivation.realm else "")+name,"rift_tier"+str(5+i),tier==5+i,48)
-	h.tx(230,404,"Bình EXP   ·   Dùng cho một lượt   ·   Mua ở Đan Phường [F7]",20,h.JADE)
-	for i in 4:
-		h.button(228+i*248,425,236,LABEL[i]+("   ·   %d bình"%d.stock[i] if i else "   ·   Không dùng"),"rift_rate"+str(i),bottle==i,47)
-	h.tx(230,525,"Quỹ thưởng %d EXP   ·   Áp dụng giới hạn cảnh giới và dị chất"%reward(g),21,h.GOLD)
-	h.tx(230,566,"Trừ lượt và bình khi vào. Rời ải nhận theo điểm đã hạ. Thoát game giữa lượt sẽ mất thưởng.",18,h.IVORY)
-	h.tx(230,634,note if note else (why if why else "Sẵn sàng nhập cảnh"),19,h.JADE if note or not why else Color("ffb493"))
-	if not why:h.button(945,599,265,"Vào bí cảnh","rift_start",true,51)
+	preload("res://hero/rift_view.gd").draw(h,self)

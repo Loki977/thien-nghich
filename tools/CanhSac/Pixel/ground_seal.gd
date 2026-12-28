@@ -1,6 +1,7 @@
 extends Node2D
 
 const Vision=preload("res://hero/inner_vision.gd")
+const Divine=preload("res://tools/CanhSac/Pixel/SongHanh/VoMien/aura.gd")
 
 # All points in each band rotate at the same rate. Keep their draw commands
 # until the realm changes, then move only the rotating transforms.
@@ -8,6 +9,7 @@ const SPEED=[0.,.56,-.27,.39,.12]
 const TONES=["c6e6d6","7aefac","4de6d2","76bfff","b497ff","ffc962","ff8d76","ef83ce","74f8ff"]
 var rank=0
 var charge=-1.
+var vo_mien=false
 var bands=[]
 
 func _ready():
@@ -18,12 +20,13 @@ func _ready():
 		bands.append(band)
 		add_child(band)
 
-func sync(realm,phase,progress=-1.):
+func sync(realm,phase,progress=-1.,divine=false):
 	if charge!=progress:
 		charge=progress
 		queue_redraw()
 	if charge>=0.:phase=charge*32.
-	var dirty=rank!=realm
+	var dirty=rank!=realm or vo_mien!=divine
+	vo_mien=divine
 	rank=realm
 	for i in bands.size():
 		if dirty:bands[i].queue_redraw()
@@ -73,8 +76,18 @@ func _draw():
 		draw_circle(p,3.,Color(jade,.26*sin(PI*t)))
 		draw_circle(p,1.45,Color(Color.WHITE,sin(PI*t)))
 
+static func preview_divine(p,t,portrait):
+	var plane=Transform2D(0.,Vector2(1.,.335)*(.78 if portrait else 1.),0.,Vector2(0,1))
+	for i in 4:
+		p.draw_set_transform_matrix(plane*Transform2D(t*SPEED[i],Vector2.ZERO))
+		Divine.seal(p,i)
+	p.draw_set_transform(Vector2.ZERO)
+
 func paint(band,i):
 	if rank<1:return
+	if vo_mien:
+		Divine.seal(band,i)
+		return
 	if rank>=5:
 		Vision.ground_layer(band,i,rank)
 		return

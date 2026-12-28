@@ -68,6 +68,7 @@ func serialize():
 	for field in FIELDS:result[field]=get(field)
 	result.offline_day=offline_day
 	result.offline_used=offline_used
+	result.fast_day=fast_day
 	result.deposits=deposits.duplicate(true)
 	result.played=played
 	result.fraction=fraction
@@ -126,6 +127,7 @@ func restore(record,offline,now=int(Time.get_unix_time_from_system())):
 		pending={"grade":grade,"elements":normalize(grade,saved.elements),"intro":bool(saved.get("intro",false))}
 	settle_offline(record,offline,now)
 
+var fast_day=-1
 var offline_day=-1
 var offline_used=0
 var offline_exp_seconds=0
@@ -133,6 +135,7 @@ var deposits=[]
 
 func settle_offline(record,offline,now):
 	last_offline=maxi(0,int(offline))
+	fast_day=int(record.get("fast_day",-1))
 	offline_day=int(record.get("offline_day",-1))
 	offline_used=int(record.get("offline_used",0))
 	deposits=record.get("deposits",[]).duplicate(true)
@@ -149,8 +152,9 @@ func settle_offline(record,offline,now):
 			if day!=offline_day:
 				offline_day=day
 				offline_used=0
-			var accepted=clampi(end-cursor,0,maxi(0,28800-offline_used))
-			var free=mini(accepted,maxi(0,int(cfg.free_seconds)-offline_used))
+			var bonus=3600 if day==fast_day else 0
+			var accepted=clampi(end-cursor,0,maxi(0,28800+bonus-offline_used))
+			var free=mini(accepted,maxi(0,int(cfg.free_seconds)+bonus-offline_used))
 			offline_used+=accepted
 			offline_exp_seconds+=accepted
 			if free>0:last_free+=credit_time(free)
@@ -297,7 +301,7 @@ func tick_sky(g,dt):
 	storm_in=randf_range(60.,180.)
 	flash_time=.42
 	if not g.customizer.god:
-		var loss=g.maxhp()*.01
+		var loss=g.maxhp()*(.0075 if g.gear.treasury.workshop.effect("thunder") else .01)
 		g.hp=maxf(0.,g.hp-loss)
 		g.hero.flash=.18
 		g.damage_number(g.p,roundi(loss),false,true,105.,g.hero)
@@ -477,7 +481,10 @@ func meditate(g,dt):
 			g.say("Dẫn khí nhập thể   ·   +30 linh khí   ·   U đột phá")
 			g.save_state()
 	g.season.training(g,dt)
-	fraction+=dt*meditation_rate(g)
+	var lab=g.gear.treasury.workshop
+	if lab.effect("insight") and floori(g.clock)!=floori(g.clock-dt):
+		lab.counters.enlightened=randf()<.2
+	fraction+=dt*meditation_rate(g)*(2. if lab.effect("insight") and lab.counters.get("enlightened",false) else 1.)
 	var gain=floori(fraction)
 	energy+=gain
 	fraction-=gain
@@ -512,6 +519,10 @@ func ingredients(g,recipe):
 
 func act(g,cmd):
 	if g.trial.active:return
+	if cmd=="workshop" and realm>=5:
+		g.menu("bag")
+		g.ui.pack.open_workshop(g,1)
+		return
 	if cmd.begins_with("tab"):
 		tab=int(cmd.right(1))
 		notice_time=0.
@@ -573,7 +584,7 @@ func act(g,cmd):
 				report("Hãy luyện Tụ Khí Đan trong Đan phòng.")
 				return
 			gather-=1
-			var gain=roundi(cfg.pill_qi*g.gear.treasury.boost("gather"))
+			var gain=g.gear.treasury.gather_qi(g,true)
 			energy+=gain
 			report("Dùng Tụ Khí Đan   ·   +%d linh khí"%gain)
 		_:

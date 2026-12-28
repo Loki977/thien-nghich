@@ -199,7 +199,7 @@ func attributes(h):
 	h.tx(534,280,"Chỉ số cơ bản",20,GOLD,0,h.bold)
 	attribute_rows(h,307,[
 		["Sinh lực",g.maxhp()],["Linh lực",g.maxqi()],
-		["Hồi máu / giây",s.hp_regen],["Hồi linh / giây",4+s.mp_regen],
+		["Hồi máu / giây",s.hp_regen],["Hồi linh / giây",4.*g.incarnation.multiplier()+s.mp_regen],
 		["Tấn công",g.power()],["Pháp công",s.skill],
 		["Phòng thủ",g.defense_power()],["Tốc độ di chuyển",g.speed_stat()]],false)
 	attribute_rows(h,419,[["Tăng sinh lực",s.vitality_pct],["Tăng linh lực",s.mana_pct]])
@@ -207,7 +207,7 @@ func attributes(h):
 	attribute_rows(h,477,[
 		["Chính xác",s.get("accuracy",0.)],["Né tránh",s.evasion],
 		["Tỷ lệ bạo kích",s.crit],["Kháng bạo kích",s.get("crit_resist",0.)],
-		["Sát thương bạo kích",gear.kit.progression.crit_multiplier+s.get("crit_damage",0.)],["Giảm sát thương bạo kích",s.get("crit_reduction",0.)],
+		["Sát thương bạo kích",gear.kit.progression.crit_multiplier*g.incarnation.multiplier()+s.get("crit_damage",0.)],["Giảm sát thương bạo kích",s.get("crit_reduction",0.)],
 		["Xuyên giáp",s.get("penetration",0.)],["Giảm sát thương",s.get("damage_reduction",0.)],
 		["Hút máu",s.lifesteal],["Kháng khống chế",s.get("control_resist",0.)],
 		["Tốc độ liên kích",s.tempo],["Tốc độ thi triển",s.cast],

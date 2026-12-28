@@ -68,7 +68,7 @@ func draw(h):
 	capture(g)
 	var dt=clampf(g.clock-last_clock,0.,.05)
 	last_clock=g.clock
-	if pending.is_empty():return
+	if g.rift.active or pending.is_empty():return
 	for i in range(pending.size()-1,-1,-1):
 		var key=pending[i].back()
 		if not key is String:continue
@@ -108,6 +108,7 @@ func draw(h):
 		if tip[0]=="fly":origin.x=435.
 	elif center.x>1060.:
 		origin.x=656.
+	if not below and center.x<400.:origin.y=minf(495.,origin.y)
 	if center.x<origin.x or center.x>origin.x+408.:
 		var end_x=clampf(center.x,origin.x,origin.x+408.)
 		var end_y=clampf(arrow.y+dir*35.,origin.y+12.,origin.y+96.)

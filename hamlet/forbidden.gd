@@ -20,6 +20,7 @@ const FRUIT=[Vector2(106,95),Vector2(554,168),Vector2(276,338),Vector2(444,256),
 var fruit={}
 var trees=[]
 var trunks={}
+var fallen={}
 var shore=[]
 var pond=[]
 
@@ -118,6 +119,7 @@ func blocked(q,margin):
 	if absf(q.x-466.)<5.-margin*.48 and q.y>=204. and q.y<229.:return false
 	if channel(q.x,q.y)<1.+margin*.45 and crossing(q.x,q.y,margin)==Vector3.ZERO:return true
 	for p in trunks.get(Vector2i(q/16.),[]):
+		if fallen.has(p):continue
 		if ((q-p)*Vector2(1.,1.6)).length()<1.9+margin*.32:return true
 	return false
 
@@ -144,17 +146,23 @@ func build(v):
 	wisp.size=Vector2(33,41)
 	wisp.material=ShaderMaterial.new()
 	wisp.material.shader=preload("res://hamlet/forest_wisp.gdshader")
+	var reach=v.w.g.BossRules.domain_radius(v.w.g.lair)
 	for i in SITES.size():
 		var s=SITES[i]
+		var breakable=Vector2(s[0],s[1]).distance_to(ALTAR)*v.zone.s<=reach
+		if breakable:
+			v.begin_site(s[0],s[1],s[2]*v.unit,s[3]*v.unit/v.D,0.,v.unit)
+			v.site.obstacle=true
 		v.ancient_site(s[0],s[1],i%3)
 		crumbling_wall(v,Vector2(s[0],s[1]),i)
+		if breakable:v.end_site()
 		for j in 1+i%2:
 			var spirit=MeshInstance3D.new()
 			spirit.mesh=wisp
 			spirit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			spirit.transform=Transform3D(v.VIEW,v.pt(s[0]+j*14-6,s[1]+6+j*3,19+j*9))
 			v.add_child(spirit)
-	grove(v)
+	grove(v,reach)
 	flowering_tree(v,Vector2(154,193),1)
 	flowering_tree(v,Vector2(234,195),-1)
 	banks(v)
@@ -442,11 +450,16 @@ func crumbling_wall(v,q,i):
 		if side==1:v.bar(top,a+Vector3(-38,6,25),5.4,"5b3629")
 	v.origin=Transform3D.IDENTITY
 
-func grove(v):
+func grove(v,reach):
 	for i in trees.size():
 		var q=trees[i]
 		var foot=v.pt(q.x,q.y)
 		var k=v.rng.randf_range(.96,1.73)
+		# Keep only the arena fringe addressable in the shared forest batches.
+		var near=(q-ALTAR).length()*v.zone.s<=reach
+		if near and i%14!=0:
+			v.current_tree={"foot":foot+Vector3.UP*4.,"parts":{},"size":k}
+			v.timber.append(v.current_tree)
 		if i%14==0:
 			v.tree(foot.x,q.y*v.unit,k,0 if i%42 else 6,true,foot.y)
 		elif i%13==0:
@@ -474,6 +487,9 @@ func grove(v):
 						v.instance(5,Transform3D(Basis(Vector3.UP,j+n+u).scaled(Vector3(15.,9.,13.)*k),twig),v.vary(shades[1+n/2],.065),5)
 						if u==0 and n%3==0:v.orb(twig,Vector3(6,4,6)*k,v.vary(shades[3],.123),5)
 				if j==0 and i%3==0:ivy(v,tip,14)
+		if near:
+			v.timber.back().trunk=q
+			v.current_tree=null
 		if i%2==0:v.shrub(q+Vector2(3,1),1.,i%5)
 	v.finish_patch()
 	# Jagged, pine-covered cliffs above the playable fringe.

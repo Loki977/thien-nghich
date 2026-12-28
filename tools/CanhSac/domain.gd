@@ -62,6 +62,11 @@ static func label(ui,e):
 	if not ui.g.in_domain(e):return
 	if e.has("kiep"):
 		var tip="Cuồng hóa" if e.kiep.phase==3 else "Sát thương +15%"
+		if e.kiep.sweeping():
+			var skill=e.kiep
+			ui.box(557,85,326,35,.92,Color("d066be"),Color("260f2b"))
+			ui.tx(720,108,"Tẩy Địa  ·  Đợt %d/%d  ·  %d s"%[skill.sweep.wave+1,skill.C.SWEEP_WAVES,ceili(skill.C.SWEEP_TIME-skill.anim)],16,Color("ffdbf1"),1,ui.bold)
+			return
 		if e.kiep.raining():
 			var b=e.kiep
 			ui.box(530,85,380,54,.94,Color("e99265"),Color("250e1b"))

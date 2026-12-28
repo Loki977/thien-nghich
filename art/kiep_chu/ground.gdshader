@@ -10,12 +10,16 @@ uniform vec2 center;
 uniform float t;
 uniform float life;
 uniform float strength;
+uniform bool player_ring=false;
 uniform float walk;
 uniform vec4 crater;
 uniform vec4 fissure;
 uniform sampler2D blood: source_color, filter_linear, repeat_disable;
 uniform vec4 pit;
 uniform float opening;
+uniform int cut_count=0;
+uniform vec4 cuts[12];
+uniform float cut_age[12];
 varying vec2 point;
 
 void vertex() {
@@ -67,6 +71,7 @@ void fragment(){
 		vec4 counter=tile(spin(d,-t*.89)/116.,vec2(1.,0.));
 		vec4 design=mix(ring,counter,counter.a);
 		design.rgb*=vec3(1.7,.97,1.)*(.95+.22*sin(atan(d.y,d.x+.01)*6.-t*3.))*strength;
+		if(player_ring)design.rgb=vec3(1.,.65,.22)*max(design.r,design.g);
 		float ink=(1.-smoothstep(.32,1.,length(d/vec2(110.,77.))))*.67;
 		result=mix(result,vec4(.032,.015,.028,1.),life*ink);
 		result=mix(result,vec4(design.rgb,1.),design.a*life*.76);
@@ -84,6 +89,28 @@ void fragment(){
 			rock.rgb+=vec3(.47,.04,.006)*hot*pow(max(0.,1.-r*2.),3.);
 			result=mix(result,vec4(rock.rgb,1.),rock.a*(1.-smoothstep(.77,1.,pit.w)));
 		}
+	}
+	if(cut_count>0){
+		float charcoal=0.;
+		float fire=0.;
+		float grain=fract(sin(dot(floor(p*.21),vec2(13.1,43.7)))*133.51);
+		for(int i=0;i<cut_count;i++){
+			vec2 offset=p-cuts[i].xy;
+			vec2 axis=cuts[i].zw;
+			float u=clamp(dot(offset,axis)/max(dot(axis,axis),.01),0.,1.);
+			float dist=length(offset-u*axis);
+			if(dist>37.)continue;
+			float age=cut_age[i];
+			float ragged=dist+grain*6.+sin(dot(p,vec2(.17,.09)))*2.;
+			float fade=1.-smoothstep(2.35,3.55,age);
+			charcoal=max(charcoal,(1.-smoothstep(10.,34.,ragged))*fade);
+			float ember=(1.-smoothstep(2.,11.,ragged))*(.45+.55*grain);
+			float edge=(1.-smoothstep(0.,4.,abs(ragged-13.)))*grain*.66;
+			fire=max(fire,(ember+edge)*exp(-max(0.,age-.78*u)*1.6));
+		}
+		vec3 scar=vec3(.028,.009,.023)+vec3(2.45,.16,.032)*fire;
+		scar+=vec3(.53,.32,.77)*smoothstep(.44,.94,fire);
+		result=mix(result,vec4(scar,1.),charcoal);
 	}
 	if(result.a<.012)discard;
 	ALBEDO=result.rgb;

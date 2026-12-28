@@ -96,6 +96,7 @@ func describe(g,id):
 	return [row[1],line,"%d MP · Hồi %.1f giây · Tự chọn đích"%[s.mp,s.cool]]
 
 func cast(g,id,slot=-1):
+	if g.incarnation.active():return
 	if g.story.dao!=1 or not BOOK.has(id) or g.panel!="" or g.casting() or g.aiming!=null or g.dash>0 or g.hp<=0 or g.warp>=0 or g.warp_t>0 or g.knocked_down() or g.law.locked():return
 	if id==18 and wings.active():return
 	if not g.gear.permitted(id):

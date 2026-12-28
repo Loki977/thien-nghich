@@ -293,6 +293,7 @@ func check_audio(g):
 		g.move_player(.05)
 		check(audio.get_child_count()==count+1,"no swing or early clang")
 		var wind=audio.get_child(-1)
+		check(wind.stream==audio.banks["sword"+str(audio.weapon_fx.last.sword)] and wind.stream.data.size()==12000,"recorded sword swing")
 		check(wind.pitch_scale>=.94 and wind.pitch_scale<=1.06 and absf(wind.volume_db-(-9.+linear_to_db(.8)))<.01,"pitch/volume")
 		variants[wind.stream]=true
 		await create_timer(.066).timeout
@@ -302,7 +303,8 @@ func check_audio(g):
 		else:
 			check(audio.get_child_count()==count+2,"impact/element count")
 			var key=["","ice","fire","bolt"][i]
-			check(audio.get_child(-1).stream==audio.banks["flesh"+str(audio.weapon_fx.last.flesh)] and audio.get_child(-2).stream==audio.banks[key+str(audio.weapon_fx.last[key])],"material and element")
+			var impact=audio.get_child(-1).stream
+			check(impact==audio.banks["sword_hit"+str(audio.weapon_fx.last.sword_hit)] and impact.data.size()==12000 and audio.get_child(-2).stream==audio.banks[key+str(audio.weapon_fx.last[key])],"sword hit and element")
 		await create_timer(.23).timeout
 	check(variants.size()>=2,"repeated wind sample")
 	var peak=0.

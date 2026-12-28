@@ -244,6 +244,13 @@ func back_arm(c,center,axis,side,pose,f,t,s,row,tone,rise,death,stunned):
 	var swipe=axis*86.+Vector2(0,36.+(row-1)*23.)+side*s*17.
 	if pose=="ritual":swipe=side*s*(19.+row*6.)+Vector2(0,-48.+row*39.)
 	delta=delta.lerp(swipe,cut)
+	if pose=="sweep":
+		# Fan all six palms out of the robe and turn them down at release.
+		var u=fposmod(f/12.-row*.075,2.5)
+		var release=smoothstep(.5,1.35,u)*(1.-smoothstep(2.19,2.5,u))
+		extent=.98
+		delta=Vector2(s*[61.,92.,74.][row],[-68.,-14.,46.][row]+pulse*3.+release*10.)
+		cut=release*.75
 	var wrist=root+delta.limit_length(90.)*extent
 	var flip=1. if side.x*s>.1 or (absf(side.x)<.1 and s>0) else -1.
 	var ink=Color(1.65,.68,.61) if cut>.36 else Color(.84,.78,.79) if side.y*s<-.22 else Color.WHITE
@@ -252,6 +259,7 @@ func back_arm(c,center,axis,side,pose,f,t,s,row,tone,rise,death,stunned):
 	arm(c,index,root,wrist,flip if row<2 else -flip,ink,extent)
 	var aim=Vector2(flip,[-1.08,-.3,.38][row]+lag*.15).normalized()
 	if pose=="ritual":aim=aim.lerp(Vector2(-flip,-.3),cut)
+	elif pose=="sweep":aim=Vector2(flip*.75,.18+cut).normalized()
 	else:aim=aim.lerp(Vector2(axis.x*.92+flip*.32,.72),cut)
 	hand(c,index,wrist,aim,flip,clampf(.38+.12*lag+.37*(1.-extent)-cut*.23,.09,.92),ink,false,false,extent)
 	return wrist
@@ -276,6 +284,10 @@ static func hammer_pose(shoulder,axis,side,f,t,pose,contact,death):
 		ray=project(Vector3(-.89,-1.,-.32),axis,side).normalized()
 		length=108.
 		roll+=.42
+	if pose=="sweep":
+		center=shoulder-side*28.+Vector2.DOWN*39.
+		ray=Vector3(-.35,.92,.16).normalized()
+		length=91.
 	if pose=="slam":
 		var clasp=smoothstep(.12,2.,f)
 		var gather=smoothstep(0.,2.8,f)

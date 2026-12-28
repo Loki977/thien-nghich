@@ -85,6 +85,7 @@ func mannequin(h,product=null,at=Vector2(362,272)):
 		actor.model.stride=1.
 		actor.model.cycle=actor.model.phase*TAU*1.24
 	elif product:
+		actor.model.vo_mien=false
 		actor.model.wardrobe=actor.model.wardrobe.duplicate()
 		if product.slot=="locks":actor.model.wardrobe.erase("vesture")
 		actor.model.wardrobe[product.slot]=product.n

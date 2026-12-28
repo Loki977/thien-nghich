@@ -42,14 +42,26 @@ func verify(g):
 			var clip=g.music.banks[key]
 			var pos=(floor_id*3+variation)*12000
 			check(clip.mix_rate==24000 and clip.data==pcm.slice(pos,pos+12000),"PCM "+key)
+			var run=g.music.banks["run_"+key]
+			pos+=fx.FLOORS.size()*3*12000
+			check(run.data==pcm.slice(pos,pos+12000) and run.data!=clip.data,"run PCM "+key)
 	await run_steps(g)
-	for cue in ["paving","plank","clop","snow","soil"]:
+	place(g,319,210)
+	for blend in [.49,.5]:
+		g.hero.gait.blend=blend
+		g.foot_contact(false)
+		var expected=("run_paving" if blend>=.5 else "paving")+str(fx.last.paving)
+		check(g.music.get_child(-1).stream==g.music.banks[expected],"gait "+expected)
+	g.hero.gait.blend=0.
+	await create_timer(.35).timeout
+	for cue in ["paving","plank","clop","paw","stomp","snow","soil"]:
 		if cue=="soil":g.change_zone(1)
 		elif cue=="plank":place(g,553,224)
 		else:place(g,319,210)
 		g.weather.override_season=3 if cue=="snow" else 1
 		g.weather.refresh()
-		g.mounted=cue=="clop"
+		g.mounted=cue in fx.MOUNT_STEPS
+		if g.mounted:g.hero.mount_id={"clop":1,"paw":0,"stomp":2}[cue]
 		var old=fx.last.get(cue,-1)
 		meter.clear_buffer()
 		g.foot_contact(false)
@@ -139,9 +151,10 @@ func riders(g):
 	g.mounted=true
 	for id in actor.pixel_actor.RIDES.size():
 		m.mount_id=id
-		var previous=last.get("clop",-1)
+		var cue=["paw","clop","stomp","","paw","","paw"][id]
+		var previous=last.duplicate()
 		g.foot_contact(false)
-		check((last.get("clop",-1)!=previous)==(id not in [3,5]),"clop "+str(id))
+		check(last==previous if cue=="" else last.get(cue,-1)!=previous.get(cue,-1),"mount step "+str(id))
 		var correct=true
 		for sex in 2:
 			m.female=sex==1

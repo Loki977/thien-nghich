@@ -22,7 +22,14 @@ func attempts_left(item:Vector2i)->int:
 func odds(item:Vector2i)->int:
 	var level=item.y/2000
 	if level not in range(15):return 0
-	return 100 if attempts_left(item)==1 else RATE[level]
+	return 100 if attempts_left(item)==1 else mini(100,RATE[level]+5*int(state.get(temper_key(item),0)))
+
+func transfer_slot(k,item:Vector2i,realm:int)->int:
+	if not k.count(item) or item.x==6 or k.potion(item.x) or not k.access("temper"):return -1
+	var dest:int=k.slot_for(item.x)
+	if dest not in range(k.gear.size()) or not k.gear[dest]:return -1
+	if k.level_of(item.y)>k.hero_level or item.y/2000>temper_cap(realm) or item.y/2000<=k.boost[dest]:return -1
+	return dest
 
 func multiplier(lv:int)->float:
 	return upgrade_scale(lv)

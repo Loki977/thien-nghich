@@ -79,9 +79,9 @@ static func apply(e,area):
 	if row.get("hp",0)>0:
 		e.cap=int(row.hp)
 		e.hp=e.cap
-	if e.k==6:
+	if e.k==6 or e.has("smith"):
 		var ratio=float(e.get("armor",1))/e.get("max_armor",1)
-		e.max_armor=maxi(1,roundi(e.cap*.15))
+		e.max_armor=maxi(1,roundi(e.cap*(.32 if e.has("smith") else .15)))
 		e.armor=ceili(e.max_armor*ratio)
 		e.broken=e.get("broken",0.)
 	if row.get("damage",0)>0:e.damage=int(row.damage)

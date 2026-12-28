@@ -404,7 +404,7 @@ func change_action(i):
 	var data=clips[clips.keys()[i]]
 	var n=data.size() if data!=null else (8 if chosen.has("mount_id") or chosen.kind=="crowd" or fox_layers.visible else 2)
 	if chosen.id==KIEP_ID:
-		n=1 if clips.keys()[i] in ["rise","rage","ritual","death"] else 8
+		n=1 if clips.keys()[i] in ["rise","rage","ritual","sweep","death"] else 8
 		direction.disabled=n==1
 	for j in n:direction.add_item(DIR[j] if n==8 or (n==1 and chosen.id==KIEP_ID) else (["Phải","Trái"][j] if n==2 else str(j+1)))
 	direction.select(last)
@@ -530,7 +530,9 @@ func refresh():
 		if k=="slam":
 			caption.text+=" · Chạm 12 / 24 / 36"+("  ◆" if frame+1 in Kiep.SLAM_HITS else "")
 		elif k=="rain":
-			caption.text+=" · Tư thế lơ lửng · 6 xoáy · 60 s"
+			caption.text+=" · Tư thế lơ lửng · 6 xoáy · %d s"%Kiep.RAIN_TIME
+		elif k=="sweep":
+			caption.text+=" · 6 tay · Đợt %d/%d"%[1+floori(frame/(fps*Kiep.SWEEP_PERIOD)),Kiep.SWEEP_WAVES]
 		elif k in Kiep.ATTACK:
 			var hit=Kiep.IMPACT[Kiep.ATTACK.find(k)]
 			caption.text+=" · Chạm đòn %d%s"%[hit,"  ◆" if frame+1==hit else ""]

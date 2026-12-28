@@ -4,6 +4,7 @@ extends RefCounted
 const PATH="res://tools/CanhSac/Pixel/"
 const SCALE=1.5
 const Song=preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd")
+const Divine=preload("res://tools/CanhSac/Pixel/SongHanh/VoMien/appearance.gd")
 const Wardrobe=preload("res://tools/CanhSac/Pixel/VanY/collection.gd")
 var robes=preload("res://tools/CanhSac/Pixel/VanY/robes.gd").new()
 var spirit=preload("res://tools/CanhSac/Pixel/Astral/rides.gd").new()
@@ -62,6 +63,7 @@ static func prepare():
 
 static func portrait_texture(model=null):
 	if model and model.song_hanh:
+		if model.vo_mien:return Divine.bank(model.female).avatar(model.female)
 		var id=Wardrobe.portrait_id(model.wardrobe)
 		if id:return Wardrobe.avatar(id)
 		return Song.get_set(model.female).avatar()
@@ -186,7 +188,7 @@ func paint(p,base=Vector2.ZERO,rider_scale=1.):
 	if not p.model.song_hanh and (p.model.coat_skin>=0 or hair>=15):p.material.set_shader_parameter("pivot",Vector2(row[0]-row[4]*DENSITY,row[1]-row[5]*DENSITY))
 	var style=p.model.wardrobe
 	var glow=int(style.get("aura",0))
-	if glow and not p.portrait:
+	if glow and not p.portrait and not p.model.vo_mien:
 		var tint=Color(["69f7df","7ba6ff","ffce5f","c094ff","ffca84"][glow-1])
 		p.draw_set_transform(Vector2.ZERO,0,Vector2(1.,.32))
 		for i in 3:
@@ -197,6 +199,10 @@ func paint(p,base=Vector2.ZERO,rider_scale=1.):
 			var spot=Vector2(36*cos(p.t+2.4*i),-u*(42 if glow<3 else 108))
 			p.draw_circle(spot,1.8,Color(tint,sin(u*PI)))
 	if p.model.song_hanh:
+		if p.model.vo_mien:
+			robes.worn=0
+			Divine.bank(p.model.female).paint(p,base,row,rider_scale)
+			return
 		var id=Wardrobe.portrait_id(style)
 		if id:
 			robes.paint(p,base,row,id,rider_scale)
@@ -253,7 +259,7 @@ func rider(p,d,seat):
 		# The folded-leg frames are already grounded at the hips.
 		var offset=48.
 		# Long robes end at the hem. The default folded feet extend below the pivot.
-		if lotus:offset=9. if Wardrobe.portrait_id(p.model.wardrobe)>0 else 0.
+		if lotus:offset=9. if not p.model.vo_mien and Wardrobe.portrait_id(p.model.wardrobe)>0 else 0.
 		var base=seat+Vector2(0,offset*Song.SCALE)*Adjust.FIGURE
 		rider_top=base.y+Song.point(row,4).y*Adjust.FIGURE
 		paint(p,base,Adjust.FIGURE)

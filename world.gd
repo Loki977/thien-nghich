@@ -191,7 +191,7 @@ func _draw():
 	g.path_arts.draw(self)
 	g.pilgrimage.draw(self)
 	if g.story.enemy!=null:g.story.draw_spirits(self)
-	if g.warp_t<=0.:g.relics.draw(self)
+	if g.warp_t<=0. and not g.incarnation.active():g.relics.draw(self)
 	for pos in g.herbs:
 		var h=pin(pos)
 		if not rect.has_point(h):continue
@@ -246,6 +246,12 @@ func _draw():
 		draw_arc(pin(g.path[-1]),14,0,TAU,24,"ffffff",2)
 	if g.lair and g.lair.has("kiep") and g.lair.kiep.raining():
 		region.forest_stage.blood_sky(self,g.lair.kiep)
+	if g.incarnation.active() and region.divine_view and g.warp<0:
+		var body=g.incarnation.body
+		if body.storm>=0.:region.divine_view.blood_sky(self,body,body.storm)
+		if body.cinematic():
+			var chest=pin(body.target)-Vector2(0,48.*region.pixel_scale(body.target))
+			region.divine_view.chains(self,g,body,body.target,chest,Vector2.ZERO)
 
 func _exit_tree():
 	river.stop()

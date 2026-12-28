@@ -1,5 +1,9 @@
 extends RefCounted
 
+const Vm=preload("res://data/vo_mien.gd")
+var collection=[]
+var workshop=preload("res://gear/workshop.gd").new()
+
 const CAP=60
 const BASE_CHESTS=["Túi Càn Khôn","Hộp Thanh Trúc","Hộp Tụ Linh","Hộp Bích Ngọc","Hộp Tử Kim","Rương Trấn Yêu"]
 static var CHESTS=preload("res://codex_rules.gd").names("chest/",BASE_CHESTS)
@@ -22,6 +26,12 @@ func grade(key):
 
 func boost(key):
 	return 1.+.1*(grade(key)-1)
+
+func healing(max_hp,consume=false):
+	return roundi(maxf(70.,max_hp*.07)*boost("pills")*workshop.potency("pills",consume)*.01)
+
+func gather_qi(g,consume=false):
+	return roundi(g.cultivation.cfg.pill_qi*boost("gather")*workshop.potency("gather",consume)*.01)
 
 func refine(g,key):
 	var level=grade(key)
@@ -66,10 +76,14 @@ var pity=0
 func record():
 	var rows=[]
 	for it in vault:rows.append([it.x,it.y,vault[it]])
-	return {"fragments":fragments,"pinned":pinned,"refinements":refinements,"unlocked":unlocked,"order":order,"vault":rows,"materials":materials,"claimed":claimed,"history":history,"pity":pity}
+	return {"workshop":workshop.record(),"vo_mien":collection,"fragments":fragments,"pinned":pinned,"refinements":refinements,"unlocked":unlocked,"order":order,"vault":rows,"materials":materials,"claimed":claimed,"history":history,"pity":pity}
 
 func restore(d):
+	workshop.restore(d.get("workshop",{}))
 	vault.clear()
+	collection=[]
+	for id in d.get("vo_mien",[]):
+		if Vm.piece(int(id)) and not collection.has(int(id)):collection.append(int(id))
 	fragments=d.get("fragments",{}).duplicate()
 	pinned=int(d.get("pinned",-1))
 	refinements=d.get("refinements",{}).duplicate()
@@ -87,6 +101,7 @@ func log_entry(source,what):
 	if history.size()>24:history.pop_back()
 
 func item_name(g,it):
+	if Vm.piece(it.x):return Vm.title(it.x-Vm.FIRST)
 	if it.x==6:return CHESTS[it.y%10-1]
 	if it.y and not g.gear.kit.potion(it.x):
 		var id="%d/%d"%[it.x,it.y%10]
@@ -111,6 +126,13 @@ func change(g,key,n):
 
 func grant(g,it,source,n=1):
 	var k=g.gear.kit
+	if Vm.piece(it.x) and not collection.has(it.x):
+		collection.append(it.x)
+		g.gear.refresh()
+		var line=Vm.LINES[collection.size()-1]
+		g.say("Vô Miện · %d/6   %s +%d%%"%[collection.size(),line[1],line[2]])
+		if collection.size()==Vm.SIZE:
+			g.say("Đủ 6 món Vô Miện   ·   Nhấn [0] hóa thân Thần Chủ")
 	var label=item_name(g,it)
 	if it.x!=6 and not k.potion(it.x):label+=" · "+k.tiers[it.y%10-1].name
 	if not k.add(it,n):
@@ -142,6 +164,7 @@ func clear_dungeon(g):
 	log_entry(source,"Quặng Sao ×3  ·  70 xu")
 	if key in claimed:return []
 	claimed.append(key)
+	if g.z.field_id==g.Zones.Kiep.AREA:return []
 	var id=4 if g.z.id==2 else 9
 	return [[[id,g.gear.kit.pack(4,g.lv)],1,4]]
 
@@ -247,6 +270,18 @@ func hunt(g,e):
 	var row=e.get("tuning",{})
 	e.stock_loot=LootRules.passes(rng,row.get("stock",100.))
 	if e.k==6 and e.get("reward_pct",100)>0:award(g,"boss")
+	if e.k==6 and e.has("kiep"):
+		# One equipment budget for the kill, including the dungeon-clear step.
+		var first=not claimed.has("vo_mien_first")
+		if first:claimed.append("vo_mien_first")
+		if first or e.stock_loot:rewards=Vm.drops(k,g.lv,first)
+		if not first:
+			for extra in LootRules.roll(g,e):
+				if rewards.size()>=2:break
+				extra[1]=1
+				rewards.append(extra)
+		g.field_loot.scatter(g,e,rewards)
+		return
 	if e.k==6 and e.stock_loot:
 		var key="ice" if e.species==g.Zones.TWIN else "feather"
 		rewards=[[key,1,5],["soul",1,4],["gather",2,4],["pills",3,2]]
@@ -270,6 +305,7 @@ func hunt(g,e):
 		var rate=row.get("elite_rate" if e.elite else "gear_rate",-1.)
 		field_roll(g,e,rewards,rate,area)
 	rewards.append_array(LootRules.roll(g,e))
+	workshop.drops(g,e,rewards)
 	g.field_loot.scatter(g,e,rewards)
 
 var drops=[]
@@ -325,13 +361,14 @@ func product(g,r):
 	return Vector2i(int(r.id),g.gear.kit.pack(int(r.rank),g.lv))
 
 func price(g,r):
-	if r.key!="gear":return int(r.price)
+	if r.key!="gear":return maxi(int(r.price),int(r.get("sell",0))+1)
 	return maxi(int(r.price),g.gear.kit.sale_price(product(g,r))*4)
 
 func trade(g,index,sell=false):
 	var r=data.offers[index]
 	var label=item_name(g,product(g,r)) if r.key=="gear" else r.name
 	if sell:
+		if r.has("cost") or not r.has("price"):return "Không thu mua vật phẩm trao đổi."
 		if int(r.get("sell",0))<=0:return "Món này không thu mua."
 		var keep=int((r.key=="flowers" and g.stage==5 and g.initiation==4) or (r.key=="pills" and g.stage==5 and g.initiation==5) or (r.key=="seeds" and g.stage in [2,3]))
 		if count(g,r.key)<=keep:return "Không đủ vật phẩm dư để bán."

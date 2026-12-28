@@ -62,7 +62,8 @@ func draw(h):
 	h.draw_rect(Rect2(84,54,1272,75),Color("0918298c"))
 	h.tx(116,95,"Trấn Yêu Tháp",31,GOLD,0,h.serif)
 	h.tx(118,119,"Cấp %d   ·   %d/99"%[g.lv,t.state(g).cleared],16,JADE)
-	h.button(394,70,164,"Bí cảnh EXP","rift_open")
+	var mail=g.rift.daily.mail_count(g)
+	h.button(394,70,164,"Hoạt động (%d)"%mail if mail else "Hoạt động","rift_open",mail>0)
 	for i in TABS.size():
 		h.button(567+i*164,70,157,["Vượt ải","Càn quét","Khảm ngọc","Trưởng thành"][i],"tower_"+TABS[i],tab==TABS[i])
 	h.button(1230,70,97,"Đóng","close")

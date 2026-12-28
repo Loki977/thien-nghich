@@ -7,6 +7,7 @@ var actors=[]
 var boss_card=[]
 var field_sprites=preload("res://tools/CanhSac/Pixel/field_flock.gd").new()
 var player=[]
+var divine_view
 var mirror
 var blood_card
 
@@ -426,6 +427,7 @@ func set_active(on):
 
 	active=on
 	visible=on
+	if not on and divine_view:divine_view.stop()
 	if not on and boss_card:boss_card[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 	if on:
 		if not env.is_inside_tree():add_child(env)
@@ -594,8 +596,14 @@ func set_view(dt):
 	var b=g.lair.kiep if g.lair and g.lair.has("kiep") else null
 	var cut=b!=null and b.cinematic()
 	var lift=0.
+	if g.incarnation.active():framing=minf(framing,.96)
 	if b and b.raining():
 		framing=lerpf(framing,minf(.57,framing),b.rain_weight())
+	elif b and b.sweeping():
+		rot=cam.basis
+		var span=g.p.distance_to(g.lair.p)
+		var lens=minf(.56,640./maxf(1.,span+415.))
+		framing=lerpf(framing,minf(framing,lens),b.sweep_weight())
 	if cut:
 		if chain_view==null:chain_view=cam.basis
 		lift=smoothstep(1.,2.64,b.anim)*(1.-smoothstep(3.51,3.98,b.anim))
@@ -638,6 +646,10 @@ func set_view(dt):
 		offset=lerpf(offset,146.+lift*241.-44.*smoothstep(3.6,4.,b.anim),b.chain_weight())
 	elif b and b.raining():
 		look=look.lerp(world_point(g.lair.p,38.)/8.,.23*b.rain_weight())
+	elif b and b.sweeping():
+		var at=world_point(g.p.lerp(g.lair.p,.43),26.)/8.
+		look=look.lerp(at,b.sweep_weight())
+		offset=lerpf(offset,88.,b.sweep_weight())
 	cam.position=look+rot.z*depth+rot.y*(offset/(L.S*8.))+(rot.y*shake.y-rot.x*shake.x)/(L.S*8.*framing)
 	if crowd:crowd.tick(dt,rot)
 	if wheel: wheel.rotation.x=g.clock*.39
@@ -656,12 +668,17 @@ func set_view(dt):
 	player[0].modulate=Color(dye,dye.a*presence)
 	player[0].alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED if presence<1. else SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	size_rider(g)
-	player[0].visible=presence>.001 and (not g.arts.solar or g.arts.sun_height<.92)
+	var transformed=g.incarnation.active()
+	player[0].visible=not transformed and presence>.001 and (not g.arts.solar or g.arts.sun_height<.92)
+	if transformed:
+		if not divine_view:divine_view=preload("res://art/kiep_chu/incarnation.gd").new()
+		divine_view.show_form(self,g,presence)
+	elif divine_view and divine_view.puppet[0].visible:divine_view.stop()
 	if g.arts.solar:player[0].position.y+=g.arts.sun_height*68.
 	player[1].queue_redraw()
 	var grounded=g.warp_t<=0. and not g.arts.solar and g.hero.realm>=1 and g.hero.elevation<1. and g.hero.lift<1. and not g.law.locked()
 	var recalling=g.recall_dest>=0
-	grounded=(grounded or recalling) and not sailing
+	grounded=(grounded or recalling) and not sailing and not transformed
 	seal_ring[0].visible=grounded
 	seal_ring[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if grounded else SubViewport.UPDATE_DISABLED
 	if grounded:
@@ -674,7 +691,7 @@ func set_view(dt):
 		var charge=g.recall_time/g.RECALL_TIME if recalling else -1.
 		if recalling:size=1.15+.31*smoothstep(0.,.18,charge)+.18*charge
 		seal_ring[0].scale=Vector3.ONE*size*(1. if g.mounted else Adjust.FIGURE)
-		seal_ring[1].sync(rank,g.hero.phase,charge)
+		seal_ring[1].sync(rank,g.hero.phase,charge,g.hero.vo_mien and not recalling)
 	var pet_on=not sailing and g.warp_t<=0. and not g.law.locked() and g.pet.live() and not g.pet.airborne()
 	companion[0].visible=pet_on
 	companion[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS if pet_on else SubViewport.UPDATE_DISABLED

@@ -3,6 +3,11 @@ extends RefCounted
 # Original 64-unit silhouettes. Each path is a layer of lacquer, enamel or gilt.
 # Keep large negative spaces at the 24 px tab size. Shapes are rasterised once.
 const ART={
+	"tower":["ffbf75","red","M15 56V26H49V56Z","gold","M32 1L39 10L53 16H11L25 10ZM9 29L20 21H44L55 29ZM4 43L17 34H47L60 43ZM5 55H59V61H5Z","pearl","M28 16H36V22H28ZM28 29H36V36H28Z","ink","M27 45H37V56H27Z"],
+	"titles":["ffce73","gold","M4 16L21 26L32 6L43 26L60 16L53 48H11ZM12 51H52V57H12Z","red","M32 23L40 34L32 44L24 34Z","pearl","M32 27L35 33L30 34Z"],
+	"activities":["ffdc91","gold","M4 12H60V53H4Z","pearl","M6 15H58L32 36Z","ink","M5 19L32 37L59 19V25L32 45L5 25Z","red","M32 26L43 37L32 48L21 37Z","gold","M32 32L36 37L32 42L28 37Z"],
+	"fly":["91e8ff","blue","M13 39L48 4L58 3L56 15L22 49Z","pearl","M16 38L56 5L22 43Z","gold","M6 28L35 57L28 60L18 49L7 60L3 56L14 44L3 33Z","jade","M35 42L42 41L54 29L49 41L38 47Z"],
+
 	"metal":["ffda86","gold","M32 2L48 32L32 62L16 32ZM2 20L11 30L17 48L6 41ZM62 20L53 30L47 48L58 41Z","pearl","M32 8V51L22 31Z"],
 	"wood":["74efaf","jade","M8 50Q-4 8 60 5Q56 59 16 52L43 20Z","pearl","M5 59Q19 32 47 16L13 59Z"],
 	"water":["69d5ff","blue","M32 2C40 18 56 24 56 39C56 68 8 68 8 39C8 24 24 18 32 2Z","pearl","M15 34Q20 51 39 51Q14 62 15 34Z"],
@@ -47,51 +52,58 @@ static func texture(id):
 		svg+='</g></svg>'
 		var img=Image.new()
 		if img.load_svg_from_string(svg,2.)!=OK:return null
-		img.generate_mipmaps()
+		# Sample once at the icon grid and snap each facet to its palette.
+		img.resize(20,20,Image.INTERPOLATE_LANCZOS)
+		var colors=[Color("111c2b")]
+		for i in range(1,layers.size(),2):
+			for code in PALETTE[layers[i]]:colors.append(Color(code))
+		for y in 20:
+			for x in 20:
+				var source=img.get_pixel(x,y)
+				var best=Color.TRANSPARENT
+				var distance=INF
+				if source.a>.45:
+					for c in colors:
+						var delta=Vector3(c.r-source.r,c.g-source.g,c.b-source.b).length_squared()
+						if delta<distance:
+							best=c
+							distance=delta
+				img.set_pixel(x,y,best)
 		textures[id]=ImageTexture.create_from_image(img)
 	return textures[id]
 
-static func draw(h,at,id,label,key,active=false,notice=false):
-	var hot=h.add(Rect2(at-Vector2(34,28),Vector2(68,70)),id)
-	var tint=Color(ART[id][0])
+static func tile(h,rect,id,label,key,active=false,notice=false):
+	var hot=h.add(rect,id)
 	var lit=active or hot
-	var p=at-Vector2(0,2 if hot else 0)
-	var r=27 if hot else 24
-	var gold=Color("ffedab") if lit else Color("dcab65")
-	var t=Time.get_ticks_msec()*.003
-	if lit:
-		for i in 4:h.draw_circle(p,r+3+i*2,Color(tint,.13+.035*sin(t)),true,-1.,true)
-	h.draw_circle(p+Vector2(0,2),r+2,Color("08101ce0"),true,-1.,true)
-	h.draw_circle(p,r,gold,true,-1.,true)
-	h.draw_circle(p,r-2,Color("102038"),true,-1.,true)
-	h.draw_circle(p,r-4,tint.darkened(.54 if lit else .74),true,-1.,true)
-	h.draw_arc(p,r-4,PI,TAU,32,tint.lightened(.3),1.,true)
-	h.draw_arc(p,r-1,3.55,4.98,20,Color("fff9da"),1.5,true)
-	for side in [-1,1]:
-		h.diamond(p.x+side*r,p.y,4,gold)
-		h.diamond(p.x+side*r,p.y,2,tint.darkened(.45))
-	var size=44 if hot else 40
+	var center=rect.get_center().round()
+	var p=center-Vector2(-4 if key else 0,10)
+	var compact=rect.size.y<=60
+	var side=34 if compact else 42
+	var c=Color(ART[id][0])
+	h.ink.socket(h,p,side,c.darkened(.22) if not lit else c,lit)
+	var size=30 if compact else 36
 	h.draw_texture_rect(texture(id),Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size),false)
-	if hot:glints(h,p,r,tint)
+	if key:
+		h.ink.keycap(h,p+Vector2(-24,-8 if compact else -12),key,lit)
+	if hot:glints(h,p,side*.5,c)
 	if notice:
-		var dot=p+Vector2(18,-17)
-		h.draw_circle(dot,7,gold)
-		h.draw_circle(dot,5.5,Color("fc392a"))
-		h.draw_circle(dot-Vector2(1,2),2,Color("fff8cd"))
-	if hot and key!="":
-		var pos=at+Vector2(-23,-14)
-		var w=12+key.length()*7
-		h.box(pos.x-w*.5,pos.y-10,w,19,.99,gold,Color("122339"))
-		h.tx(pos.x,pos.y+5,key,15,h.GOLD,1,h.bold)
-	var caption=label
-	var width=maxf(34,caption.length()*7.2+9)
-	h.box(at.x-width*.5,at.y+20,width,20,.96,gold if lit else Color("997c59"),Color("225858") if lit else Color("122339"))
-	h.tx(at.x,at.y+35,caption,16,gold if lit else h.IVORY,1,h.bold)
+		var dot=p+Vector2(17,-12)
+		h.diamond(dot.x,dot.y,8,h.GOLD)
+		h.diamond(dot.x,dot.y,6,Color("ee3344"))
+		h.draw_rect(Rect2(dot-Vector2(2,3),Vector2(3,3)),Color("fff7d1"))
+	var y=rect.end.y-10
+	var size_text=18 if label.length()<=7 else 17
+	var width=maxf(38,h.font.get_string_size(label,0,-1,size_text).x+9)
+	h.ink.bevel(h,Rect2(center.x-width*.5,y-10,width,20),Color("115354") if lit else Color("081828f5"),3)
+	h.tx(center.x,y+6,label,size_text,h.GOLD if lit else h.IVORY,1,h.bold)
 	return hot
 
+static func draw(h,at,id,label,key,active=false,notice=false):
+	return tile(h,Rect2(at-Vector2(34,28),Vector2(68,70)),id,label,key,active,notice)
+
 static func glints(h,p,r,tint):
-	var phase=Time.get_ticks_msec()*.00195
-	for i in 2:
-		var spark=p+Vector2.from_angle(phase+i*PI)*(r+1)
-		h.draw_circle(spark,5.,Color(tint,.4))
-		h.diamond(spark.x,spark.y,3.5,Color.WHITE)
+	var index=Time.get_ticks_msec()/180
+	for side in [-1,1]:
+		var spark=(p+Vector2(side*r,side*(index%5-2)*4)).round()
+		h.diamond(spark.x,spark.y,4,tint)
+		h.draw_rect(Rect2(spark-Vector2.ONE,Vector2(2,2)),Color.WHITE)

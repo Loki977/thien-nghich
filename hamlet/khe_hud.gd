@@ -18,23 +18,7 @@ static func text(h,x,y,s,size=15,tint=TEXT,align=0):
 	h.tx(x,y+1,s,size+4,tint,align)
 
 static func tile(h,rect,id,caption,key,selected=false,notice=false):
-	var hot=h.add(rect,id)
-	var lit=hot or selected
-	var at=rect.get_center()
-	if lit:
-		h.box(rect.position.x,rect.position.y,rect.size.x,rect.size.y,.99,ACTION,RAISED)
-		h.diamond(at.x,rect.end.y,4,ACTION)
-	var d=34 if hot else 31
-	var center=at-Vector2(0,10)
-	h.draw_circle(center,18.,Color("061c29"),true,-1.,true)
-	h.draw_arc(center,17.5,0,TAU,36,ACTION if lit else Color("598e89"),1.3,true)
-	h.draw_texture_rect(h.Icons.texture(id),Rect2(center-Vector2.ONE*d*.5,Vector2.ONE*d),false)
-	if notice:
-		var dot=at+Vector2(16,-20)
-		h.draw_circle(dot,7,ACTION)
-		h.draw_circle(dot,5.5,Color("eb353d"))
-		h.draw_circle(dot-Vector2(1,2),2,Color("fff4d1"))
-	text(h,at.x,at.y+21,("["+key+"]") if hot and key else caption,14,ACTION if lit else TEXT,1)
+	h.Icons.tile(h,rect,id,caption,key,selected,notice)
 
 static func status(h):
 	var g=h.g

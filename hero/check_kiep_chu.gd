@@ -34,6 +34,8 @@ func start():
 	check_hammer()
 	var g=test_game()
 	root.add_child(g)
+	assert(g.music.banks.kiep_slam is AudioStreamWAV and is_equal_approx(g.music.banks.kiep_slam.get_length(),1.85))
+	assert(g.music.banks.kiep_slam==g.music.banks.quy_slam and g.music.banks.kiep_slam==g.music.banks.quy_crumble)
 	g.set_process(false)
 	g.music.muted=true
 	g.herbalist.step=5
@@ -107,7 +109,7 @@ func start():
 	assert(e.broken>0. and not b.cast and not e.wind and b.effects.is_empty())
 	e.broken=0.
 	Rules.restore_armor(e)
-	assert(g.Zones.Kiep.ATTACK==["slam","rain","chains"])
+	assert(g.Zones.Kiep.ATTACK==["slam","rain","chains","sweep"])
 	b.reset()
 	e.wait=0.
 	b.tick(g,e,.01)
@@ -127,7 +129,8 @@ func start():
 	assert(e.hp==1 and b.raining())
 	e.hp=e.cap
 	var sequence=[]
-	for i in 1499:
+	assert(b.C.RAIN_TIME==20.)
+	for i in 499:
 		b.tick(g,e,.04)
 		if b.shots and sequence.size()<b.fired:sequence.append(b.shots.back().slot)
 		if i==39:
@@ -139,7 +142,7 @@ func start():
 			for side in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 				for edge in [-.1,.1]:
 					assert(Rules.inside_circle(a.point+side*Rules.PLANE*(a.radius+edge),a.point,a.radius)==(edge<0.))
-	assert(b.raining() and sequence.size()>110 and b.seals==0)
+	assert(b.raining() and sequence.size()>38 and b.seals==0)
 	for i in sequence.size():assert(sequence[i]==i%6)
 	b.seals=9
 	b.tick(g,e,.04)
@@ -235,6 +238,8 @@ func start():
 	assert(g.z.field_id==14 and g.herbalist.step==0)
 	c.home()
 	assert(g.access_zone(14) and g.Zones.route(g,0,14).back()==14)
+	c.preview_kiep(3)
+	assert(check_sweep(g))
 	c.preview_kiep(2)
 	assert(g.chain_scene() and g.lair.hp==g.lair.cap*.5)
 	for i in 125:g._process(.04)
@@ -242,8 +247,129 @@ func start():
 	c.preview_kiep(1)
 	assert(g.lair.kiep.raining())
 	assert(check_blood(g))
-	print("PASS KIEP_CHU levels, retreat, phases, armor, hammer, rain 60s, seals 10, chains 40%, camera, loot")
+	print("PASS KIEP_CHU levels, retreat, phases, armor, hammer, rain 20s, flight, seals 10, chains 40%, camera, loot")
 	quit()
+
+func disable_wards(g):
+	# F11 equips a renewable shield which can absorb an entire contact.
+	g.pet.role=0
+	for slot in 2:
+		var relic=g.relics.equipped(g,slot)
+		if relic>=0:g.relics.cooldown[relic]=g.clock+60.
+
+func check_sweep(g):
+	var e=g.lair
+	var b=e.kiep
+	var s=b.sweep
+	var r=g.scene.region
+	# Manual ticks skip the map transition timer normally advanced by the game.
+	g.warp_t=0.
+	assert(b.sweeping() and e.art_name=="Tẩy Địa")
+	g.interrupt_boss(e)
+	assert(not s.lanes and b.sweep_cd>0.)
+	b.reset()
+	b.play("idle")
+	b.rain_cd=12.
+	b.combos=1
+	e.wait=0.
+	var crack=b.plan(e,0,g.p,2)
+	crack.merge({"age":1.6,"life":3.05,"next":2.16,"burn":true})
+	b.effects.append(crack)
+	s.rng.seed=41028
+	b.tick(g,e,.01)
+	assert(b.sweeping() and s.lanes.size()==6 and not b.effects)
+	g.customizer.god=false
+	g.gear.stats.evasion=0.
+	disable_wards(g)
+	g.pet.health=1.
+	g.pet.hurt_cd=0.
+	assert(g.pet.live())
+	g.iframe=0.
+	g.hp=g.maxhp()
+	var hp=g.hp
+	var site=r.structures.filter(func(o):return o.get("obstacle",false))[0]
+	var wall=Vector2(site.id)*g.z.s
+	assert(site.root.visible and not g.z.valid(wall))
+	s.cut(g,e,wall-Vector2.RIGHT*490.,wall-Vector2.RIGHT*390.)
+	assert(site.root.visible)
+	s.cut(g,e,wall-Vector2.RIGHT*30.,wall+Vector2.RIGHT*30.)
+	assert(not site.root.visible and g.z.ruins.has(site.id) and g.z.valid(wall))
+	var passes=[0,0,0,0,0,0]
+	var wave=-1
+	var previous=[]
+	for i in 375:
+		if wave!=s.wave:
+			wave=s.wave
+			g.scene.refresh(.01)
+			var marks=r.forest_stage.marks
+			assert(marks.count==6)
+			assert(g.z.valid(s.escape) and g.z.can_walk(g.p,s.escape))
+			var directions=[]
+			for lane in s.lanes:
+				var mark=marks.marks[lane.hand]
+				assert(lane.a==Vector2(mark.x,mark.y) and lane.b==marks.ends[lane.hand] and is_equal_approx(mark.z,s.radius))
+				assert(not Rules.inside_lane(s.escape,lane.a,lane.b,s.radius))
+				var axis=((lane.b-lane.a)/Rules.PLANE).normalized()
+				for other in directions:assert(absf(axis.dot(other))<.99)
+				if previous:assert(absf(axis.dot(previous[lane.hand]))<.99)
+				directions.append(axis)
+				for side in [-1.,1.]:
+					for edge in [-.1,.1]:
+						var q=lane.a.lerp(lane.b,.5)+axis.orthogonal()*side*(s.radius+edge)*Rules.PLANE
+						assert(Rules.inside_lane(q,lane.a,lane.b,s.radius)==(edge<0.))
+			previous=directions
+			g.p=s.escape
+			g.pet.p=s.escape
+			g.hero.position=g.p
+		var moving=[]
+		for lane in s.lanes:
+			if lane.tip!=lane.b:moving.append(lane)
+		g.clock+=.04
+		b.tick(g,e,.04)
+		for lane in moving:
+			if lane.tip==lane.b:passes[lane.hand]+=1
+		assert(not s.player_hit and g.hp==hp and s.scars.size()<=12)
+		assert(not s.pet_hit and g.pet.health==1.)
+		assert(b.sweeping()==(i<374))
+	assert(passes==[6,6,6,6,6,6] and wave==5 and b.sweep_cd>0.)
+	assert(not s.lanes and s.scars)
+	g.arts.clear()
+	var tree=r.timber.filter(func(o):return o.has("trunk"))[0]
+	var trunk=tree.trunk*g.z.s
+	assert(not g.z.valid(trunk))
+	s.cut(g,e,trunk-Vector2.RIGHT*30.,trunk+Vector2.RIGHT*30.)
+	assert(tree.has("active") and g.z.forest.fallen.has(tree.trunk))
+	assert(g.arts.terrain.affected[0].burn and g.arts.terrain.affected[0].cut)
+	g.arts.terrain.advance(.86)
+	g.arts.clear()
+	assert(not g.z.forest.fallen and not tree.has("active"))
+	# A live cut only damages the section just reached, never the rest of the lane.
+	var center=e.pack.center
+	var a=center-Vector2.RIGHT*180.
+	var end=center+Vector2.RIGHT*180.
+	g.p=center+Vector2.DOWN*Rules.PLANE.y*(s.radius+.1)
+	g.pet.p=center
+	s.cut(g,e,a,end)
+	assert(not s.player_hit and g.hp==hp and s.pet_hit and g.pet.health<1.)
+	g.p=center+Vector2.DOWN*Rules.PLANE.y*(s.radius-.1)
+	g.warp_t=.1
+	s.cut(g,e,a,end)
+	assert(not s.player_hit and g.hp==hp)
+	g.warp_t=0.
+	s.cut(g,e,a,end)
+	assert(s.player_hit and g.hp<hp)
+	var after=g.hp
+	g.iframe=0.
+	s.cut(g,e,a,end)
+	assert(g.hp==after)
+	g.customizer.god=true
+	b.prepare(g,e,3)
+	b.tick(g,e,.05)
+	g.p=center+Vector2.RIGHT*1121.
+	g.tick_foes(.04)
+	assert(not b.sweeping() and not s.lanes and not s.scars)
+	print("PASS TAY_DIA 15s, cuts by hand ",passes,", six distinct axes, safe gaps, edges, trees, ruins, retreat")
+	return true
 
 func check_blood(g):
 	var e=g.lair
@@ -269,25 +395,48 @@ func check_blood(g):
 	b.prepare(g,e,1)
 	var shot={"point":g.p,"radius":62.,"slot":0}
 	g.iframe=1.
-	b.impale(g,e,shot)
+	b.impale(g,e,shot.duplicate())
 	assert(b.seals==0 and b.shove==Vector2.ZERO)
 	g.iframe=0.
 	shot.point=g.p+Rules.PLANE*Vector2.DOWN*62.1
-	b.impale(g,e,shot)
+	b.impale(g,e,shot.duplicate())
 	assert(b.seals==0 and g.hp==g.maxhp())
 	assert(b.limit_damage(999999,1000)==30)
-	# Test landed hits independently of the renewable shield equipped by F11.
-	g.pet.role=0
-	for slot in 2:
-		var relic=g.relics.equipped(g,slot)
-		if relic>=0:g.relics.cooldown[relic]=g.clock+60.
+	disable_wards(g)
 	var damage=0.
+	g.scene.refresh(.01)
+	var r=g.scene.region
+	var airborne=shot.duplicate()
+	airborne.point=r.pick(r.project_at(g.p)-g.cam+Vector2(26.,86.))
+	airborne.slot=2
+	assert(not Rules.inside_circle(g.p,airborne.point,airborne.radius))
+	var path=b.C.blade_path(2,r.project_at(airborne.point)-g.cam)
+	var mid=b.C.blade_tip(path,.5)
+	assert(b.crosses(path,.35,.65,mid+Vector2.DOWN*40.,1.))
+	assert(not b.crosses(path,.35,.65,mid+Vector2.RIGHT*220.,1.))
+	b.sweep_blade(g,e,airborne,.65,.94)
+	assert(b.seals==1 and airborne.hit)
+	var remaining=g.hp
+	g.iframe=0.
+	b.sweep_blade(g,e,airborne,.94,1.)
+	assert(g.hp==remaining and b.seals==1)
+	assert(is_equal_approx(airborne.angle,b.C.blade_angle(path,1.)))
+	var trial=shot.duplicate()
+	trial.point=g.p
+	b.sweep_blade(g,e,trial,.45,1.)
+	assert(b.seals==2 and trial.hit)
+	remaining=g.hp
+	g.iframe=0.
+	b.impale(g,e,trial)
+	assert(g.hp==remaining and b.seals==2)
+	b.seals=0
+	g.hp=g.maxhp()
 	for i in 10:
 		var before=g.hp
 		var from=g.p
 		shot.point=g.p
 		g.iframe=0.
-		b.impale(g,e,shot)
+		b.impale(g,e,shot.duplicate())
 		if i<9:
 			assert(b.seals==i+1 and before-g.hp>damage,"hit %d, seals %d, damage %s, previous %s"%[i+1,b.seals,before-g.hp,damage])
 			damage=before-g.hp

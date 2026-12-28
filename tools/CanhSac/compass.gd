@@ -86,11 +86,12 @@ func paint(ui,decorated=true):
 		ui.Icons.draw(ui,Vector2(1096+i*72,33),["boutique","artifacts","bag","tree","pause"][i],["Cửa hàng","Pháp khí","Túi đồ","Kỹ năng","Tùy chọn"][i],["F7","","B","K","Esc"][i],false,alert)
 	if decorated:
 		ui.box(1210,207,214,27,.91,ui.EDGE,INK)
-		ui.tx(CENTER.x,226,zone.field_name()+"  [M]",18,PAPER,1,ui.bold)
+		ui.tx(CENTER.x,226,zone.field_name()+("" if g.rift.active else "  [M]"),18,PAPER,1,ui.bold)
 		ui.clock_face(1210,236,214)
 		ui.box(1210,267,214,27,.91,ui.EDGE,INK)
-		ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[zone.REALM[zone.field_id]-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
-	if zone.field_id in zone.JOURNEYS:
+		var realm=g.rift.tier if g.rift.active else zone.REALM[zone.field_id]
+		ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[realm-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
+	if not g.rift.active and zone.field_id in zone.JOURNEYS:
 		var task=zone.JOURNEYS[zone.id]
 		var n=int(g.boutique.shop.state(g).get("task"+str(zone.id),0))
 		if n<=task[2]:
@@ -127,7 +128,7 @@ func paint(ui,decorated=true):
 			if inside(chart*herb):ui.draw_circle(chart*herb,2.,GOLD if zone.forest and zone.forest.fruit.has(herb) else AQUA)
 		if g.secret_pos!=Vector2.ZERO and inside(chart*g.secret_pos):ui.draw_circle(chart*g.secret_pos,3.,GOLD)
 	for drop in g.field_loot.items:
-		if drop.zone==zone.field_id and drop.age>=g.field_loot.FLIGHT and inside(chart*drop.at):
+		if not g.rift.active and drop.zone==zone.field_id and drop.age>=g.field_loot.FLIGHT and inside(chart*drop.at):
 			ui.draw_circle(chart*drop.at,1.5,GOLD)
 	if zone.city:
 		for a in region.crowd.people:

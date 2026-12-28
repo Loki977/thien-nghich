@@ -13,9 +13,9 @@ func start():
 		g.customizer.summon(index)
 		var e=g.lair
 		if index==2:
-			assert(e.realm==6 and e.step==5)
-			assert(g.ui.foe_realm(e)=="Trúc Cơ - Viên mãn")
-		if index==1:assert(e.realm==7)
+			assert(e.realm==5 and e.step==13)
+			assert(g.ui.foe_realm(e)=="Luyện Khí - Tầng 13")
+		if index==1:assert(e.realm==5 and e.step==12)
 		var radius=2240. if index in [0,2] else 1120.
 		var home=e.pack.center
 		e.p=home+Vector2.LEFT*radius

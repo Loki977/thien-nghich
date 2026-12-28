@@ -13,6 +13,7 @@ const INK=Color("111326")
 const BLUE=Color("222540")
 const HAIR=Color("20203a")
 const LILAC=Color("444566")
+const GroundSeal=preload("res://tools/CanhSac/Pixel/ground_seal.gd")
 const GLINT=Color("77779b")
 const BRONZE=Color("84442c")
 const GOLD=Color("edaa43")
@@ -747,7 +748,9 @@ func seated():
 	flow=.18
 	sway=sin(t*1.75)
 	var breath=sway*1.3
-	if model and model.realm>=10:
+	if model and model.vo_mien:
+		if not separate_ring:GroundSeal.preview_divine(self,t,portrait)
+	elif model and model.realm>=10:
 		if not separate_ring:Vision.bagua(self,Vector2(0,3),66.,t,model.realm)
 	else:
 		draw_set_transform(Vector2(0,3),0.,Vector2(1.,.29))
@@ -792,7 +795,7 @@ func _draw():
 	if meditation_preview or (model and model.meditating):
 		t=Time.get_ticks_msec()*.001 if meditation_preview else model.phase
 		if cinematic_time>=0.:t=cinematic_time
-		if model and model.realm>=12 and not portrait:
+		if model and model.realm>=12 and not portrait and not model.vo_mien:
 			Vision.halo(self,Vector2.ZERO,50.,t,model.realm,Vision.back_plane(Vector2(0,-35),0))
 		seated()
 		return
@@ -1194,6 +1197,10 @@ func sash(s,wave,start,view_spread: float):
 
 func celestial(foreground):
 	draw_set_transform(Vector2.ZERO)
+	if model.vo_mien:
+		if not foreground and not separate_ring and model.lift<1. and model.elevation<1.:
+			GroundSeal.preview_divine(self,t,portrait)
+		return
 	var high=model.realm>=9
 	if not foreground and not separate_ring and model.lift<1. and model.elevation<1. and model.realm>=10:
 		if not model.meditating:Vision.bagua(self,Vector2(0,1),73.,t,model.realm,1. if ring_only else Vision.VIEW_SINE)
@@ -1257,6 +1264,7 @@ func celestial(foreground):
 
 
 func draw_dao(d,center=Vector2(0,-59),size=50.):
+	if model.vo_mien:return
 	Vision.halo(self,Vector2.ZERO,size,model.phase,model.realm,Vision.back_plane(center,d))
 
 func draw_mount():

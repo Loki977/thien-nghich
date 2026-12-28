@@ -134,11 +134,14 @@ func reset_motion():
 	drift=0.
 	stop=0.
 
+var vo_mien=false
 func equip(kit):
 	weapon=kit.types[0] if kit.gear[0] else -1
+	if weapon==kit.Vm.FIRST:weapon=0
+	vo_mien=kit.Vm.worn(kit)==kit.Vm.SIZE
 	enhancement=kit.boost[0]
 	blade_grade=kit.gear[0]
-	# Armor affects stats in the kit. Only the equipped weapon changes the sprite.
+	# The set appearance is transient. Keep the saved wardrobe and dyes intact.
 	coat_grade=path_dye
 
 var spell_motion=-1

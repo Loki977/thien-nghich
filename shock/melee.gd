@@ -101,7 +101,8 @@ func contact(g,at,height,surface):
 		if b.style in [1,2,3]:g.music.weapon_fx.play(g.music,["ice","fire","bolt"][b.style-1],-16.,heavy)
 	# One voice per surface, even if the sweep catches an entire pack.
 	if surface not in b.sounds:
-		g.music.weapon_fx.play(g.music,surface,-10.-5.*b.sounds.size(),heavy)
+		var cue="sword_hit" if b.weapon=="sword" and surface=="flesh" else surface
+		g.music.weapon_fx.play(g.music,cue,-10.-5.*b.sounds.size(),heavy)
 		b.sounds.append(surface)
 	var tangent=tip(b,6)-tip(b,5)
 	g.effect("weapon_hit",at,.22 if heavy else .18,b.color,tangent.normalized(),height,surface)
@@ -278,6 +279,18 @@ func _draw():
 		var p=origin+along*flare*3.*t+along.orthogonal()*sin(i*2.)*flare*sin(PI*t)
 		shard(self,p,along,flare*(.21+.45*t),flare*.092,Color(edge.lightened(.48),a*sin(PI*t)))
 
+# Nine paired cross sections with one tip at each end. Connect them directly
+# so a thin arc at a grazing angle does not depend on polygon triangulation.
+static var hit_strip=hit_indices()
+
+static func hit_indices():
+	var indices=PackedInt32Array()
+	for i in 18:
+		indices.append(i)
+		indices.append(i+1+i%2)
+		indices.append(i+2-i%2)
+	return indices
+
 static func paint_hit(w,f,at,k,u):
 	var color=Color(f.color)
 	var size=k*(1.32 if f.heavy else 1.)
@@ -292,19 +305,17 @@ static func paint_hit(w,f,at,k,u):
 		var start=origin+reach*k*(1.-smoothstep(.14,.72,u))
 		var arc=reach.orthogonal().normalized()*size
 		for i in 2:
-			var outside=PackedVector2Array([origin])
-			var inside=PackedVector2Array()
+			var points=PackedVector2Array([origin])
 			for j in range(1,10):
 				var t=j*.1
 				var bend=sin(t*PI)
 				var mid=origin.lerp(start,t)+arc*reach.length()*.095*bend
 				var thickness=arc*(4. if i==0 else 1.6)*fade*bend
-				outside.append(mid+thickness)
-				inside.append(mid-thickness)
-			outside.append(start)
-			inside.reverse()
-			outside.append_array(inside)
-			w.draw_colored_polygon(outside,Color(color if i==0 else Color.WHITE,1.-u/.58))
+				points.append(mid+thickness)
+				points.append(mid-thickness)
+			points.append(start)
+			var colors=PackedColorArray([Color(color if i==0 else Color.WHITE,1.-u/.58)])
+			RenderingServer.canvas_item_add_triangle_array(w.get_canvas_item(),hit_strip,points,colors)
 	w.glow(origin,65.*size,Color(color,.72*fade))
 	w.glow(origin,43.*size,Color(Color.WHITE,fade))
 	for i in 2:

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Vm=preload("res://data/vo_mien.gd")
+
 const NAMES = ["BLADE","HOOD","ARMOR","PANTS","BOOTS","CHARM","CHEST","FIRE_SPEAR","COLLAR","HARNESS","TALISMAN","P_HP","P_MP","METAL","WOOD","WATER","FIRE","EARTH","DARK","LIGHT","P_POWER","P_SPEED","P_ARMOR","SUNBLADE","SKYBOOTS","MOONCOLLAR","STAFF","WAND","CROSS","BOW","SPEAR","DART","CANNON","AUR0","AUR1","AUR2","AUR3","AUR4","AUR5","AUR6","AUR7","AUR8","AUR9","AUR10","AUR11","AUR12","AUR13","AUR14","AUR15","AUR16","AUR17","AUR18","AUR19"]
 const ICONS = [4,5,6,7,8,9,10,16,17,18,19]
 var field: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/field.json"))
@@ -121,6 +123,7 @@ func factor(rank: int,lv: int) -> float:
 
 
 func base(id: int) -> int:
+	if Vm.piece(id):return id-Vm.FIRST
 	if id>=26:
 		return 0
 	return int(field.store.special[id-23].base) if id>=23 else id
@@ -134,6 +137,7 @@ func quality_rank(id: int, rank: int) -> int:
 	return clampi(rank,1,tiers.size())
 
 func slot_for(id: int) -> int:
+	if Vm.piece(id):return id-Vm.FIRST
 	if id>=26:
 		return 0
 	if id>=23:
@@ -175,11 +179,13 @@ func special_value(i: int,grade: int) -> int:
 	return value if grade>=5 else roundi(value*grade*.1)
 
 func gear_bonus(id: int,grade: int,level: int) -> float:
-	return rules.items.bonus[id]*factor(grade,level)
+	var slot:=base(id)
+	var rate:=1.+float(Vm.premium(slot))*.01 if Vm.piece(id) else 1.
+	return rules.items.bonus[slot]*factor(grade,level)*rate
 
 func sale_price(item: Vector2i) -> int:
 	var quality := item.y%10
-	if item.x<0 or item.x>=NAMES.size() or item.x==6 or potion(item.x) or quality<1 or quality>rules.items.cap:
+	if item.x<0 or (item.x>=NAMES.size() and not Vm.piece(item.x)) or item.x==6 or potion(item.x) or quality<1 or quality>rules.items.cap:
 		return 0
 	return quality*int(field.resale[quality-1])*level_of(item.y)
 
@@ -304,7 +310,7 @@ func stats(level := 1,equipped := true) -> Dictionary:
 	for i in gear.size():
 		if i<condition.size() and condition[i]<=0:continue
 		var id := base(types[i])
-		s[rules.items.stats[id]] += gear_bonus(id,gear[i],levels[i])*journal.multiplier(boost[i])
+		s[rules.items.stats[id]] += gear_bonus(types[i],gear[i],levels[i])*journal.multiplier(boost[i])
 		var el: int = rules.items.protection[id]
 		if i<6:
 			s.resist[el] += gear[i]*rules.items.resist_per_rank
@@ -493,6 +499,7 @@ func profession() -> Dictionary:
 	return progression.classes[class_id]
 
 func weapon_class(id: int) -> int:
+	if id==Vm.FIRST:return 0
 	if id>=33 and id<NAMES.size():
 		return int(aurora.gear[id-33][0])
 	if id in [0,7,23]:
@@ -675,6 +682,7 @@ func apply_progression(s: Dictionary,equipped := true,tree := true,pet_enabled :
 func equipped_branch() -> int:
 	if not gear[0]:
 		return -1
+	if types[0]==Vm.FIRST:return 0
 	if types[0]==36:
 		return [0,26,31][class_id]
 	if types[0]>=33:

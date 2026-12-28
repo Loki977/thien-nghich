@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Rules=preload("res://foe_rules.gd")
+
 var g
 var affected=[]
 var pulse=0.
@@ -46,6 +48,30 @@ func touch(at,id,dir,r):
 		if push.is_zero_approx():push=Vector2.RIGHT
 		affected.append({"tree":tree,"burn":burn,"heat_color":Color("c64cff" if id==86 else "ff7024"),"cut":cut,"age":0.,"axis":Vector3(push.y,0,-push.x),"last":-1.})
 
+func sweep_trees(e,a,b,radius):
+	var axis=((b-a)/Rules.PLANE).normalized()
+	if axis.is_zero_approx():axis=Vector2.RIGHT
+	for tree in g.scene.region.timber:
+		if not tree.has("trunk") or tree.has("active"):continue
+		var p=tree.trunk*g.z.s
+		if p.distance_to(e.pack.center)>Rules.domain_radius(e):continue
+		if not Rules.inside_lane(p,a,b,radius+12.*tree.size):continue
+		tree.active=true
+		g.z.forest.fallen[tree.trunk]=true
+		g.z.refresh_passage(p,Vector2.ONE*g.z.s*4.)
+		g.arts.mark("chips",p,.8,axis,86.)
+		g.arts.mark("ember",p,3.9,axis,137.*tree.size)
+		affected.append({"tree":tree,"burn":true,"cut":true,"heat_color":Color("ff512c"),
+			"age":0.,"axis":Vector3(axis.y,0,-axis.x),"last":-1.})
+
+func restore_tree(state):
+	var tree=state.tree
+	if tree.has("trunk") and g.z.forest:
+		g.z.forest.fallen.erase(tree.trunk)
+		g.z.refresh_passage(tree.trunk*g.z.s,Vector2.ONE*g.z.s*4.)
+	apply_tree(state,true)
+	tree.erase("active")
+
 func apply_tree(state,restore=false):
 	var t=state.age
 	var tree=state.tree
@@ -74,8 +100,8 @@ func advance(dt):
 	for state in affected.duplicate():
 		state.age+=dt
 		if state.age>(11. if state.cut or state.burn else 1.4):
-			apply_tree(state,true)
-			state.tree.erase("active")
+			if state.tree.has("trunk") and g.p.distance_to(state.tree.trunk*g.z.s)<g.z.s*4.:continue
+			restore_tree(state)
 			affected.erase(state)
 		elif state.age<4.1 and state.age-state.last>.032:
 			apply_tree(state)
@@ -86,6 +112,5 @@ func clear():
 	if pulse>0. and g and g.scene.region:g.scene.region.materials[2].set_shader_parameter("skill_blast",Vector4.ZERO)
 	pulse=0.
 	for state in affected:
-		apply_tree(state,true)
-		state.tree.erase("active")
+		restore_tree(state)
 	affected.clear()

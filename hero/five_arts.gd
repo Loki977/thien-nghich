@@ -31,6 +31,7 @@ func stats(i,level):
 	return {"mp":MP[i],"cool":COOLDOWN[i],"reach":REACH[i],"duration":TRAVEL[i]}
 
 func cast(g,i,source=""):
+	if g.incarnation.active():return false
 	var c=g.cultivation
 	if c.manual<0 or g.initiation<2:
 		g.say("U · Linh căn · Chọn Ngũ Hành Luyện Khí Quyết")

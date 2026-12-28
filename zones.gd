@@ -14,7 +14,7 @@ const TRADERS={26:[21,2],27:[22,0],28:[3,12],29:[2,13]}
 const MOUNTAIN=23
 const TWIN=24
 # Slots 3 and 4 stay reserved for legacy saves and first-kill rewards.
-const BOSS_SITES={1:Vector2(538,91),2:Vector2(459,291),6:Vector2(503,112),7:Vector2(502,292),8:Vector2(333,87),14:Kiep.SITE}
+const BOSS_SITES={1:Vector2(510,127),2:Vector2(459,291),6:Vector2(503,136),7:Vector2(502,292),8:Vector2(349,127),14:Kiep.SITE}
 var cache_pos=Vector2.ZERO
 # The first ruin shelters a cache on the far side of its broken wall.
 # Use existing solid footprints so exploration paths and navigation still agree.

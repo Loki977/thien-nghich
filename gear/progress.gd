@@ -156,7 +156,7 @@ func open_arts():
 	if stance>=0 and not permitted(stance):stance=-1
 	for id in [18,22,24,26]:
 		if not slots.has(-1):break
-		if permitted(id) and (g.story.dao==1 or id not in SWORD or kit.types[0]==0) and not slots.has(id):slots[slots.find(-1)]=id
+		if permitted(id) and (g.story.dao==1 or id not in SWORD or kit.types[0] in [0,kit.Vm.FIRST]) and not slots.has(id):slots[slots.find(-1)]=id
 	refresh()
 
 func starter():
@@ -219,6 +219,7 @@ func calculate_stats():
 	journey.total+=gem_power
 	journey.rating[1]+=gem_power
 	g.customizer.apply_power(journey)
+	if g.incarnation.active():g.incarnation.amplify(values,journey)
 	return values
 
 func raw_stats():
@@ -233,6 +234,7 @@ func raw_stats():
 	g.relics.stats(g,values)
 	g.cultivation.apply_root(values)
 	g.tower.stats(g,values)
+	kit.Vm.apply(values,treasury.collection.size())
 	for key in LIMITS:values[key]=clampf(values[key],0.,LIMITS[key])
 	g.customizer.apply_stats(values)
 	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
@@ -402,7 +404,7 @@ func tick(dt):
 	if potion_time<=0: potion=0
 
 func resist(index):
-	return stats.resist[index]+(strength*50 if index<7 and potion==index+13 else 0)
+	return stats.resist[index]+(strength*50*g.incarnation.multiplier() if index<7 and potion==index+13 else 0)
 
 func cooldown_factor():
 	return journey.remaining(stats.haste,kit.canopy.cdr_cap)
@@ -449,6 +451,9 @@ static func base_spell(kit,id,rank):
 	return a
 
 func cast(slot):
+	if g.incarnation.active():
+		g.incarnation.request(g,slot)
+		return
 	if g.casting() or g.dash>0 or g.warp>=0 or g.warp_t>0 or g.panel!="" or g.hp<=0: return
 	var id=slots[slot]
 	if g.story.dao==1 and id in g.path_arts.BOOK:

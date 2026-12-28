@@ -3,6 +3,9 @@ extends RefCounted
 const Puppet=preload("res://art/kiep_chu/puppet.gd")
 const Config=preload("res://data/kiep_chu.gd")
 const Marks=preload("res://shock/boss_marks.gd")
+const BLADE=preload("res://art/kiep_chu/huyet_nhan.svg")
+const BLADE_LENGTH=135.
+const BLADE_RATIO=.28
 var floor_ink=ShaderMaterial.new()
 var marks=Marks.new()
 var puppet=[]
@@ -11,6 +14,7 @@ var count=0
 var glow
 var hole
 var darkness=0.
+var sweep_fx
 
 func _init():
 	floor_ink.shader=preload("res://art/kiep_chu/ground.gdshader")
@@ -21,6 +25,8 @@ func _init():
 	floor_ink.render_priority=-12
 
 func stop():
+	if sweep_fx:sweep_fx.hide()
+	floor_ink.set_shader_parameter("cut_count",0)
 	if is_instance_valid(hole):
 		hole.clear()
 		hole=null
@@ -62,6 +68,7 @@ func update(r,g,dt):
 	var env=r.env.environment
 	var spell=0.
 	if active:spell=b.rain_weight()*.6 if b.raining() else (b.chain_weight() if b.cinematic() else 0.)
+	if active and b.sweeping():spell=b.sweep_weight()*.53
 	env.adjustment_enabled=darkness>.001 or spell>.001
 	env.adjustment_brightness=1.-.14*darkness-.18*spell
 	env.adjustment_saturation=1.-.19*darkness+.43*spell
@@ -107,11 +114,22 @@ func update(r,g,dt):
 	for a in b.effects:paint(r,a)
 	aura(r,g,e,b,life)
 	if b.raining():rain(r,b)
+	update_sweep(r,b)
 	if b.clip=="rage" or b.clip=="rise":
 		for i in 3:
 			var u=fposmod(b.anim+.3*i,1.)
 			card(r,Puppet.ASH,1,e.p,17.+32.*u,115.,(1.-u)*.85,i*.4-.4)
 	for i in range(count,pool.size()):pool[i].hide()
+
+func update_sweep(r,b):
+	if b.sweep.lanes or b.sweep.scars:
+		if not sweep_fx:
+			sweep_fx=preload("res://art/kiep_chu/sweep_fx.gd").new()
+			r.add_child(sweep_fx)
+		sweep_fx.update(r,puppet,b,floor_ink)
+	elif sweep_fx and sweep_fx.visible:
+		sweep_fx.hide()
+		floor_ink.set_shader_parameter("cut_count",0)
 
 func card(r,tex,slot,p,lift,size,alpha,rot=0.,height=1.,flip=false):
 	if alpha<=.015:return
@@ -130,11 +148,11 @@ func card(r,tex,slot,p,lift,size,alpha,rot=0.,height=1.,flip=false):
 	node.material_override.render_priority=1
 	node.visible=true
 	node.texture=tex
-	node.region_rect=Rect2(Vector2(slot%3,slot/3)*512.+Vector2(6,6),Vector2(500,500))
+	node.region_rect=Rect2(Vector2.ZERO,tex.get_size()) if tex==BLADE else Rect2(Vector2(slot%3,slot/3)*512.+Vector2(6,6),Vector2(500,500))
 	node.material_override.set_shader_parameter("atlas",tex)
 	node.material_override.set_shader_parameter("angle",rot)
 	node.position=r.actor_point(p,lift)+r.cam.basis.z*2.2
-	node.pixel_size=size/(500.*r.L.S)
+	node.pixel_size=size/(node.region_rect.size.x*r.L.S)
 	node.scale=Vector3(1.,height,1.)
 	node.modulate=Color(1.,1.,1.,alpha)
 	node.flip_h=flip
@@ -160,6 +178,7 @@ func aura(r,g,e,b,life):
 	var t=g.clock
 	var lift=b.altitude()
 	var weight=b.rain_weight() if b.raining() else (b.chain_weight() if b.cinematic() else 0.)
+	if b.sweeping():weight=b.sweep_weight()
 	var size=316.+22.*b.phase+weight*58.+sin(t*2.)*11.
 	var intensity=(.24+b.phase*.052+.19*weight)*life
 	# A ring set behind the puppet. Billboards closer to the lens still occlude it.
@@ -180,6 +199,7 @@ func aura(r,g,e,b,life):
 		glow.shadow_enabled=false
 		r.add_child(glow)
 	glow.visible=g.settings.detail>0 and e.hp>0
+	glow.light_color=Color("bc2aff") if b.sweeping() else Color("ff431b")
 	glow.position=r.actor_point(g.p if b.cinematic() else e.p,22.)
 	glow.light_energy=life*(.64+.23*sin(t*5.)+weight*2.9)
 	if b.cinematic():
@@ -193,9 +213,9 @@ static func sky_disc(w,slot,at,width,slope,depth,spin,tone):
 	w.draw_texture_rect_region(Puppet.BLOOD,Rect2(Vector2.ONE*(-.5*width),Vector2.ONE*width),
 		Rect2(Vector2(slot%3,slot/3)*512.+Vector2(4,4),Vector2(504,504)),tone)
 
-func blood_sky(w,b):
-	var t=b.anim
-	var k=b.rain_weight()
+func blood_sky(w,b,storm_time=-1.):
+	var t=b.anim if storm_time<0. else storm_time
+	var k=smoothstep(0.,1.,t)*(1.-smoothstep(Config.RAIN_TIME-.9,Config.RAIN_TIME,t))
 	if k<=.01:return
 	var high=w.g.settings.detail>0
 	for i in Config.SKY.size():
@@ -205,7 +225,7 @@ func blood_sky(w,b):
 		var depth=.28+.09*absf(side)
 		var pulse=0.
 		for a in b.shots:
-			if a.slot==i:pulse=maxf(pulse,1.-smoothstep(.0,.33,absf(a.age+.65*a.wind)))
+			if a.slot==i:pulse=maxf(pulse,1.-smoothstep(.0,.33,absf(a.age+Config.FLIGHT_PART*a.wind)))
 		var width=(119.+6.*absf(side)+12.*pulse)*k
 		var spin=t*(1.67+.11*(i%3))+i*1.76
 		var down=Vector2.DOWN.rotated(slope)
@@ -226,46 +246,61 @@ func blood_sky(w,b):
 		if pulse>.01:
 			Puppet.stamp(w,Puppet.BLOOD,5,at+down*11.,Vector2(64.,67.)*pulse,slope+PI,Color(1.4,.91,.65,pulse))
 	for a in b.shots:
-		if a.age>=0. or a.age<-.65*a.wind:continue
-		var u=1.+a.age/(.65*a.wind)
-		var start=Config.SKY[a.slot]-w.position
-		var goal=w.pin(a.point)
-		var mid=start.lerp(goal,.54)+Vector2((a.slot-2.5)*11.,-77.)
-		var size=(78.*w.region.pixel_scale(a.point)+41.*sin(u*PI))*smoothstep(0.,.18,u)
-		var angle=start.bezier_derivative(start+Vector2(0,72),mid,goal,u).angle()-PI*.5
-		angle=lerp_angle(angle,0.,smoothstep(.75,1.,u))
-		for j in (6 if high else 3):
-			var v=maxf(0.,u-.031*(j+1))
-			var tail=start.bezier_interpolate(start+Vector2(0,72),mid,goal,v)
-			Puppet.stamp(w,Puppet.ASH,4,tail,Vector2(.33,.8)*size*(1.-.12*j),angle+.54,Color(1.52,.56,.38,.79-.12*j))
-		var tip=start.bezier_interpolate(start+Vector2(0,72),mid,goal,u)
-		Puppet.stamp(w,Puppet.BLOOD,1,tip,Vector2(1.28,1.)*size,angle,Color.WHITE,Vector2(.5,.985))
+		if a.age>=0. or a.age< -Config.FLIGHT_PART*a.wind:continue
+		var u=1.+a.age/(Config.FLIGHT_PART*a.wind)
+		var path=Config.blade_path(a.slot,w.pin(a.point)+w.position)
+		var size=(BLADE_LENGTH*w.region.pixel_scale(a.point)+38.*sin(u*PI))*smoothstep(0.,.18,u)
+		var angle=Config.blade_angle(path,u)
+		var tip=Config.blade_tip(path,u)-w.position
+		var back=Vector2.UP.rotated(angle)*size
+		var side=Vector2.RIGHT.rotated(angle)*size
+		# A rotating pressure wake and curling red embers trail the blade.
+		for j in (3 if high else 1):
+			var wave=fposmod(t*5.+j/3.,1.)
+			var at=tip+back*(.24+.87*wave)
+			sky_disc(w,3,at,size*(.38+.52*wave),angle,.23,t*9.+j,Color(1.85,1.65,1.42,.79*sin(PI*wave)))
+		Puppet.stamp(w,Puppet.ASH,1,tip+back*.97,Vector2(.65,1.5)*size,angle,Color(2.4,.24,.15,.82))
+		for j in (12 if high else 5):
+			var v=fposmod(t*3.8+j*.618,1.)
+			var curl=sin(j*2.4+v*5.)
+			var tail=Config.blade_tip(path,maxf(0.,u-.14*v))-w.position
+			tail+=back*(.49+.65*v)+side*curl*(.085+.14*v)
+			var heat=1.-v
+			Puppet.stamp(w,Puppet.ASH,4,tail,Vector2(.28,.74)*size*(.35+heat),angle+.58+curl*.32,Color(2.6,.27+.5*heat,.13,heat))
+		w.draw_set_transform(tip,angle)
+		var span=Vector2(BLADE_RATIO,1.)*size
+		w.draw_texture_rect(BLADE,Rect2(-span*Vector2(.5,.99),span),false)
 	w.draw_set_transform(Vector2.ZERO)
 
 func rain(r,b):
 	for a in b.shots:
 		if a.age<0.:continue
 		var fade=1.-smoothstep(Config.SPIKE_STAY-.52,Config.SPIKE_STAY,a.age)
-		var size=78.*fade
-		card(r,Puppet.BLOOD,1,a.point,size*.164,size*1.28,fade,0.,.781)
+		var size=BLADE_LENGTH*fade
+		if fade>.015:
+			var angle=a.angle
+			card(r,Puppet.RITES,2,a.point,.4,53.*fade,.86*fade,0.,r.pitch_sine)
+			card(r,BLADE,0,a.point,0.,size*BLADE_RATIO,fade,-angle,192./(512.*BLADE_RATIO))
+			# Billboard Y points up. Leave the last 12% of the tip below the terrain.
+			var back=r.cam.basis.x*sin(angle)+r.cam.basis.y*cos(angle)
+			var sink=.12*smoothstep(0.,.07,a.age)
+			pool[count-1].position=r.actor_point(a.point,0.)+back*(size*(.49-sink)/r.L.S)
 		if a.age<.29:
 			var spark=a.age/.29
 			card(r,Puppet.BLOOD,5,a.point,8.,61.+spark*39.,(1.-spark)*.68)
 			card(r,Puppet.RITES,1,a.point,.78,2.*a.radius*(.5+spark),1.-spark,0.,r.pitch_sine)
 
-func cinematic(ui,g,b):
+func chains(ui,g,b,point,chest,offset):
 	var r=g.scene.region
 	var t=b.anim
 	var k=b.chain_weight()
 	var impact=Config.CHAIN_HIT
 	var close=1.-smoothstep(impact-.03,impact+.14,t)
-	var hero=r.cam.unproject_position(r.player[0].global_position)
-	var chest=hero-Vector2(0,41.*r.player_pixel_scale())
 	var scale=clampf(r.lens_zoom,.56,1.07)
 	if close>0.:
 		for i in 4:
 			var axis=Vector2.from_angle(i*PI*.5+.68)
-			var root=r.project_at(g.p+axis*b.PLANE*213.)-g.cam
+			var root=r.project_at(point+axis*b.PLANE*213.)-offset
 			var stretch=smoothstep(.03*i,.32+.068*i,t)
 			var end=root.lerp(chest+axis*6.,stretch)
 			var off=Vector2(0.,-sin(t*3.4+i)*8.+14.)*stretch
@@ -281,6 +316,14 @@ func cinematic(ui,g,b):
 				last=pt
 		sky_disc(ui,3,chest,67.*k*scale,.19,.51,-t*2.47,Color(1.,.93,.78,k*close))
 		ui.draw_set_transform(Vector2.ZERO)
+
+func cinematic(ui,g,b):
+	var r=g.scene.region
+	var t=b.anim
+	var k=b.chain_weight()
+	var impact=Config.CHAIN_HIT
+	var hero=r.cam.unproject_position(r.player[0].global_position)
+	chains(ui,g,b,g.p,hero-Vector2(0,41.*r.player_pixel_scale()),g.cam)
 	var flash=(1.-smoothstep(0.,.28,t-impact)) if t>=impact else 0.
 	ui.draw_rect(Rect2(0,0,1440,810),Color(1.,.63,.29,flash*.33))
 	var bars=roundf(57.*k)

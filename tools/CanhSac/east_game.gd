@@ -87,6 +87,7 @@ func _input(event):
 	if (knocked_down() or fox.charmed) and panel=="" and not customizer.opened():
 		if not (event is InputEventKey and event.keycode in [KEY_ESCAPE,KEY_F11]):return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_F8,KEY_F9] and panel=="" and warp<0 and not law.locked() and not casting() and not trial.active and not customizer.opened():
+		if incarnation.active():return
 		if event.keycode==KEY_F8:boutique.shop.atelier.invoke(self,boutique.shop.state(self))
 		else:boutique.shop.arts.cast(self,boutique.shop.state(self),boutique.shop)
 		return
@@ -101,6 +102,7 @@ func _input(event):
 
 func cast(i,mouse=false,click_point=null):
 	if knocked_down():return
+	if incarnation.active():return super(i,mouse,click_point)
 	if i==2:
 		if story.dao==1:path_arts.cast(self,26)
 		else:arts.request(26,gear.slots.find(26))
@@ -164,6 +166,7 @@ func move_player(dt):
 		dash_end=clock
 
 func foot_contact(landing):
+	if incarnation.active():return
 	if mounted and hero.flying_mount():return
 	var on_bridge=scene.region.deck_hint(p.x/scene.region.L.S,p.y/scene.region.L.S)>0.
 	var cue="paving" if z.settlement() or z.field_id==0 else "soil"
@@ -172,12 +175,13 @@ func foot_contact(landing):
 	if mounted:
 		var rate=[.91,1.11,.77,1.,1.18,1.,1.02][hero.mount_id]
 		var floor_gain={"plank":1.2,"soil":-1.7,"snow":-3.5,"paving":0.}[cue]
-		music.weapon_fx.play(music,"clop",-15.6+floor_gain,false,rate)
+		var step="clop" if hero.mount_id==1 else ("stomp" if hero.mount_id==2 else "paw")
+		music.weapon_fx.play(music,step,-15.6+floor_gain,false,rate)
 		return
 	var weight=clampf(hero.gait.blend,0.,1.)
 	var side=1. if hero.sprite_phase<.5 else -1.
 	var db=-16. if landing else lerpf(-22.,-18.8,weight)+side*.45
 	var pitch=1. if landing else 1.+weight*.065+side*.025
-	music.weapon_fx.play(music,cue,db,landing,pitch)
+	music.weapon_fx.play(music,cue,db,landing,pitch,not landing and weight>=.5)
 	if landing or (settings.detail>0 and hero.gait.blend>.42 and not on_bridge):
 		effect("footfall",p,.28 if landing else .16,"d1faff" if cue=="snow" else "efd4ac",hero.direction,2. if landing else 1.)

@@ -72,6 +72,10 @@ func begin():
 	if d.guard_pill==g.cultivation.realm:
 		protection=.75 if d.guard_pill==6 else .8
 		d.guard_pill=0
+	var lab=g.gear.treasury.workshop
+	protection*=1.-lab.effect("mind")
+	lab.counters.erase("mind")
+	if lab.effect("thunder"):protection*=.75
 	g.mounted=false
 	g.ui.queue_redraw()
 	failed=false

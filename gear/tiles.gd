@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Vm=preload("res://data/vo_mien.gd")
+static var divine=[]
+
 const SHEET=preload("res://gear/relics.png")
 const MATERIALS=["seeds","pills","flowers","ore","cores","gather","stones","blood","fur","dew","bone","soul","feather","ice","foundation","coins","shards","forge","essence","marks","fruit","meat","detox"]
 var cache={}
@@ -14,11 +17,17 @@ func art(index):
 	return cache[index]
 
 func item(id,rank):
+	if Vm.piece(id):
+		if not divine:
+			var sheet=Image.load_from_file("res://gear/vo_mien.svg")
+			for i in Vm.SIZE:
+				divine.append(ImageTexture.create_from_image(sheet.get_region(Rect2i(i*96,0,96,96))))
+		return divine[id-Vm.FIRST]
 	return art(id*7+clampi(rank-1,0,6) if id<=10 else 77+(id-11)*4+clampi(rank-1,0,3))
 
 func draw_item(view,id,rank,rect):
 	var rules=preload("res://codex_rules.gd")
-	var key="gear/"+str(id)
+	var key=Vm.key(id-Vm.FIRST) if Vm.piece(id) else "gear/"+str(id)
 	var span=rect.size*rules.zoom(key)
 	view.draw_texture_rect(item(id,rank),Rect2(rect.get_center()-span*.5,span),false,rules.tint(key))
 
@@ -26,6 +35,10 @@ func detox_icon():
 	return art(125+MATERIALS.find("detox"))
 
 func resource_icon(v,pos,key,size,ink=Color.WHITE):
+	if key is String and (key.begins_with("mat_") or key.begins_with("dan_")):
+		var image=preload("res://gear/material_art.gd").art(key)
+		v.draw_texture_rect(image,Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),false,ink)
+		return
 	var index=MATERIALS.find(key)
 	if index<0:return
 	v.draw_texture_rect(art(125+index),Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),false,ink)

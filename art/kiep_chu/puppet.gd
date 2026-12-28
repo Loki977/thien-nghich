@@ -58,6 +58,18 @@ func _draw():
 		motion="ritual"
 		sample_frame=8.+sin(t*PI*1.5)*1.15
 	render(self,motion,sample_frame,face,time,phase,contact,eye,flash,stunned)
+	if pose=="sweep":
+		for i in 6:
+			var palm=bones["arm/%d/palm"%(i+2)].get_meta("b")
+			var u=fposmod(t-float(i/2)*.075,Data.SWEEP_PERIOD)
+			var k=smoothstep(0.,.6,u)*(1.-smoothstep(2.24,Data.SWEEP_PERIOD,u))
+			for j in 7:
+				var v=fposmod(t*1.72+j*.618,1.)
+				var spin=i+j*2.4+v*3.1
+				var p=palm+Vector2.from_angle(spin)*(1.-v)*36.
+				stamp(self,ASH,4,p,Vector2(6,13),spin+.4,Color(1.7,.26,1.1,k*sin(PI*v)))
+			stamp(self,BLOOD,3,palm,Vector2.ONE*40.*k,t*4.+i,Color(1.55,.43,1.74,k))
+			stamp(self,ASH,5,palm,Vector2.ONE*32.*k,-t*3.+i,Color(1.3,.62,2.,k))
 	if pose=="chains" and t>1.25 and t<3.89:
 		var charge=smoothstep(1.25,3.25,t)*(1.-smoothstep(3.69,3.89,t))
 		var head=rig.hammer_center

@@ -11,6 +11,7 @@ const GROW=16.0
 var z
 var cultivation=preload("res://hero/cultivation.gd").new()
 var gear=preload("res://gear/progress.gd").new()
+var incarnation=preload("res://hero/incarnation.gd").new()
 var music=Sound.new()
 var scene=World.new()
 var ui=Interface.new()
@@ -218,12 +219,12 @@ func _ready():
 
 func hero_name():return hunts.get("hero_name","Vân Trì")
 
-func maxhp(): return gear.stats.hp
+func maxhp(): return gear.stats.hp*(1.05 if gear.treasury.workshop.effect("life") else 1.)
 func maxqi(): return gear.stats.mana
 func need():return season.need(lv)
 
 func xp_ratio():return minf(1.,float(xp)/need()) if lv<season.MAX_LEVEL else 1.
-func power(): return gear.stats.atk*(1+gear.strength if gear.potion==20 else 1)
+func power(): return gear.stats.atk*(1.15 if gear.treasury.workshop.effect("might") else 1.)*(1+gear.strength if gear.potion==20 else 1)
 
 func save_state():
 	titles.sync(self,true)
@@ -233,6 +234,7 @@ func save_state():
 		data[k]=get(k)
 	data["atlas_seen"]=atlas_seen
 	data["shift"]=shadow.record()
+	data["incarnation"]=incarnation.record()
 	data["herbalist"]=herbalist.record()
 	data["story"]=story.record()
 	data["season"]=season.record()
@@ -273,6 +275,7 @@ func load_state():
 	sp_level=maxi(lv,int(data.get("sp_level",lv)))
 	tree=data.tree.map(func(i): return int(i))
 	shadow.restore(data.get("shift",{}))
+	incarnation.restore(data.get("incarnation",0.),Time.get_unix_time_from_system()-data.saved)
 	cooldown[3]=shadow.cooldown()
 	farm=data.farm
 	atlas_seen=int(data.get("atlas_seen",-1))
@@ -360,7 +363,7 @@ func in_domain(e):
 func interrupt_boss(e):
 	if e.has("kiep"):e.kiep.cancel()
 	e.wind=0.
-	e.sites=[]
+	if e.has("sites"):e.sites=[]
 	e.velocity=Vector2.ZERO
 	e.a.attack=0.
 	e.wait=.65
@@ -405,7 +408,7 @@ func boss_retreat(e,dt):
 	e.a.position=e.p
 	if e.has("kiep"):e.kiep.returning(e,home,dt)
 	elif guardian:guardian.step_motion(dt,before,INF)
-	else:e.a.guard_pose.advance(scene,e,p,dt,e.p-before)
+	elif e.k==6:e.a.guard_pose.advance(scene,e,p,dt,e.p-before)
 
 func airborne():
 	return flight_level!=0 or hero.lift>0. or basic_magic.jumping()
@@ -414,6 +417,7 @@ func confirm_aim(at):
 	aiming.confirm(self,at)
 
 func begin_aim(art):
+	if incarnation.active() and art!=pet:return
 	if story.dao==1 and art in [sunder,formation]:
 		path_arts.cast(self,400 if art==sunder else 401)
 		return
@@ -438,6 +442,7 @@ func cancel_aim():
 func change_zone(zone):
 	if not access_zone(zone) or (rift.active and (zone!=1 or z.instance_name)):return
 	if law.locked() and z!=null:return
+	if incarnation.active():incarnation.clear_attacks()
 	relics.sparks.clear()
 	awakening.finish()
 	aiming=null
@@ -639,26 +644,33 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 		"wait":randf_range(.12,.57),"wind":0.,"target":pos,"stun":0.,"phase":randf()*6.,"rage":0})
 	foes.append(e)
 
+# Field bosses use the last levels of their own map. The two shells share
+# an arena, not a stat line. Fox HP is per life. The forest has its own rules.
+const FIELD_BOSSES={
+	1:{"level":9,"step":12,"raw":1770,"hp":13100,"damage":222},
+	-1:{"level":10,"step":13,"raw":2180,"hp":18200,"damage":252},
+	2:{"level":19,"step":4,"raw":2820,"hp":21500,"damage":310},
+	6:{"level":29,"step":4,"raw":7900,"hp":33500,"damage":490},
+	7:{"level":39,"step":4,"raw":9400,"hp":51000,"damage":705},
+	8:{"level":49,"step":4,"raw":11000,"hp":13400,"damage":1050}
+}
+
 static func base_stats(area,k,species,elite):
+	if k==6 and FIELD_BOSSES.has(area):
+		var spec=FIELD_BOSSES[-1 if species==Zones.TWIN else area]
+		var rank=Zones.REALM[area]
+		return {"level":spec.level,"realm":rank,"step":spec.step,"rating":Power.total(spec.raw,rank),
+			"hp":spec.hp,"cap":spec.hp,"damage":spec.damage,"defense":spec.level*2+rank,"resist":rank*2}
 	var life=([92,120,790][k-4]+max(0,area-1)*16)
-	if species==6 and k==6:life=2350
-	if species==Zones.MOUNTAIN: life=5250
-	if species==Zones.TWIN: life=7850
 	var realm=[1,5,6,1,1,1,7,8,9][area]+int(k==5 and area==2)
 	var level=[1,1,3,1,1,1,19,29,39][area]+int(species in [8,11,14,15,16,18])
-	if k==6:
-		realm=6 if species==Zones.TWIN else (5 if species==6 else 7)
-		level=10 if species==Zones.TWIN else 9
 	var rating=Power.total(245+realm*78+level*48+int(k==6)*350,realm)
 	var damage=[12,15,31][k-4]+level*2+realm
-	if species==Zones.MOUNTAIN:damage=roundi(damage*1.45)
-	if species==Zones.TWIN:damage=roundi(damage*1.75)
 	if elite:
 		life*=4
 		rating*=4
 		damage*=4
 	var stats={"damage":damage,"realm":realm,"level":level,"rating":rating,"defense":level*2+realm,"resist":mini(32,realm*2),"hp":life,"cap":life}
-	if species==Zones.TWIN:stats.step=5
 	return stats
 
 func camera_point():
@@ -816,6 +828,7 @@ func finish_root(change):
 		say(("Đã đổi   ·   " if change else "Đã giữ   ·   ")+cultivation.active_root())
 
 func menu(key):
+	ui.pack.bench.hearth.reset()
 	if rift.active and key in ["map","estate","tower","exp_rift","cultivation"]:
 		say("Rời Linh Cảnh để mở mục này")
 		return
@@ -1183,6 +1196,7 @@ func interact():
 				return
 			story.event(self,"herb")
 			flowers+=1
+			gear.treasury.workshop.gather(self,0)
 			received("Linh Thảo",1)
 			if z.forest:save_state()
 		"farm":
@@ -1198,6 +1212,7 @@ func interact():
 				farm[i]=-1.0
 				seeds+=1
 				flowers+=1
+				gear.treasury.workshop.gather(self,0,true)
 				coins+=5
 				if stage==4:
 					initiation=4
@@ -1668,6 +1683,10 @@ func _input(event):
 		if ui.pack.page==2: learn(key-KEY_1)
 		elif ui.pack.page==0 and ui.pack.k: ui.pack.run("bind"+str(key-KEY_1))
 	elif panel=="":
+		if key==KEY_0:
+			incarnation.activate(self)
+			return
+		if incarnation.active() and key in [KEY_Q,KEY_R,KEY_H,KEY_F,KEY_V,KEY_SHIFT,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9]:return
 		match key:
 			KEY_E: interact()
 			KEY_I: estate.open(self)
@@ -1689,12 +1708,18 @@ func _input(event):
 
 
 func cast_martial(slot):
+	if incarnation.active():
+		incarnation.request(self,slot)
+		return
 	var prior=gear.timers[slot]
 	var id=gear.slots[slot]
 	gear.cast(slot)
 	if story.dao!=1 and id==18 and prior<=0 and gear.timers[slot]>0:
 		effect("moon_slash",p-Vector2(0,25),0.65,"ffda83",face,1.0)
 func cast(i,mouse=false,click_point=null):
+	if incarnation.active():
+		if i==0:incarnation.request(self,0,scene.from_screen(get_local_mouse_position()) if mouse else click_point)
+		return
 	if law.locked():return
 	if i in [1,2,3] and not knows(4 if i==2 else 2):return
 	hero.meditating=false
@@ -1725,7 +1750,7 @@ func cast(i,mouse=false,click_point=null):
 			say("Đã đầy sinh lực" if pills>0 else "Hết đan. Mang Linh Thảo tìm A Đào.")
 			return
 		pills-=1
-		hp=min(maxhp(),hp+roundi(70*gear.treasury.boost("pills")))
+		hp=min(maxhp(),hp+gear.treasury.healing(maxhp(),true))
 		burst(p,22,"6effb5",167)
 		show_text(p,"Hồi Xuân","7affb3")
 		music.play("heal")
@@ -1851,8 +1876,8 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		var stats=gear.stats
 		if not echo and hit_amount>0. and e.stun<=0. and e.get("broken",0.)<=0. and roll_evasion(e.get("evasion",0.),e.p,154.+radius if e.k==6 else 97.,e.a,stats.accuracy):continue
 		herbalist.combat_until=clock+5.
-		var critical=BossRules.critical(stats,e,gear.kit.progression.crit_multiplier)
-		var defense=e.defense*(1.-stats.penetration)*(.8 if boutique.shop.state(self).buffs.has("pierce") else 1.)
+		var critical=BossRules.critical(stats,e,gear.kit.progression.crit_multiplier*incarnation.multiplier())
+		var defense=e.defense*maxf(0.,1.-stats.penetration)*(.8 if boutique.shop.state(self).buffs.has("pierce") else 1.)
 		var factor=combat_scale(gear.journey.total,e.rating,lv,e.level,cultivation.realm,e.realm,defense,e.resist)
 		factor*=1.-e.get("damage_reduction",0.)
 		if e.k==6 and e.species!=6 and in_domain(e):factor*=.85
@@ -1908,6 +1933,7 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		if outline!=null and not Geometry2D.is_point_in_polygon(rock,outline): continue
 		if impact_offset(rock,at,end).length()>r or dir.dot(at.direction_to(rock))<cut: continue
 		rocks.erase(rock)
+		gear.treasury.workshop.gather(self,1)
 		ore+=1
 		if basic:melee.contact(self,rock,25.,"stone")
 		else:music.play("break")
@@ -1950,6 +1976,7 @@ func defeat(e):
 	if e.k==6 or e.has("title"):received("Xu",coin_gain,"ffe197")
 	season.gain_xp(self,reward)
 	season.on_kill(self,e)
+	rift.daily.defeated(self,e)
 	gear.reward(e)
 	boutique.shop.reward(self,e)
 	qi=min(maxqi(),qi+6)
@@ -2003,7 +2030,7 @@ func finish_boss(at,enemy={}):
 	boss_clear=true
 	season.active_left=0.
 	music.score.cue("win")
-	var prizes=gear.treasury.boss_prizes(self) if enemy.get("stock_loot",true) else []
+	var prizes=gear.treasury.boss_prizes(self) if not enemy.has("kiep") and enemy.get("stock_loot",true) else []
 	marks+=1
 	ore+=3
 	coins+=70
@@ -2055,7 +2082,9 @@ func hurt(n,source=null):
 
 func check_player_death():
 	if hp<=0:
-		if lair and lair.has("kiep") and (lair.kiep.raining() or chain_scene()):
+		if gear.treasury.workshop.revive(self):return
+		if incarnation.active():incarnation.finish(self)
+		if lair and lair.has("kiep") and (lair.kiep.raining() or lair.kiep.sweeping() or chain_scene()):
 			interrupt_boss(lair)
 			scene.refresh(0.)
 		lava_seconds=0.
@@ -2167,6 +2196,7 @@ func elite_hit(e):
 
 
 func foe_hit(e):
+	if e.has("crop_target"):return rift.damage_garden(self,e)
 	if e.get("story_id","")=="5.5" and is_same(story.enemy,e) and not e.get("released",false):
 		if p.distance_to(e.target)>=e.radius and p.distance_to(e.p)>=129.:
 			story.release(self)
@@ -2234,16 +2264,20 @@ func patrol_velocity(e,dt):
 func tick_foes(dt,elapsed=0.):
 	cry_timer-=dt
 	if not boss_spawned and z.id in [1,2,6,7,8]:spawn_boss()
+	var leader=rift.smith if rift.active else lair
 	for pack in packs:
-		if lair and lair.hp>0 and is_same(pack,lair.pack):
+		if leader and leader.hp>0 and is_same(pack,leader.pack):
 			var distance=p.distance_to(pack.center)
-			if lair.get("returning",false) or (pack.alert and distance>BossRules.domain_radius(lair)):
+			if leader.get("returning",false) or (pack.alert and distance>BossRules.domain_radius(leader)):
 				pack.alert=false
-				boss_retreat(lair,dt)
+				boss_retreat(leader,dt)
 			else:
-				var engage=not lair.has("kiep") or cultivation.realm>=Zones.Kiep.REALM
-				pack.alert=distance<=BossRules.domain_radius(lair) if pack.alert else (engage and distance<=pack.radius)
-				BossRules.recover_armor(lair,dt)
+				var engage=not leader.has("kiep") or cultivation.realm>=Zones.Kiep.REALM
+				pack.alert=distance<=BossRules.domain_radius(leader) if pack.alert else (engage and distance<=pack.radius)
+				BossRules.recover_armor(leader,dt)
+			continue
+		if rift.active and rift.run=="garden":
+			pack.alert=true
 			continue
 		var limit=pack.radius*(2. if pack.alert else 1.)
 		pack.alert=p.distance_squared_to(pack.center)<=limit*limit
@@ -2285,9 +2319,9 @@ func tick_foes(dt,elapsed=0.):
 		cells[cell].append(e)
 	for e in nearby:
 		if e.has("kiep"):
-			# Keep the 60-second barrage on active gameplay time even when
+			# Keep long attacks on active gameplay time even when
 			# the movement step is capped on slower machines.
-			var step=clampf(elapsed,dt,.1) if e.kiep.raining() else dt
+			var step=clampf(elapsed,dt,.1) if e.kiep.raining() or e.kiep.sweeping() else dt
 			e.kiep.tick(self,e,step)
 			if panel=="death":return
 			continue
@@ -2298,11 +2332,12 @@ func tick_foes(dt,elapsed=0.):
 		var boss=e.k==6
 		var role=e.get("attack_role",e.k)
 		var reach=e.get("reach",370. if boss else (232. if role==5 else 78.))
-		var distance=e.p.distance_to(p)
+		var aim=e.get("crop_target",p)
+		var distance=e.p.distance_to(aim)
 		var move=Vector2.ZERO
 		var before=e.p
 		if e.get("broken",0.)>0.:
-			a.guard_pose.advance(scene,e,p,dt)
+			if boss:a.guard_pose.advance(scene,e,p,dt)
 			continue
 		if e.get("blind_until",0.)>clock:
 			e.wind=0.
@@ -2326,7 +2361,7 @@ func tick_foes(dt,elapsed=0.):
 				foe_hit(e)
 				e.wait=e.get("recover",1.15)*(0.68 if boss and e.hp<=e.cap*.5 else 1.)
 		elif e.stun<=0:
-			if distance<reach and e.wait<=0 and (role!=4 or z.can_walk(e.p,p)):
+			if distance<reach and e.wait<=0 and (role!=4 or z.can_walk(e.p,aim)):
 				var spec=preload("res://foe_rules.gd").skill(e.get("tuning",{}),role-4)
 				if not boss and not spec.get("on",true):
 					e.wait=.5
@@ -2343,9 +2378,12 @@ func tick_foes(dt,elapsed=0.):
 				if not boss:
 					e.recover=spec.get("recover",1.15)
 					e.cast_power=spec.get("power",100.)*.01
+				if e.has("crop_target"):
+					e.wind=maxf(e.wind,.8)
+					e.recover=maxf(e.recover,1.9)
 				e.charge=e.wind
 				e.takeoff=e.p
-				e.target=emissary.target(self) if emissary and is_same(e,emissary.boss) else p
+				e.target=emissary.target(self) if emissary and is_same(e,emissary.boss) else aim
 				e.rage+=1
 				e.radius=(218 if e.rage%3==0 else 146) if boss else spec.get("radius",54 if role==5 else 52)
 				if boss:charge_storm(e)
@@ -2353,7 +2391,7 @@ func tick_foes(dt,elapsed=0.):
 					music.play("cut" if e.has("title") else "beast"+str(e.species),-10.,randf_range(.94,1.06))
 					cry_timer=.21
 			elif distance>reach*.8:
-				move=pursue(e,p,dt)*e.get("speed",146. if boss else 138.)
+				move=pursue(e,aim,dt)*e.get("speed",146. if boss else 138.)
 		if e.wind<=0. and (not boss or e.pack.alert):
 			var cell=Vector2i((e.p/96.).floor())
 			for delta in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN,Vector2i(-1,-1),Vector2i(1,1),Vector2i(-1,1),Vector2i(1,-1)]:
@@ -2369,14 +2407,14 @@ func tick_foes(dt,elapsed=0.):
 		e.velocity=e.velocity.lerp(move,1.-exp(-dt*13.))
 		if e.wind>0. or e.stun>0.: e.velocity=Vector2.ZERO
 		var next=e.p+e.velocity*dt
-		if next.distance_to(e.pack.center)<=(BossRules.domain_radius(e) if boss else e.pack.radius*2.) or next.distance_to(e.pack.center)<e.p.distance_to(e.pack.center):
+		if next.distance_to(e.pack.center)<=(BossRules.domain_radius(e) if e.has("armor") else e.pack.radius*2.) or next.distance_to(e.pack.center)<e.p.distance_to(e.pack.center):
 			move_foe(e,next)
 		a.position=e.p
 		a.attack=sin(PI*(1.-e.wind/e.charge)) if e.wind>0. else 0.
 		var delta=scene.screen_vector(e.p-before)
 		var beast=a.kind>=4 and a.kind<=20
 		var walking=beast and delta.length()>dt*12. and e.wind<=0.
-		var heading=delta.x/maxf(.0001,dt) if walking else scene.screen_vector(p-e.p if a.field_alert else e.velocity).x
+		var heading=delta.x/maxf(.0001,dt) if walking else scene.screen_vector(aim-e.p if a.field_alert else e.velocity).x
 		if absf(heading)>7.:a.facing=signf(heading)
 		if beast:
 			# Use ground speed for sprites so camera foreshortening cannot switch gaits.
@@ -2436,6 +2474,7 @@ func tick_magic(dt):
 	fx=fx.filter(func(f):return f.t<f.life)
 
 func toggle_meditation():
+	if incarnation.active():return
 	if hero.meditating:
 		hero.meditating=false
 		if panel=="cultivation":panel=""
@@ -2455,6 +2494,7 @@ func toggle_meditation():
 	if panel=="cultivation":panel=""
 
 func change_height():
+	if incarnation.active():return
 	if knocked_down():return
 	if not cultivation.complete():
 		say("Đạt Trúc Cơ mới có thể ngự kiếm phi hành.")
@@ -2549,7 +2589,7 @@ func move_player(dt):
 		hero.position=p
 		hero.step(dt,p-previous,face,scene)
 		return
-	var speed=min(460,308*speed_stat()/4.5)
+	var speed=min(460.*incarnation.multiplier(),308*speed_stat()/4.5)
 	if ground_effect()==&"water":speed*=.70
 	if wings.boost>0.:speed*=wings.SPEED
 	if mounted:
@@ -2609,6 +2649,7 @@ func move_player(dt):
 	if basic_magic.lock<=0. and aiming==null and (Input.is_key_pressed(KEY_J) or mouse_attack): cast(0,mouse_attack)
 
 func _process(dt):
+	if ui.pack.bench.hearth.job:ui.pack.bench.hearth.tick(self,dt)
 	if rift.active and (focus or test):rift.tick(self,dt)
 	if panel=="jade_shop":scene.region.crowd.shops.tick(dt)
 	var distance=999.
@@ -2663,6 +2704,7 @@ func _process(dt):
 		scene.refresh(dt)
 		return
 	if panel!="" and not (panel=="cultivation" and hero.meditating): return
+	incarnation.tick(self,elapsed)
 	if hitstop>0:
 		if not hero.basic or hero.basic.sounds.is_empty():
 			hitstop-=dt
@@ -2672,6 +2714,7 @@ func _process(dt):
 		dt-=frozen
 		if dt<=0.:return
 	clock+=dt
+	if gear.treasury.workshop.tick(dt):hp=minf(hp,maxhp())
 	season.tick(self,dt)
 	if z.gaze>0:herbalist.tick(self,elapsed)
 	if clock>=titles.next_check:
@@ -2701,7 +2744,7 @@ func _process(dt):
 		iframe-=dt
 		combo_t-=dt
 		gear.tick(dt)
-		qi=min(maxqi(),qi+dt*(4+gear.stats.mp_regen))
+		qi=min(maxqi(),qi+dt*(4.*incarnation.multiplier()+gear.stats.mp_regen))
 		hp=min(maxhp(),hp+dt*gear.stats.hp_regen)
 		if mounted and clock-path_arts.last_hit>5.:hp=min(maxhp(),hp+dt*maxhp()*.01)
 		if z.gaze==0 and z.field_id in Zones.SAFE_AREAS: hp=min(maxhp(),hp+dt*9)
@@ -2817,6 +2860,7 @@ func configure(command):
 
 
 func toggle_mount():
+	if incarnation.active():return
 	if mounted:
 		mounted=false
 		return

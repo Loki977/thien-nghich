@@ -44,6 +44,7 @@ func combat(key):
 		if str(key)=="kiep_chu" and i==2:
 			spec.erase("power")
 			spec.erase("wind")
+		if str(key)=="kiep_chu" and i==3:spec.erase("wind")
 		if a[2] and a[0]!="Mê Hồn":spec.radius=a[2]
 		values.skills[str(i+first)]=spec
 	return values
@@ -77,6 +78,9 @@ func check_fields(id,patch,base):
 			if not number(v,limits[0],limits[1],limits[2]==1):return path+" · Ngoài giới hạn"
 			continue
 		var ok=false
+		if id.begins_with("vo_mien/"):
+			if k=="bonus" and not number(v,1,500):return path+" · Tăng từ 1 đến 500 phần trăm"
+			if k=="name" and (not v is String or not v.begins_with("Vô Miện Thần ")):return path+" · Giữ tiền tố Vô Miện Thần"
 		match k:
 			"drops":ok=valid_drops(v)
 			"tint":ok=v is String and v.length()==6 and v.is_valid_hex_number(false) and not v.begins_with("-") and not v.begins_with("+")

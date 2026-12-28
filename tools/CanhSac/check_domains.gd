@@ -30,10 +30,13 @@ func start():
 	c.step=13
 	c.played=36001
 	c.energy=100000
+	g.lv=g.season.cap(g)
+	g.xp=g.need()
 	g.qi=g.maxqi()
 	assert(c.eligible(g))
 	c.ascend(g)
 	assert(c.realm==6 and g.access_zone(2))
+	c.breakthrough=-1.
 	print("INIT_PASS")
 	g.lv=33
 	g.panel=""
@@ -93,7 +96,7 @@ func start():
 				await RenderingServer.frame_post_draw
 			var temple=g.scene.region.sanctum
 			var tablet=temple.root.get_child(0)
-			assert(temple.root.get_child_count()==3 and tablet.has_node("Grass"))
+			assert(temple.root.get_child_count()==2 and tablet.has_node("Grass") and temple.root.get_child(1).mesh.get_surface_count()>0)
 			assert(tablet.name==preload("res://tools/CanhSac/domain.gd").SIGNS[i][3])
 			var entry=temple.ENTRANCES[i]
 			print("STELE ",i," legal=",g.z.valid(entry*g.z.s)," road=",snappedf(g.scene.region.road_distance(entry),.1)," distance=",e.pack.center.distance_to(entry*g.z.s))

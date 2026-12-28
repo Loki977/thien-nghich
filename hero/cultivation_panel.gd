@@ -20,7 +20,19 @@ func draw(h):
 	h.tx(313,105,g.hero_name()+"   ·   "+c.title(),15 if c.title().length()>24 else 19,PAPER,0,h.bold)
 	h.tx(1235,104,"Linh Thạch   %d"%c.stones,19,JADE,2,h.bold)
 	h.button(1262,79,59,"×","close",false,36)
-	Vision.paint(h,c,g.hero.female,t,g.settings.detail)
+	if c.tab==1:
+		var w=g.gear.treasury.workshop
+		h.box(111,139,476,450,.92,LINE,DEEP)
+		h.pack.bench.hearth.stage(h,h.pack.tiles,Vector2(117,149),false,w.stage("kiln"),w.stage("fire"))
+		if h.pack.bench.hearth.job:
+			h.button(218,492,262,"Dừng mẻ" if h.pack.bench.hearth.busy() else "Xong","tu_stop",true,53)
+		else:
+			for i in 3:
+				var x=193+i*156
+				h.ink.socket(h,Vector2(x,505),60,GOLD)
+				h.pack.tiles.resource_icon(h,Vector2(x,505),["flowers","cores","ore"][i],46)
+				h.tx(x,563,["Linh Thảo","Yêu Đan","Quặng Sao"][i]+" ×%d"%[g.flowers,c.cores,g.ore][i],16,JADE,1)
+	else:Vision.paint(h,c,g.hero.female,t,g.settings.detail)
 	if c.realm>=5:
 		var level="Khai huyệt  %d / 13"%c.step if c.realm==5 else "Linh lực  %d%%"%(100*c.step/c.limit())
 		h.box(279,599,140,26,.89,LINE,DEEP)
@@ -79,7 +91,8 @@ func training(h,c):
 	h.tx(630,504,"Tu luyện offline",23,GOLD,0,h.serif)
 	h.tx(1288,503,str(snappedf(c.root_rate(),.01)).replace(".",",")+" linh khí / phút",16,JADE,2,h.bold)
 	h.tx(630,540,"Lần nghỉ vừa rồi   %s     ·     Đã cộng miễn phí  +%d linh khí"%[duration(c.last_offline),c.last_free],17,PAPER)
-	h.tx(630,570,"Mỗi ngày 5h miễn phí · EXP nghỉ 8h từ cấp 20 · %d%% · +%d EXP"%[45 if h.g.estate.state.sanctum>=5 else (35 if h.g.estate.state.sanctum>0 else 25),h.g.season.offline_gain],16,MUTED)
+	var extra=int(c.fast_day==h.g.gear.treasury.workshop.day())
+	h.tx(630,570,"Mỗi ngày %dh miễn phí · EXP nghỉ %dh từ cấp 20 · %d%% · +%d EXP"%[5+extra,8+extra,45 if h.g.estate.state.sanctum>=5 else (35 if h.g.estate.state.sanctum>0 else 25),h.g.season.offline_gain],16,MUTED)
 	h.tx(630,610,"Thời gian còn lưu    "+duration(c.reserve),17,PAPER)
 	var span=mini(c.reserve,int(c.cfg.paid_seconds))
 	var amount=c.offline_qi(span)
@@ -137,17 +150,16 @@ func duration(sec):
 
 func alchemy(h,c):
 	var g=h.g
-	h.tx(607,218,"Nguyên liệu",22,GOLD,0,h.serif)
-	h.tx(1311,218,"Linh Thảo  %d     Yêu Đan  %d     Quặng Sao  %d"%[g.flowers,c.cores,g.ore],17,JADE,2,h.bold)
+	h.tx(607,218,"Đan phương",22,GOLD,0,h.serif)
+	h.tx(1311,218,"Một mẻ   ·   3,2 giây",17,JADE,2,h.bold)
 	for i in 3:
 		var y=243+i*133
 		var r=c.ingredients(g,c.data.recipes[i])
-		if i==0:r.info="Dùng để nhận %d linh khí."%roundi(c.cfg.pill_qi*g.gear.treasury.boost("gather"))
+		if i==0:r.info="Dùng để nhận %d linh khí."%g.gear.treasury.gather_qi(g)
 		h.box(605,y,709,120,.96,LINE,Color("102933"))
 		var pos=Vector2(659,y+60)
 		var tint=[JADE,Color("de99ff"),Color("ff8370")][i]
-		h.draw_circle(pos,32,DEEP)
-		h.draw_arc(pos,31,0,TAU,40,tint,1.4,true)
+		h.ink.socket(h,pos,66,tint)
 		h.pack.tiles.resource_icon(h,pos,["gather","foundation","pills"][i],62.)
 		h.tx(714,y+33,r.name+"   ×%d"%[c.gather,c.foundation,g.pills][i],19,GOLD,0,h.bold)
 		h.tx(714,y+63,r.info,16,PAPER)
@@ -157,7 +169,8 @@ func alchemy(h,c):
 		h.tx(714,y+94,cost,16,MUTED)
 		h.button(1151,y+39,138,"Luyện","tu_"+r.id,g.flowers>=r.herbs and c.cores>=r.cores and g.ore>=r.ore)
 	h.tx(608,653,"Hái Linh Thảo hoặc trồng ở dược viên (I) · Săn quái lấy Yêu Đan · Phá đá lấy quặng.",15,JADE)
-	h.tx(608,677,"Nhận đan từ nhiệm vụ, quái và thủ lĩnh. Nhấn E giữa bãi để trộm túi thuốc.",15,PAPER)
+	if c.realm>=5:h.button(1058,662,253,"Đan theo cảnh giới","tu_workshop",true,35)
+	h.tx(608,687,"Nhấn E giữa bãi để trộm túi thuốc.",15,PAPER)
 
 func realms(h,c):
 	c.page=mini(c.page,c.world_index())

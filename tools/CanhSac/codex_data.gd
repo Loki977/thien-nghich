@@ -99,6 +99,11 @@ func items():
 			detail+="\n"+Gear.LABELS.get(base.stats[i],base.stats[i])+" cơ bản"
 			fields.bonus=base.bonus[i]
 		item(title,"Trang bị" if i<11 else "Đan dược",i,detail,"gear/"+str(i),fields,tiles.item(i,1))
+	const Vm=preload("res://data/vo_mien.gd")
+	for i in Vm.SIZE:
+		var title=Vm.PREFIX+Vm.PIECES[i]
+		var detail=Vm.TITLE+" · Chỉ rơi từ Vô Diện Kiếp Chủ\n"+Vm.LORE[i]+"\nTăng chỉ số cơ bản (%)"
+		item(title,"Thần trang",i,detail,Vm.key(i),{"name":title,"bonus":Vm.PREMIUM},tiles.item(Vm.FIRST+i,7))
 	for i in Bag.BASE_SUPPLY_NAMES.size():
 		var title=Bag.BASE_SUPPLY_NAMES[i]
 		item(title,"Tài nguyên",Bag.SUPPLIES[i],Bag.INFO[i],"supply/"+str(i),{"name":title})

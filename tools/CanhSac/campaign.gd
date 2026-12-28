@@ -156,9 +156,7 @@ static func camp_rating(realm,level,elite):
 func threat(to):
 	if to==14:return Power.total(Zones.Kiep.POWER_BASE,Zones.Kiep.REALM)
 	if not Zones.BOSS_SITES.has(to):return 0
-	if to>=6:
-		var level=18+(to-6)*10+int(Zones.BOSS_SITES[to].x/640.*7)
-		return Power.total(1200+level*65+340*14,to+1)
+	if to>=6:return base_stats(to,6,6,false).rating
 	var peak=0
 	if boss_unlocked(to):
 		if to==1:
@@ -193,7 +191,9 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 	var e=foes.back()
 	if rift.active:
 		var rank=rift.tier
-		field_stats(e,clampi(lv,(rank-5)*10+1,(rank-4)*10),rank,elite,k)
+		var foe_level=lv if rift.run else clampi(lv,(rank-5)*10+1,(rank-4)*10)
+		field_stats(e,foe_level,rank,elite,k)
+		rift.scale_wave(e)
 	elif z.forest and k==6:
 		scale_stats(e,z,k,pos,pack,elite)
 		e.kiep=preload("res://hero/kiep_chu.gd").new()
@@ -245,16 +245,16 @@ static func scale_stats(e,z,k,pos,pack,elite):
 		e.resist=Zones.Kiep.RESIST
 		e.rating=Power.total(Zones.Kiep.POWER_BASE,e.realm)
 		return
-	if z.field_id>=9 and k!=6 and pack!=null:
+	if k==6:return
+	if z.field_id>=9 and pack!=null:
 		field_stats(e,(z.field_id-4)*10+1,z.field_id+1,elite,k)
 		return
-	if z.id>=6 and k!=6 and pack!=null:
+	if z.id>=6 and pack!=null:
 		var x=pack.center.x/z.bounds.x
 		var level=21+(z.id-6)*10+clampi(int(x*10.)+int(elite),0,9)
 		field_stats(e,level,z.id+1,elite,k)
 		return
 	zone_stats(e,z,k,pos,pack,elite)
-	if k==6:return
 	e.cap=roundi(e.cap*CREEP_HP)
 	e.hp=e.cap
 	e.damage=roundi(e.damage*CREEP_POWER)
@@ -265,19 +265,13 @@ static func zone_stats(e,z,k,pos,pack,elite):
 		var rank=z.id-6
 		e.realm=z.id+1
 		e.level=18+rank*10+int(pos.x/z.bounds.x*7)+int(k==5)+int(elite)*2
-		var factor=14. if k==6 else (3.5 if elite else (1.35 if k==5 else 1.))
+		var factor=3.5 if elite else (1.35 if k==5 else 1.)
 		e.cap=roundi([1600.,5400.,16800.][rank]*factor*(1.+pos.x/z.bounds.x*.52))
 		e.hp=e.cap
 		e.damage=roundi([89.,179.,385.][rank]*sqrt(factor))
 		e.defense=e.level*2+e.realm
 		e.rating=Power.total(1200+e.level*65+roundi(340*factor),e.realm)
-		if k!=6:
-			e.band=rank
-			return
-	if k==6:
-		e.cap=roundi(e.cap*1.15)
-		e.hp=e.cap
-		e.damage=roundi(e.damage*1.1)
+		e.band=rank
 		return
 	if pack==null or z.id not in [1,2]:return
 	var center=pack.center/z.s

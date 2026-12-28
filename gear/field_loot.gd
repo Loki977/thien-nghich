@@ -55,7 +55,7 @@ func available(g,pack):
 	return pack.has("history") and pack.living>0 and pack.history.stolen<=Time.get_unix_time_from_system()
 
 func entries(g,entries):
-	if g.airborne():return
+	if g.rift.active or g.airborne():return
 	for d in items:
 		if d.get("owner","") in ["",g.save_path] and d.zone==g.z.field_id and d.age>=FLIGHT and d.at.distance_squared_to(g.p)<=REACH*REACH:
 			entries.append([d.at,"pickup",0,"Nhặt chiến lợi phẩm quanh đây"])
@@ -63,7 +63,7 @@ func entries(g,entries):
 		if available(g,pack):entries.append([pack.center,"steal",pack,"Trộm túi thuốc · Có thể bị phát hiện"])
 
 func click(g,at):
-	if g.airborne():return null
+	if g.rift.active or g.airborne():return null
 	for d in items:
 		if d.get("owner","") in ["",g.save_path] and d.zone==g.z.field_id and d.at.distance_to(at)<28.:return d.at
 	for pack in g.packs:
@@ -82,7 +82,7 @@ func boss_goal(g):
 	return Vector2.ZERO
 
 func pickup(g):
-	if g.airborne():return
+	if g.rift.active or g.airborne():return
 	var t=g.gear.treasury
 	var names=[]
 	var waiting=g.gear.journey.pending.size()
@@ -105,8 +105,13 @@ func pickup(g):
 		elif key is Array:
 			names.append(t.grant(g,Vector2i(int(key[0]),int(key[1])),d.source,d.n))
 		else:
-			t.change(g,key,d.n)
-			var name=t.data.materials[key][0] if key in t.data.materials else t.CARGO[key]
+			var name
+			if key.begins_with("mat_"):
+				t.workshop.stock[key]=t.workshop.count(key)+d.n
+				name=t.workshop.label(key)
+			else:
+				t.change(g,key,d.n)
+				name=t.data.materials[key][0] if key in t.data.materials else t.CARGO[key]
 			g.received(name,d.n)
 			names.append(name+" ×%d"%d.n)
 			t.log_entry(d.source,names.back())
@@ -142,6 +147,7 @@ func steal(g,pack):
 
 func draw(w):
 	var g=w.g
+	if g.rift.active:return
 	var view=Rect2(g.cam-Vector2(90,120),Vector2(1620,1090))
 	for pack in g.packs:
 		if not available(g,pack) or g.p.distance_squared_to(pack.center)>920.*920.:continue

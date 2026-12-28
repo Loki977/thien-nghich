@@ -1,4 +1,5 @@
 extends RefCounted
+const Vm=preload("res://data/vo_mien.gd")
 const PANEL=Color("091e29ef")
 const BORDER=Color("aa8956")
 const GOLD=Color("ffda8a")
@@ -16,6 +17,7 @@ var k
 var pr
 var j
 var tab=0
+var bench=preload("res://gear/workshop_panel.gd").new()
 var selected=Vector2i(-1,0)
 var slot=-1
 var message=""
@@ -49,6 +51,7 @@ func _init():
 const BAG_PAGE=60
 var bag_page=0
 func reset():
+	bench.hearth.reset()
 	bag_page=0
 	reveal_start=0
 	drag=""
@@ -77,6 +80,7 @@ func btn(x,y,w,h,s,cmd,active=false,enabled=true):
 
 func title(it):
 	if it.x<0: return ""
+	if Vm.piece(it.x) and not it.y:return Vm.title(it.x-Vm.FIRST)
 	if it.x==6:return pr.treasury.item_name(g,it)
 	if k.potion(it.x): return pr.NAMES[it.x]+"  ·  Bậc "+str(it.y)
 	if not it.y: return pr.NAMES[it.x]
@@ -108,7 +112,8 @@ func tile(it,r,cmd,marked=false,count=1):
 		if r.has_point(mouse):
 			tip=[title(it) if it.y else "Ô trang bị trống"]
 			if it.y and id!=6 and not k.potion(id):
-				if k.worn(k.slot_for(id))==it:
+				if Vm.piece(id):hovered=it
+				elif k.worn(k.slot_for(id))==it:
 					tip.append("Đang mặc   ·   Cấp %d   ·   %d xu"%[k.level_of(it.y),k.sale_price(it)])
 					var attrs=k.affixes(it)
 					var stat=k.rules.items.stats[k.base(id)]
@@ -204,20 +209,25 @@ func draw(h,arts=false):
 			btn(82+169*i,50,160,48,["Trang bị","Linh thú","Lò rèn"][i],"tab"+str(i),i==tab or i==2 and tab in [3,4,8])
 		btn(589,48,111,45,"Giao dịch","tab7",tab==7)
 		btn(708,48,119,45,"Chỉ số","tab5",tab==5)
-		btn(836,48,116,45,"Vật tư","tab6",tab==6)
+		btn(836,48,116,45,"Vật tư","tab6",tab in [6,9])
 		btn(960,48,125,45,"Võ học","arts")
 		btn(1096,48,99,45,"Đóng","close")
 		view.box(622,108,590,568,.87,Color("659f99"),Color("0a202b"))
 		view.box(82,112,502,552,.87,Color("659f99"),Color("10333e"))
-		if tab==7:market.draw(self)
+		if tab==9:bench.draw(self)
+		elif tab==7:market.draw(self)
 		elif tab in [2,3,4,8]: forge_panel()
 		elif tab==1: pet_panel()
 		else: equipment()
-		if tab!=7:
+		if tab not in [7,9]:
 			if tab==5: attributes()
 			elif tab==6: supplies()
 			else: bag()
-	if unveiling():
+	if bench.hearth.job and bench.hearth.job.source=="bag":
+		targets.clear()
+		bench.hearth.modal(view,tiles,g)
+		btn(520,528,240,46,"Dừng mẻ" if bench.hearth.busy() else "Xong","cancel_heat",true)
+	elif unveiling():
 		reveal()
 	elif drag!="" and mouse.distance_to(origin)>6:
 		if drag.begins_with("mat"):
@@ -227,6 +237,7 @@ func draw(h,arts=false):
 		var width=maxf(265,view.font.get_string_size(message,0,-1,17).x+52)
 		frame(Rect2(640-width/2,286,width,43),Color("092531"),GOLD)
 		tx(640,313,message,16,GOLD)
+	elif hovered.y and Vm.piece(hovered.x):divine_tip(hovered)
 	elif hovered.y:compare_tip()
 	elif tip:
 		var x=clamp(mouse.x+12,10,923)
@@ -235,6 +246,76 @@ func draw(h,arts=false):
 		frame(Rect2(x,y,342,21+23*tip.size()),Color("061725"),BORDER)
 		for i in tip.size(): tx(x+14,y+26+i*23,tip[i],15,GOLD if i==0 else IVORY,0)
 	view.draw_set_transform(Vector2.ZERO)
+
+func divine_tip(it):
+	var index=it.x-Vm.FIRST
+	var found=pr.treasury.collection
+	var worn=Vm.worn(k)
+	var level=k.level_of(it.y)
+	var rank=it.y%10
+	var bonus=k.gear_bonus(it.x,rank,level)*k.journal.multiplier(it.y/2000)
+	var attrs=k.affixes(it)
+	var extra=k.journal.lines(k,it)
+	var rows=ceili((attrs.size()+extra.size())/2.)
+	var x=mouse.x+18 if mouse.x<780 else mouse.x-492
+	if mouse.x<590 and tab in [0,5,6]:x=680
+	var height=488+rows*21
+	var y=clampf(mouse.y-165,10.,710.-height)
+	var tint=Color(k.tiers[rank-1].color)
+	frame(Rect2(x,y,474,height),Color("071720"),BORDER)
+	tile_header(it,x,y,tint)
+	tx(x+19,y+101,Vm.LORE[index],16,IVORY,0)
+	tx(x+19,y+131,"%s +%.2f"%[pr.LABELS[k.rules.items.stats[index]],bonus],18,TEAL,0)
+	tx(x+453,y+131,"Cơ bản +%d%% so với cùng cấp và phẩm"%Vm.premium(index),14,DIM,2)
+	var jx=0
+	for key in attrs:
+		var rate=key in pr.PERCENT
+		var value="%.2f%%"%(attrs[key]*100.) if rate else "%.2f"%attrs[key]
+		tx(x+19+222*(jx%2),y+155+21*(jx/2),pr.LABELS.get(key,key)+" +"+value,14,IVORY,0)
+		jx+=1
+	for line in extra:
+		tx(x+19+222*(jx%2),y+155+21*(jx/2),"★ "+pr.LABELS.get(line[0],line[0])+" +"+str(line[1]),14,GOLD,0)
+		jx+=1
+	var top=y+147+21*rows
+	view.draw_rect(Rect2(x+12,top,450,328),Color("102936"))
+	tx(x+25,top+28,Vm.TITLE,19,GOLD,0)
+	tx(x+448,top+28,"Đã nhặt %d/6   ·   Đang mặc %d/6"%[found.size(),worn],15,TEAL,2)
+	for i in Vm.SIZE:
+		var id=Vm.FIRST+i
+		var has_piece=found.has(id)
+		var active=k.types[i]==id and k.gear[i]>0
+		var pt=Vector2(x+58+71*i,top+58)
+		var rect=Rect2(pt-Vector2.ONE*19,Vector2.ONE*38)
+		view.draw_rect(rect,Color("05121a"))
+		view.draw_texture_rect(tiles.item(id,7),rect.grow(-2),false,Color.WHITE if has_piece else Color("75829488"))
+		view.draw_rect(rect,GOLD if active else (tint if has_piece else Color("3a5163")),false,1.5)
+		if active:view.diamond(pt.x+16,pt.y+14,4,GOLD)
+		tx(pt.x,top+95,Vm.PIECES[i],14,GOLD if active else (IVORY if has_piece else DIM))
+		var unlocked=i<found.size()
+		var line=Vm.LINES[i]
+		var row=top+121+22*i
+		tx(x+26,row,"%d món   ·   %s +%d%%"%[i+1,line[1],line[2]],15,TEAL if unlocked else DIM,0)
+		tx(x+448,row,"Đã mở" if unlocked else "Chưa mở",14,TEAL if unlocked else DIM,2)
+	tx(x+26,top+259,"Ngoại hình  ·  Mặc đủ 6 món",16,GOLD,0)
+	tx(x+448,top+259,"Đang hiện" if worn==Vm.SIZE else "Còn %d món"%(Vm.SIZE-worn),15,GOLD,2)
+	tx(x+26,top+284,"Nhặt đủ bộ  ·  [0] "+Vm.FORM,16,GOLD if found.size()==Vm.SIZE else DIM,0)
+	tx(x+448,top+284,"+40%  ·  30 giây",15,TEAL if found.size()==Vm.SIZE else DIM,2)
+	tx(x+26,top+311,"Chỉ rơi từ Vô Diện Kiếp Chủ ở Cấm Khu",14,DIM,0)
+	tx(x+448,top+311,"Hồi 5 phút",14,DIM,2)
+
+func tile_header(it,x,y,tint):
+	var equipped=k.worn(k.slot_for(it.x))==it
+	frame(Rect2(x+18,y+16,60,60),Color("122a39"),tint)
+	tiles.draw_item(view,it.x,7,Rect2(x+22,y+20,52,52))
+	tx(x+93,y+39,Vm.title(it.x-Vm.FIRST)+"  +%d"%(it.y/2000),21,GOLD,0)
+	tx(x+93,y+64,k.tiers[it.y%10-1].name+"   ·   Cấp %d"%k.level_of(it.y),15,tint.lightened(.35),0)
+	if equipped:tx(x+452,y+64,"Đang mặc",15,TEAL,2)
+	else:
+		var signature=[it,k.worn(k.slot_for(it.x)),j.total,g.lv,pr.tier]
+		if signature!=preview_key:
+			preview=pr.compare(it)
+			preview_key=signature
+		tx(x+452,y+64,"Lực chiến %+d"%preview.delta,15,TEAL if preview.delta>=0 else Color("ff9586"),2)
 
 func compare_tip():
 	var it=hovered
@@ -290,7 +371,9 @@ func equipment():
 	for i in 6:
 		var r=Rect2(125+360*(i/3),202+135*(i%3),54,54)
 		tile(k.worn(i),r,"w"+str(i),slot==i)
-		tx(r.get_center().x,r.end.y+20,["Vũ khí","Mũ","Giáp","Quần","Giày","Dây chuyền"][i],14,DIM)
+		var label=["Vũ khí","Mũ","Giáp","Quần","Giày","Dây chuyền"][i]
+		if i==3 and g.hero.female and g.hero.vo_mien:label="Váy"
+		tx(r.get_center().x,r.end.y+20,label,14,DIM)
 	tx(333,516,"Tu vi   Viên mãn" if g.lv>=g.season.MAX_LEVEL else "Tu vi   %d / %d"%[g.xp,g.need()],16,IVORY)
 	view.bar(225,529,216,7,g.xp_ratio(),TEAL)
 	if slot>=0 and slot<6 and k.gear[slot]:
@@ -298,6 +381,7 @@ func equipment():
 	elif selected.y and k.bag.has(selected):
 		if selected.x==6 or k.potion(selected.x):btn(231,552,205,40,"Mở rương" if selected.x==6 else "Dùng đan","consume",true)
 		else:btn(231,552,205,40,"Mặc trang bị","use")
+	elif g.hero.vo_mien:tx(333,580,Vm.TITLE+"   ·   Đã kích hoạt",17,GOLD)
 	else: tx(333,580,"Chọn món để so sánh",15,DIM)
 	if selected.y and (slot>=0 or selected in k.bag):
 		elevate_button()
@@ -378,10 +462,19 @@ func fragments_panel():
 	btn(112,242,71,40,"‹","fragprev",false,n>0)
 	btn(193,242,276,40,"Theo cấp" if t.pinned<0 else "Đã ghim · Bỏ ghim","fragpin",t.pinned>=0)
 	btn(479,242,71,40,"›","fragnext",false,n<g.lv/10)
-	tx(333,318,"Có %d mảnh · Cần %d mảnh"%[t.shards_at(n),t.COSTS[quality]],18,TEAL)
-	btn(122,345,422,44,"Chọn món · "+pr.NAMES[t.TYPES[piece]],"fragkind")
-	btn(122,400,422,44,"Chọn phẩm · "+k.tiers[quality+2].name,"fraggrade")
-	btn(122,462,422,47,"Ghép trang bị","fragmake",true,t.shards_at(n)>=t.COSTS[quality])
+	frame(Rect2(105,293,457,111))
+	var need=t.COSTS[quality]
+	var have=t.shards_at(n)
+	tiles.resource_icon(view,Vector2(151,347),"essence",60)
+	tx(282,336,"%d / %d mảnh"%[have,need],17,TEAL)
+	view.draw_rect(Rect2(202,355,163,11),Color("253b46"))
+	view.draw_rect(Rect2(202,355,163*minf(1.,float(have)/need),11),TEAL)
+	tx(395,357,"→",24,GOLD)
+	view.ink.socket(view,Vector2(484,347),85,Color(k.tiers[quality+2].color))
+	tiles.draw_item(view,t.TYPES[piece],quality+3,Rect2(450,313,68,68))
+	btn(105,415,252,44,pr.NAMES[t.TYPES[piece]],"fragkind")
+	btn(365,415,197,44,k.tiers[quality+2].name,"fraggrade")
+	btn(122,467,422,47,"Ghép trang bị","fragmake",true,t.shards_at(n)>=t.COSTS[quality])
 	btn(122,523,422,44,"Đổi 2 mảnh lấy 1 mảnh bộ kế","fragup",false,n<g.lv/10 and t.shards_at(n)>=2)
 	tx(333,602,"Thử thách · Bí cảnh · Boss hoặc giao lương  |  5 mảnh/lượt",15,DIM)
 	tx(333,632,"Tối đa 15 mảnh/ngày · Đặt lại lúc 05:00 giờ Việt Nam",15,TEAL)
@@ -409,19 +502,24 @@ func forge_panel():
 		fragments_panel()
 		return
 	if tab==2:
-		tx(333,216,"Chọn 3 món cùng phẩm, từ Thiên phẩm cần 4 món.",16)
+		var w=pr.treasury.workshop
+		if not bench.hearth.job:
+			bench.hearth.stage(view,tiles,Vector2(101,184),true,w.stage("kiln"),w.stage("fire"),k.result if k.result.x>=0 else null)
 		for i in k.inputs.size():
-			var r=Rect2(305+(i-(k.inputs.size()-1)*0.5)*88,254,56,56)
+			var r=Rect2(305+(i-(k.inputs.size()-1)*.5)*72,501,56,56)
 			var idx=k.inputs[i]
-			if idx<0: frame(r); tx(r.get_center().x,291,"+",28,DIM)
-			else: tile(k.bag[idx],r,"un"+str(i))
-		btn(228,354,210,49,"Ghép · %d xu"%k.forge_fee(),"fuse",true,k.forge_code()>0)
-		if k.result.x>=0: tile(k.result,Rect2(302,456,62,62),"")
-		else: frame(Rect2(302,456,62,62)); tx(333,496,"?",30,DIM)
-		tx(333,579,"Món mới ngẫu nhiên, cao hơn một phẩm.",16,TEAL)
-		tx(333,620,"Cấp lấy trung bình  ·  Mất mức cường hóa cũ",15,DIM)
+			if idx<0:frame(r);tx(r.get_center().x,538,"+",28,DIM)
+			else:tile(k.bag[idx],r,"un"+str(i))
+		btn(101,570,192,45,"Ghép · %d xu"%k.forge_fee(),"fuse",true,k.forge_code()>0)
+		btn(300,570,265,45,"Luyện khí từ nguyên liệu","smithing",true)
+		tx(333,645,"3–4 món cùng phẩm · Cấp trung bình · Mất mức cộng",15,DIM)
 	elif tab==3:
 		for i in 9: tile(k.worn(i),Rect2(114+i*49,199,44,44),"w"+str(i),slot==i)
+		view.draw_texture_rect_region(bench.hearth.ATLAS,Rect2(106,252,454,102),Rect2(792,59,709,156))
+		view.draw_rect(Rect2(106,252,454,102),Color("150d2396"))
+		view.ink.corners(view,Rect2(106,252,454,102),GOLD,10)
+		tiles.resource_icon(view,Vector2(192,302),"forge",54.)
+		tiles.resource_icon(view,Vector2(477,302),"blood",54.)
 		var cap=selected.y/2000
 		if selected.y:
 			tile(selected,Rect2(305,275,56,56),"clear")
@@ -440,13 +538,23 @@ func forge_panel():
 		else:
 			tx(333,441,"1 đá rèn · %d xu · Giới hạn +%d"%[fee,limit] if cap<15 else "Đã đạt +15",17,GOLD)
 			tx(333,478,"+%d → +%d   ·   %d%%   ·   Chắc sau tối đa %d lần"%[cap,cap+1,odds,k.journal.attempts_left(selected)] if cap<15 else "Tăng 80% chỉ số gốc",16,TEAL)
-		tx(333,516,"Trượt giữ cấp · Trúc Cơ +5, Kim Đan +10, Nguyên Anh +15",15,DIM)
+		tx(333,516,"Trượt giữ cấp và tăng 5 điểm phần trăm cho lần sau",15,DIM)
 		btn(127,543,196,46,"Cường hóa","boost",true,selected.y>0 and cap<limit and g.coins>=fee and k.journal.state.stones>0)
 		btn(337,543,199,46,"Thức tỉnh · 1 huyết","awake",false,slot>=0 and selected.y%10>=6)
-		tx(333,624,"Cấp 20–99 · Săn 30 và 60 quái mỗi ngày nhận thêm đá",15,GOLD)
+		var dest=k.journal.transfer_slot(k,selected,g.cultivation.realm) if slot==-1 else -1
+		if dest>=0:
+			btn(119,605,428,40,"Đổi mức +%d trong túi ↔ +%d đang mặc"%[cap,k.boost[dest]],"inherit",true)
+		else:
+			tx(333,624,"Chọn đồ cũ trong túi để chuyển mức + sang đồ đang mặc cùng ô",15,GOLD)
 	else:
-		if selected.y: tile(selected,Rect2(299,255,68,68),"clear")
-		else: tx(333,286,"Chọn trang bị trong túi",18,DIM)
+		view.draw_texture_rect_region(bench.hearth.ATLAS,Rect2(107,202,452,152),Rect2(790,42,710,242))
+		view.draw_rect(Rect2(107,202,452,152),Color("110b1c8c"))
+		view.ink.corners(view,Rect2(107,202,452,152),GOLD,12)
+		if selected.y:
+			tile(selected,Rect2(153,242,72,72),"clear")
+			tx(307,286,"→",26,GOLD)
+			for i in 3:tiles.resource_icon(view,Vector2(400+i*32,283-i%2*21),"shards",48.)
+		else:tx(333,286,"Chọn trang bị trong túi",18,GOLD)
 		tx(333,380,title(selected),17,GOLD)
 		if selected.y:
 			btn(182,418,302,46,"Phân giải · +%d mảnh"%k.field.salvage[selected.y%10-1],"salvage")
@@ -459,7 +567,9 @@ func attributes():
 	tx(643,263,"Điểm thuộc tính còn lại   %d"%j.points(),18,GOLD,0)
 	for i in 6:
 		var y=284+i*49
-		tx(645,y+26,pr.ATTR[i]+"  +"+str(j.spent.count(i)),16,IVORY,0)
+		var points=j.spent.count(i)
+		var value=String.num(points*Vm.MULTIPLIER,1) if g.incarnation.active() else str(points)
+		tx(645,y+26,pr.ATTR[i]+"  +"+value,16,GOLD if g.incarnation.active() else IVORY,0)
 		tx(824,y+26,pr.ATTR_GAIN[i],15,DIM,0)
 		btn(1112,y,65,39,"+","stat"+str(i),false,j.points()>0)
 	tx(644,614,"Thuật %.1f  ·  Bạo kích %.1f%%  ·  Né tránh %.1f%%  ·  Hút máu %.1f%%"%[pr.stats.skill,pr.stats.crit*100,pr.stats.evasion*100,pr.stats.lifesteal*100],16,TEAL,0)
@@ -484,7 +594,7 @@ func supplies():
 	resource_pick=resource_rows.find(previous)
 	frame(Rect2(625,113,581,551),Color("0b202d"),BORDER)
 	tx(650,158,"Túi vật tư",22,GOLD,0)
-	tx(1185,156,"Kéo thả để sắp xếp",15,DIM,2)
+	btn(890,125,290,42,"Nguyên liệu · Đan · Khí","tab9",true)
 	for i in 24:
 		var r=Rect2(659+i%8*66,183+i/8*106,50,50)
 		frame(r,PANEL,Color("42616b"),4)
@@ -495,8 +605,8 @@ func supplies():
 		var name=SUPPLY_NAMES[index] if index<13 else t.data.materials[key][0]
 		var desc=INFO[index] if index<13 else t.data.materials[key][1]
 		var refineable=key in ["pills","gather","flowers","ore","cores"] or (index>=13 and key not in ["meat","fruit","detox"])
-		if key=="pills":desc="Hồi %d sinh lực."%roundi(70*t.boost(key))
-		if key=="gather":desc="Dùng ở Hành công để tăng %d linh khí."%roundi(120*t.boost(key))
+		if key=="pills":desc="Hồi %d sinh lực."%t.healing(g.maxhp())
+		if key=="gather":desc="Dùng ở Hành công để tăng %d linh khí."%t.gather_qi(g)
 		if refineable:name+="  ·  Cấp %d"%t.grade(key)
 		var grade=[1,2,2,1,3,3,3,4,4,3,2,3,4][index] if index<13 else int(t.data.materials[key][2])
 		var tint=Color(k.tiers[grade-1].color)
@@ -576,6 +686,7 @@ func target_at(p):
 	return ""
 
 func pointer(at,down):
+	if bench.hearth.job:return false
 	if unveiling():
 		if down:reveal_start=0
 		return true
@@ -686,11 +797,51 @@ func press(at):
 	for t in targets:
 		if t[0].has_point(at):
 			g.music.score.cue("click")
-			run(t[1])
+			if t[1] in ["boost","awake","fuse","salvage","refine","inherit","mix","fragmake","fragup","elevate","polish"] and not bench.hearth.busy():
+				var ingredients=[]
+				var output=selected
+				if t[1]=="fuse":
+					for i in k.inputs:
+						if i in range(k.bag.size()):ingredients.append(k.bag[i])
+				elif t[1]=="refine":
+					ingredients=["ore"]
+					output="forge"
+				elif t[1]=="polish":
+					if resource_pick not in range(resource_rows.size()):return true
+					output=resource_rows[resource_pick]
+					ingredients=[output,output,output]
+				elif t[1]=="salvage":
+					ingredients=[selected]
+					output="shards"
+				elif t[1] in ["fragmake","fragup"]:
+					ingredients=["essence","essence","essence"]
+					output=Vector2i(pr.treasury.TYPES[piece],quality+3) if t[1]=="fragmake" else "essence"
+				elif t[1]=="mix":ingredients=[selected,selected,selected]
+				else:ingredients=[selected,"forge" if t[1]!="awake" else "blood"]
+				if t[1]=="elevate" and (k.level_of(selected.y)>=g.lv or g.ore<1 or g.coins<level_price(selected)):
+					run(t[1])
+					return true
+				bench.hearth.start(g,t[1],ingredients,output,2.6,"bag")
+			else:run(t[1])
 			break
 	return true
 
+func open_workshop(game,mode):
+	tab=9
+	bench.open(game,mode)
+
 func run(cmd):
+	if cmd=="cancel_heat":
+		bench.hearth.reset()
+		return
+	if bench.hearth.busy() and cmd!="close":return
+	if cmd=="smithing":
+		reset()
+		open_workshop(g,2)
+		return
+	if tab==9 and cmd.begins_with("craft_"):
+		bench.run(self,cmd.substr(6))
+		return
 	if cmd in ["tower","sockets","milestones"]:
 		if cmd=="sockets":g.menu("sockets")
 		else:
@@ -708,6 +859,34 @@ func run(cmd):
 		return
 	if cmd in ["titles","profile"]:
 		g.menu(cmd)
+		return
+	if cmd=="inherit":
+		if tab!=3 or slot!=-1:return
+		var dest=k.journal.transfer_slot(k,selected,g.cultivation.realm)
+		if dest<0:return
+		var old=k.worn(dest)
+		var delta=Vector2i(0,(selected.y/2000-old.y/2000)*2000)
+		var back=selected-delta
+		if k.count(selected)>1 and not k.fits(back):
+			report("Cần một ô trống để tách trang bị.")
+			return
+		var bag_before=k.bag.duplicate()
+		var extra_before=k.extra.duplicate()
+		k.take(selected)
+		k.add(back)
+		k.set_worn(dest,old+delta)
+		pr.refresh()
+		if not g.save_state():
+			k.bag.assign(bag_before)
+			k.extra.assign(extra_before)
+			k.set_worn(dest,old)
+			pr.refresh()
+			report("Không lưu được, đã hoàn lại trang bị.")
+			return
+		k.clear_forge()
+		slot=dest
+		selected=k.worn(dest)
+		report("Đã đổi mức cường hóa · Đồ đang mặc +%d"%k.boost[dest])
 		return
 	if cmd=="quick":
 		var before=j.total
@@ -775,6 +954,7 @@ func run(cmd):
 		market.run(self,cmd.substr(5))
 		return
 	if cmd=="close":
+		bench.hearth.reset()
 		g.panel=""
 		return
 	if cmd in ["bag","tree","arts"]:
@@ -783,6 +963,7 @@ func run(cmd):
 	if cmd.begins_with("tab"):
 		reset()
 		tab=int(cmd.substr(3))
+		if tab==9:open_workshop(g,0)
 		return
 	if cmd=="basic_book":
 		g.cultivation.tab=3

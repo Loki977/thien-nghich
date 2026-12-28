@@ -74,9 +74,12 @@ func open(view,reset=false):
 		host.label("Tầm ra chiêu chỉnh khoảng cách bắt đầu đánh. Hình học sóng, gai và tia quét giữ theo hoạt ảnh.",400,276,980,48,16,host.DIM,self)
 	else:
 		var patterns=Campaign.PATTERNS.get(Rules.BOSSES.get(key,0),[])
-		for i in patterns.size():skill_line(i,i,patterns[i])
 		if key=="kiep_chu":
-			host.label("Huyết Vũ kéo dài 60 s · 10 ấn tử vong. Huyết Xích kích hoạt một lần ở 50% HP.",400,302,982,38,16,host.DIM,self)
+			var order=[0,1,3,2]
+			for i in order.size():skill_line(i,order[i],patterns[order[i]])
+			host.label("Huyết Vũ %d s · Tẩy Địa %d s, 6 đợt quét · Huyết Xích một lần ở 50%% HP."%[Campaign.Zones.Kiep.RAIN_TIME,Campaign.Zones.Kiep.SWEEP_TIME],400,338,982,38,16,host.DIM,self)
+		else:
+			for i in patterns.size():skill_line(i,i,patterns[i])
 	host.label("03   Vật phẩm rơi",36,427,340,40,20,host.JADE,self)
 	if key!="mountain":field("stock","Giữ đồ gốc (%)",36,481,100,0,100,.01)
 	if not boss:
@@ -127,6 +130,9 @@ func skill_line(line,index,art):
 	host.label(art[0],466,y,236,38,17,host.PALE,self)
 	var inputs={"on":check}
 	for item in [["wind",717,art[1],.1,20,.01],["recover",886,art[3],.1,60,.01],["power",1055,100,1,5000,1],["radius",1230,art[2],1,1500,1]]:
+		if id=="combat/atlas/kiep_chu" and index==3 and item[0]=="wind":
+			host.label("%.2f s"%art[1],item[1],y,154,38,15,host.DIM,self)
+			continue
 		if id=="combat/atlas/kiep_chu" and index==2 and item[0] in ["wind","power"]:
 			host.label("3,75 s" if item[0]=="wind" else "40% HP tối đa",item[1],y,154,38,15,host.DIM,self)
 			continue

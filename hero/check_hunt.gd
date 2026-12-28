@@ -129,13 +129,16 @@ func check_boss():
 	g.guardian.rebirth(5.)
 	var boss=g.guardian.boss
 	print("Huyen Quy power = ",boss.rating)
-	check(boss.realm==6 and boss.get("step",0)==5 and boss.rating==Power.total(245+6*78+10*48+350,6),"boss power")
+	check(boss.realm==5 and boss.get("step",0)==13 and boss.rating==Power.total(2180,5),"boss power")
+	var mat=g.gear.treasury.workshop.id(1,3,0)
+	var before=g.gear.treasury.workshop.count(mat)
 	var shards=g.gear.kit.shards
 	g.defeat(boss)
 	var expected=shards
 	for d in loot.items:
 		if d.payload is Array and d.payload[0]==-2:expected+=d.n
 	check(g.gear.kit.shards==shards and expected>=shards+2,"boss materials await pickup")
+	check(loot.items.filter(func(d):return d.payload is String and d.payload==mat).size()==1,"one tiered boss material")
 	var drop_count=loot.items.size()
 	check(drop_count>8 and loot.items.all(func(d):return not (d.payload is Array and d.payload[0]==6)),"unpacked prizes")
 	check(drop_count>8 and loot.items.all(func(d):return g.z.valid(d.at)),"boss drops")
@@ -163,6 +166,7 @@ func check_boss():
 	g.interact()
 	check(loot.items.is_empty() and g.pills==old+3,"collect once after loading")
 	loot.pickup(g)
+	check(g.gear.treasury.workshop.count(mat)==before+1,"boss material pickup after reload")
 	check(g.pills==old+3 and g.gear.kit.shards==expected,"no duplicate")
 
 func check_garden():

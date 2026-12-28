@@ -126,6 +126,7 @@ func interact(g,i):
 			if id%4==3:
 				herbs=2 if garden(i) else 1
 				g.flowers+=herbs
+				g.gear.treasury.workshop.gather(g,0,true,herbs)
 				g.gear.treasury.log_entry("Dược viên" if garden(i) else "Linh điền","Linh Thảo ×%d"%herbs)
 			state.fields.erase(key)
 			state.harvest+=1

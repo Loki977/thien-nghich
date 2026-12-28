@@ -160,6 +160,10 @@ func draw_wake(s,feet,i,time,history,moving,world=null):
 
 func anchor(g):
 	var region=g.scene.region
+	if g.incarnation.active() and region.divine_view:
+		var sprite=region.divine_view.puppet[0]
+		var top=sprite.global_position+region.cam.basis.y*(213.*sprite.pixel_size/8.)
+		return region.cam.unproject_position(top).round()
 	var at=g.scene.camera.unproject_position(region.player[0].global_position).round()
 	if g.mounted:
 		var top=region.player[1].pixel_actor.rider_top

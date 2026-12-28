@@ -135,7 +135,8 @@ func verify(g):
 	quit(int(errors>0))
 
 func isolate_clop(n,banks):
-	if is_instance_valid(n) and n.stream in [banks.clop0,banks.clop1,banks.clop2,banks.clop3]:n.bus="AstralClop"
+	if is_instance_valid(n) and n.stream in [banks.clop0,banks.clop1,banks.clop2,banks.clop3,
+			banks.paw0,banks.paw1,banks.paw2,banks.paw3,banks.stomp0,banks.stomp1,banks.stomp2,banks.stomp3]:n.bus="AstralClop"
 
 func bearings(g):
 	var actor=g.scene.region.player[1]
@@ -208,10 +209,10 @@ func bearings(g):
 		check((g.spirit_trail.contacts>contacts)!=air and (g.spirit_trail.motes>motes)==air,"trail")
 		check(g.fx.any(func(f):return f.kind==("sky_wake" if air else "paw_glint")),"world trail")
 		check(m.ride>18. if air else m.ride==0.,"lift "+str(i))
-		var last=g.music.weapon_fx.last.get("clop",-1)
+		var last=g.music.weapon_fx.last.duplicate()
 		g.music.muted=true
 		g.foot_contact(false)
-		check(last==g.music.weapon_fx.last.get("clop",-1),"mute")
+		check(last==g.music.weapon_fx.last,"mute")
 		check(g.p.distance_to(origin)>15. and g.mounted,"move "+str(i))
 		g.path.clear()
 		key(g,KEY_Y)

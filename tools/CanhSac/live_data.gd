@@ -64,6 +64,6 @@ func poll(g):
 	if changed.has("offer") or changed.has("material"):g.gear.treasury.data=Vault.new().data
 	if changed.has("gem"):Atelier.GEM=Store.names("gem/",Atelier.BASE_GEM)
 	if changed.has("relic"):Relics.LIST=Store.relics(Relics.BASE_LIST)
-	if changed.has("gear") or changed.has("shop") or changed.has("relic"):g.gear.refresh()
+	if changed.has("gear") or changed.has("shop") or changed.has("relic") or changed.has("vo_mien"):g.gear.refresh()
 	g.say("Đồ Giám · Đã cập nhật dữ liệu")
 

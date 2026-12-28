@@ -6,7 +6,6 @@ const LIMIT=384
 var captions={}
 var order=[]
 var next=0
-var panels={}
 
 func caption(canvas,font,x,y,value,size,tint,align):
 	var text=str(value)
@@ -27,24 +26,32 @@ func caption(canvas,font,x,y,value,size,tint,align):
 	line.draw_outline(rid,at,4,Color("09132197"))
 	line.draw(rid,at,Color(tint))
 
-func panel(canvas,rect,alpha,edge,fill):
-	var bg=Color(fill,alpha)
-	var border=Color(edge)
-	var key=Vector2i(bg.to_rgba32(),border.to_rgba32())
-	var shape:StyleBoxFlat=panels.get(key)
-	if shape==null:
-		shape=StyleBoxFlat.new()
-		shape.bg_color=bg
-		shape.border_color=border
-		shape.set_border_width_all(1)
-		shape.set_corner_radius_all(5)
-		shape.corner_detail=3
-		shape.shadow_color=Color("020e1991")
-		shape.shadow_size=4
-		shape.shadow_offset=Vector2(0,2)
-		if panels.size()<96:panels[key]=shape
-	canvas.draw_style_box(shape,rect)
+# Stepped corners, no smooth radius or blurred drop shadow.
+func bevel(canvas,r,c,cut=3):
+	var x=r.position.x
+	var y=r.position.y
+	var w=r.size.x
+	var h=r.size.y
+	canvas.draw_rect(Rect2(x+cut,y,w-2*cut,h),c)
+	for side in [x,x+w-cut]:
+		canvas.draw_rect(Rect2(side,y+cut,cut,h-2*cut),c)
 
+func panel(canvas,rect,alpha,edge,fill):
+	rect=Rect2(rect.position.round(),rect.size.round())
+	var border=Color(edge)
+	var cut=4 if rect.size.y>=30 else 2
+	var dark=Color("040d1ae3")
+	bevel(canvas,rect,Color(fill,alpha),cut)
+	for s in [-1,1]:
+		var x=rect.position.x if s<0 else rect.end.x-1
+		var y=rect.position.y if s<0 else rect.end.y-1
+		canvas.draw_rect(Rect2(x+s,rect.position.y+cut,1,rect.size.y-cut*2),dark)
+		canvas.draw_rect(Rect2(rect.position.x+cut,y+s,rect.size.x-cut*2,1),dark)
+		canvas.draw_rect(Rect2(x,rect.position.y+cut,1,rect.size.y-cut*2),border)
+		canvas.draw_rect(Rect2(rect.position.x+cut,y,rect.size.x-cut*2,1),border)
+		for t in [-1,1]:
+			var v=rect.position.y if t<0 else rect.end.y-1
+			canvas.draw_rect(Rect2(x-s*cut/2,v-t*cut/2,cut/2,cut/2),border)
 	if rect.size.y>=28 and rect.size.x>=65:
 		canvas.draw_line(rect.position+Vector2(6,2),Vector2(rect.end.x-6,rect.position.y+2),Color("e1fff71b"))
 	if rect.size.y>=90 and rect.size.x>=190:
@@ -100,6 +107,26 @@ func action(h,r,hot,active,enabled=true):
 		h.diamond(cx,b-2,5,rim)
 		h.diamond(cx,b-2,2,base)
 	if hot and enabled:h.draw_rect(Rect2(x+3,y+5,3,r.size.y-10),rim)
+
+func socket(h,center,size,tint,active=false):
+	var pos=(center-Vector2.ONE*size*.5).round()
+	var r=Rect2(pos,Vector2.ONE*size)
+	var metal=h.GOLD if active else Color(tint)
+	bevel(h,r.grow(2),Color("07111f"),6)
+	bevel(h,r,metal,5)
+	bevel(h,r.grow(-2),Color("0a1929"),4)
+	bevel(h,r.grow(-5),metal.darkened(.72 if active else .82),3)
+	h.draw_rect(Rect2(pos+Vector2(7,4),Vector2(size-14,2)),Color(metal,.52))
+	for s in [-1,1]:
+		for t in [-1,1]:
+			h.draw_rect(Rect2(center+Vector2(s,t)*(size*.5-4)-Vector2.ONE*2,Vector2(4,4)),metal.lightened(.32))
+
+func keycap(h,p,key,lit=false):
+	var width=maxf(19,h.font.get_string_size(key,0,-1,17).x+10)
+	var r=Rect2((p-Vector2(width,19)*.5).round(),Vector2(width,19))
+	bevel(h,r.grow(1),h.GOLD if lit else Color("948461"),2)
+	bevel(h,r,Color("0a1824"),2)
+	h.tx(p.x,p.y+5,key,17,h.GOLD if lit else h.IVORY,1)
 
 var sky
 var mountains=[]

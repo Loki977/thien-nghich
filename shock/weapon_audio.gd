@@ -3,7 +3,9 @@ extends RefCounted
 # Mono Foley. Keep cosmetic randomness out of combat rolls.
 const RATE=24000
 const FOOTSTEPS="res://audio/soft_steps.wav"
+const SWORD="res://audio/sword.wav"
 const FLOORS=["paving","soil","plank","snow"]
+const MOUNT_STEPS=["clop","paw","stomp"]
 const LENGTH={"sword":.166,"spear":.205,"fist":.113,"flesh":.148,"metal":.29,
 	"stone":.193,"wood":.166,"ice":.235,"fire":.226,"bolt":.177,
 	"soil":.128,"paving":.116,"plank":.154,"snow":.164,"hoof":.162,
@@ -11,38 +13,52 @@ const LENGTH={"sword":.166,"spear":.205,"fist":.113,"flesh":.148,"metal":.29,
 var rng=RandomNumberGenerator.new()
 var last={}
 
+func read_pcm(path):
+	var bank=AudioStreamWAV.load_from_file(path) if FileAccess.file_exists(path) else load(path)
+	return bank.data if bank and bank.format==AudioStreamWAV.FORMAT_16_BITS and not bank.stereo and bank.mix_rate==RATE else PackedByteArray()
+
 func prepare(banks):
 	rng.seed=7437
-	var bank=load(FOOTSTEPS) if ResourceLoader.exists(FOOTSTEPS) else AudioStreamWAV.load_from_file(FOOTSTEPS)
-	var clips=bank.data if bank and bank.format==AudioStreamWAV.FORMAT_16_BITS and not bank.stereo and bank.mix_rate==RATE else PackedByteArray()
-	var block=RATE/2 # 250 ms of mono signed 16-bit PCM.
+	var clips=read_pcm(FOOTSTEPS)
+	var blade=read_pcm(SWORD)
 	for cue in LENGTH:
 		for i in 3:
-			var key=cue+str(i)
-			if cue in FLOORS and clips.size()==block*3*FLOORS.size():
-				var start=(FLOORS.find(cue)*3+i)*block
-				var step=AudioStreamWAV.new()
-				step.mix_rate=RATE
-				step.format=AudioStreamWAV.FORMAT_16_BITS
-				step.data=clips.slice(start,start+block)
-				banks[key]=step
-			else:banks[key]=sample(cue,i)
-	var hooves=AudioStreamWAV.load_from_file("res://tools/CanhSac/Pixel/Astral/clops.wav")
-	for i in 4:
-		var clop=AudioStreamWAV.new()
-		clop.mix_rate=RATE
-		clop.format=AudioStreamWAV.FORMAT_16_BITS
-		clop.data=hooves.data.slice(i*block,(i+1)*block)
-		banks["clop"+str(i)]=clop
+			if cue=="sword" and blade.size()==RATE*3:
+				banks["sword"+str(i)]=pcm_clip(blade,i)
+				banks["sword_hit"+str(i)]=pcm_clip(blade,i+3)
+			elif cue in FLOORS:
+				var slot=FLOORS.find(cue)*3+i
+				var key=cue+str(i)
+				if clips.size()==RATE*3*FLOORS.size():
+					banks[key]=pcm_clip(clips,slot)
+					banks["run_"+key]=pcm_clip(clips,slot+3*FLOORS.size())
+				else:
+					banks[key]=sample(cue,i)
+					banks["run_"+key]=banks[key]
+			else:banks[cue+str(i)]=sample(cue,i)
+	var pcm=read_pcm("res://tools/CanhSac/Pixel/Astral/clops.wav")
+	if blade.size()!=RATE*3:
+		for i in 3:banks["sword_hit"+str(i)]=banks["flesh"+str(i)]
+	for group in MOUNT_STEPS.size():
+		for i in 4:
+			banks[MOUNT_STEPS[group]+str(i)]=pcm_clip(pcm,group*4+i)
 	rng.randomize()
 
-func play(audio,cue,db,heavy=false,rate=1.):
+func pcm_clip(pcm,slot):
+	var block=RATE/2 # 250 ms of mono signed 16-bit PCM.
+	var stream=AudioStreamWAV.new()
+	stream.mix_rate=RATE
+	stream.format=AudioStreamWAV.FORMAT_16_BITS
+	stream.data=pcm.slice(slot*block,(slot+1)*block)
+	return stream
+
+func play(audio,cue,db,heavy=false,rate=1.,running=false):
 	if audio.muted or audio.mix.get("effects",80)<=0:return
-	var count=4 if cue=="clop" else 3
+	var count=4 if cue in MOUNT_STEPS else 3
 	var index=(last.get(cue,-1)+rng.randi_range(1,count-1))%count
 	last[cue]=index
 	var pitch=rng.randf_range(.94,1.06)
-	audio.play(cue+str(index),db+(1.2 if heavy else 0.),pitch*(.89 if heavy else 1.)*rate)
+	audio.play(("run_" if running else "")+cue+str(index),db+(1.2 if heavy else 0.),pitch*(.89 if heavy else 1.)*rate)
 
 func sample(cue,variant):
 	var stream=AudioStreamWAV.new()

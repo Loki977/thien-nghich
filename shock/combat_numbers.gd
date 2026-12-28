@@ -17,7 +17,7 @@ func receive(now,label,amount,tint):
 	free_at.resize(LANES)
 	free_at.fill(now)
 	for line in gains:
-		if line.label==label and now-line.start<.22:
+		if line.label==label and now-line.start<(.65 if label=="HP hút máu" else .22):
 			line.amount+=amount
 			return
 		free_at[line.lane]=maxf(free_at[line.lane],line.start+LIFE)
@@ -38,7 +38,7 @@ func rewards(occupied):
 			gains.remove_at(i)
 			continue
 		if u<0.:continue
-		var text=(("+%.2f %s" if line.label=="HP hút máu" else "+%d %s")%[line.amount,line.label])
+		var text=("+%.1f HP"%line.amount if line.amount<10 else "+%d HP"%roundi(line.amount)) if line.label=="HP hút máu" else "+%d %s"%[line.amount,line.label]
 		var size=21 if line.label=="EXP" else 19
 		var width=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x
 		var x=feet.x+54. if line.lane%2==0 else feet.x-54.-width

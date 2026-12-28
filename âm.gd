@@ -65,13 +65,16 @@ func _ready():
 	banks["hare"]=synth("wild",1060.,.22)
 	banks["deer"]=synth("wild",355.,.82)
 	banks["roar"]=synth("roar",0.,1.47)
-	var guardian_sounds={"quy_growl":1.94,"quy_roar":1.38,"quy_stone":.64,"quy_slam":1.69,"quy_step":.61,
-			"quy_crumble":1.88,"quy_gather":1.73,"quy_charge":1.54,"quy_fire":1.62}
+	var guardian_sounds={"quy_growl":1.94,"quy_roar":1.38,"quy_stone":.64,"quy_step":.61,
+			"quy_gather":1.73,"quy_charge":1.54,"quy_fire":1.62}
 	for cue in guardian_sounds:
 		banks[cue]=synth(cue,0.,guardian_sounds[cue])
 	banks["claw"]=synth("claw",0.,.29)
 	banks["kiep_heart"]=synth("kiep_heart",0.,.56)
-	banks["kiep_slam"]=synth("kiep_slam",0.,.48)
+	const SLAM="res://audio/rock_slam.wav"
+	var slam=AudioStreamWAV.load_from_file(SLAM) if FileAccess.file_exists(SLAM) else load(SLAM)
+	for cue in ["kiep_slam","quy_slam","quy_crumble"]:
+		banks[cue]=slam if slam else synth(cue,0.,1.69)
 	banks["kiep_mantra"]=synth("kiep_mantra",0.,3.35)
 	banks["kiep_lift"]=synth("kiep_lift",0.,1.58)
 	banks["kiep_chain"]=synth("kiep_chain",0.,1.19)

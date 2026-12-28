@@ -198,8 +198,8 @@ func draw(h):
 		h.tx(701,y+45,sub,12 if sub.length()>42 else 13,h.DIM,0)
 		if rect.has_point(h.mouse) and h.mouse.x<920 and h.tip.is_empty():
 			var info=r.info
-			if r.key=="pills":info="Hồi %d sinh lực bằng phím H."%roundi(70*t.boost("pills"))
-			if r.key=="gather":info="Dùng để nhận %d linh khí."%roundi(120*t.boost("gather"))
+			if r.key=="pills":info="Hồi %d sinh lực bằng phím H."%t.healing(g.maxhp())
+			if r.key=="gather":info="Dùng để nhận %d linh khí."%t.gather_qi(g)
 			h.tip=[info]
 		if r.has("sell") and r.sell>0:h.btn(922,y+10,100,39,"Bán +%d"%r.sell,"shop_pay"+str(i))
 		var text="Đổi" if group==2 else "Mua %d xu"%t.price(g,r)

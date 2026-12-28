@@ -46,15 +46,13 @@ func paint(v,id,mid,size,rank):
 	var tone=Color(["598392","52dfcd","589fff","c080ff","ffb948","ff735e"][clampi(rank,0,5)])
 	if rank>0:
 		var time=Time.get_ticks_msec()*.002+id
-		var pulse=.75+.25*sin(time)
-		for j in 4:
-			v.draw_circle(mid,size*(.59-j*.10),Color(tone,(.034+.017*rank)*pulse))
 		if rank>=2:
-			for j in mini(rank,5):
-				var a=time*.77+j*TAU/mini(rank,5)
-				var p=mid+Vector2.from_angle(a)*size*.46
-				v.draw_circle(p,size*.061,Color(tone,.5))
-				v.draw_circle(p,size*.027,Color.WHITE)
+			var shift=posmod(int(time),4)
+			for i in mini(rank,4):
+				var offset=[Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)][(i+shift)%4]
+				var p=(mid+offset*size*.41).round()
+				v.draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),tone)
+				v.draw_rect(Rect2(p-Vector2(1,1),Vector2(2,2)),Color.WHITE)
 	v.draw_texture_rect(icon(id),Rect2(mid-Vector2.ONE*size*.5,Vector2.ONE*size),false,Color.WHITE if rank>0 else Color(.42,.46,.51,.59))
 
 const TALENTS=["+6 công và thuật mỗi bậc","Vạn Kiếm phòng hộ [R]","+24 sinh lực mỗi bậc","Giảm hồi chiêu R 0,9 giây"]

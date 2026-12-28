@@ -25,24 +25,43 @@ const CRACK_LENGTH=[760.,930.,930.]
 const BURN_LIFE=3.05
 const BURN_PERIOD=.72
 const BURN_POWER=.24
-const RAIN_TIME=60.
+const RAIN_TIME=20.
+const FLIGHT_PART=.65
 const SKY=[Vector2(371,111),Vector2(510,157),Vector2(650,178),
 	Vector2(790,178),Vector2(930,157),Vector2(1069,111)]
 const SEAL_LIMIT=10
 const SPIKE_STAY=1.95
+
+# The six portals are screen-anchored. Project only the locked landing point.
+static func blade_path(slot,goal):
+	var start=SKY[slot]
+	return [start,start+Vector2(0,72),start.lerp(goal,.54)+Vector2((slot-2.5)*11.,-77.),goal]
+
+static func blade_tip(path,u):
+	return path[0].bezier_interpolate(path[1],path[2],path[3],u)
+
+static func blade_angle(path,u):
+	return path[0].bezier_derivative(path[1],path[2],path[3],u).angle()-PI*.5
+
 const CHAIN_TIME=5.
 const CHAIN_HIT=3.75
 const CHAIN_FRACTION=.40
+const SWEEP_TIME=15.
+const SWEEP_WAVES=6
+const SWEEP_PERIOD=SWEEP_TIME/SWEEP_WAVES
+const SWEEP_WIND=1.35
 # Label, wind-up, radius, recovery. For rain, recovery gates the next storm.
 const SKILLS=[
 	["Búa Trấn Địa",1.16,136,1.58],
 	["Huyết Vũ",.92,62,35.],
-	["Huyết Xích",CHAIN_HIT,185,2.25]]
+	["Huyết Xích",CHAIN_HIT,185,2.25],
+	["Tẩy Địa",SWEEP_WIND,44.,32.]]
 const CLIPS={
 	"idle":[8,8],"walk":[8,8],"fly":[8,10],"slam":[40,12],
-	"rain":[48,12],"chains":[60,12],"hurt":[4,12],"rage":[12,10],"rise":[16,10],"death":[16,10]}
-const IMPACT=[12,12,46]
-const ATTACK=["slam","rain","chains"]
+	"rain":[48,12],"sweep":[180,12],"chains":[60,12],"hurt":[4,12],"rage":[12,10],"rise":[16,10],"death":[16,10]}
+const IMPACT=[12,12,46,17]
+# Preserve the saved tuning ID of the half-health cinematic.
+const ATTACK=["slam","rain","chains","sweep"]
 
 static func chain_pose(t):
 	if t<1.25:return ["walk",fposmod(t*6.4,8.)]

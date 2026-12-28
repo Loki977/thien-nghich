@@ -28,7 +28,7 @@ var pack
 var font=preload("res://hero/VT323-Regular.ttf")
 var serif=font
 var bold=font
-var faces=preload("res://faces.png")
+const FACES=preload("res://hero/affinity_faces.png")
 var buttons=[]
 var over=Vector2.ZERO
 var target=null
@@ -61,7 +61,7 @@ func _init(source=null,index=-1):
 	layers=preload("res://tools/CanhSac/hud_layers.gd").new()
 
 func _ready():
-	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	if group>=0:return
 	guide.show_behind_parent=true
 	guide.material=ShaderMaterial.new()
@@ -92,22 +92,34 @@ func box(x,y,w,h,alpha=0.93,edge=EDGE,fill=INK,canvas=self):
 	ink.panel(canvas,Rect2(x,y,w,h),alpha,edge,fill)
 
 func diamond(x,y,r,c):
-	draw_colored_polygon([Vector2(x-r,y),Vector2(x,y-r),Vector2(x+r,y),Vector2(x,y+r)],c)
+	var step=2 if r>=5 else 1
+	var at=Vector2(x,y).round()
+	for offset in range(0,ceili(r),step):
+		var width=ceili(r)-offset
+		draw_rect(Rect2(at+Vector2(-width,offset),Vector2(2*width,step)),c)
+		draw_rect(Rect2(at-Vector2(width,offset+step),Vector2(2*width,step)),c)
 
 func portrait(i,at,r):
+	if i in [1,2,3]:
+		var width=FACES.get_width()/3.
+		var size=roundi(r*1.68)
+		ink.socket(self,at,size+12,GOLD)
+		draw_texture_rect_region(FACES,Rect2((at-Vector2.ONE*size*.5).round(),Vector2.ONE*size),Rect2(width*(i-1),0,width,FACES.get_height()))
+		return
 	var uv=[]
 	var pts=[]
-	var sheet=preload("res://tools/CanhSac/Pixel/actor.gd").portrait_texture(g.hero) if i==0 else faces
-	var size=Vector2(sheet.get_size())/(1 if i==0 else 2)
-	var origin=Vector2(i%2,i/2)*size
-	for j in 68:
-		var v=Vector2.from_angle(j*TAU/68.0)
-		pts.append(at+v*r)
-		uv.append((origin+size*Vector2(0.5,0.447)+v*size.y*0.442)/Vector2(sheet.get_size()))
-	draw_circle(at,r+5,INK)
+	var sheet=preload("res://tools/CanhSac/Pixel/actor.gd").portrait_texture(g.hero)
+	var size=Vector2(sheet.get_size())
+	var origin=Vector2.ZERO
+	if i==0 and g.incarnation.active():
+		sheet=preload("res://art/kiep_chu/puppet.gd").BODY
+		origin=Vector2(162,40)
+		size=Vector2(118,118)
+	for q in [Vector2(-.7,-.88),Vector2(.7,-.88),Vector2(.88,-.7),Vector2(.88,.7),Vector2(.7,.88),Vector2(-.7,.88),Vector2(-.88,.7),Vector2(-.88,-.7)]:
+		pts.append(at+q*r)
+		uv.append((origin+size*Vector2(.5,.447)+q*size.y*.442)/Vector2(sheet.get_size()))
+	ink.socket(self,at,roundi(r*1.85)+6,GOLD)
 	draw_polygon(pts,[Color.WHITE],uv,sheet)
-	draw_arc(at,r+1,0,TAU,80,GOLD,2.3,true)
-	draw_arc(at,r+5,0,TAU,80,EDGE,1,true)
 
 func bar(x,y,w,h,f,c):
 	draw_rect(Rect2(x-1,y-1,w+2,h+2),"030d18cc")
@@ -215,12 +227,26 @@ func blocks_target(a):
 	return false
 
 func press(a):
+	if g.panel=="cultivation" and pack.bench.hearth.job:
+		for b in buttons:
+			if b[0].has_point(a) and b[1] in ["tu_stop","close"]:
+				pack.bench.hearth.reset()
+				if b[1]=="close":g.menu("")
+				return true
+		if pack.bench.hearth.busy():return true
+		pack.bench.hearth.reset()
 	if g.panel=="tower" and g.tower.busy():return true
 	if g.panel=="talk" and g.root_remaining>0.:return true
 	if g.panel in ["arts","tree"] or (g.panel=="bag" and g.stage!=1): return pack.press(a)
 	for b in layers.hitboxes(buttons):
 		if not b[0].has_point(a): continue
 		var id=b[1]
+		if id=="incarnate":
+			g.incarnation.activate(g)
+			return true
+		if id.begins_with("divine_"):
+			g.incarnation.request(g,int(id.right(1)))
+			return true
 		if id=="messages":
 			g.customizer.open_chat()
 			return true
@@ -228,6 +254,7 @@ func press(a):
 			if id=="rift_open" and g.panel=="tower":
 				g.rift.tier=clampi(g.cultivation.realm,5,14)
 				g.rift.bottle=0
+				g.rift.daily.page="exp"
 				g.rift.note=""
 				g.menu("exp_rift")
 			elif id=="rift_leave" and g.rift.active:g.rift.finish(g,"Rời ải")
@@ -303,9 +330,28 @@ func press(a):
 			g.learn_book(int(id.right(1)))
 			return true
 		if id.begins_with("tu_"):
-			if g.panel=="cultivation":g.cultivation.act(g,id.substr(3))
+			if g.panel=="cultivation":
+				var cmd=id.substr(3)
+				if cmd in ["spring","gather","foundation"]:
+					for raw in g.cultivation.data.recipes:
+						if raw.id!=cmd:continue
+						var need=g.cultivation.ingredients(g,raw)
+						if g.flowers<need.herbs or g.ore<need.ore or g.cultivation.cores<need.cores or (cmd=="foundation" and g.stage<8):break
+						var inputs=["flowers"]
+						if need.cores:inputs.append("cores")
+						if need.ore:inputs.append("ore")
+						pack.bench.hearth.start(g,cmd,inputs,"pills" if cmd=="spring" else cmd,3.2,"room")
+						return true
+				g.cultivation.act(g,cmd)
 			return true
 		match id:
+			"activities":
+				if g.rift.active or g.casting() or g.knocked_down() or g.warp>=0:return true
+				g.rift.daily.page="mail" if g.rift.daily.mail_count(g) else "day"
+				g.rift.note=""
+				g.rift.bottle=0
+				g.rift.tier=clampi(g.cultivation.realm,5,14)
+				g.menu("exp_rift")
 			"khe_help":
 				g.settings_tab=2
 				g.menu("pause")
@@ -548,6 +594,7 @@ func _draw():
 		if g.aiming==null:
 			var at=Vector2.ZERO if g.arts.solar else g.boutique.anchor(g)
 			if g.hero.action not in [&"fireball",&"water_hold"]:
+				numbers.reserved.append(player_labels().grow(4.))
 				if g.z.field_id==0:Khe.player(self,at)
 				else:nameplate(at)
 			if not g.awakening.visible:lessons.draw(self)
@@ -596,7 +643,8 @@ func _draw():
 	elif g.panel=="boutique":g.boutique.paint(self)
 	elif g.panel=="journal":g.story.draw(self)
 	elif g.panel=="estate":g.estate.draw(self)
-	elif g.panel=="cultivation": practice.draw(self)
+	elif g.panel=="cultivation":
+		practice.draw(self)
 	elif g.panel=="talk": talk()
 	elif g.panel in ["arts","tree"] or (g.panel=="bag" and g.stage!=1): pack.draw(self,g.panel in ["arts","tree"])
 	else: overlay()
@@ -656,7 +704,7 @@ func foe_labels(include_boss=true):
 	var closest=45.*45.
 	var visible_foes=[]
 	for e in g.foes:
-		if e.k==6:
+		if e.k==6 or e.has("smith"):
 			if include_boss and boss_visible(e):
 				numbers.reserved.append(Rect2(390,5,660,106))
 				boss_bar(e)
@@ -700,11 +748,12 @@ func foe_labels(include_boss=true):
 			tx(a.x,y-25,foe_realm(e)+" · LC %d"%e.rating,13,Color("ffa179") if e.rating>g.gear.journey.total else GOLD,1,bold)
 
 func boss_visible(e):
-	return e.k==6 and (e.pack.alert or e.p.distance_to(g.p)<525.)
+	return (e.k==6 or e.has("smith")) and (e.pack.alert or e.p.distance_to(g.p)<525.)
 
 func foe_realm(e):
 	var data=g.cultivation.data
 	var title=data.realms[e.realm-1].name_vi
+	if e.realm==5 and e.has("step"):return title+" - Tầng %d"%e.step
 	if e.has("step"):title+=" - "+data.minor[clampi(int(e.step)-1,0,data.minor.size()-1)]
 	return title
 
@@ -716,9 +765,7 @@ func boss_bar(e):
 	var tint=Color("a3efff") if evolved else Color("ffcf78")
 	var life=Color("9370ff") if evolved else Color("e7423e")
 	var fraction=clampf(float(e.hp)/e.cap,0.,1.)
-	var frame=PackedVector2Array([Vector2(406,49),Vector2(433,22),Vector2(1007,22),Vector2(1034,49),Vector2(1007,79),Vector2(433,79),Vector2(406,49)])
-	draw_colored_polygon(frame.slice(0,6),Color("170f24ee"))
-	draw_polyline(frame,tint,1.7,true)
+	box(406,21,628,61,.96,tint,Color("170f24"))
 	for x in [424,1016]:
 		diamond(x,49,20,Color("391936"))
 		diamond(x,49,16,tint)
@@ -771,25 +818,17 @@ func nameplate(at):
 	var seal=Vector2(x-half-23,center.y)
 	var ink=title.realm_ink(g.cultivation.realm)
 	var shadow=Color("100f20")
-	draw_circle(seal,17.,shadow,true,-1.,true)
-	draw_circle(seal,15.5,ink.darkened(.8),true,-1.,true)
-	draw_arc(seal,15.,0,TAU,36,ink,1.6,true)
-	draw_arc(seal,12.7,PI,TAU,20,Color(ink,.56),1.,true)
-	for side in [-1,1]:diamond(seal.x,seal.y+side*15,2.4,ink)
+	self.ink.socket(self,seal,29,ink)
 	tx(seal.x,seal.y+5,title.realm_word(g.cultivation),17,ink,1)
 	var start=Vector2(x-half,center.y+7)
 	draw_string_outline(font,start+Vector2(1,2),name_text,0,-1,24,5,Color("090723ba"))
 	draw_string_outline(font,start,name_text,0,-1,24,4,Color("15132d"))
 	draw_string(font,start+Vector2(0,1),name_text,0,-1,24,Color("cc974c"))
-	draw_string(font,start,name_text,0,-1,24,Color("fffde8"))
+	draw_string(font,start,name_text,0,-1,24,Color("82ffda" if g.gear.treasury.workshop.effect("glow") else "fffde8"))
 	var plate=Vector2(x+half+w+8,center.y)
 	var metal=title.level_ink(g.lv)
-	var inset=w-7.
-	for layer in [[10.,shadow],[9.,metal],[8.,metal.darkened(.76)]]:
-		draw_line(plate-Vector2(inset,0),plate+Vector2(inset,0),layer[1],2.*layer[0])
-		for side in [-1,1]:
-			draw_circle(plate+Vector2(side*inset,0),layer[0],layer[1],true,-1.,true)
-	draw_line(plate-Vector2(inset,5),plate+Vector2(inset,-5),Color(metal,.31),5.)
+	self.ink.bevel(self,Rect2(plate-Vector2(w,10),Vector2(w*2,20)),metal,3)
+	self.ink.bevel(self,Rect2(plate-Vector2(w-1,9),Vector2(w*2-2,18)),shadow,3)
 	tx(plate.x,plate.y+4,level,16,metal.lightened(.55),1)
 	hud_at()
 	if not g.hunts.get("hide_title",false):
@@ -1008,9 +1047,9 @@ func standard_status():
 	hud_at(Vector2.ZERO,ui_scale)
 	box(64,32,273,82,0.87)
 	portrait(0,Vector2(76,73),48)
-	if add(Rect2(28,25,96,96),"profile"):draw_arc(Vector2(76,73),49,0,TAU,48,GOLD,3.)
-	tx(137,57,g.hero_name(),22,IVORY,0,serif)
-	tx(318,55,"Cấp %d"%g.lv,16,GOLD,2,bold)
+	if add(Rect2(28,25,96,96),"profile"):Icons.glints(self,Vector2(76,73),45,GOLD)
+	tx(137,57,g.hero_name(),18 if g.hero_name().length()>12 else 23,IVORY,0,serif)
+	tx(318,55,"Cấp %d"%g.lv,18,GOLD,2,bold)
 	health_bar(g.hero,135,64,184,17,g.hp/g.maxhp(),"dd3649")
 	vital_bar(135,87,184,15,g.qi/g.maxqi(),"139ac5")
 	bar(135,108,184,3,g.xp_ratio(),GOLD)
@@ -1036,19 +1075,27 @@ func standard_status():
 func quest_badge(at,state):
 	if not state or not Rect2(14,87,1412,594).has_point(at):return
 	var tint=Color("bec9d1") if state==2 else Color("ffe078")
-	draw_circle(at,14.,Color("0b1926ed"))
-	draw_arc(at,12.,0,TAU,24,tint,1.5,true)
+	ink.socket(self,at,25,tint)
 	tx(at.x,at.y+8,"!" if state==1 else "?",22,tint,1,bold)
 
 func map_strip():
+	Icons.draw(self,Vector2(1096,116),"titles","Danh hiệu","F5")
+	if not g.rift.active:
+		var mail=g.rift.daily.mail_count(g)
+		Icons.draw(self,Vector2(1168,116),"tower","Trấn Yêu","F12")
+		Icons.draw(self,Vector2(1096,199),"activities","Thư %d"%mail if mail else "Hoạt động","",false,mail>0)
 	if g.z.field_id==0:Khe.navigation(self)
 	else:
 		compass.paint(self)
 		hud_at(Vector2(16,405)-Vector2(1107,168)*ui_scale,ui_scale)
-		var lit=add(Rect2(1107,90,307,111),"guide")
+		var lit=not g.rift.active and add(Rect2(1107,90,307,111),"guide")
 		box(1107,90,307,111,0.91 if lit else 0.82,GOLD if lit else EDGE)
 		draw_rect(Rect2(1108,104,3,80),GOLD)
 		Icons.draw(self,Vector2(1142,236),"journal","Nhật ký","F3")
+	if g.rift.active:
+		preload("res://hero/rift_view.gd").objective(self,g.rift)
+		hud_at()
+		return
 	var q=g.practice_goal()
 	if g.estate.scouting(g):
 		q=["Khế ước %d/3"%(g.estate.state.survey+1),g.estate.SURVEY[g.estate.state.survey][3]]
@@ -1098,9 +1145,16 @@ func map_strip():
 	if g.stage==4 and g.z.id<3: bar(1127,184,261,5,g.farm.max()/g.GROW,JADE)
 	hud_at()
 
+const IncarnationBar=preload("res://hero/incarnation_bar.gd")
+
 func skill_strip():
 	var village=g.z.field_id==0
 	hud_at(Vector2(720,810)*(1.-ui_scale),ui_scale)
+	if g.incarnation.active():
+		IncarnationBar.draw(self,g.incarnation)
+		hud_at()
+		return
+	if g.incarnation.unlocked(g):IncarnationBar.activation(self,g.incarnation)
 	if g.cultivation.complete():travel_icon(Vector2(1055,737),"fly",g.flight_level>0)
 	if g.cultivation.realm>=g.RECALL_REALM:travel_icon(Vector2(1133,737),"recall",g.recall_dest>=0)
 	if g.cultivation.manual>=0 and g.initiation>=2:
@@ -1165,13 +1219,12 @@ func skill_strip():
 		var hot=add(Rect2(x-39,697,78,89),"sunder" if i==0 else "formation")
 		var ready=spell.cooldown<=0. and g.qi>=spell.MANA
 		var center=Vector2(x,737)
-		draw_circle(center,35.,INK)
-		draw_arc(center,35,0,TAU,52,GOLD if hot else EDGE,2.,true)
+		ink.socket(self,center,66,JADE,hot or g.aiming==spell)
 		pack.canopy.paint(self,400+i,center,57,tier-4)
-		if g.aiming==spell: draw_arc(center,39.,0,TAU,60,JADE,2.,true)
+		if g.aiming==spell:Icons.glints(self,center,33,JADE)
 		if not ready:
-			draw_circle(center,33.,Color("061320d4"))
-			draw_arc(center,34,-PI*.5,-PI*.5+TAU*(1.-spell.cooldown/spell.RECHARGE),48,GOLD,2.,true)
+			ink.bevel(self,Rect2(center-Vector2(30,30),Vector2(60,60)),Color("061320d4"))
+			bar(x-27,756,54,3,1.-spell.cooldown/spell.RECHARGE,GOLD)
 			tx(x,743,"%.1f"%spell.cooldown if spell.cooldown>0. else str(spell.MANA),17,IVORY,1,bold)
 		box(x-23,762,46,23,.96,GOLD if hot else EDGE)
 		tx(x,779,"F" if i==0 else "V",15,GOLD,1,bold)
@@ -1192,15 +1245,12 @@ func skill_strip():
 			tooltip="Thánh Triệu · Khô lâu hộ pháp, vong linh gieo độc · %d MP"%preload("res://skill_rules.gd").basic("q").mp
 		elif hover and i==0 and g.story.dao==1:tooltip="Thánh Quang · Giữ J · Đánh xa 325 bước"
 		elif hover: tooltip=("Thánh Thuẫn" if i==2 and g.story.dao==1 else ATTACKS[i])+["   ·   Giữ J   ·   %d MP"%preload("res://skill_rules.gd").basic("j").mp,"   ·   %d MP"%preload("res://skill_rules.gd").basic("q").mp," phòng hộ   ·   %d MP"%g.gear.spell(26).mp,"   ·   Né đòn","   ·   +%d sinh lực"%roundi(70*g.gear.treasury.boost("pills"))][i]
-		draw_circle(center,37,INK)
-		draw_arc(center,34,0,TAU,52,GOLD if hover else EDGE,2,true)
-		draw_circle(center,30,c.darkened(0.68))
-		draw_arc(center,29,0,TAU,52,c,1.35,true)
+		ink.socket(self,center,64,c,hover)
 		var icon_id=26 if i==2 else 500+i
 		if g.story.dao==1 and i==1:icon_id=0
 		pack.canopy.paint(self,icon_id,center,48,g.shadow.rank if i==3 else maxi(1,g.tree[[0,0,1,2,2][i]]))
 		if g.cooldown[i]>0 or i==2 and g.tree[1]<1:
-			draw_circle(center,30,Color("060f1ecf"))
+			ink.bevel(self,Rect2(center-Vector2(28,28),Vector2(56,56)),Color("060f1ecf"))
 			tx(x,y+6,"L" if i==2 and g.tree[1]==0 else "%.1f"%g.cooldown[i],17,IVORY,1,bold)
 		if hover:Icons.glints(self,center,34,c)
 		if i==3:
@@ -1208,16 +1258,13 @@ func skill_strip():
 			if hover:tooltip="Ảnh Bộ · %d/%d lượt · Hồi %.2f giây/lượt · L → Tâm pháp"%[s.left,s.rank,s.interval(g)]
 			for j in s.rank:
 				var slot=center+Vector2((j-(s.rank-1)*.5)*15.,-32.)
-				draw_circle(slot,6.,GOLD)
-				draw_circle(slot,5.,INK)
-				if j<s.left:draw_circle(slot,4.,JADE)
-			if s.left<s.rank:
-				draw_arc(center,34,-PI*.5,-PI*.5+TAU*clampf(1.-s.remaining/s.interval(g),0.,1.),40,JADE,3.,true)
-			draw_circle(center+Vector2(26,16),11.,INK)
+				diamond(slot.x,slot.y,6,GOLD)
+				diamond(slot.x,slot.y,4,JADE if j<s.left else INK)
+			if s.left<s.rank:bar(x-26,y+20,52,3,1.-s.remaining/s.interval(g),JADE)
+			ink.bevel(self,Rect2(x+15,y+5,22,22),INK)
 			tx(x+26,y+22,str(s.left),17,JADE if s.left else GOLD,1,bold)
 		if i==4: tx(x+26,y+20,str(g.pills),16,IVORY,1,bold)
-		box(x-23,y+25,46,23,0.94)
-		tx(x,y+42,KEYCAPS[i],14,GOLD,1,bold)
+		ink.keycap(self,center+Vector2(0,35),KEYCAPS[i],hover)
 	var info_y=602 if village else 644
 	if wings.active():world_text(self,Vector2(720,info_y-7),wings.hint(),GOLD,18)
 	elif tooltip and g.aiming==null:tx(720,info_y,tooltip,17,IVORY,1,bold)
@@ -1238,24 +1285,9 @@ func skill_strip():
 func travel_icon(p,key,active):
 	var hot=add(Rect2(p-Vector2(35,35),Vector2(70,70)),key)
 	var light=GOLD if active or hot else JADE
-	draw_circle(p,35,INK)
-	draw_circle(p,30,Color("206960" if hot or active else "183848"))
-	draw_arc(p,33,0,TAU,60,light,2.,true)
-	draw_arc(p,29,0,TAU,60,Color("b88a4d"),1.,true)
-	if key=="fly":
-		for i in 3:
-			draw_arc(p+Vector2(i*10-11,11),6+i,-PI,.2,16,JADE,2.,true)
-		draw_line(p+Vector2(-17,16),p+Vector2(-7,6),GOLD,4.,true)
-		draw_line(p+Vector2(-16,0),p+Vector2(-2,14),GOLD,4.,true)
-		draw_colored_polygon([p+Vector2(-12,4),p+Vector2(18,-19),p+Vector2(-5,10)],IVORY)
-		draw_line(p+Vector2(-7,6),p+Vector2(13,-14),JADE,2.,true)
-		diamond(p.x-9,p.y+7,3,JADE)
-	else:
-		draw_arc(p,21,-PI*.86,PI*.34,36,JADE,3.,true)
-		draw_colored_polygon([p+Vector2(-23,-3),p+Vector2(-21,-17),p+Vector2(-11,-10)],JADE)
-		draw_rect(Rect2(p+Vector2(-12,2),Vector2(24,14)),GOLD)
-		draw_rect(Rect2(p+Vector2(-5,7),Vector2(10,10)),INK)
-		draw_colored_polygon([p+Vector2(-18,-3),p+Vector2(-10,-3),p+Vector2(0,-12),p+Vector2(10,-3),p+Vector2(18,-3),p+Vector2(13,1),p+Vector2(-13,1)],IVORY)
+	ink.socket(self,p,60,light,active or hot)
+	draw_texture_rect(Icons.texture("fly" if key=="fly" else "home"),Rect2(p-Vector2(23,23),Vector2(46,46)),false)
+	ink.keycap(self,p+Vector2(0,35),"Space" if key=="fly" else "Hồi thành",hot)
 	if active:Icons.glints(self,p,32,GOLD)
 
 func formation_icon(at,r,lit):

@@ -134,6 +134,7 @@ func describe(id):
 	return [BOOK[id][0]+hold,stat,"Hồi %.1f s · %d MP"%[a.cool,a.mp]+next]
 
 func available(id,index):
+	if g.incarnation.active():return false
 	if g.story.dao==1:return false
 	if g.knocked_down() or g.casting() or g.aiming!=null or solar or g.dash>0 or g.panel!="" or g.hp<=0 or g.warp>=0 or g.warp_t>0 or g.law.locked():return false
 	if not g.gear.permitted(id):

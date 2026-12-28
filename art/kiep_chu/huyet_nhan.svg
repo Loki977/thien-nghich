@@ -1,0 +1,27 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="192" height="512" viewBox="0 0 192 512">
+ <defs>
+  <radialGradient id="halo">
+   <stop stop-color="#fff7ce"/><stop offset=".18" stop-color="#ff8960"/>
+   <stop offset=".48" stop-color="#ff1026" stop-opacity=".8"/><stop offset="1" stop-color="#fa001b" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="garnet">
+   <stop stop-color="#ff4a3c"/><stop offset=".23" stop-color="#81021b"/>
+   <stop offset=".52" stop-color="#f12724"/><stop offset=".83" stop-color="#630016"/>
+   <stop offset="1" stop-color="#ff5145"/>
+  </linearGradient>
+  <g id="point">
+   <path fill="#f53228" d="M96 2 155 232 130 201 157 271 96 299 31 241 57 196 43 204Z"/>
+   <path fill="url(#garnet)" stroke="#ffae75" stroke-width="3" d="M96 12 135 190 116 172 149 249 96 275 48 237 76 159 56 181Z"/>
+   <path fill="#520016" d="M96 27 118 165 99 147 128 229 95 251 67 216 89 135 73 153Z"/>
+   <path fill="#ff4432" d="M96 21 105 131 87 115 116 210 100 197 105 260 74 174 93 186 81 99Z"/>
+   <path fill="#fff1bb" d="M96 22 99 117 88 109 111 191 94 181 107 251 92 260 83 164 100 176 83 93 93 101Z"/>
+   <path fill="#ff5840" d="M94 18 Q37 171 20 245 L55 183 37 201Z M116 66 171 236 155 212Z"/>
+   <path fill="#ffb498" d="M74 69 35 157 51 137 19 220 43 145 28 168Z M127 118 170 186 159 178 179 228 151 167 163 175Z"/>
+  </g>
+ </defs>
+ <ellipse fill="url(#halo)" cx="96" cy="256" rx="94" ry="256"/>
+ <use xlink:href="#point"/><use xlink:href="#point" transform="rotate(180 96 256)"/>
+ <circle fill="url(#halo)" cx="96" cy="256" r="95"/>
+ <path fill="#ffdfad" d="M2 178 72 242 58 201 96 247 179 166 117 248 191 234 125 262 185 338 107 275 131 329 90 273 13 354 72 266 1 284 66 251Z"/>
+ <path fill="#fff" d="M96 172 106 241 155 216 113 254 172 273 108 269 96 342 84 270 34 304 78 258 18 239 84 244Z"/>
+</svg>
