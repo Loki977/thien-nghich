@@ -395,6 +395,9 @@ func details(h):
 		var bonus=k.node(id).value*(100 if frac else 1)
 		var unit="%" if frac else ""
 		lines=["Mỗi bậc tăng %.2f"%bonus+unit+"   ·   Hiện tại +%.2f"%(bonus*lv)+unit,"Hiệu lực thường trực sau khi lĩnh ngộ."]
+		if k.PASSIVES.has(id):
+			var extra=k.PASSIVES[id]
+			lines.append("%s  +%.2f%% mỗi bậc   ·   +%.2f%%"%[pr.LABELS[extra[0]],extra[1]*100.,extra[1]*100.*lv])
 	for i in lines.size():h.tx(735,297+i*33,lines[i],17,PAPER,0)
 	if pr.BOOK.has(id):
 		var row=pr.BOOK[id]

@@ -81,8 +81,15 @@ func start():
 	assert(m.cards==1)
 	r.panel.rename(g,"Vân Nguyệt")
 	assert(g.hero_name()=="Vân Nguyệt" and m.cards==0)
+	g.lv=g.gear.FEATURES.relic-1
+	g.gear.open_arts()
+	assert(r.equipped(g,0)==-1)
+	var reduction=g.gear.stats.crit_reduction
+	g.lv=g.gear.FEATURES.relic
+	g.gear.open_arts()
 	g.menu("artifacts")
 	assert(r.equipped(g,0)==7 and r.equipped(g,1)==-1)
+	assert(is_equal_approx(g.gear.stats.crit_reduction-reduction,r.trait_bonus(7)))
 	r.change(g,"gold",0)
 	r.change(g,"gold",0)
 	assert(m.spent==121)
@@ -94,8 +101,10 @@ func start():
 	assert(not data.second)
 	c.realm=7
 	r.change(g,"second",0)
+	var crit_bonus=g.gear.stats.crit_damage
 	r.change(g,"equip",0,1)
 	assert(data.second and r.equipped(g,1)==0)
+	assert(is_equal_approx(g.gear.stats.crit_damage-crit_bonus,r.trait_bonus(0)))
 	c.realm=6
 	assert(r.equipped(g,1)==-1)
 	c.realm=7

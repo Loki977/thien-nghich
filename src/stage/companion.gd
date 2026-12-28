@@ -34,8 +34,14 @@ func power(i: int) -> int:
 	var p: Dictionary = config.power
 	return roundi(p.base+p.level*(levels[i]-1)+p.star*(grades[i]-1)+p.awakening*int(awake(i)))
 
+func bond() -> Dictionary:
+	if count<1:return {}
+	return {"accuracy":stars*.003,"control_resist":minf(.04,(level-1)*.0005),"insight":stars*.005}
+
 func passives(s: Dictionary):
 	var specs: Array = config.members
+	var traits:=bond()
+	for key in traits:s[key]+=traits[key]
 	if count>=2:
 		s.hp_regen += specs[1].regen*factor(1)
 		s.mp_regen += specs[1].mana_regen*factor(1)

@@ -64,29 +64,45 @@ func start():
 	g.gear.tier=5
 	g.gear.kit.pet.count=1
 	g.pet.dragon=false
+	var before_pet=g.gear.raw_stats()
 	a.change(g,d,"follow",2)
 	assert(a.breed(d)>=3)
+	var pet_key="crit_resist" if a.breed(d)==3 else "insight"
+	assert(is_equal_approx(g.gear.raw_stats()[pet_key]-before_pet[pet_key],.001*a.breed(d)))
+	d.pets[1].xp=200
+	assert(is_equal_approx(g.gear.raw_stats()[pet_key]-before_pet[pet_key],.001*(a.breed(d)+2)))
+	a.change(g,d,"follow",0)
+	assert(is_equal_approx(g.gear.raw_stats()[pet_key],before_pet[pet_key]))
+	a.change(g,d,"follow",2)
 	print("HATCH_PASS")
 	var k=g.gear.kit
 	k.set_worn(0,Vector2i(0,k.pack(5,25)))
 	g.gear.refresh()
 	var power=g.gear.stats.atk
+	var penetration=g.gear.stats.get("penetration",0.)
 	shop.trade(g,"gem0",3)
 	for i in 3:
 		a.change(g,d,"drill",0)
 		a.change(g,d,"inlay",0)
 	g.gear.refresh()
 	assert(d.gems[0]==0 and is_equal_approx(g.gear.stats.atk,power*1.12))
+	assert(is_equal_approx(g.gear.stats.get("penetration",0.),penetration+.012))
 	a.change(g,d,"remove",0)
-	assert(d.gems[0]==1)
+	g.gear.refresh()
+	assert(d.gems[0]==1 and is_equal_approx(g.gear.stats.get("penetration",0.),penetration+.008))
 	print("GEM_PASS")
 	d.jade=3000
+	var mitigation=g.gear.stats.damage_reduction
 	for key in ["dress229","dress233","dye01","dress247","coat213","art108"]:
 		print(shop.trade(g,key,1))
 	a.change(g,d,"save",0)
 	a.change(g,d,"clear",0)
 	a.change(g,d,"load",0)
 	assert(d.style.mask==2 and d.style.relic==108)
+	assert(is_equal_approx(g.gear.stats.damage_reduction,mitigation+.005))
+	assert(a.change(g,d,"refine",0)=="Pháp bảo +1")
+	g.gear.refresh()
+	assert(is_equal_approx(g.gear.stats.damage_reduction,mitigation+.006))
 	g.hunts=JSON.parse_string(JSON.stringify(g.hunts))
 	shop.update(g)
 	d=shop.state(g)
@@ -94,18 +110,37 @@ func start():
 	a.invoke(g,d)
 	assert(a.shield>0.)
 	print("DRESS_PASS")
-	# 231 catalogue entries, 25 bound items and three upgrades for each of 14 talismans.
-	assert(shop.db.products.size()==231+25+3*14 and shop.index.size()==shop.db.products.size())
+	# Món gốc, vũ khí bản mệnh, ba bậc phù trận, trang phục và tóc Vân Y.
+	assert(shop.db.products.size()==236+25+3*14+8+27 and shop.index.size()==shop.db.products.size())
 	assert(shop.trade(g,"midnight",1).contains("Đã nhận"))
 	assert(g.titles.current(g)==7)
 	assert(g.titles.choose(g,0) and not shop.active(g,shop.index.midnight))
 	assert(g.titles.choose(g,7) and shop.active(g,shop.index.midnight))
 	g.story.dao=0
+	var baseline=g.gear.raw_stats()
 	assert(shop.lock(g,shop.index.bond3)!="")
 	assert(shop.trade(g,"bond1",1).contains("Đã nhận"))
 	assert(shop.active(g,shop.index.bond1))
+	assert(is_equal_approx(g.gear.stats.accuracy,baseline.accuracy+.005))
 	shop.trade(g,"bond1",1)
 	assert(not shop.active(g,shop.index.bond1))
+	assert(is_equal_approx(g.gear.stats.accuracy,baseline.accuracy))
+	d.owned.book136=true
+	d.owned.book137=true
+	d.owned.mount163=true
+	d.owned.sword101=true
+	d.mount=0
+	d.sword=80
+	var bonuses=g.gear.raw_stats()
+	assert(is_equal_approx(bonuses.accuracy,baseline.accuracy+.01))
+	assert(is_equal_approx(bonuses.element_power,baseline.element_power))
+	assert(is_equal_approx(bonuses.control_resist,baseline.control_resist+.005))
+	assert(is_equal_approx(bonuses.training_speed,baseline.training_speed+.005))
+	g.story.dao=1
+	var switched=g.gear.raw_stats()
+	assert(is_equal_approx(switched.accuracy,baseline.accuracy))
+	assert(is_equal_approx(switched.element_power,baseline.element_power+.01))
+	g.story.dao=0
 	print("BOND_PASS")
 	for i in 4:
 		var id="seal122"+("" if not i else "_"+str(i))

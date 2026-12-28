@@ -102,6 +102,7 @@ func verify(g):
 		g.weather.refresh()
 		g.scene.refresh(.03)
 		await elements(g,zone)
+		check_landscape(g)
 		table.store_csv_line([str(zone),g.Zones.NAMES[zone],str(light.columns.size()),str(casts-previous),str(errors-old)])
 		table.flush()
 		print("FIELD ",zone," shafts=",light.columns.size()," skills=",casts-previous," errors=",errors-old)
@@ -111,6 +112,45 @@ func verify(g):
 	await release_scene(g)
 	print("FIELD DONE checks=",checks," casts=",casts," failures=",errors)
 	quit(int(errors>0))
+
+func check_landscape(g):
+	var z=g.z
+	var id=z.field_id
+	check(not z.habitat.at(z.spawn/z.s),["safe spawn",id])
+	for gate in z.gates:check(not z.habitat.at(gate.p/z.s),["safe gate",id,gate.dest])
+	if z.settlement():
+		var extent=Vector2(1280,800) if z.city else Vector2(848,456)
+		check((z.bounds/z.s).is_equal_approx(extent) and not z.camps,["settlement",id])
+	if id in z.OVERLOOKS:
+		var goal=z.OVERLOOKS[id][-1]
+		var pos=z.xy(goal[0],goal[1])
+		var trail=z.path(z.spawn,pos)
+		check(z.valid(pos,2.5) and trail.size() and trail[-1].distance_to(pos)<z.STEP*2.,["overlook",id])
+	for camp in z.camps:
+		if camp[4] in [14,18]:
+			check(z.habitat.at(Vector2(camp[0],camp[1]))==&"water",["aquatic camp",id,camp])
+	if id!=6:return
+	var old=g.p
+	var old_god=g.customizer.god
+	g.customizer.god=false
+	g.p=z.xy(337,222)
+	g.hp=g.maxhp()
+	for level in [1,2,3]:
+		g.flight_level=level
+		g.tick_terrain(1.)
+		check(g.hp==g.maxhp() and not g.ground_effect(),["lava flight",level])
+	g.flight_level=0
+	g.tick_terrain(.99)
+	check(g.hp==g.maxhp(),"no early tick")
+	g.tick_terrain(.01)
+	check(is_equal_approx(g.hp,g.maxhp()*.95),"lava damage")
+	g.hp=.01
+	g.tick_terrain(1.)
+	check(g.panel=="death" and g.hp==0.,"lava lethal")
+	g.customizer.god=old_god
+	g.panel=""
+	g.p=old
+	g.hp=g.maxhp()
 
 func elements(g,zone):
 	var start=g.p

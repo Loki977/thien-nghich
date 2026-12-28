@@ -55,6 +55,7 @@ func _init(lite=false):
 	}
 	add("Nhân vật","Vân Trì","hero","VanTri","Mẫu gốc")
 	var bosses=preload("res://foe_rules.gd").BOSSES
+	add("Boss",Z.Kiep.TITLE,"atlas","kiep_chu","Cấm Khu · Độ Kiếp · Lôi")
 	# Preserve atlas/<key> overrides even without the retired bestiary sheets.
 	for i in P.RIDES.size():
 		var row=add("Tọa kỵ",market_art.mount_name(i),"atlas",P.RIDES[i],"Tốc độ × "+str(Shop.SPEED[i]))
@@ -124,7 +125,7 @@ func items():
 		for k in a.get("cost",{}):fields["cost/"+k]=a.cost[k]
 		item(title,"Kho báu",a.key,detail,Rules.offer_id(a),fields)
 	for c in read("data/chests").chests:item(c.name,"Rương · tham khảo",c.id,JSON.stringify(c,"  "),"",{})
-	for i in Lab.BASE_GEM.size():item(Lab.BASE_GEM[i],"Ngọc",i,Lab.BONUSES[i]+" · "+Lab.SLOT[i],"gem/"+str(i),{"name":Lab.BASE_GEM[i]})
+	for i in Lab.BASE_GEM.size():item(Lab.BASE_GEM[i],"Ngọc",i,Lab.BONUSES[i]+" · "+Lab.gem_extra(i),"gem/"+str(i),{"name":Lab.BASE_GEM[i]})
 	for i in Relics.BASE_LIST.size():
 		var r=Relics.BASE_LIST[i]
 		item(r[0],"Pháp bảo",i,"Cảnh giới  %s · %s"%[r[2],"Công" if r[3] else "Thủ"],"relic/"+str(i),{"name":r[0],"bonus":r[4],"hunt":r[5],"jade":r[6],"tint":r[1]})

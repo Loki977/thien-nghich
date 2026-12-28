@@ -675,7 +675,7 @@ func flying_blade():
 			inside.append(center-width)
 		inside.reverse()
 		outside.append_array(inside)
-		draw_colored_polygon(outside,Color("9fffeece"))
+		draw_colored_polygon(outside,model.wake_color)
 	poly(INK,[-52,-6,42,-6,76,0,42,7,-52,7])
 	poly(CYAN,[-50,-5,43,-5,74,0,44,5,-50,5])
 	poly(MILK,[-48,-4,42,-4,70,0,-48,0])
@@ -747,12 +747,15 @@ func seated():
 	flow=.18
 	sway=sin(t*1.75)
 	var breath=sway*1.3
-	draw_set_transform(Vector2(0,3),0.,Vector2(1.,.29))
-	for layer in [[47,"171324"],[45,"94603a"],[43,"f8c974"],[40,"884534"],[38,"e89752"],[35,"752f2e"],[31,"ac4637"]]:
-		orb(Color(layer[1]),0,0,layer[0])
-	for i in 48:
-		var v=Vector2.from_angle(TAU*i/48.)
-		draw_line(v*37.,v.rotated(.05)*43.,SUN,1.4)
+	if model and model.realm>=10:
+		if not separate_ring:Vision.bagua(self,Vector2(0,3),66.,t,model.realm)
+	else:
+		draw_set_transform(Vector2(0,3),0.,Vector2(1.,.29))
+		for layer in [[47,"171324"],[45,"94603a"],[43,"f8c974"],[40,"884534"],[38,"e89752"],[35,"752f2e"],[31,"ac4637"]]:
+			orb(Color(layer[1]),0,0,layer[0])
+		for i in 48:
+			var v=Vector2.from_angle(TAU*i/48.)
+			draw_line(v*37.,v.rotated(.05)*43.,SUN,1.4)
 	frame(Vector2.ZERO)
 	circulation(false)
 	pixel_actor.meditate(self)
@@ -778,6 +781,7 @@ func dress():
 	fold=braid.lightened(.12) if coat else SILK
 	facing_trim=GOLD if coat==0 or coat>=4 else braid.lightened(.73)
 
+const Vision=preload("res://hero/inner_vision.gd")
 func _draw():
 	if show_bones:chains.clear()
 	if ring_only:
@@ -788,16 +792,23 @@ func _draw():
 	if meditation_preview or (model and model.meditating):
 		t=Time.get_ticks_msec()*.001 if meditation_preview else model.phase
 		if cinematic_time>=0.:t=cinematic_time
+		if model and model.realm>=12 and not portrait:
+			Vision.halo(self,Vector2.ZERO,50.,t,model.realm,Vision.back_plane(Vector2(0,-35),0))
 		seated()
 		return
 	if not model: return
 	pose()
+	var d=pixel_actor.heading(model.direction)
+	var has_halo=model.realm>=12 and not portrait and not model.mounted
+	var behind=d<3 or d>5
+	if has_halo and behind:draw_dao(d)
 	if model.mounted and not portrait:
 		draw_mount()
 		return
 	if model.lift>.1: flying_blade()
 	if not separate_ring or model.realm>=7:celestial(false)
 	pixel_actor.paint(self)
+	if has_halo and not behind:draw_dao(d)
 
 	if model.realm>=8:celestial(true)
 	skeleton_overlay()
@@ -1184,7 +1195,9 @@ func sash(s,wave,start,view_spread: float):
 func celestial(foreground):
 	draw_set_transform(Vector2.ZERO)
 	var high=model.realm>=9
-	if not foreground and not separate_ring and model.lift<1. and model.elevation<1.:
+	if not foreground and not separate_ring and model.lift<1. and model.elevation<1. and model.realm>=10:
+		if not model.meditating:Vision.bagua(self,Vector2(0,1),73.,t,model.realm,1. if ring_only else Vision.VIEW_SINE)
+	elif not foreground and not separate_ring and model.lift<1. and model.elevation<1.:
 		var rank=model.realm
 		var color=Color.from_hsv(fposmod(.41+.381966*rank,1.),.53,.99)
 		if rank<=9:color=Color(["c6e6d6","7aefac","4de6d2","76bfff","b497ff","ffc962","ff8d76","ef83ce","74f8ff"][rank-1])
@@ -1242,6 +1255,9 @@ func celestial(foreground):
 		star(glow,x,y,r)
 		pix(Color.WHITE,roundf(x)-1,roundf(y)-1,2,2)
 
+
+func draw_dao(d,center=Vector2(0,-59),size=50.):
+	Vision.halo(self,Vector2.ZERO,size,model.phase,model.realm,Vision.back_plane(center,d))
 
 func draw_mount():
 	pixel_actor.mount(self)

@@ -235,7 +235,6 @@ func launch(id,index,point):
 	var event={"id":id,"a":a,"origin":g.p,"at":at,"axis":axis,"age":0.,"life":a.life,"next":0,"enemy":enemy if id==24 else null,"attack":attack,"power":attack*a.damage,"seen":{}}
 	if id in [114,115]:
 		event.lance_grade=g.hero.blade_grade
-		event.a.confirmed=false
 		if id==115:
 			event.at=g.p
 			g.hero.spear_pitch=g.scene.region.pitch_sine
@@ -254,13 +253,15 @@ func mark(kind,pos,life,axis=Vector2.RIGHT,radius=1.):
 	return marks.back()
 
 func hit(e,power,id,spec_data={}):
-	if not e in g.foes:return
-	if spec_data.has("confirmed"):spec_data.confirmed=false
+	# A cast shares its spec across targets and pulses. Confirm each contact separately.
+	spec_data.confirmed=false
+	if not e in g.foes:return false
 	g.single_victim=e
 	g.hit_element=id
 	g.strike(e.p,1.,power,Vector2.ZERO,-2,-1,null,null,spec_data)
 	g.single_victim=null
 	g.hit_element=0
+	return spec_data.confirmed
 
 func shift(e,to):
 	if e.k==6 or e.has("story_id"):return
@@ -274,12 +275,13 @@ func area(f,fraction):
 	for e in g.foes.duplicate():
 		var v=(e.p-f.at)/PLANE
 		if v.length()>a.radius+e.get("body_radius",0.):continue
-		hit(e,f.power*fraction,f.id,a)
-		if not e in g.foes:continue
+		var landed=hit(e,f.power*fraction,id,a)
+		if id==21:f.seen[e.a.get_instance_id()]=landed
+		if not landed or not e in g.foes:continue
 		var light=e.k!=6 and not e.has("story_id")
-		var resist=.5 if e.elite else 1.
+		var resist=(.5 if e.elite else 1.)*g.BossRules.control_scale(e)
 		if id==25:shift(e,e.p+v.normalized()*PLANE*a.push*resist)
-		if id==114 and light and a.confirmed:
+		if id==114 and light:
 			e.wind=0.
 			e.stun=maxf(e.stun,a.hold*resist)
 			mark("paralysis",e.p,a.hold*resist).enemy=e
@@ -327,8 +329,7 @@ func update_event(f,dt):
 			var v=(e.p-f.at)/PLANE
 			if not Spear.covers(v,e.get("body_radius",0.),a.radius,f.axis,f.next,end):continue
 			f.seen[key]=true
-			hit(e,f.power,id,a)
-			if a.confirmed:
+			if hit(e,f.power,id,a):
 				g.shake=maxf(g.shake,4.)
 				g.hitstop=maxf(g.hitstop,.036)
 		f.next=end
@@ -363,18 +364,13 @@ func update_event(f,dt):
 			return
 		f.at=f.enemy.p
 		while f.next<a.hits and t>=.56+.08*f.next:
-			hit(f.enemy,f.power/a.hits,id,a)
-			mark("blood",f.at,.38,f.axis)
+			var landed=hit(f.enemy,f.power/a.hits,id,a)
+			if landed:mark("blood",f.at,.38,f.axis)
 			if f.next==0:terrain.touch(f.at,id,f.axis,32.)
 			f.next+=1
 			if not f.enemy in g.foes:break
-			if f.next==a.hits:afflict(f.enemy,24,3.1,1.,f.attack*a.poison_pct*.01)
+			if landed and f.next==a.hits:afflict(f.enemy,24,3.1,1.,f.attack*a.poison_pct*.01)
 		return
-	if id==21 and t>=.39 and t<.39+a.hold:
-		for e in g.foes:
-			var v=(e.p-f.at)/PLANE
-			if v.length()<a.radius and v.length()>18:
-				shift(e,e.p-v.normalized()*PLANE*minf(v.length()-18.,dt*a.pull*(47./122. if e.elite else 1.)))
 	if id==27:sun_height=smoothstep(0.,.55,t)*(1.-smoothstep(3.12,3.78,t))
 	var delay={21:.39,23:a.get("delay",1.1),25:.19,27:.84,101:.68,114:Spear.DROP}[id]
 	var span={21:a.hold,23:0.,25:.95,27:2.05,101:0.,114:0.}[id]
@@ -382,6 +378,12 @@ func update_event(f,dt):
 		var fraction=1./a.hits
 		area(f,fraction)
 		f.next+=1
+	if id==21 and t>=.39 and t<.39+a.hold:
+		for e in g.foes:
+			if not f.seen.get(e.a.get_instance_id(),false):continue
+			var v=(e.p-f.at)/PLANE
+			if v.length()<a.radius and v.length()>18:
+				shift(e,e.p-v.normalized()*PLANE*minf(v.length()-18.,dt*a.pull*(47./122. if e.elite else 1.)*g.BossRules.control_scale(e)))
 
 func advance(dt):
 	var redraw=pending>=0 or not events.is_empty() or not marks.is_empty() or not burns.is_empty()
@@ -401,7 +403,7 @@ func advance(dt):
 		elif g.clock>=b.next:
 			if b.id==g.basic_magic.fire.ID:
 				hit(b.e,b.amount,b.id,{"echo":true,"no_push":true,"tint":g.basic_magic.fire.PALETTE[b.palette],"sparks":3})
-			else:hit(b.e,b.amount,b.id)
+			else:hit(b.e,b.amount,b.id,{"echo":true})
 			if b.id==24:g.burst(b.e.p,5,"83ed76",58.)
 			b.next+=b.interval
 	for m in marks.duplicate():

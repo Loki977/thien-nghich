@@ -34,9 +34,15 @@ static func pet(id,stars,level):
 
 static func impact(g,e,spec):
 	if e.k==6 or e.has("story_id") or e.hp<=0:return
-	var ratio=.5 if e.elite else 1.
+	var ratio=(.5 if e.elite else 1.)*g.BossRules.control_scale(e)
 	if spec.get("slow",0)>0:e.chill_until=maxf(e.get("chill_until",0.),g.clock+spec.slow*ratio)
 	if spec.get("blind",0)>0:e.blind_until=maxf(e.get("blind_until",0.),g.clock+spec.blind*ratio)
 	if spec.get("stun_time",0)>0:
 		e.wind=0.
 		e.stun=maxf(e.stun,spec.stun_time*ratio)
+	if spec.has("knockback"):
+		var step=spec.knockback*ratio/6.
+		for i in 6:
+			var spot=e.p+step
+			if not g.z.valid(spot) or not g.z.can_walk(e.p,spot):break
+			g.move_foe(e,spot)

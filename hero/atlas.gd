@@ -57,6 +57,12 @@ func local(h,rect):
 			if not g.z.settlement() and n[0] not in g.Zones.TRADERS:continue
 			h.button(952,455+row*43,268,g.z.npc_name(n[0]),"service_"+str(n[0]),false,37)
 			row+=1
+	elif g.z.habitat.pools:
+		h.tx(1085,443,"Địa hình",19,h.GOLD,1,h.bold)
+		if g.z.habitat.pools.any(func(p):return p.kind==&"water"):
+			h.tx(1085,475,"Nước nông  ·  −30% tốc độ",16,Color("69cfcb"),1,h.bold)
+		if g.z.habitat.pools.any(func(p):return p.kind==&"lava"):
+			h.tx(1085,504,"Dung nham  ·  −5% HP / giây",16,Color("ff985d"),1,h.bold)
 
 func unlocks(g):
 	var mask=0

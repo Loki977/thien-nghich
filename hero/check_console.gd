@@ -58,18 +58,27 @@ func run():
 	c.inputs.hp.text="2048"
 	c.inputs.realm.text="7"
 	c.inputs.crit.text="150"
+	for key in ["accuracy","evasion","crit_resist","crit_reduction","crit_damage","damage_reduction","control_resist","penetration","training_speed","insight","element_power"]:
+		if c.inputs.has(key):c.inputs[key].text="12.5"
+		else:check(false,"editor "+key)
 	c.inputs.cp.text="123456"
 	c.apply_fields()
 	check(g.hp==2048 and g.gear.stats.crit==1.5 and g.gear.journey.total==123456 and g.cultivation.realm==7,"overrides")
+	check(is_equal_approx(g.gear.stats.evasion,.125),"evasion percent")
+	check(is_equal_approx(g.gear.stats.get("insight",0.),.125) and is_equal_approx(g.gear.stats.get("crit_reduction",0.),.125),"new percent fields")
 	var snapshot=FileAccess.get_file_as_string(g.save_path)
 	check(JSON.parse_string(snapshot).lv==original,"saved original")
 	c.clear_stats()
 	c.unlock_skills()
 	check(g.gear.permitted(400) and g.gear.permitted(401) and g.gear.tier==6,"skills")
 	for i in 31:check(g.gear.kit.rank(i)==g.gear.kit.rank_limit(0,i),"rank "+str(i))
+	check(not g.access_zone(14),"unrelated mod settings keep the forest locked")
+	var herb_step=g.herbalist.step
 	c.unlock_all()
 	g.gear.refresh()
-	check(c.sandbox and g.cultivation.realm==54 and g.hp==9999999 and g.gear.journey.total==c.CAP,"all")
+	check(c.sandbox and g.cultivation.realm==int(g.cultivation.data.cap) and g.hp==9999999 and g.gear.journey.total==c.CAP,"all")
+	check(g.access_zone(14) and (g.ui.atlas.unlocks(g)&(1<<14))!=0,"unlock all includes the forest")
+	check(g.herbalist.step==herb_step,"forest access preserves the quest")
 	check(g.gear.journey.rating.reduce(func(a,b):return a+b,0)==c.CAP,"total")
 	c.inputs.mana.text="300"
 	c.inputs.lv.text="0"

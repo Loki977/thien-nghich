@@ -5,6 +5,7 @@ extends RefCounted
 # 8 authored units per metre, converted once at the village root.
 const METRE=8.
 const DEPTH=0.58
+const VIEW_SINE=.61
 const WIDTH=1024.
 const EAST=982.
 # Stalls use the same origin for scenery, footprints and interaction.

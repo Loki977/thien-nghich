@@ -86,9 +86,25 @@ func basic_at(b,u):
 	if kind=="fist":cut="thrust" if b.combo!=0 else "diagonal"
 	var hit=.58 if cut=="vertical" else (.53 if cut=="thrust" else .52)
 	var phase=remap(u,0.,b.contact,0.,hit) if u<b.contact else remap(u,b.contact,1.,hit,1.)
+	if kind!="fist":
+		# Plant the rear foot before the short power stroke. Use the same
+		# time curve for the body, hands and all the trail's history samples.
+		var load_end=.24 if cut=="thrust" else (.29 if cut=="vertical" else .32)
+		var wind=.19 if cut=="thrust" else .17
+		if u<wind:
+			phase=load_end*sin(.5*PI*u/wind)
+		elif u<b.contact:
+			var t=(u-wind)/(b.contact-wind)
+			phase=lerpf(load_end,hit,t*t*(1.65-.65*t))
+		elif u<.56:
+			var t=(u-b.contact)/(.56-b.contact)
+			phase=lerpf(hit,.72,1.-(1.-t)*(1.-t))
+		else:
+			phase=lerpf(.72,1.,smoothstep(.56,1.,u))
 	var view=b.dir
 	if b.combo==0 and u<b.contact:
-		view=posmod(view-roundi(8.*(1.-smoothstep(0.,b.contact,u))),8)
+		var turn_start=0. if kind=="fist" else .055
+		view=posmod(view-roundi(8.*(1.-smoothstep(turn_start,b.contact,u))),8)
 	return frame(kind+"_"+cut,view,phase)
 
 func sample(p,d):

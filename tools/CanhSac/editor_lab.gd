@@ -74,7 +74,7 @@ func setup():
 func reset():
 	var dev=game.customizer
 	if camp==null:
-		dev.summon(["deva","mountain","twin","guard","simian","selene"].find("deva" if key=="maiden" else key),key=="maiden")
+		dev.summon(["deva","mountain","twin","guard","simian","selene","kiep_chu"].find("deva" if key=="maiden" else key),key=="maiden")
 		target=game.lair
 	else:
 		dev.arena=area

@@ -22,7 +22,9 @@ func spec(id):
 		source=Skills.Store.edits
 		pet_level=pet.level
 		pet_stars=pet.stars
-	if not cached.has(id):cached[id]=Skills.pet(id,pet.stars,pet.level)
+	if not cached.has(id):
+		cached[id]=Skills.pet(id,pet.stars,pet.level)
+		cached[id].pet=true
 	return cached[id]
 
 func enough(a):
@@ -268,20 +270,27 @@ func confirm(owner,cursor):
 	g.title_t=0.
 	g.note_t=0.
 
-func hurt(amount):
-	if not live() or hurt_cd>0. or airborne() or mode==&"change": return
-	var lost=maxf(1.,amount*30./(60.+g.gear.stats.pet_def))
-	g.damage_number(p,lost,false,true,altitude*3.+(109. if dragon else 53.),self)
+func hurt(amount,source={}):
+	if not live() or hurt_cd>0. or airborne() or mode==&"change" or amount<=0.:return false
+	var height=altitude*3.+(109. if dragon else 53.)
+	var s=g.gear.stats
+	if stun<=0. and g.roll_evasion(s.evasion,p,height,self,source.get("accuracy",0.)):return false
+	var critical=g.BossRules.critical(source,s,g.gear.kit.progression.crit_multiplier)
+	var defense=s.pet_def*(1.-source.get("penetration",0.))
+	var lost=maxf(1.,amount*critical*(1.-s.damage_reduction)*30./(60.+defense))
+	if source.has("kiep"):lost=minf(lost,max_hp()*g.Zones.Kiep.CAP_FRACTION)
+	g.damage_number(p,lost,critical>1.,true,height,self)
 	health=maxf(0.,health-lost/max_hp())
 	hurt_cd=.74
 	aggro=3.
-	if health>0.: return
+	if health>0.:return true
 	down=8.
 	mode=&"idle"
 	stun=0.
 	if g.aiming==self: g.cancel_aim()
 	g.burst(p,20,"d49bff",133.)
 	g.say("Linh thú đang hồi sức   ·   8 giây")
+	return true
 
 func hover():
 	return (46. if dragon else 26.)+sin(phase*3.45)*(2.45 if dragon else 1.53)+sin(phase*1.63)*1.12
@@ -306,6 +315,7 @@ func choose_foe():
 	var value=INF
 	for e in g.foes:
 		if e.hp<=0.: continue
+		if e.has("kiep") and not e.pack.alert:continue
 		var d=distance(e.p,g.p)
 		if d>410. and (e!=focus or d>475.): continue
 		var score=d*.64+distance(e.p,p)*.36

@@ -54,7 +54,7 @@ func open(view,reset=false):
 	field("speed","Tốc độ · đơn vị/s",36,226,0,0,3000)
 	field("reach","Tầm ra chiêu",36,274,0,0,4000)
 	host.label("0 dùng cách tính theo cấp và bãi quái",36,316,342,32,15,host.DIM,self)
-	field("evasion","Tỷ lệ né (%)",36,355,Rules.evasion_pct(unit.key),0,100,.01)
+	field("evasion","Né tránh (%)",36,355,Rules.evasion_pct(unit.key),0,100,.01)
 	host.label("02   Kỹ năng",398,82,300,34,20,host.JADE,self)
 	for h in [["Bật",399],["Tên chiêu",466],["Tụ lực (s)",717],["Hồi (s)",886],["Sát thương %",1055],["Bán kính",1230]]:
 		host.label(h[0],h[1],126,154,30,16,host.DIM,self)
@@ -75,6 +75,8 @@ func open(view,reset=false):
 	else:
 		var patterns=Campaign.PATTERNS.get(Rules.BOSSES.get(key,0),[])
 		for i in patterns.size():skill_line(i,i,patterns[i])
+		if key=="kiep_chu":
+			host.label("Huyết Vũ kéo dài 60 s · 10 ấn tử vong. Huyết Xích kích hoạt một lần ở 50% HP.",400,302,982,38,16,host.DIM,self)
 	host.label("03   Vật phẩm rơi",36,427,340,40,20,host.JADE,self)
 	if key!="mountain":field("stock","Giữ đồ gốc (%)",36,481,100,0,100,.01)
 	if not boss:
@@ -101,6 +103,20 @@ func open(view,reset=false):
 	for k in Rules.RECEIPTS.size():
 		if not choices.has(Rules.RECEIPTS[k]):choices[Rules.RECEIPTS[k]]=preload("res://gear/field_loot.gd").LABELS[k]
 	for d in row.get("drops",[]):add_drop(d)
+	var extra=host.place(ColorRect.new(),377,92,1035,320,self)
+	extra.color=Color("0c2630")
+	extra.hide()
+	host.btn("Thuộc tính %",685,20,211,func():extra.visible=not extra.visible,self)
+	host.label("Thuộc tính chiến đấu (%)",24,14,652,42,22,host.GOLD,extra)
+	host.btn("Về kỹ năng",808,14,200,extra.hide,extra)
+	var index=0
+	for stat in Rules.TRAITS:
+		var x=26+(index%2)*508
+		var y=76+(index/2)*54
+		defaults[stat]=Rules.SPECIALTIES.get(unit.key,{}).get(stat,0.)
+		host.label(Rules.TRAITS[stat],x,y,230,38,18,host.PALE,extra)
+		fields[stat]=number(extra,x+242,y,212,row.get(stat,defaults[stat]),0.,100.,.01)
+		index+=1
 	status=host.label("Nhấn Lưu để khôi phục mặc định" if reset else "Lưu riêng từng loại   ·   Game tự cập nhật   ·   Đóng sẽ bỏ chỉnh sửa chưa lưu",36,739,1350,45,17,host.GOLD,self)
 
 func skill_line(line,index,art):
@@ -111,6 +127,9 @@ func skill_line(line,index,art):
 	host.label(art[0],466,y,236,38,17,host.PALE,self)
 	var inputs={"on":check}
 	for item in [["wind",717,art[1],.1,20,.01],["recover",886,art[3],.1,60,.01],["power",1055,100,1,5000,1],["radius",1230,art[2],1,1500,1]]:
+		if id=="combat/atlas/kiep_chu" and index==2 and item[0] in ["wind","power"]:
+			host.label("3,75 s" if item[0]=="wind" else "40% HP tối đa",item[1],y,154,38,15,host.DIM,self)
+			continue
 		if item[0]=="radius" and (not art[2] or art[0]=="Mê Hồn"):
 			host.label("Cố định",1230,y,154,38,15,host.DIM,self)
 			continue

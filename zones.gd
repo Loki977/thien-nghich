@@ -3,7 +3,8 @@ const Village=preload("res://hamlet/layout.gd")
 const NAMES=["Thôn Vân Khê","Đồng Kim Diệp","Trúc Lâm","Thiên Đài","Hàn Tinh Động","Gia viên Thanh Vân","Xích Vân Cốc","Hàn Nguyệt Hồ","Thiên Khuyết","Hư Trúc Uyển","Hồ Song Ấn","Vân Khê Dạ Kiều","Lôi Đình Cốc","Thiên Môn Đài","Cấm khu","Thành Ngọc Kinh","Thôn Vọng Hải"]
 const PORTAL={0:"62f6df",5:"91f2c4",1:"43deff",2:"6083ff",6:"a349ef",7:"e03980",8:"d41d32",9:"67bd69",10:"80e1fc",11:"ce82ef",12:"a895ff",13:"ffc069",14:"db539d",15:"ffd979",16:"5fe7d2"}
 const REALM={0:1,1:5,2:6,5:5,6:7,7:8,8:9,9:10,10:11,11:12,12:13,13:14,14:5,15:8,16:11}
-const BOSS_NAMES={6:"Xích Vũ Hầu",7:"Nguyệt Ảnh Vệ",8:"Cửu Vỹ Hồ Yêu"}
+const Kiep=preload("res://data/kiep_chu.gd")
+const BOSS_NAMES={6:"Xích Vũ Hầu",7:"Nguyệt Ảnh Vệ",8:"Cửu Vỹ Hồ Yêu",14:Kiep.TITLE}
 const JOURNEYS={6:["Lửa trong cốc",11,6,600],7:["Băng phách thất lạc",18,7,2600],8:["Ấn trên thiên môn",5,8,12000]}
 var basin=Vector2(95,124)
 var roads=[]
@@ -13,7 +14,7 @@ const TRADERS={26:[21,2],27:[22,0],28:[3,12],29:[2,13]}
 const MOUNTAIN=23
 const TWIN=24
 # Slots 3 and 4 stay reserved for legacy saves and first-kill rewards.
-const BOSS_SITES={1:Vector2(538,91),2:Vector2(459,291),6:Vector2(503,112),7:Vector2(502,292),8:Vector2(333,87)}
+const BOSS_SITES={1:Vector2(538,91),2:Vector2(459,291),6:Vector2(503,112),7:Vector2(502,292),8:Vector2(333,87),14:Kiep.SITE}
 var cache_pos=Vector2.ZERO
 # The first ruin shelters a cache on the far side of its broken wall.
 # Use existing solid footprints so exploration paths and navigation still agree.
@@ -28,20 +29,23 @@ var id=0
 var s=1.0
 var bounds=Vector2.ZERO
 var outline=PackedVector2Array()
+var airspace=PackedVector2Array()
 var blocks=[]
 # Transient. A new Zones object is created even when the 3D level is cached.
 var ruins={}
 var gates=[]
 var portals=[]
 const WAYPOINT="Truyền Tống Trận"
+const WAYPOINTS={0:Vector2(999,223),5:Vector2(387,285),15:Vector2(449,216),16:Vector2(459,242)}
 const FARE_PER_HOP=10
 
-static func fare(dest):
-	return (route(null,0,dest).size()-1)*FARE_PER_HOP
+static func fare(dest,origin=0):
+	return (route(null,origin,dest).size()-1)*FARE_PER_HOP
 var npcs=[]
 var plots=[]
 var herbs=[]
 var city
+var port
 var forest
 var gaze=0
 var rocks=[]
@@ -50,6 +54,7 @@ const FIELD_CAMPS={
 	2:[[175,233,5,9,9],[285,163,4,10,15],[363,271,5,8,17],[315,321,4,9,12],[208,310,5,8,19],[367,143,5,10,18],[549,253,4,9,8]]
 }
 var camps=[]
+var habitat=preload("res://hamlet/habitat.gd").new()
 var spawn=Vector2.ZERO
 var grid=AStarGrid2D.new()
 const STEP=20.0
@@ -145,6 +150,24 @@ const ANCHORS=[[[218,149],[507,113],[370,319]],[[172,128],[516,227],[298,317]],[
 const HUNTS=[[1,4,7,10],[2,4,7,9],[1,5,6,10],[2,4,8,10],[2,3,7,9]]
 const SPECIES=[[5,12,17],[18,20,14],[4,11,13],[8,16,11],[19,10,5]]
 
+# Quiet side paths never contribute to HUNTS, pack coordinates or loot.
+const OVERLOOKS={
+	1:[[219,100],[231,75],[227,48]],
+	2:[[546,150],[548,125],[569,103]],
+	6:[[197,147],[155,148],[124,126],[103,98]],
+	7:[[502,292],[540,297],[565,321]],
+	8:[[155,145],[120,159],[84,126]],
+	9:[[141,246],[139,219],[99,196],[108,156],[65,113]],
+	10:[[531,162],[554,125],[584,94]],
+	11:[[460,286],[508,268],[544,288],[566,315]],
+	12:[[137,258],[125,292],[89,312]],
+	13:[[206,279],[155,281],[127,320]]}
+const LAKE_PATHS={
+	9:[[372,322],[329,307],[345,275]],
+	10:[[305,317],[332,293],[317,266]],
+	12:[[390,312],[416,288],[390,262]],
+	13:[[206,279],[232,274],[211,265]]}
+
 var instance_name=""
 
 func field_name():
@@ -156,11 +179,11 @@ func trial_ground(index):
 	var road=TRAILS[index]
 	roads=[road]
 	basin=[Vector2(345,217),Vector2(317,208),Vector2.ZERO,Vector2(390,204),Vector2(205,208)][index]
-	var rim=[[49,214,116,97,249,49,438,75,541,54,606,194,562,344,390,374,221,337,84,365],
-		[46,186,133,88,255,44,363,68,462,41,585,132,572,268,449,350,282,369,123,321],
-		[50,232,99,119,196,53,368,51,516,99,586,226,475,338,310,355,141,319],
-		[62,148,185,45,293,82,366,33,517,68,600,186,558,318,303,386,145,323],
-		[45,199,123,89,255,71,324,33,462,68,570,164,521,295,344,378,239,330,90,273]]
+	var rim=[[49,214,26,140,36,93,75,69,141,77,249,49,438,75,541,54,606,194,562,344,390,374,221,337,84,365],
+		[46,186,133,88,255,44,363,68,462,41,561,51,606,73,616,129,586,197,572,268,449,350,282,369,123,321],
+		[50,232,99,119,196,53,368,51,516,99,586,226,605,294,591,341,545,361,475,338,310,355,141,319],
+		[62,148,185,45,293,82,366,33,517,68,600,186,558,318,303,386,145,352,75,350,43,310,54,227],
+		[45,199,123,89,255,71,324,33,462,68,570,164,521,295,344,378,239,330,135,365,82,342,63,277]]
 	border(rim[index])
 	spawn=gates[0].p+gates[0].p.direction_to(xy(road[1][0],road[1][1]))*120.
 	for q in ANCHORS[index]:herbs.append(xy(q[0],q[1]))
@@ -175,29 +198,38 @@ func setup(zone,origin=-1):
 	id=5 if zone==14 or settlement() else (THEMES[zone-9] if zone>=9 else zone)
 	s=preload("res://hamlet/forbidden.gd").SCALE if zone==14 else SC[id]
 	if zone==15:
-		# Same 640 x 400 planning grid, three times Van Khe's world area.
+		# Keep the scale and coordinates of the original 640 x 400 district.
 		s=Village.S*sqrt(3.*Village.WIDTH/640.)
 		city=preload("res://hamlet/ngoc_kinh.gd").new()
-	bounds=xy(Village.WIDTH if id==0 else 640,400)
+	bounds=xy(1280,800) if city else xy(Village.WIDTH if id==0 else 640,400)
 	for dest in GATES[zone]:
 		var q=GATES[zone][dest]
 		gate(q[0],q[1],dest)
-	# The village waypoint is a physical portal, never a route shortcut.
+	# Waypoints are physical portals, never shortcuts in the fare graph.
 	portals=gates.duplicate()
-	if zone==0:portals.append({"p":xy(999,223),"dest":0,"label":WAYPOINT})
+	if zone in WAYPOINTS:portals.append({"p":WAYPOINTS[zone]*s,"dest":zone,"label":WAYPOINT})
 	if zone==14:
 		gaze=1
 		forest=preload("res://hamlet/forbidden.gd").new()
 		forest.layout(self)
 	elif city:city.layout(self)
-	elif settlement():
-		border([60,176,147,172,152,87,560,86,576,337,342,369,80,345])
-		spawn=xy(320,245)
-		npcs=[[2,xy(234,221)],[22,xy(320,221)],[21,xy(406,221)]]
-		blocks=[[234,179,22,15],[320,179,23,15],[406,179,22,15]]
+	elif zone==16:
+		port=preload("res://hamlet/villages.gd").new()
+		port.layout(self)
 	elif field_id>=9:trial_ground(field_id-9)
 	else:setup_field()
+	if field_id in [1,2,7,8]:
+		var end=OVERLOOKS[field_id][-1]
+		var headland=PackedVector2Array()
+		for i in 12:
+			headland.append((Vector2(end[0],end[1])+Vector2.from_angle(i*TAU/12.)*Vector2(51,29))*s)
+		var merged=Geometry2D.merge_polygons(outline,headland)
+		if merged.size()==1:outline=merged[0]
 	if zone==0:
+		# The bridge joins two concave shorelines. In flight, every straight
+		# segment between village points must stay inside the outer perimeter.
+		airspace=Geometry2D.convex_hull(outline)
+		airspace.resize(airspace.size()-1) # convex_hull repeats its first point
 		# Preserve the quest indices and the herbalist at the end of the list.
 		npcs.insert(4,[26,xy(208,228)])
 		npcs.insert(5,[27,xy(426,220)])
@@ -229,6 +261,16 @@ func setup(zone,origin=-1):
 	for n in npcs:
 		if not valid(n[1]):n[1]=Vector2(nearest(n[1]))*STEP
 	if not valid(spawn): spawn=Vector2(nearest(spawn))*STEP
+	habitat.plan(self)
+	# Prefer the dry detour for click-to-walk. A deliberate click on lava still works.
+	for pool in habitat.pools:
+		if pool.kind!=&"lava":continue
+		var cell=Vector2i(pool.center*s/STEP)
+		var r=ceili(sqrt(pool.r2)*s/STEP)+1
+		for y in range(cell.y-r,cell.y+r+1):
+			for x in range(cell.x-r,cell.x+r+1):
+				if grid.is_in_bounds(x,y) and Geometry2D.is_point_in_polygon(Vector2(x,y)*STEP/s,pool.rim):
+					grid.set_point_weight_scale(Vector2i(x,y),8.)
 	if field_id in RELICS:
 		var ruin=RELICS[id][0]
 		cache_pos=Vector2(nearest(xy(ruin.x-4,ruin.y-12)))*STEP
@@ -243,9 +285,13 @@ const BRIDGES=[Vector2(88.,5.7),Vector2(299.,6.8)]
 func crossing(_x,n):
 	return BRIDGES[n].x
 
+func can_fly(p:Vector2)->bool:
+	return Geometry2D.is_point_in_polygon(p,airspace if field_id==0 else outline)
+
 func valid(p,clearance=0.):
 	if not Geometry2D.is_point_in_polygon(p,outline): return false
 	if city:return not city.blocked(p/s,clearance)
+	if port:return not port.blocked(p/s,clearance)
 	if forest and forest.blocked(p/s,clearance):return false
 	if id==0: return not Village.blocked(p/s,clearance,ruins)
 	if id in [2,6,7,8] and ((p/s-basin)*Vector2(.8,1.)).length()<54.+clearance:return false
@@ -285,7 +331,7 @@ func nearest(p):
 
 func path(a,b):
 	var pts=grid.get_point_path(nearest(a),nearest(b))
-	if id<3:
+	if id<3 or field_id in SAFE_AREAS:
 		# Cut across open courtyards only when the entire segment is walkable.
 		var corners=PackedVector2Array()
 		var origin=a
@@ -313,7 +359,7 @@ func highlands():
 	var nodes=[]
 	match id:
 		6:
-			border([31,300,72,176,165,105,206,50,405,81,565,57,607,193,542,324,357,364,235,308,142,359])
+			border([31,300,72,176,54,117,65,85,109,67,165,77,206,50,405,81,565,57,607,193,542,324,357,364,235,308,142,359])
 			basin=Vector2(302,165)
 			nodes=[[68,281],[151,242],[197,147],[270,97],[388,130],[503,112],[536,213],[472,288],[351,299],[232,265],[151,242]]
 			blocks=[[113,289,10,8],[206,199,10,9],[375,233,9,9],[431,182,9,8],[508,255,10,8]]

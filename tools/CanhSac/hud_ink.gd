@@ -55,10 +55,14 @@ func corners(h,r,tint,span):
 	for sx in [-1,1]:
 		for sy in [-1,1]:
 			var o=r.get_center()-Vector2(sx,sy)*r.size*.5
-			var a=Vector2(sx,0)*span
-			var b=Vector2(0,sy)*span
-			h.draw_polyline([o+a*1.55,o+a*.7,o+b*.7,o+b*1.55],tint,1.6,true)
-			h.draw_colored_polygon([o,o+a*.44,o+b*.44],tint)
+			var step=maxi(1,roundi(span/3.))
+			for axis in [Vector2(sx,0),Vector2(0,sy)]:
+				var elbow=Vector2(sx,sy)-axis
+				var tip=o+axis*step*4
+				h.draw_rect(Rect2(o,axis*step*4+elbow*2).abs(),tint)
+				h.draw_rect(Rect2(tip-axis*step,Vector2(sx,sy)*step).abs(),tint.lightened(.34))
+				h.draw_rect(Rect2(o+elbow*step,axis*step*2+elbow*step).abs(),tint.darkened(.23))
+			h.draw_rect(Rect2(o+Vector2(sx,sy)*step*2,Vector2(sx,sy)*step).abs(),tint.lightened(.5))
 
 func tab_icon(h,r,id,label,font,size):
 	if not h.Icons.ART.has(id) or r.size.x<80 or r.size.y<36:return 0.
@@ -90,7 +94,9 @@ func action(h,r,hot,active,enabled=true):
 	h.draw_rect(Rect2(x+4,b-6,w-8,2),Color("030e245e"))
 	if w>=80 and r.size.y>=36:corners(h,r.grow(-3),rim,6.)
 	if active and enabled:
-		h.draw_line(Vector2(cx-w*.23,b-3),Vector2(cx+w*.23,b-3),rim,1.)
+		h.draw_rect(Rect2(cx-w*.23,b-4,w*.46,2),rim)
+		for side in [-1,1]:
+			h.draw_rect(Rect2(cx+side*w*.23-2,b-5,4,4),rim.lightened(.35))
 		h.diamond(cx,b-2,5,rim)
 		h.diamond(cx,b-2,2,base)
 	if hot and enabled:h.draw_rect(Rect2(x+3,y+5,3,r.size.y-10),rim)
@@ -98,7 +104,7 @@ func action(h,r,hot,active,enabled=true):
 var sky
 var mountains=[]
 var pines=[]
-func landscape(h,r,shade=0.):
+func landscape(h,r,shade=0.,border=true):
 	if sky==null:
 		sky=GradientTexture2D.new()
 		sky.gradient=Gradient.new()
@@ -136,7 +142,8 @@ func landscape(h,r,shade=0.):
 	for i in 48:
 		var pt=r.position+r.size*Vector2(fposmod(.618*i,1.),.02+.29*fposmod(.377*i,1.))
 		h.draw_circle(pt,1.+.45*sin(i*13.),Color("e7faff9a"))
-	if shade>0.:h.draw_rect(r.grow(-8),Color(Color("081f2b"),shade))
+	if shade>0.:h.draw_rect(r.grow(-8 if border else 0),Color(Color("081f2b"),shade))
+	if not border:return
 	h.draw_rect(r.grow(2),Color("06131e"),false,4.)
 	h.draw_rect(r,Color("d7ae6e"),false,2.)
 	h.draw_rect(r.grow(-7),Color("a5e1c4a0"),false,1.)

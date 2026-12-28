@@ -535,6 +535,16 @@ func change_class(id: int) -> bool:
 	set_worn(0,replacement)
 	return true
 
+# Percentages are fractions here and in combat. The same affixes feed both
+# equipment previews and the equipped build, including old packed items.
+const TRAITS=["accuracy","crit_resist","damage_reduction","control_resist","evasion","insight","accuracy","crit_reduction","training_speed"]
+const PASSIVES={
+	4:["crit_resist",.002],5:["damage_reduction",.0015],6:["crit_damage",.005],
+	7:["penetration",.0025],8:["element_power",.004],9:["training_speed",.005],
+	10:["accuracy",.002],11:["insight",.005],12:["crit_reduction",.003],
+	13:["control_resist",.003],14:["evasion",.0015],15:["accuracy",.002],
+	16:["element_power",.004],17:["training_speed",.005]}
+
 func affixes(item: Vector2i) -> Dictionary:
 	var out := {}
 	if item.y<=0 or item.x==6 or potion(item.x):
@@ -543,6 +553,9 @@ func affixes(item: Vector2i) -> Dictionary:
 	var slot := slot_for(item.x)
 	var rank := item.y%10
 	var lv := level_of(item.y)
+	var trait_key: String = "penetration" if item.x==7 else TRAITS[slot]
+	var plus := item.y/2000
+	out[trait_key]=rank*.005+plus*.002 if slot==4 else rank*.003+plus*.001
 	var scale: float = factor(rank,lv)*journal.multiplier(item.y/2000)
 	if item.y%2000>=1000:
 		var special: Dictionary = relic.secret[slot]
@@ -616,7 +629,7 @@ func bonus(key: String) -> float:
 			amount += rank(index)*entry.value
 	return amount
 
-func apply_progression(s: Dictionary,equipped := true,tree := true):
+func apply_progression(s: Dictionary,equipped := true,tree := true,pet_enabled := true):
 	var klass := profession()
 	s.mana = field.mana*klass.mana
 	s.mp_regen = field.mana_regen*klass.recovery
@@ -630,6 +643,9 @@ func apply_progression(s: Dictionary,equipped := true,tree := true):
 			for line in journal.lines(self,worn(slot)):
 				s[line[0]] += line[1]
 		for key in lines:
+			if key in TRAITS or key=="penetration":
+				if slot<condition.size() and condition[slot]<=0:continue
+				if slot>=6 and (not pet_enabled or pet.count==0):continue
 			s[key] += lines[key]
 	for key in ["hp","mana","hp_regen","mp_regen","speed","lifesteal"]:
 		s[key] += bonus(key) if tree else 0.
@@ -642,6 +658,9 @@ func apply_progression(s: Dictionary,equipped := true,tree := true):
 	s.tempo = 0.
 	s.cast = 0.
 	if tree:
+		for id in PASSIVES:
+			var bonus_line: Array=PASSIVES[id]
+			s[bonus_line[0]]+=rank(id)*bonus_line[1]
 		s.tempo = bonus("tempo")+stance("rapid")
 		s.cast = bonus("cast")+stance("ritual")
 		s.haste = s.get("haste",0.)+bonus("cdr")

@@ -5,14 +5,19 @@ const GOLD="f0d79b"
 const JADE="88e5d4"
 const CAP=9000000000000000
 const FIELDS=[
-	["lv","Cấp nhân vật",1,150],["realm","Cảnh giới",1,54],["step","Tầng / tiểu cảnh",1,13],
+	["lv","Cấp nhân vật",1,999],["realm","Cảnh giới",1,45],["step","Tầng / tiểu cảnh",1,13],
 	["cp","Lực chiến",1,CAP],["hp","Máu tối đa",1,9999999],["mana","Linh lực tối đa",1,9999999],
 	["atk","Công",1,999999],["skill","Thuật",1,999999],["def","Phòng thủ",0,999999],
-	["crit","Chí mạng (%)",0,100],["lifesteal","Hút máu (%)",0,100],["haste","Giảm hồi chiêu (%)",0,90],
+	["crit","Bạo kích (%)",0,100],["lifesteal","Hút máu (%)",0,100],["haste","Giảm hồi (%)",0,90],
 	["hp_regen","Hồi máu / giây",0,99999],["mp_regen","Hồi linh / giây",0,99999],["speed","Tốc độ",1,20],
 	["resist","Kháng mọi hệ (%)",0,85],["root","Linh căn (1–6)",1,6],["points","Điểm kỹ năng",0,9999],
-	["energy","Linh khí",0,999999999],["stones","Linh Thạch",0,99999999],["coins","Xu",0,99999999]]
-const PERCENT=["crit","lifesteal","haste"]
+	["energy","Linh khí",0,999999999],["stones","Linh Thạch",0,99999999],["coins","Xu",0,99999999],
+	["accuracy","Chính xác (%)",0,100],["evasion","Né tránh (%)",0,25],["crit_resist","Kháng bạo (%)",0,100],
+	["crit_damage","Thêm ST bạo (%)",0,100],["crit_reduction","Giảm ST bạo (%)",0,80],
+	["penetration","Xuyên giáp (%)",0,80],["damage_reduction","Giảm thương (%)",0,65],
+	["control_resist","Kháng khống chế (%)",0,80],["element_power","Ngũ hành (%)",0,100],
+	["insight","Ngộ tính (%)",0,100],["training_speed","Tốc tu luyện (%)",0,100]]
+const PERCENT=["crit","lifesteal","haste","accuracy","evasion","crit_resist","crit_damage","crit_reduction","penetration","damage_reduction","control_resist","element_power","insight","training_speed"]
 var g
 var unlocked=false
 var sandbox=false
@@ -30,6 +35,8 @@ var badge
 var inputs={}
 var shown={}
 var all_features=false
+var forest_unlocked=false
+var forest_button
 
 func style(bg,edge):
 	var s=StyleBoxFlat.new()
@@ -97,8 +104,8 @@ func setup(game):
 	editor.theme=theme
 	editor.add_theme_stylebox_override("panel",style("071821fc","c5a066"))
 	editor.hide()
-	label(editor,"Thiên cơ  /  Tùy chỉnh nhân vật",36,17,720,56,GOLD,30)
-	button(editor,"10.000 Vàng thử",734,24,234,trial_gold)
+	label(editor,"Thiên cơ  /  Tùy chỉnh nhân vật",36,17,474,56,GOLD,30)
+	button(editor,"10.000 Vàng thử",516,24,216,trial_gold)
 	button(editor,"Đóng   F11",984,24,150,close)
 	label(editor,"Phiên thử riêng   ·   Thay đổi có hiệu lực đến khi mở lại game. Chỉ ô đã sửa được ghi đè.",38,78,1100,30,JADE)
 	button(editor,"Mở khóa tất cả",36,124,212,unlock_all,true)
@@ -108,15 +115,18 @@ func setup(game):
 	button(editor,"Hồi đầy HP / MP",918,124,216,heal)
 	for i in FIELDS.size():
 		var f=FIELDS[i]
-		var x=38+(i%3)*373
-		var y=194+(i/3)*53
-		label(editor,f[1],x,y,170,38)
-		var l=edit(editor,x+164,y,185)
+		var x=36+(i%4)*279
+		var y=180+(i/4)*48
+		var offset=94 if f[0]=="cp" else 148
+		label(editor,f[1],x,y,offset,38,"e6efe9",15)
+		var l=edit(editor,x+offset,y,262-offset)
 		l.max_length=18
 		l.alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		l.text_submitted.connect(func(_s):apply_fields())
 		inputs[f[0]]=l
-	status=label(editor,"",37,569,1090,40,JADE,16)
+	status=label(editor,"",37,569,804,40,JADE,16)
+	status.clip_text=true
+	forest_button=button(editor,"Mở khóa Cấm Khu",855,569,279,forest_action,true)
 	button(editor,"Theo trang bị",37,636,212,clear_stats)
 	button(editor,"Về bản lưu gốc",262,636,213,restore_game)
 	button(editor,"Bộ Thần phẩm +15",490,636,268,max_gear)
@@ -196,6 +206,8 @@ func show_editor():
 
 func sync_ui(msg=""):
 	var c=g.cultivation
+	forest_button.disabled=forest_unlocked and g.z.field_id==g.Zones.Kiep.AREA
+	forest_button.text="Đang ở Cấm Khu" if forest_button.disabled else ("Đến Cấm Khu" if forest_unlocked else "Mở khóa Cấm Khu")
 	var v={"lv":g.lv,"realm":c.realm,"step":c.step,"cp":g.gear.journey.total,"root":c.root_grade+1,
 		"points":g.points,"energy":c.energy,"stones":c.stones,"coins":g.coins,"resist":g.gear.stats.resist.min()}
 	for key in inputs:
@@ -208,6 +220,20 @@ func trial_gold():
 	begin()
 	g.boutique.shop.state(g).gold=10000
 	sync_ui("Ví thử có 10.000 Vàng")
+
+func forest_action():
+	if not forest_unlocked:
+		begin()
+		forest_unlocked=true
+		if g.panel=="map" and g.ui.atlas.open:g.ui.atlas.show_world(g.ui)
+		sync_ui("Đã mở Cấm Khu trong phiên thử")
+		return
+	if g.rift.active or g.tower.busy():
+		sync_ui("Hãy rời phó bản trước khi đến Cấm Khu")
+		return
+	g.menu("")
+	close()
+	g.travel(g.Zones.Kiep.AREA)
 
 func begin():
 	if sandbox:return
@@ -264,9 +290,10 @@ func apply_fields():
 		var s=inputs[key].text.strip_edges()
 		if s==shown[key]:continue
 		var decimal=g.gear.stats.has(key) and key!="resist"
-		if not (s.is_valid_float() if decimal else s.is_valid_int()) or not is_finite(float(s)) or float(s)<f[2] or (key not in PERCENT and key!="resist" and float(s)>f[3]):
+		var uncapped=key in ["crit","lifesteal","haste","resist"]
+		if not (s.is_valid_float() if decimal else s.is_valid_int()) or not is_finite(float(s)) or float(s)<f[2] or (not uncapped and float(s)>f[3]):
 			status.text="%s   ·   Nhập từ %s đến %s"%[f[1],f[2],f[3]]
-			if key in PERCENT or key=="resist":status.text=f[1]+"   ·   Nhập số không âm"
+			if uncapped:status.text=f[1]+"   ·   Nhập số không âm"
 			inputs[key].grab_focus()
 			return
 		changes[key]=float(s) if decimal else int(s)
@@ -291,7 +318,9 @@ func max_stats():
 	for f in FIELDS:
 		var k=f[0]
 		if g.gear.stats.has(k):overrides[k]=f[3]/100. if k in PERCENT else f[3]
-	g.lv=150
+	g.lv=g.season.MAX_LEVEL
+	g.cultivation.realm=int(g.cultivation.data.cap)
+	g.cultivation.step=g.cultivation.limit()
 	g.cultivation.set_root(4,g.cultivation.elements)
 	g.points=9999
 	refresh("Chỉ số tối đa")
@@ -345,6 +374,7 @@ func max_gear():
 func unlock_all():
 	begin()
 	all_features=true
+	forest_unlocked=true
 	if g.stage<2:g.gear.starter()
 	g.stage=11
 	g.initiation=5
@@ -383,7 +413,7 @@ func unlock_all():
 	max_stats()
 	max_power()
 	heal()
-	g.change_zone(g.z.id)
+	g.change_zone(g.z.field_id)
 	g.story.sync(g)
 	sync_ui("Đã mở toàn bộ tính năng và tối đa sức mạnh")
 

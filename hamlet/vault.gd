@@ -177,11 +177,6 @@ func crystal(a,b,r):
 		bar(e+l,b,.43,"71ebff",4)
 		if i%2: bar(a+l*.62,e+l,.32,"61a6e7",4)
 
-func boss_impact(a,radius,b=null,cone=null):
-	var scale_xz=Vector2(L.S,L.S*D)
-	var start=a/scale_xz
-	destroy_line(start,start if b==null else b/scale_xz,radius/L.S,true,cone)
-
 func set_view(dt):
 	super.set_view(dt)
 	marks.sync(w.g,field_soil)

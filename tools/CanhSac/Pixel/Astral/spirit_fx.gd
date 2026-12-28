@@ -4,6 +4,27 @@ const TINT=[Color("50dcd5"),Color("5adeff"),Color("ffbc62"),Color("478aff"),Colo
 const THREAD=[Color("076465"),Color("1472a1"),Color("243b7d"),Color("284ca3"),Color("be1539"),Color("7737a5"),Color("457aa8")]
 const GOLD=Color("ffe1a0")
 
+# A shared signature for the portrait, moving mount and fading impressions.
+static func signature(p,i,q,u,k,alpha):
+	var c=TINT[i]
+	Aura.light(p,q,17.*k,c,.39*alpha)
+	match i:
+		0:
+			var arc=Vector2.from_angle(u*3.-1.9)*10.*k
+			Aura.bolt(p,q-arc,q+arc,u*4.,c,alpha)
+			Aura.star(p,q+arc,4.*k,c,alpha)
+		1:Aura.mote(p,Aura.ICE,q,22.*k,.52*sin(7.*u),alpha)
+		2:Aura.mote(p,Aura.SUN,q,27.*k,u*2.,alpha,Vector2(1.,.8))
+		3:
+			for j in 3:
+				var offset=Vector2(8.*sin(u*6.+j*2.),-j*9.)*k
+				Aura.mote(p,Aura.BUBBLE,q+offset,(16.-j*4.)*k,0.,alpha)
+		4:
+			Aura.mote(p,Aura.LOTUS,q,27.*k,0.,alpha)
+			Aura.mote(p,Aura.EMBER,q+Vector2(sin(8.*u)*7.,-21.*u)*k,17.*k,sin(u*5.),alpha)
+		5:Aura.mote(p,Aura.FEATHER,q,30.*k,.9*sin(u*5.),alpha)
+		6:Aura.mote(p,Aura.SNOW,q,23.*k,-u*3.,alpha)
+
 static func wake(p,i,seat,feet,t,move,factor):
 	var c=TINT[i]
 	var flow=clampf(move,0.,1.)
@@ -52,6 +73,9 @@ static func wisps(p,i,seat,t,factor):
 		var q=seat+Vector2(cos(a)*(52.+6.*sin(5.*u+j)),42.-62.*u+sin(a)*5.)*factor
 		var k=sin(PI*u)
 		if absf(q.x-seat.x)<25.:continue
+		if j%4==1:
+			signature(p,i,q,u,factor,k*.84)
+			continue
 		if i in [0,5] and j%4==0 and u<.48:
 			Aura.bolt(p,q,q+Vector2(signf(q.x-seat.x)*-14.,25.),t*2.+j,c,.8*sin(u*PI/.48))
 		elif j%3==0:Aura.star(p,q,2.2+k,c,k)

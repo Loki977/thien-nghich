@@ -93,6 +93,7 @@ func check_forage(g):
 	g.change_zone(0)
 	g.change_zone(14)
 	check(not herb in g.herbs and not fruit in g.herbs,"harvest survives travel")
+	g.lv=g.gear.FEATURES.pet
 	g.gear.tier=2
 	g.gear.kit.pet.count=1
 	g.pet.health=.42

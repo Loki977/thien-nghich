@@ -3,6 +3,7 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
 
 uniform int layer;
 uniform bool city=false;
+uniform vec2 plan_size=vec2(640.,400.);
 uniform float lift;
 uniform float sun_strength;
 uniform sampler2D paper : repeat_enable, filter_linear_mipmap;
@@ -26,7 +27,7 @@ varying vec3 wash;
 // Sample broad lighting per vertex so dense overlapping grass only samples its blade atlas.
 vec3 sunlight(vec2 p){
 	vec2 q=p*plane;
-	vec2 uv=q/vec2(640.,400.);
+	vec2 uv=q/plan_size;
 	float cloud=textureLod(paper,p*.006-vec2(.0031,.0012)*clock,0.).r;
 	float sun=smoothstep(.28,.69,cloud);
 	if(city && layer<2){
@@ -44,7 +45,7 @@ vec3 sunlight(vec2 p){
 		shadow=max(shadow,.66*(1.-smoothstep(.12,.93,length((p-hero.xz)*vec2(1.,1.7)))));
 	}
 
-	return mix(vec3(.79,.87,.96),vec3(1.09,1.08,.99),sun)*mix(vec3(1.),vec3(.34,.49,.68),shadow);
+	return mix(vec3(.73,.88,1.04),vec3(1.21,1.18,1.06),sun)*mix(vec3(1.),vec3(.35,.53,.69),shadow);
 }
 void vertex(){
 	pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -79,7 +80,8 @@ void fragment(){
 	}
 	if(layer>=2){
 		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
-		if(VERTEX.z>rider.z && length(rel*vec2(1.,.73))<1.58 && fract(dot(floor(FRAGCOORD.xy),vec2(.53,.32)))<.88)discard;
+		float veil=1.-smoothstep(1.45,3.25,length(rel*vec2(1.,.78)));
+		if(VERTEX.z>rider.z-.68 && fract(dot(floor(FRAGCOORD.xy),vec2(.53,.32)))<veil)discard;
 	}
 	if(layer==3){
 		vec3 n=(INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz;
@@ -97,7 +99,8 @@ void fragment(){
 		dirt+=.086*(grit-.5)+.085*(speck-.5)+.1*smoothstep(.78,.9,speck);
 		if(city){
 			vec2 q=p*plane;
-			vec2 tiles=p*vec2(.87,1.54);
+			float district=smoothstep(593.,613.,max(q.x,q.y+236.));
+			vec2 tiles=p*(district>.5 ? vec2(.68,1.12) : vec2(.87,1.54));
 			tiles.x+=.5*mod(floor(tiles.y),2.);
 			vec2 seam=abs(fract(tiles)-.5);
 			float gap=smoothstep(.433,.5,max(seam.x,seam.y));
@@ -117,13 +120,25 @@ void fragment(){
 			stone=mix(stone,vec3(.87,.69,.36),inlay*.94);
 			road=max(road,court);
 			dirt=mix(dirt,stone,max(court,1.-smoothstep(4.,7.,edge)));
+			// The same distance field rounds the kerb through forks and gate openings.
+			float verge=UV.x+.42*(grit-.5)+.22*(speck-.5);
+			float bevel=smoothstep(.37,.45,max(seam.x,seam.y))*(1.-gap);
+			vec3 slab=mix(vec3(.40,.50,.53),vec3(.77,.76,.66),worn*.77+grit*.23);
+			slab+=.105*bevel-.20*gap+.08*(speck-.5);
+			vec3 kerb=vec3(.26,.365,.385)+.18*worn-.13*gap;
+			kerb=mix(kerb,vec3(.82,.75,.55),1.-smoothstep(.04,.17,abs(verge-5.57)));
+			slab=mix(slab,kerb,smoothstep(5.08,5.34,verge));
+			float avenue=district*smoothstep(1.,4.,UV.y);
+			dirt=mix(dirt,slab,avenue);
+			road=mix(road,1.-smoothstep(6.56,7.17,verge),avenue);
 		}
-		base=mix(tint*(.59+.37*grit+.3*mottle+.17*speck),dirt,road);
+		vec3 greens=mix(vec3(.12,.39,.31),vec3(.69,.84,.40),smoothstep(.28,.80,mottle*.67+grit*.33));
+		base=mix(mix(tint,greens,.32)*(.59+.37*grit+.3*mottle+.17*speck),dirt,road);
 	}
 	if(season==3)base=mix(base,vec3(.8,.85,.89),.44);
 	base*=layer==0 ? sunlight(p) : wash;
 	float fog=smoothstep(focus_depth+6.,focus_depth+30.,-VERTEX.z);
-	ALBEDO=mix(base,vec3(.83,.82,.72),fog*.29)*daylight;
+	ALBEDO=mix(base,vec3(.61,.81,.84),fog*.26)*daylight;
 	EMISSION=ALBEDO*vec3(.58,.66,.74);
 }
 void light(){

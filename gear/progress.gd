@@ -15,13 +15,19 @@ var strength=0.0
 var old_cp=0
 var treasury=preload("res://gear/treasury.gd").new()
 const BASE_NAMES=["Thanh Vân Kiếm","Ngọc Thanh Quan","Lưu Vân Pháp Y","Huyền Tơ Khố","Đạp Phong Ngoa","Tụ Linh Bội","Bảo Hạp","Xích Viêm Thương","Ngự Thú Hoàn","Lân Giáp","Hộ Tâm Phù","Hoàn Huyết Đan","Hồi Nguyên Đan","Kim Cương Tán","Thanh Mộc Tán","Nhược Thủy Tán","Tị Hỏa Tán","Hậu Thổ Tán","Trừ Ma Tán","Tịnh Quang Tán","Hổ Lực Đan","Thần Hành Đan","Hộ Thể Đan"]
-static var NAMES=preload("res://codex_rules.gd").names("gear/",BASE_NAMES)
+static var NAMES=BASE_NAMES
 const ARTS=["Kiếm khí","Thiên kiếm","Mưa kiếm","Vạn kiếm quy tông","Máu tối đa","Hồi máu","Bạo kích","Hút máu","Linh lực","Hồi linh lực","Tỉ lệ rơi rương","Phẩm chất","Thêm xu","May mắn","Tốc độ","Liên kích","Thi triển","Giảm hồi chiêu","Nguyệt Trảm","Song Nhận","Hộ Phong","Kiếm Lốc","Địa Liệt","Hồng Liên","Ảnh Kiếm","Sư Tử Hống","Vạn Kiếm","Thái Dương","Thiết Giáp","Huyết Ấn","Kiếm Tâm"]
 const ATTR=["Sức mạnh","Sinh lực","Trí lực","Nhanh nhẹn","Thể lực","Giáp"]
-const ATTR_GAIN=["+2 công","+15 máu","+2,5 thuật","Tốc, chí mạng, né, hồi chiêu","Thể lực lướt","+1 thủ"]
-const LABELS={"hp":"Máu","def":"Thủ","atk":"Công","skill":"Thuật","mana":"Linh lực","mp_regen":"Hồi linh","hp_regen":"Hồi máu","mana_pct":"Linh lực %","vitality_pct":"Máu %","lifesteal":"Hút máu","speed":"Tốc","pet_atk":"Công thú","pet_hp":"Máu thú","pet_def":"Thủ thú","crit":"Chí mạng","evasion":"Né","haste":"Giảm hồi chiêu"}
+const ATTR_GAIN=["+2 công","+15 máu","+2,5 thuật","Tốc, bạo kích, né tránh, hồi chiêu","Thể lực lướt","+1 thủ"]
+const LABELS={"hp":"Máu","def":"Thủ","atk":"Công","skill":"Thuật","mana":"Linh lực","mp_regen":"Hồi linh","hp_regen":"Hồi máu","mana_pct":"Linh lực %","vitality_pct":"Máu %","lifesteal":"Hút máu","speed":"Tốc","pet_atk":"Công thú","pet_hp":"Máu thú","pet_def":"Thủ thú","crit":"Bạo kích","evasion":"Né tránh","haste":"Giảm hồi chiêu",
+	"accuracy":"Chính xác","crit_damage":"Sát thương bạo kích","crit_resist":"Kháng bạo",
+	"crit_reduction":"Giảm sát thương bạo","penetration":"Xuyên giáp","damage_reduction":"Giảm sát thương",
+	"control_resist":"Kháng khống chế","insight":"Ngộ tính","training_speed":"Tốc độ tu luyện","element_power":"Uy lực ngũ hành"}
+const PERCENT=["lifesteal","crit","evasion","haste","tempo","cast","mana_pct","vitality_pct","accuracy","crit_damage","crit_resist","crit_reduction","penetration","damage_reduction","control_resist","insight","training_speed","element_power"]
+const LIMITS={"evasion":.25,"accuracy":1.,"crit_resist":1.,"crit_reduction":.8,"penetration":.8,"damage_reduction":.65,"control_resist":.8}
 
 func _init():
+	NAMES=preload("res://codex_rules.gd").names("gear/",BASE_NAMES)
 	for i in kit.rules.items.bonus.size():
 		var row=preload("res://codex_rules.gd").get_row("gear/"+str(i))
 		if row.has("bonus"):kit.rules.items.bonus[i]=row.bonus
@@ -227,6 +233,7 @@ func raw_stats():
 	g.relics.stats(g,values)
 	g.cultivation.apply_root(values)
 	g.tower.stats(g,values)
+	for key in LIMITS:values[key]=clampf(values[key],0.,LIMITS[key])
 	g.customizer.apply_stats(values)
 	var bonus=roundi(journey.score(values)-before)+g.tree[1]*12+g.tree[3]*7
 	journey.total+=bonus

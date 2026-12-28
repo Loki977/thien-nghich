@@ -15,6 +15,8 @@ if not exist "%~dp0.godot\imported\woods.mp3-*.mp3str" set "need_import=1"
 if not exist "%~dp0.godot\imported\son_quy.png-*.ctex" set "need_import=1"
 if not exist "%~dp0.godot\imported\arts.png-*.ctex" set "need_import=1"
 if not exist "%~dp0.godot\imported\relics.png-*.ctex" set "need_import=1"
+if not exist "%~dp0.godot\imported\joints.png-*.ctex" set "need_import=1"
+if not exist "%~dp0.godot\imported\blood.png-*.ctex" set "need_import=1"
 if not exist "%~dp0.godot\imported\ascend.efkefc-*.res" set "need_import=1"
 if not exist "%~dp0.godot\extension_list.cfg" set "need_import=1"
 if defined need_import (

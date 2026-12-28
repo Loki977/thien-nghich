@@ -25,6 +25,7 @@ func _init(db=null):
 
 func combat(key):
 	var values={"hp":0,"damage":0,"evasion":Foe.evasion_pct(key),"speed":0,"reach":0,"skills":{},"drops":[]}
+	for stat in Foe.TRAITS:values[stat]=Foe.SPECIALTIES.get(key,{}).get(stat,0.)
 	var moves=[]
 	var first=0
 	if key is int:
@@ -40,6 +41,9 @@ func combat(key):
 		var a=moves[i]
 		skill_names[Foe.id_for(key)][str(i+first)]=a[0]
 		var spec={"on":true,"power":100,"wind":a[1],"recover":a[3]}
+		if str(key)=="kiep_chu" and i==2:
+			spec.erase("power")
+			spec.erase("wind")
 		if a[2] and a[0]!="Mê Hồn":spec.radius=a[2]
 		values.skills[str(i+first)]=spec
 	return values
@@ -84,7 +88,7 @@ func check_fields(id,patch,base):
 			"power":ok=number(v,1,5000)
 			"speed":ok=number(v,0,3000)
 			"reach":ok=number(v,0,4000)
-			"stock","evasion":ok=number(v,0,100,false)
+			"stock","evasion","accuracy","crit","crit_damage","crit_resist","crit_reduction","penetration","damage_reduction","control_resist":ok=number(v,0,100,false)
 			"gear_rate","elite_rate":ok=number(v,0,100,false) or number(v,-1,-1)
 			"mode":ok=number(v,0,2)
 			"elite":ok=number(v,0,3)
@@ -129,11 +133,11 @@ func sample(zone,k,species,pos,elite,boss=""):
 	var id=Foe.id_for(boss if boss else species)
 	var base=e.hp
 	var damage=e.damage
-	Foe.apply(e,zone.id)
+	Foe.apply(e,zone.field_id if zone.forest else zone.id)
 	if boss in ["twin","mountain"]:
 		if not e.tuning.get("speed",0):e.speed=91 if boss=="twin" else 78
 		if not e.tuning.get("reach",0):e.reach=660
-	return [zone.field_name(),zone.field_id+1 if zone.field_id>=9 else Z.REALM[zone.id],id,rows[id].name,"Boss" if boss else ("Tinh anh" if elite else "Thường"),roundi(pos.x),roundi(pos.y),e.realm,e.level,base,e.hp,damage,e.damage,e.speed,e.reach,e.defense,e.rating,e.hp*(9 if boss=="deva" else 1),snappedf(e.evasion*100.,.01)]
+	return [zone.field_name(),Z.REALM[zone.field_id],id,rows[id].name,"Boss" if boss else ("Tinh anh" if elite else "Thường"),roundi(pos.x),roundi(pos.y),e.realm,e.level,base,e.hp,damage,e.damage,e.speed,e.reach,e.defense,e.rating,e.hp*(9 if boss=="deva" else 1),snappedf(e.evasion*100.,.01)]
 
 const HEADER=["Bản đồ","Cảnh giới map","ID","Tên","Loại","X","Y","Cảnh giới","Cấp","HP gốc","HP","Công gốc","Công","Tốc độ","Tầm mở trận","Thủ","Lực chiến game","HP các mạng","Né (%)"]
 func export_csv(path):

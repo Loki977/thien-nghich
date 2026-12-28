@@ -6,6 +6,21 @@
       }
     }
   },
+  "shop/light0": {
+    "desc": "Hiệu ứng phi kiếm"
+  },
+  "shop/light1": {
+    "desc": "Hiệu ứng phi kiếm"
+  },
+  "shop/light2": {
+    "desc": "Hiệu ứng phi kiếm"
+  },
+  "shop/light3": {
+    "desc": "Hiệu ứng phi kiếm"
+  },
+  "shop/light4": {
+    "desc": "Hiệu ứng phi kiếm"
+  },
   "skill/main/100/1": {
     "damage": 1.8
   },

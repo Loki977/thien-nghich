@@ -228,10 +228,10 @@ func impact():
 			g.music.play("quy_fire",-2.)
 
 func hit_player(power,scale_factor=power_scale):
-	g.hurt(boss.damage*power*scale_factor,boss)
+	return g.hurt(boss.damage*power*scale_factor,boss)
 
 func hit_pet(power,scale_factor=power_scale):
-	g.pet.hurt(boss.damage*power*scale_factor*g.enemy_scale(boss,0.,g.gear.resist(g.enemy_element(boss))))
+	return g.pet.hurt(boss.damage*power*scale_factor*g.enemy_scale(boss,0.,g.gear.resist(g.enemy_element(boss))),boss)
 
 func hit_circle(point,radius,power,scale_factor=power_scale):
 	if ((g.p-point)/PLANE).length()<=radius:hit_player(power,scale_factor)
@@ -252,15 +252,13 @@ func roar():
 	var front=wave_radius()
 	if not roar_hit and in_cone(g.p) and ((g.p-origin)/PLANE).length()<=front:
 		roar_hit=true
-		if g.iframe<=0.:
-			impulse=outward(g.p)*975.
+		if hit_player(.84)==true:
+			impulse=outward(g.p)*975.*FoeRules.control_scale(g.gear.stats)
 			g.vel=Vector2.ZERO
 			g.click_use=false
-			hit_player(.84)
 	if not pet_hit and g.pet.live() and in_cone(g.pet.p) and ((g.pet.p-origin)/PLANE).length()<=front:
 		pet_hit=true
-		pet_impulse=outward(g.pet.p)*1010.
-		hit_pet(.83)
+		if hit_pet(.83):pet_impulse=outward(g.pet.p)*1010.*FoeRules.control_scale(g.gear.stats)
 
 func displace(dt):
 	if impulse.length_squared()>1.:

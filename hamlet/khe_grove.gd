@@ -16,6 +16,17 @@ func build(v):
 			if i%5==0:v.stone(q.x,q.y,1.3+v.rng.randf())
 			v.tuft(base,3.+sin(i),i)
 			v.bouquet(q,[8,3,1][(i/5)%3],base,.59+.17*sin(i*2.))
+	# Iris and reed clumps on the two approaches to the timber bridge.
+	for side in [-1,1]:
+		for z in [170,187,199,249,266,281]:
+			var q=Vector2(L.stream(z)+side*32.,z)
+			for j in 8:
+				var at=q+Vector2(cos(j*2.4)*3.,j*1.17)
+				if v.road(at.x,at.y):continue
+				var p=v.soil(at.x,at.y)
+				v.tuft(p,5.+j%3,j)
+				if j%2==0:v.bouquet(at,7 if z<220 else 8,p,.93)
+			v.finish_patch()
 	v.rng.state=saved
 	# shade() stores two texels per unit. Half coordinates give one texel per map unit.
 	occlusion=Image.create(1088,464,false,Image.FORMAT_RGB8)

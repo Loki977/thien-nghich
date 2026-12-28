@@ -54,6 +54,10 @@ func start():
 	e.pack.alert=true
 	g.customizer.god=false
 	g.customizer.max_stats()
+	# Test each hit and the shortened charm with no random evasion.
+	g.customizer.overrides.evasion=0.
+	g.customizer.overrides.control_resist=.5
+	g.gear.refresh()
 	g.iframe=0.
 	for i in 3:
 		e.target=g.p
@@ -65,6 +69,7 @@ func start():
 		var dist=g.p.distance_to(e.p)
 		var life=g.hp
 		g.foe_hit(e)
+		if i==0:assert(is_equal_approx(g.fox.effects[0].end,1.11))
 		for j in 150:
 			g.clock+=.03
 			g.iframe-=.03

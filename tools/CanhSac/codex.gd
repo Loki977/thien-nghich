@@ -1,6 +1,9 @@
 extends SceneTree
 
 const Data=preload("res://tools/CanhSac/codex_data.gd")
+const Kiep=preload("res://data/kiep_chu.gd")
+const KIEP_ID="atlas/kiep_chu"
+const KIEP_NAMES={"rage":"Cuồng hóa","rise":"Xuất hiện","death":"Tử vong"}
 const GOLD=Color("f6d190")
 const JADE=Color("79e4cd")
 const PALE=Color("d6e7e9")
@@ -21,6 +24,8 @@ class PreviewArt extends Node2D:
 		add_child(model)
 
 var art=PreviewArt.new()
+var kiep
+var kiep_cycles=0
 var mount=preload("res://tools/CanhSac/Pixel/Astral/rides.gd").new()
 var rig=Node2D.new()
 var actor=Data.A.new()
@@ -208,6 +213,19 @@ func build():
 	place(editor,1038,385,370,383)
 	choose(db.tabs.keys()[0])
 	if check:audit()
+	elif "kiep-preview" in OS.get_cmdline_user_args():
+		choose("Boss")
+		for entry in table.get_root().get_children():
+			if entry.get_metadata(0).id==KIEP_ID:
+				entry.select(0)
+				var slam=clips.keys().find("slam")
+				action.select(slam)
+				change_action(slam)
+				direction.select(1)
+				speed.select(0)
+				rate=.25
+				reset_frames()
+				break
 	elif "fox-preview" in OS.get_cmdline_user_args():
 		choose("Quái thường")
 		show_entry(db.tabs[tab].filter(func(row):return row.key==4).front())
@@ -291,6 +309,7 @@ func select():
 
 func show_entry(row):
 	chosen=row
+	if kiep:kiep.visible=row.id==KIEP_ID
 	heading.text=row.title
 	heading.tooltip_text=row.title
 	detail.text=row.kind+"   /   "+str(row.key)+"\n\n"+row.info
@@ -319,6 +338,12 @@ func show_entry(row):
 	var path=Data.ROOT
 	var note=""
 	match row.kind:
+		"atlas" when row.id==KIEP_ID:
+			if not kiep:
+				kiep=load("res://art/kiep_chu/puppet.gd").new()
+				art.add_child(kiep)
+			for key in Kiep.CLIPS:clips[key]=null
+			update_boss_info()
 		"atlas" when row.has("mount_id"):
 			art.model.mounted=true
 			art.model.mount_id=row.mount_id
@@ -355,14 +380,19 @@ func show_entry(row):
 			note="Sprite chợ · Không có xương"
 	caption.text=row.title+"   ·   16 lớp" if fox_layers.visible else note
 	bones.disabled=row.kind in ["npc","crowd"]
-	for k in clips:action.add_item(fox.labels.get(k,VERB.get(k,k)) if fox_layers.visible else VERB.get(k,k))
+	for k in clips:
+		var title=VERB.get(k,k)
+		if row.id==KIEP_ID:
+			title=Kiep.SKILLS[Kiep.ATTACK.find(k)][0] if k in Kiep.ATTACK else KIEP_NAMES.get(k,title)
+		action.add_item(fox.labels.get(k,title) if fox_layers.visible else title)
 	action.select(0)
 	size_bar.set_value_no_signal(1.)
 	playing=true
 	change_action(0)
 
 func update_boss_info():
-	detail.text="atlas   /   "+chosen.key+"\n\n"+db.boss_info(chosen)+"\n\n"+Data.ROOT+"Bestiary/"+chosen.key+".json"
+	var path="res://art/kiep_chu/puppet.gd" if chosen.id==KIEP_ID else Data.ROOT+"Bestiary/"+chosen.key+".json"
+	detail.text="atlas   /   "+chosen.key+"\n\n"+db.boss_info(chosen)+"\n\n"+path
 
 func edit_combat(reset=false):
 	combat_panel=place(preload("res://tools/CanhSac/foe_editor.gd").new(),0,0,1440,810)
@@ -373,7 +403,10 @@ func change_action(i):
 	direction.clear()
 	var data=clips[clips.keys()[i]]
 	var n=data.size() if data!=null else (8 if chosen.has("mount_id") or chosen.kind=="crowd" or fox_layers.visible else 2)
-	for j in n:direction.add_item(DIR[j] if n==8 else (["Phải","Trái"][j] if n==2 else str(j+1)))
+	if chosen.id==KIEP_ID:
+		n=1 if clips.keys()[i] in ["rise","rage","ritual","death"] else 8
+		direction.disabled=n==1
+	for j in n:direction.add_item(DIR[j] if n==8 or (n==1 and chosen.id==KIEP_ID) else (["Phải","Trái"][j] if n==2 else str(j+1)))
 	direction.select(last)
 	reset_frames()
 
@@ -382,6 +415,9 @@ func reset_frames():
 	frames=data[direction.selected] if data!=null else []
 	total=frames.size() if frames else (8 if chosen.kind=="crowd" else 36)
 	if fox_layers.visible:total=Fox.COUNT[action.selected]
+	if chosen.id==KIEP_ID:
+		total=Kiep.CLIPS[clips.keys()[action.selected]][0]
+		kiep_cycles=0
 	slider.set_value_no_signal(0)
 	slider.max_value=total-1
 	frame=0
@@ -394,6 +430,7 @@ func pause():
 
 func step(delta):
 	playing=false
+	elapsed=0.
 	frame=posmod(frame+delta,total)
 	refresh()
 
@@ -401,7 +438,9 @@ func _process(dt):
 	if chosen and chosen.has("product") and chosen.product.icon=="trail" and preview_icon:preview_icon.queue_redraw()
 	if is_instance_valid(combat_panel) and combat_panel.visible:return false
 	if chosen and stage.visible and playing:
-		elapsed+=dt*rate*total/(fox.period[clips.keys()[action.selected]] if fox_layers.visible else 1.45)
+		var k=clips.keys()[action.selected]
+		var fps=Kiep.CLIPS[k][1] if chosen.id==KIEP_ID else total/(fox.period[k] if fox_layers.visible else 1.45)
+		elapsed+=dt*rate*fps
 		if elapsed>=1.:
 			if fox_layers.visible and fox_demo.button_pressed and frame+int(elapsed)>=total:
 				fox_cycles+=1
@@ -410,9 +449,15 @@ func _process(dt):
 					action.select((action.selected+1)%action.item_count)
 					change_action(action.selected)
 					return false
+			if chosen.id==KIEP_ID:kiep_cycles+=floori((frame+floor(elapsed))/total)
 			frame=posmod(frame+int(elapsed),total)
 			elapsed=fmod(elapsed,1.)
 			refresh()
+		elif chosen.id==KIEP_ID:
+			kiep.index=frame+elapsed
+			kiep.time=float(kiep_cycles*total+kiep.index)/fps
+			kiep.queue_redraw()
+			if bones.button_pressed:rig.queue_redraw()
 	return false
 
 func _input(e):
@@ -467,6 +512,28 @@ func refresh():
 			ext.y=maxf(ext.y,-f[5])
 		scale_px=minf(6.,minf(305./ext.x,302./ext.y))
 		if tab=="Linh thú":art.position.y=247
+	elif chosen.id==KIEP_ID:
+		var fps=Kiep.CLIPS[k][1]
+		var axis=Vector2.DOWN.rotated(-direction.selected*PI/4.)
+		scale_px=.9 if k=="slam" else 1.08
+		art.position.y=335
+		kiep.pose=k
+		kiep.index=frame+(elapsed if playing else 0.)
+		kiep.face=direction.selected
+		kiep.time=float(kiep_cycles*total+kiep.index)/fps
+		kiep.eye=axis
+		kiep.contact=axis*Vector2(115.,61.)
+		kiep.phase=3 if k in ["rage","chains","death"] else 1
+		kiep.flash=1.-u if k=="hurt" else 0.
+		kiep.queue_redraw()
+		caption.text="%s · %d FPS · %.2f s"%[chosen.title,fps,float(total)/fps]
+		if k=="slam":
+			caption.text+=" · Chạm 12 / 24 / 36"+("  ◆" if frame+1 in Kiep.SLAM_HITS else "")
+		elif k=="rain":
+			caption.text+=" · Tư thế lơ lửng · 6 xoáy · 60 s"
+		elif k in Kiep.ATTACK:
+			var hit=Kiep.IMPACT[Kiep.ATTACK.find(k)]
+			caption.text+=" · Chạm đòn %d%s"%[hit,"  ◆" if frame+1==hit else ""]
 	elif fox_layers.visible:
 		direction.disabled=fox_grid.button_pressed
 		fox_hit.visible=Fox.CONTACT.has(k)
@@ -527,9 +594,52 @@ func paint():
 		var i=int(chosen.key)
 		art.draw_texture_rect_region(db.crowd,Rect2(-32,-76,64,88),Rect2((i%4*8+frame)*64,(i/4*8+direction.selected)*88,64,88))
 
+const KIEP_BONES={
+	"core":["Trục thân",Color("fff3bc")],"leg":["Chân",Color("82ff96")],
+	"right":["Tay phải",Color("ff9960")],"left":["Tay trái",Color("5cf9ff")],
+	"arm":["Tay phụ",Color("be97ff")],"finger":["Ngón",Color("ff78b5")],
+	"weapon":["Búa",Color("ffcf32")],"cloth":["Vạt áo",Color("799bcf")]}
+
+func kiep_overlay(width):
+	var edge=Color("071420e6")
+	var joints={}
+	for key in kiep.bones:
+		var bone=kiep.bones[key]
+		if not bone.get_meta("active",false):continue
+		var part=key.get_slice("/",0)
+		if part=="arm":
+			if key.contains("/finger/"):part="finger"
+			elif key.begins_with("arm/0/"):part="right"
+			elif key.begins_with("arm/1/"):part="left"
+		var color=KIEP_BONES.get(part,KIEP_BONES.core)[1]
+		var a=bone.get_meta("a")
+		var b=bone.get_meta("b")
+		var w=width*(.62 if part in ["finger","cloth"] else 1.)
+		if a!=b:
+			rig.draw_line(a,b,edge,w*2.2,true)
+			rig.draw_line(a,b,color,w,true)
+		for p in [a,b]:
+			if not joints.has(p) or joints[p][0]<w:joints[p]=[w,color]
+	for p in joints:
+		var joint=joints[p]
+		rig.draw_circle(p,joint[0]*1.84,edge)
+		rig.draw_circle(p,joint[0]*1.13,joint[1])
+	# Keep the key anchored to the preview window as the model scales.
+	rig.draw_set_transform_matrix(rig.transform.affine_inverse())
+	rig.draw_rect(Rect2(3,422,662,29),edge)
+	var x=14
+	for item in KIEP_BONES.values():
+		rig.draw_circle(Vector2(x,436),4.,item[1])
+		rig.draw_string(ThemeDB.fallback_font,Vector2(x+9,441),item[0],HORIZONTAL_ALIGNMENT_LEFT,70,13,PALE)
+		x+=82
+	rig.draw_set_transform(Vector2.ZERO)
+
 func overlay():
 	if not chosen or not stage.visible or not bones.button_pressed or bones.disabled:return
 	var width=1.6/rig.scale.x
+	if chosen.id==KIEP_ID:
+		kiep_overlay(width)
+		return
 	if fox_layers.visible:
 		if fox_grid.button_pressed:
 			for d in 8:
@@ -730,6 +840,15 @@ func audit():
 			for i in clips.size():
 				action.select(i)
 				change_action(i)
+				if row.id==KIEP_ID:
+					var pose=clips.keys()[i]
+					assert(total==Kiep.CLIPS[pose][0] and kiep.pose==pose)
+					for d in direction.item_count:
+						direction.select(d)
+						reset_frames()
+						step(-1)
+						assert(kiep.index==total-1 and kiep.face==d)
+						await RenderingServer.frame_post_draw
 				direction.select(direction.item_count-1)
 				reset_frames()
 				step(-1)

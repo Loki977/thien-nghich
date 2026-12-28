@@ -42,7 +42,8 @@ static func nursery(shop,h,a,d):
 			var key="cub"+str(n)
 			var f=Pixel.sample(key,"idle",1,time*.57)
 			h.draw_texture_rect_region(Pixel.sets[key].texture,Rect2(Vector2(x+114,y+77)+Vector2(f[4],f[5])*.85,Vector2(f[2],f[3])*.85),Rect2(f[0],f[1],f[2],f[3]))
-			shop.label(h,x+114,y+134,"Cấp %d  ·  Công & HP +%d%%"%[1+int(pet.xp/100.),4*n+int(pet.xp/100.)],15,SOFT,215)
+			shop.label(h,x+114,y+119,"Cấp %d  ·  Công & HP +%d%%"%[1+int(pet.xp/100.),4*n+int(pet.xp/100.)],15,SOFT,215)
+			if n:shop.label(h,x+114,y+139,"%s +%.1f%%"%[h.g.gear.LABELS[a.PET_STAT[n]],a.pet_bonus(pet)*100.],15,h.JADE,215)
 			h.button(x+16,y+149,196,"Đang đồng hành" if picked else "Đồng hành","store_follow/"+str(i+1),picked,39)
 		elif j<d.eggs.size():
 			var egg=d.eggs[j]
@@ -84,15 +85,21 @@ static func forge(shop,h,a,d):
 		h.add(Rect2(x,379,302,80),"store_socket/"+str(i))
 		if stone>=0:shop.icon(h,shop.index["gem"+str(stone)],x+44,419,62)
 		else:h.diamond(x+44,419,14,Color("60817c"))
-		h.tx(x+91,412,a.GEM[stone] if stone>=0 else "Lỗ %d"%(i+1),18,GOLD)
-		h.tx(x+91,438,"Chưa đủ phẩm chất" if i>=cap else "Chưa đục" if i>=row.size() else a.BONUSES[stone] if stone>=0 else "Còn trống",15,SOFT)
+		var active=stone>=0 and i<cap and d.wear[a.slot]>0
+		shop.label(h,x+188,403 if active else 412,a.GEM[stone] if stone>=0 else "Lỗ %d"%(i+1),18,GOLD,210)
+		if active:
+			shop.label(h,x+188,426,a.BONUSES[stone],15,SOFT,210)
+			shop.label(h,x+188,448,a.gem_extra(stone),15,JADE,210)
+		else:
+			shop.label(h,x+188,438,"Chưa đủ phẩm chất" if i>=cap else "Chưa đục" if i>=row.size() else "Hết độ bền" if stone>=0 else "Còn trống",15,SOFT,210)
 	for i in 6:
 		var x=375+i*158
-		h.box(x,478,147,135,1.,JADE if a.picked==i else Color("3d5358"),Color("204646") if a.picked==i else Color("152e38"))
-		h.add(Rect2(x,478,147,135),"store_stone/"+str(i))
-		shop.icon(h,shop.index["gem"+str(i)],x+74,518,65)
-		shop.label(h,x+74,575,a.GEM[i]+" ×"+str(int(d.gems[i])),15,GOLD,137)
-		shop.label(h,x+74,597,a.BONUSES[i],14,SOFT,138)
+		h.box(x,474,147,152,1.,JADE if a.picked==i else Color("3d5358"),Color("204646") if a.picked==i else Color("152e38"))
+		h.add(Rect2(x,474,147,152),"store_stone/"+str(i))
+		shop.icon(h,shop.index["gem"+str(i)],x+74,514,65)
+		shop.label(h,x+74,567,a.GEM[i]+" ×"+str(int(d.gems[i])),15,GOLD,137)
+		shop.label(h,x+74,589,a.BONUSES[i],14,SOFT,138)
+		shop.label(h,x+74,611,a.gem_extra(i),14,JADE,138)
 	h.button(375,642,215,"Đục lỗ · %d Hạ"%[5,20,75][row.size()] if row.size()<cap else "Đã hết lỗ","store_drill/0")
 	h.button(600,642,215,"Khảm vào lỗ %d"%(a.socket+1),"store_inlay/0",true)
 	h.button(825,642,196,"Tháo miễn phí","store_remove/0")
@@ -118,6 +125,8 @@ static func outfit(shop,h,a,d):
 	var level=int(d.refine.get(str(id),0))
 	var unlocked=g.gear.feature("relic")
 	h.tx(378,620,"F8   ·   "+a.relic_names.get(id,"Chưa trang bị pháp bảo")+"   +"+str(level) if unlocked else "Pháp bảo mở ở cấp %d"%g.gear.FEATURES.relic,20,GOLD)
+	if unlocked and id in shop.RELIC_STATS:
+		h.tx(761,616,shop.extra_text(g,shop.index["art"+str(id)],d)+"   ·   Mỗi lần luyện +0,1%",16,JADE)
 	var secret=shop.index.get("secret"+str(int(d.style.get("secret",0))))
 	if secret and not shop.arts.same_path(g,secret.n):secret=null
 	h.tx(378,663,"F9   ·   "+(secret.name if secret else "Chọn bí pháp tại Tàng Kinh Các"),16,SOFT)

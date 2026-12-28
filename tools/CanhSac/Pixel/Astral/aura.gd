@@ -1,5 +1,16 @@
 extends RefCounted
 
+const MOTIFS=preload("res://gear/relics.png")
+enum {DROP,SNOW,LOTUS,SUN,WINGS,BUBBLE,ICE,PETAL,RAY,FEATHER,EMBER}
+
+static func mote(p,id,q,size,angle,alpha,aspect=Vector2.ONE):
+	if alpha<=.01:return
+	var cell=229+id
+	var src=Rect2(cell%16*48,cell/16*48,48,48)
+	p.draw_set_transform(q,angle,aspect)
+	p.draw_texture_rect_region(MOTIFS,Rect2(-size*.5,-size*.5,size,size),src,Color(1.,1.,1.,alpha),false,true)
+	p.draw_set_transform(Vector2.ZERO)
+
 # Cosmetics only. All phases are in seconds, including the fitting room.
 static var halo:Texture2D
 static func light(p,at,r,c,k):

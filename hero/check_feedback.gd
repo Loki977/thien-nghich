@@ -25,6 +25,7 @@ func verify(g):
 		g.ui.press(close[0][0].get_center())
 		assert(tips.pending.size()==size-1)
 	g.stage=8
+	g.lv=g.gear.FEATURES.mount
 	g.gear.starter()
 	tips.capture(g)
 	assert(tips.pending.any(func(t):return t[0]=="mount"))
@@ -36,8 +37,10 @@ func verify(g):
 			await RenderingServer.frame_post_draw
 		await snapshot_gate("mount_tip")
 	tips.pending.clear()
+	g.lv=g.gear.FEATURES.roles
 	g.story.pos=g.story.index["4.6"]
 	g.cultivation.realm=7
+	g.gear.open_arts()
 	g.relics.state(g).second=true
 	tips.capture(g)
 	assert(tips.seen.has("roles") and tips.seen.has("presets") and tips.seen.has("second"))
@@ -67,6 +70,10 @@ func verify(g):
 	g.single_victim=mob
 	mob.hp=9999999
 	g.hit_element=23
+	mob.evasion=0.
+	mob.crit_resist=0.
+	mob.crit_reduction=0.
+	g.gear.stats.crit_damage=0.
 	g.gear.stats.crit=0.
 	g.strike(mob.p,1.,5000.)
 	var normal=g.fx.filter(func(f):return f.kind=="damage").back()

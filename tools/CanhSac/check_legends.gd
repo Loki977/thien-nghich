@@ -26,7 +26,9 @@ func start():
 	g.stage=8
 	c.act(g,"foundation")
 	assert(c.foundation==1)
-	c.step=13
+	c.step=c.limit()
+	g.lv=g.season.cap(g)
+	g.xp=g.need()
 	c.played=36001
 	c.energy=100000
 	g.qi=g.maxqi()
@@ -109,7 +111,9 @@ func start():
 	shop.trade(g,"pen",1)
 	shop.trade(g,"egg2",1)
 	assert(shop.trade(g,"expand",1).contains("Đã nhận"))
-	for i in 28:k.add(Vector2i(1,k.pack(2,i+1)))
+	var page_size=g.ui.pack.BAG_PAGE
+	k.rules.items.slots=maxi(k.rules.items.slots,page_size+10)
+	for i in page_size+2:k.add(Vector2i(1,k.pack(2,i+1)))
 	for arow in shop.db.products:
 		assert(shop.UNITS.has(arow.cost.get_slice(" ",1)))
 		assert(shop.price(g,arow)>=0)
@@ -120,7 +124,7 @@ func start():
 	g.ui.pack.run("nextpage")
 	g.ui.queue_redraw()
 	for frame in 3:await RenderingServer.frame_post_draw
-	assert(g.ui.pack.bag_page==1 and k.bag.size()>24)
+	assert(g.ui.pack.bag_page==1 and k.bag.size()>page_size)
 	root.get_texture().get_image().save_png(OS.get_environment("TEMP")+"/tnMarket930.png")
 	g.menu("boutique")
 	for i in [4,5,6,7,8,2,11,1,12,0,3,9,10,14,15,16,17]:
@@ -141,7 +145,7 @@ func start():
 		root.get_texture().get_image().save_png(OS.get_environment("TEMP")+"/tnCoat"+str(n)+".png")
 	for i in 13:
 		shop.command(g,"shop/"+str(i))
-		for n in range(0,shop.listings(g).size(),9):
+		for n in range(0,shop.listings(g).size(),shop.PAGE_SIZE):
 			shop.command(g,"pick/"+str(n))
 			g.ui.queue_redraw()
 			await RenderingServer.frame_post_draw

@@ -3,6 +3,7 @@ extends "res://tools/CanhSac/economy.gd"
 const INK=Color("163535")
 const TEA=Color("765127")
 const GOLD=Color("f1cb81")
+const PAGE_SIZE=16
 const TABS=["Hàng bán","Bán đồ","Mua lại","Yêu thích","Ấp trứng","Khảm ngọc","Tủ đồ","Linh điền"]
 var preview
 var fitting_angle=-1
@@ -62,7 +63,18 @@ func mannequin(h,product=null,at=Vector2(362,272)):
 	actor.model.song_hanh=h.g.hero.song_hanh
 	actor.model.realm=h.g.hero.realm
 	actor.model.wardrobe=h.g.hero.wardrobe
-	if riding:
+	var flying_blade=product and product.effect=="trail"
+	if flying_blade:
+		actor.model.wake_color=h.g.boutique.blade_wake(product.n)
+		actor.model.turn(Vector2.RIGHT,0.)
+		actor.model.lift=29.
+		actor.model.air_time=actor.model.phase
+		actor.model.air_speed=1.
+		actor.model.aloft=true
+		actor.model.weapon=-1
+		actor.position=Vector2(260,366)
+		actor.scale=Vector2.ONE*1.64
+	elif riding:
 		actor.model.mount_id=int(product.n)
 		var flying=actor.model.flying_mount()
 		# Fit the live preview independently of the world camera.
@@ -81,21 +93,21 @@ func mannequin(h,product=null,at=Vector2(362,272)):
 	actor.model.coat_skin=h.g.hero.coat_skin
 	actor.queue_redraw()
 	preview.render_target_update_mode=SubViewport.UPDATE_ONCE
-	if riding:
+	if flying_blade:
+		h.draw_texture_rect(preview.get_texture(),Rect2(at-Vector2(260,374),Vector2(520,488)),false)
+	elif riding:
 		h.draw_texture_rect(preview.get_texture(),Rect2(at,Vector2(228,214)),false)
 	elif product and compare and product.slot=="vesture":
 		# Enlarge the same live head. Rotation updates both views together.
 		h.draw_texture_rect_region(preview.get_texture(),Rect2(1084,228,202,202),Rect2(168,148 if pose_id==4 else 46,184,184))
 	else:h.draw_texture_rect(preview.get_texture(),Rect2(at,Vector2(260,244)),false)
 
-var jewels
 var manual
 var mounts
 
 func setup_art():
 	if mounts:return
 	salon=ImageTexture.create_from_image(Image.load_from_file("res://tools/CanhSac/Pixel/Salon.png"))
-	jewels=ImageTexture.create_from_image(Image.load_from_file("res://tools/CanhSac/Pixel/Jewels.png"))
 	mounts=ImageTexture.create_from_image(Image.load_from_file("res://tools/CanhSac/Pixel/MountPreview.png"))
 	var img=Image.new()
 	img.load_svg_from_string(FileAccess.get_file_as_string("res://tools/CanhSac/Pixel/manual.svg"),.125)
@@ -105,7 +117,8 @@ var token=""
 func listings(g):
 	var d=state(g)
 	if mode>=4:return []
-	if mode==0:return db.products.filter(func(a):return a.s==faction and (faction!=6 or VanY.group(a)==collection) and (a.effect!="secret" or arts.same_path(g,a.n)))
+	if mode==0 and faction==db.shops.size():return db.products.filter(func(a):return a.effect=="trail")
+	if mode==0:return db.products.filter(func(a):return a.effect!="trail" and a.s==faction and (faction!=6 or VanY.group(a)==collection) and (a.effect!="secret" or arts.same_path(g,a.n)))
 	if mode==3:return db.products.filter(func(a):return d.fav.has(a.key) and (a.effect!="secret" or arts.same_path(g,a.n)))
 	var list=[]
 	for it in (g.gear.kit.bag if mode==1 else d.back):
@@ -166,8 +179,14 @@ func command(g,id):
 		"load","clear","inlay","remove","hatch","follow":
 			note=atelier.change(g,d,id.get_slice("/",0),value)
 			commit(g)
+		"flight":
+			faction=db.shops.size()
+			mode=0
+			selected=listings(g).find_custom(func(item):return item.n==value)
+			method=""
+			compare=false
 		"shop":
-			faction=clampi(value,0,db.shops.size()-1)
+			faction=clampi(value,0,db.shops.size())
 			mode=0
 			selected=0
 		"tab":
@@ -242,19 +261,16 @@ func icon(h,a,x,y,size):
 	if a.effect=="sell":rank=g.gear.kit.quality_rank(a.it.x,rank)
 	var quality=Color(g.gear.kit.tiers[rank-1].color)
 	var c=quality
-	if a.effect=="trail":c=g.boutique.COLORS[a.n]
 	if a.effect=="coat":c=Color(COATS[a.n])
 	var pt=Vector2(x,y)
 	var box=Rect2(pt-Vector2.ONE*size*.5,Vector2.ONE*size)
-	if a.icon!="mount":
-		h.box(box.position.x,box.position.y,size,size,1.,quality,Color("102431").lerp(quality,.15))
-		h.draw_rect(box.grow(-4),Color(quality,.38),false,1)
-		h.pack.tiles.aura(h,box,quality,rank)
+	if a.icon!="mount":h.pack.tiles.tile(h,box,quality,rank,a.effect=="sell" and a.it.y>=10000)
 	var rules=preload("res://codex_rules.gd")
 	var id="shop/"+a.key
 	var ink=rules.tint(id)
 	if a.effect=="mount":ink*=Rides.coat_tint(a.n,g.hero.wardrobe)
 	symbol(h,h.pack.tiles,a,pt,size*rules.zoom(id),c,ink)
+	if a.icon=="mount" and rank>=4:h.pack.tiles.rim(h,box,quality,Time.get_ticks_msec()*.00042)
 
 # Separate enamel and gold frame. Paint it in UI space so each inlay stays
 # crisp in the shop, favourites and the data editor, even when tinted.
@@ -286,26 +302,53 @@ func portrait(h,i,pt,size,quality,ink):
 		h.draw_colored_polygon([Vector2(0,33),Vector2(3,35),Vector2(0,38)],gem)
 	h.draw_set_transform(Vector2.ZERO)
 
+# Fixed product keys survive renames in the data editor. Multi-tier seals
+# share the same motif as the base scroll and inherit the tier bezel.
+const WARES={
+	"egg1":198,"egg2":199,"dress228":200,"dress229":201,"dress230":202,
+	"stone185":203,"stone186":204,"stone187":205,"stone188":206,
+	"ore179":207,"ore180":208,"ore181":209,"ore182":210,"ore183":211,
+	"dress232":212,"dress233":213,"dress234":214,"dress235":215,"dress236":216,
+	"dress237":221,"dress248":222,"bag":148,"vault":149,"bag110":150,"ring195":176,
+	"kiln77":151,"kiln78":152,"kiln79":153,"kiln80":154,
+	"power":155,"armor":157,"haste":159,"stone189":160,
+	"seal120":155,"seal121":156,"seal122":157,"seal124":158,"seal125":159,"seal126":160,"seal127":161,
+	"array129":162,"array130":163,"array131":164,"array132":165,
+	"recipe0":166,"recipe1":167,"lotus_tea":170,"rice_soup":171,"tonic":145,
+	"art107":144,"art108":173,"art109":180,"art111":182,"art112":164,"art113":174,
+	"pen":183,"treasure":185,"garden170":186,"garden171":188,"garden172":189,
+	"garden173":179,"garden174":179,"garden175":177,"garden176":178,"garden177":190,
+	"secret143":175,"secret144":4,"secret145":53,"secret146":182,"secret147":178,
+	"secret148":173,"secret149":169,"dress247":173,"dress238":178,"dress239":156,
+	"dress241":2,"dress242":6,"dress243":3,"dress244":1,"cure":147,"pure":147,
+	"qi48":130,"qi49":81,"qi50":129,"qi51":136,"qi56":139
+}
+const SERVICE_ART={"bun":184,"heal":126,"grow":191,"feed":141,"capture":172,
+	"expand":150,"water":180,"title":181,"revive":191,"exp_rift":180}
+
+func shop_art(a):
+	if a.effect=="trail":return 224+int(a.n)
+	if a.icon.begins_with("gem") and a.effect=="gem":return 192+int(a.icon.right(1))
+	if a.key.begins_with("dye"):return 217+int(a.key.right(1))
+	if a.effect=="bond":
+		match (int(a.n)-1)%5:
+			2,3:return 181 if a.n==19 else 168
+			4:return 169
+	if a.effect=="sword":return clampi(int(a.n)-100,1,6)
+	if a.effect=="seal" or a.effect=="array":return WARES.get(a.key.get_slice("_",0),-1)
+	return WARES.get(a.key,SERVICE_ART.get(a.effect,-1))
+
 func symbol(h,tiles,a,pt,size,c,ink):
 	var box=Rect2(pt-Vector2.ONE*size*.5,Vector2.ONE*size)
-	var t=Time.get_ticks_msec()*.001
-	if VanY.group(a):
+	var cell=shop_art(a)
+	if cell>=0:
+		if a.effect in ["capture","exp_rift","bond","garden","array"]:ink*=c.lightened(.48)
+		h.draw_texture_rect(tiles.art(cell),box.grow(-size*.09),false,ink)
+	elif VanY.group(a):
 		h.draw_texture_rect(VanY.avatar(a.n if a.slot=="vesture" else -a.n),box.grow(-3),false,ink)
 	elif a.icon=="hair":
 		var side=salon.get_height()
 		h.draw_texture_rect_region(salon,box.grow(-2),Rect2((a.n-1)*side,0,side,side),ink)
-	elif a.icon.begins_with("gem") or a.icon in ["egg1","egg2","mask"]:
-		var idx=int(a.icon.right(1)) if a.icon.begins_with("gem") else {"egg1":6,"egg2":7,"mask":8}[a.icon]
-		h.draw_texture_rect_region(jewels,box.grow(-2),Rect2(idx*64,0,64,64),ink)
-	elif a.icon=="trail":
-		c*=ink
-		for i in 23:
-			var f=i/23.
-			var p=pt+Vector2(f-.5,sin(f*6.+t)*.14)*size*.86
-			h.draw_circle(p,1.+f*size*.056,Color(c,.25+f*.65))
-			h.draw_circle(p+Vector2(0,cos(i*12.+t)*size*.18),1.5,Color(c.lightened(.5),.75))
-		var dot=pt+Vector2(size*.36,sin(5.7+t)*size*.12)
-		h.draw_colored_polygon([dot+Vector2.LEFT*5,dot+Vector2.UP*5,dot+Vector2.RIGHT*5,dot+Vector2.DOWN*5],ink)
 	elif a.icon=="mount":
 		var dye=Rides.DYES.get(a.get("slot",""))
 		portrait(h,dye[0] if dye else a.n,pt,size,c,ink*dye[1] if dye else ink)
@@ -313,9 +356,9 @@ func symbol(h,tiles,a,pt,size,c,ink):
 		var hue=Color(["a7d9bc","f7ce89","77c8ed","87a0f9","f39965","f35c57","dc86fb","ffcb53"][a.n-134])
 		h.draw_texture_rect(manual,box.grow(-size*.12),false,hue*ink)
 		h.draw_texture_rect(tiles.item(int(a.icon.substr(1)),grade(a)),Rect2(pt-Vector2(.22,.29)*size,Vector2.ONE*size*.42),false,ink)
-	elif a.icon.begins_with("g"):
+	elif a.icon.begins_with("g") and a.icon.substr(1).is_valid_int():
 		var idx=int(a.icon.substr(1))
-		h.draw_texture_rect(tiles.item(idx,grade(a)),box.grow(-5),false,(c.lightened(.18) if a.effect=="coat" else Color.WHITE)*ink)
+		h.draw_texture_rect(tiles.item(idx,grade(a)),box.grow(-size*.09),false,(c.lightened(.18) if a.effect=="coat" else Color.WHITE)*ink)
 	else:tiles.resource_icon(h,pt,a.icon,size*.84,ink)
 
 func paint(h):
@@ -325,7 +368,7 @@ func paint(h):
 	var d=state(g)
 	var list=listings(g)
 	selected=clampi(selected,0,maxi(0,list.size()-1))
-	page=selected/9
+	page=selected/PAGE_SIZE
 	var a=list[selected] if list else null
 	token=a.key if a else ""
 	h.draw_rect(Rect2(0,0,1440,810),Color("04131ec4"))
@@ -339,45 +382,58 @@ func paint(h):
 		var unit=["Xu","Ngọc","Vàng"][i]
 		label(h,x+87,93,str(int(wallet(g,unit)))+" "+unit,18,GOLD,139)
 	h.button(1280,63,67,"Đóng","",false,40)
-	for i in db.shops.size():
-		var y=130+44*i
+	# A display category, leaving merchant IDs, reputation and purchases intact.
+	var sections=range(db.shops.size())
+	sections.insert(10,db.shops.size())
+	for row in sections.size():
+		var i=sections[row]
+		var y=130+40*row
 		var sel=faction==i and mode==0
-		var hover=h.add(Rect2(84,y,238,43),"store_shop/"+str(i))
-		if sel or hover:h.box(84,y,238,43,1.,GOLD if sel else h.JADE,Color("236359"))
+		var hover=h.add(Rect2(84,y,238,39),"store_shop/"+str(i))
+		if sel or hover:h.box(84,y,238,39,1.,GOLD if sel else h.JADE,Color("236359"))
 		h.diamond(102,y+21,5,GOLD if sel else Color("537b75"))
-		label(h,209,y+28,db.shops[i].name,17,GOLD if sel else h.IVORY,201)
+		label(h,209,y+26,"Hiệu ứng phi kiếm" if i==db.shops.size() else db.shops[i].name,17,GOLD if sel else h.IVORY,201)
 	for i in TABS.size():h.button(349+124*i,139,119,TABS[i],"store_tab/"+str(i),mode==i,44)
 	if mode>=4:
 		preload("res://tools/CanhSac/pavilion.gd").draw(self,h,mode)
 		label(h,720,754,note if note else ["Ấp khi chơi · 12 giờ game = 30 phút · thú mới dùng bộ chiêu của linh thú gốc","Chọn trang bị, lỗ và ngọc · đục 5 / 20 / 75 Hạ · tháo không mất ngọc","Bộ phối lưu ngoại trang và vệt sáng · không thay đổi chỉ số","Gieo tại Đan Phường · thu làm linh thảo hoặc bán · trận bàn đặt tại vị trí hiện tại"][mode-4],16,h.JADE,1180)
+		return
+	if mode==0 and faction==db.shops.size() and a:
+		flight_gallery(h,list,a)
+		details(h,a)
+		label(h,582,754,note if note else "Chọn biểu tượng để bay thử  ·  Đổi hiệu ứng đã sở hữu miễn phí",16,h.JADE,955)
+		h.button(1080,730,252,"Pháp khí  ·  Thẻ đổi tên","artifacts",true,34)
 		return
 	var tailoring=mode==0 and faction==6
 	if tailoring and not compare:
 		for i in 4:h.button(341+i*166,191,160,VanY.GROUPS[i],"store_group/"+str(i),collection==i,38)
 	h.box(337,235 if tailoring else 188,669,491 if tailoring else 538,1.,GOLD,Color("e2d3af"))
 	if not a:label(h,667,431,["","Không có trang bị để bán","Chưa bán món nào","Chọn một món rồi bấm Yêu thích"][mode],20,INK,590)
-	for j in range(page*9,mini(page*9+9,list.size())):
+	for j in range(page*PAGE_SIZE,mini((page+1)*PAGE_SIZE,list.size())):
 		if compare:break
 		var row=list[j]
-		var x=351+j%3*216
-		var y=(243+j%9/3*138) if tailoring else (196+j%9/3*154)
-		var height=132 if tailoring else 146
-		var box=Rect2(x,y,208,height)
+		var cell=j%PAGE_SIZE
+		var x=347+cell%4*163
+		var y=(241+cell/4*104) if tailoring else (196+cell/4*115)
+		var height=100 if tailoring else 110
+		var box=Rect2(x,y,159,height)
 		var hover=h.add(box,"store_pick/"+str(j))
 		var sel=selected==j
 		var sale=row.effect=="sell"
 		var blocked="" if sale else lock(g,row)
-		h.box(x,y,208,height,1.,INK if sel else Color("b79e72"),Color("fff4d7") if sel or hover else Color("eddfbf"))
-		if sel:h.draw_rect(box.grow(-3),Color("20806f"),false,2.)
-		icon(h,row,x+104,y+(40 if tailoring else 44),66 if tailoring else 72)
+		h.box(x,y,159,height,1.,INK if sel else Color("b79e72"),Color("fff4d7") if sel or hover else Color("eddfbf"))
+		if sel or hover:
+			h.draw_rect(box.grow(-3),Color("20806f"),false,2.)
+			h.ink.corners(h,box.grow(-4),INK,8.)
+		icon(h,row,x+79,y+(29 if tailoring else 33),44 if tailoring else 47)
 		if blocked:h.diamond(x+19,y+19,6,Color("a0553d"))
-		if d.fav.has(row.key):h.tx(x+186,y+23,"★",16,GOLD,1)
-		label(h,x+104,y+(95 if tailoring else 103),row.name,17,INK,192)
+		if d.fav.has(row.key):h.tx(x+140,y+23,"★",16,Color("ad5b20"),1)
+		label(h,x+79,y+height-29,row.name,16,INK,148)
 		var text=str(row.amount)+" Xu" if sale else ("Đang dùng" if active(g,row) else "Đã có") if owned(g,row) else "Thưởng thủ lĩnh" if row.key=="mount169" else str(price(g,row))+" "+currency(row)
-		label(h,x+104,y+(120 if tailoring else 130),text,17,TEA,188)
-	if page>0 and not compare:h.button(354,664,120,"Trước","store_pick/"+str(page*9-9))
-	if (page+1)*9<list.size() and not compare:h.button(869,664,120,"Sau","store_pick/"+str(page*9+9))
-	label(h,671,693,"Trang %d / %d"%[page+1,maxi(1,ceili(list.size()/9.))],17,INK,240)
+		label(h,x+79,y+height-9,text,15,TEA,147)
+	if page>0 and not compare:h.button(354,664,120,"Trước","store_pick/"+str((page-1)*PAGE_SIZE))
+	if (page+1)*PAGE_SIZE<list.size() and not compare:h.button(869,664,120,"Sau","store_pick/"+str((page+1)*PAGE_SIZE))
+	label(h,671,693,"Trang %d / %d"%[page+1,maxi(1,ceili(float(list.size())/PAGE_SIZE))],17,INK,240)
 	if a:details(h,a)
 	if a and VanY.group(a) and compare:
 		h.box(337,188,669,538,1.,GOLD,Color("0b202c"))
@@ -398,19 +454,62 @@ func paint(h):
 	h.button(1080,730,252,"Pháp khí  ·  Thẻ đổi tên","artifacts",true,34)
 	label(h,582,754,note if note else bank if faction==4 and mode==0 else "Một ngày giao dịch = 60 phút chơi    ·    Đan độc %d · 100 giảm hiệu quả · 200 phản phệ    ·    100 Hạ = 1 Trung"%d.poison,16,h.JADE,955)
 
+func flight_gallery(h,list,a):
+	var g=h.g
+	var t=Time.get_ticks_msec()*.001
+	var stage=Rect2(340,194,663,375)
+	h.ink.landscape(h,stage,.48)
+	label(h,672,235,"Ngự kiếm   ·   "+a.name,24,GOLD,569,h.serif)
+	var feet=Vector2(792+23.*sin(t*1.3),443.+12.*sin(t*2.2))
+	# Relative motion keeps the rider in frame while the scenery scrolls.
+	for j in 28:
+		var x=365.+fposmod(137.*j-t*(134.+j%4*39.),602.)
+		var y=264.+fposmod(j*71.,264.)
+		h.draw_rect(Rect2(x,y,5+j%5*3,2),Color("dbfaff44"))
+	var points=PackedVector4Array()
+	for j in 25:
+		var dt=(24-j)*.032+fposmod(t,.032)
+		var p=feet+Vector2(-dt*520.,12.*(sin((t-dt)*2.2)-sin(t*2.2)))
+		points.append(Vector4(p.x,p.y,t-dt,29.))
+	g.boutique.draw_wake(h,feet,a.n,t,points,true)
+	mannequin(h,a,feet)
+	label(h,672,542,"Xem thử khi bay",17,h.IVORY,400)
+	for j in list.size():
+		var row=list[j]
+		var x=340+j*134
+		var rect=Rect2(x,584,127,139)
+		var hot=h.add(rect,"store_pick/"+str(j))
+		var tint=g.boutique.COLORS[row.n]
+		var sel=selected==j
+		h.box(x,584,127,139,1.,tint if sel or hot else Color("48636a"),Color("0a1e2c").lerp(tint,.22 if sel else .06))
+		if sel:h.ink.corners(h,rect.grow(-4),GOLD,8.)
+		icon(h,row,x+63,627,66)
+		label(h,x+63,683,row.name,18,tint,117)
+		var status="Đang dùng" if active(g,row) else "Đã sở hữu" if owned(g,row) else str(price(g,row))+" "+currency(row)
+		label(h,x+63,708,status,16,GOLD if active(g,row) else h.IVORY,119)
+
 func details(h,a):
 	var g=h.g
 	var d=state(g)
 	var sale=a.effect=="sell"
 	var x=1185
-	var s=faction if sale else a.s
+	var s=(6 if faction==db.shops.size() else faction) if sale else a.s
 	var fitting=VanY.group(a)>0
 	var riding=a.effect=="mount"
-	if riding:
+	var extra=extra_text(g,a,d)
+	if a.effect=="trail":
+		h.box(1021,189,330,326,.94,GOLD,Color("102c37"))
+		label(h,x,236,a.name,25,g.boutique.COLORS[a.n],300,h.serif)
+		icon(h,a,x,325,126)
+		label(h,x,419,a.desc,17,h.IVORY,310)
+		if mode==3:h.button(1060,463,249,"Xem thử khi bay","store_flight/"+str(a.n),true,38)
+		else:label(h,x,488,"Space  ·  Ngự kiếm từ Trúc Cơ",16,h.JADE,300)
+	elif riding:
 		h.box(1021,189,330,335,.94,GOLD,Color("102c37"))
 		label(h,x,217,a.name,22,GOLD,308,h.serif)
 		mannequin(h,a,Vector2(1071,216))
-		label(h,x,432,a.desc,16,h.JADE,309)
+		label(h,x,414,a.desc,16,h.JADE,309)
+		label(h,x,434,extra,16,h.JADE,309)
 		h.button(1051,442,54,"<","store_rotate/-1",false,36)
 		h.button(1114,442,142,"Tự xoay","store_rotate/0",fitting_angle<0,36)
 		h.button(1265,442,54,">","store_rotate/1",false,36)
@@ -427,8 +526,9 @@ func details(h,a):
 		label(h,x,216,db.shops[s].npc,21,GOLD,315,h.serif)
 		label(h,x,243,"Danh vọng %d  ·  Bậc %d"%[d.rep.get(str(s),0),rank(d,s)+1],16,h.JADE,300)
 		icon(h,a,x,303,102)
-		label(h,x,383,a.name,21,h.IVORY,315,h.serif)
-		label(h,x,413,a.desc,16,h.JADE,314)
+		label(h,x,374 if extra else 383,a.name,21,h.IVORY,315,h.serif)
+		label(h,x,398 if extra else 413,a.desc,16,h.JADE,314)
+		if extra:label(h,x,420,extra,16,h.JADE,314)
 	var reason="" if sale else lock(g,a)
 	var text="Lưu 10 món bán gần nhất"
 	if not sale:
@@ -453,6 +553,7 @@ func details(h,a):
 	var amount_label="Thưởng thủ lĩnh" if not sale and a.key=="mount169" else "%d %s"%[amount,offer[0]]
 	if fitting and owned(g,a):amount_label="Đang mặc" if active(g,a) else "Đã sở hữu"
 	if riding and owned(g,a):amount_label="Đã sở hữu"
+	if a.effect=="trail" and owned(g,a):amount_label="Đang dùng" if active(g,a) else "Đã sở hữu"
 	label(h,x,553,amount_label,21 if fitting else 24,GOLD,310)
 	if not sale:
 		h.button(1032,570,146,"Bỏ thích" if d.fav.has(a.key) else "Yêu thích","store_fav")

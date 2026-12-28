@@ -17,6 +17,10 @@ var head=Vector2.ZERO
 var lead=Vector2.ZERO
 var tail=Vector2.ZERO
 var glow
+var sweep_kind=&""
+var orbit_center=Vector2.ZERO
+var orbit_radius=Vector2.ZERO
+var orbit_angle=0.
 
 func _ready():
 	hide()
@@ -165,6 +169,17 @@ func refresh(g):
 		tail=tail.lerp(tip(b,5)*scale_px,.65)
 		mid=tip(b,6)*scale_px
 	var span=head-tail
+	var thrust=b.weapon=="spear" and b.combo==1
+	var blade=blade_span(b,scale_px) if b.weapon!="fist" else []
+	if thrust:
+		# Keep the wake along the moving shaft in a foreshortened view.
+		var shaft=head-blade[0]
+		tail=head-shaft*3.25
+		mid=tail.lerp(head,.5)+shaft.orthogonal()*.09
+		span=head-tail
+	elif span.length_squared()<1. and not blade.is_empty():
+		tail=blade[0]
+		span=head-tail
 	if span.length_squared()<1.:
 		hide()
 		return
@@ -173,15 +188,20 @@ func refresh(g):
 	var bend=normal.dot(mid-center)
 	var side=signf(bend) if absf(bend)>2.*size else (1. if b.combo==2 else -1.)
 	var weight=1.34 if b.combo==0 else 1.
-	var thrust=b.weapon=="spear" and b.combo==1
 	var curvature=.09 if thrust else .32
 	lead=center+normal*side*clampf(absf(bend)*1.8,span.length()*curvature,span.length()*.79)*weight
 	flare=minf(size*weight*{"sword":17.,"spear":21.,"fist":6.}[b.weapon],span.length()*.27)
-	build_strip(blade_span(b,scale_px) if b.weapon!="fist" else [])
+	build_strip(blade)
 	edge=b.color
 	glow=g.scene.glow
 	phase=(u-WIND)/(RETURN-WIND)
+	sweep_kind=&"" if blade.is_empty() else (&"spin" if b.combo==0 else (&"thrust" if thrust else (&"cleave" if b.combo==2 else &"cut")))
+	if sweep_kind==&"spin":
+		orbit_center=Vector2(0.,-46.)*size
+		orbit_radius=Vector2(1.,.43)*size*(128. if b.weapon=="spear" else 94.)
+		orbit_angle=((head-orbit_center)/orbit_radius).angle()
 	ribbon.material.set_shader_parameter("phase",phase)
+	ribbon.material.set_shader_parameter("thrust",thrust)
 	ribbon.material.set_shader_parameter("armed",b.weapon!="fist")
 	ribbon.queue_redraw()
 	queue_redraw()
@@ -212,8 +232,43 @@ static func shard(w,at,axis,length,radius,color):
 	if Geometry2D.triangulate_polygon(points).is_empty(): return
 	w.draw_colored_polygon(points,color)
 
+# Tapered wakes made from paired rails. No collision feedback lives here.
+func secondary_trail():
+	var fade=sin(PI*phase)
+	var thrust=sweep_kind==&"thrust"
+	var spin=sweep_kind==&"spin"
+	for layer in (3 if spin or thrust else 2):
+		var rails=PackedVector2Array()
+		var colors=PackedColorArray()
+		var sign_y=1. if layer%2 else -1.
+		var tint=edge.lightened(.53) if layer==1 else edge.lerp(Color(edge.b,edge.r,edge.g),.18)
+		for j in STEPS+1:
+			var t=float(j)/STEPS
+			var arch=sin(PI*t)
+			var center=tail.lerp(lead,t).lerp(lead.lerp(head,t),t)
+			var normal=(lead-tail).lerp(head-lead,t).normalized().orthogonal()
+			if spin:
+				var a=orbit_angle+(1.-t)*(3.7+phase*1.4)+layer*.73
+				var radial=Vector2.from_angle(a)
+				center=orbit_center+radial*orbit_radius*(.76+layer*.13+.07*sin(3.*a+phase*TAU))
+				center.y+=flare*(.45-layer*.4+sin(a*2.-phase*PI)*.23)
+				normal=Vector2(radial.x*.43,radial.y).normalized()
+			elif thrust:
+				var wave=sin((t*1.6-phase)*TAU+layer*TAU/3.)
+				center+=normal*flare*(.71+wave*.55)*sign_y*arch
+			else:
+				var ripple=sin(t*11.+phase*TAU+layer)
+				center+=normal*flare*sign_y*arch*(1.12+.21*ripple+(.32 if sweep_kind==&"cleave" else 0.))
+			var w=flare*arch*(.15 if layer==1 else .29)*(.35+.65*t)
+			rails.append(center-normal*w)
+			rails.append(center+normal*w)
+			colors.append(Color(tint,fade*arch*.74))
+			colors.append(Color(edge,fade*arch*.09))
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),strip,rails,colors)
+
 func _draw():
 	var a=sin(PI*phase)
+	if sweep_kind:secondary_trail()
 	var size=Vector2.ONE*flare*3.7
 	draw_texture_rect(glow,Rect2(head-size*.5,size),false,Color(edge,a*.55))
 	for i in 6:

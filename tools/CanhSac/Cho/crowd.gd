@@ -120,10 +120,13 @@ func steer():
 
 func tick(dt,rot):
 	time+=dt
-	proximity-=dt
-	if proximity<=0.:
-		proximity=.125
-		steer()
+	var settings=stage.w.g.settings
+	var walkers=settings.detail>0 and settings.get("crowd",true)
+	if walkers:
+		proximity-=dt
+		if proximity<=0.:
+			proximity=.125
+			steer()
 	steam.set_shader_parameter("clock",time)
 	var count=0
 	var right=Vector2(rot.x.x,rot.x.z)
@@ -133,7 +136,7 @@ func tick(dt,rot):
 	var broken=stage.w.z.ruins.has(Vector2i(553,224))
 	for a in people:
 		if a.route:
-			a.hidden=broken and a.route==bridge_path
+			a.hidden=not walkers or (broken and a.route==bridge_path)
 			if a.hidden:continue
 			var pace=1.
 			if a.kid:

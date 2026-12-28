@@ -243,6 +243,9 @@ const RIDES=["courser","stag","bull","crane","ignis","luan","foxride"]
 # The billboard contains both silhouettes. Scale just the rider around the saddle.
 func rider(p,d,seat):
 	# Only the pose changes. Actual meditation would stop travel and hide the mount.
+	var halo=p.model.realm>=12 and not p.portrait
+	var center=seat+Vector2.UP*26.*Adjust.FIGURE
+	if halo and (d<3 or d>5):p.draw_dao(d,center,50.*Adjust.FIGURE)
 	var lotus=p.model.flying_mount()
 	var cycle=fposmod(p.t/(2.8 if lotus else 1.5),1.)
 	if p.model.song_hanh:
@@ -258,6 +261,7 @@ func rider(p,d,seat):
 		select("ride",d,fposmod(p.t/1.5,1.))
 		rider_top=seat.y-64.*Adjust.FIGURE
 		paint(p,seat+Vector2(0,46*figure_scale)*Adjust.FIGURE,Adjust.FIGURE)
+	if halo and d>=3 and d<=5:p.draw_dao(d,center,50.*Adjust.FIGURE)
 
 func mount(p):
 	var m=p.model

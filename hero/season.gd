@@ -46,11 +46,11 @@ func tick(g,dt):
 	active_left=maxf(0.,active_left-dt)
 
 func pace(g):
-	if g.lv>=100:return "Nhân vật đã đạt cấp 100"
-	if g.lv==cap(g) and g.xp>=NEED[g.lv]:
-		return "Đợi đột phá · %d%% EXP · Công pháp +%d/%d hôm nay"%[100*g.xp/NEED[g.lv],converted,allowance]
-	var rate=600.*MOB[g.lv]/10000./NEED[g.lv]
-	return "600 quái ngang cấp/giờ · %.2f%% cấp/giờ (gốc) · Săn %d%%"%[rate,fatigue()[0]]
+	if g.lv>=MAX_LEVEL:return "Đã đạt cấp 999"
+	if g.lv==cap(g) and g.xp>=need(g.lv):
+		return "%d%% EXP · Công pháp +%d/%d"%[100*g.xp/need(g.lv),converted,allowance]
+	var rate=600.*mob_units(g.lv)/10000./need(g.lv)
+	return "600 quái/h · %.2f%% cấp/h · Săn %d%%"%[rate,fatigue()[0]]
 
 func reset_day(g):
 	var today=day_key(int(Time.get_unix_time_from_system()))
@@ -59,14 +59,14 @@ func reset_day(g):
 	combat_seconds=0.
 	converted=0
 	allowance=0
-	basis=MOB[g.lv] if g.lv>=20 and g.lv<100 else 0
+	basis=mob_units(g.lv) if g.lv>=20 and g.lv<MAX_LEVEL else 0
 	hunts=0
 	claims.clear()
 
 func activity(g,key):
-	if g.lv<20 or g.lv>=100:return
+	if g.lv<20 or g.lv>=MAX_LEVEL:return
 	reset_day(g)
-	if basis==0:basis=MOB[g.lv]
+	if basis==0:basis=mob_units(g.lv)
 	if claims.has(key):return
 	var share={"daily1":5,"daily2":5,"daily3":5,"trial":15,"story":10,"sect":5,"boss":5,"explore":5}[key]
 	claims[key]=true
@@ -95,11 +95,26 @@ func restore(g,d):
 	micro=int(d.get("micro",0))
 	rest=float(d.get("rest",0.))
 
+const MAX_LEVEL=999
+
+static func realm_cap(r):
+	if r<=14:return clampi((r-4)*10,1,100)
+	if r<=24:return 100+20*(r-14)
+	if r<=35:return 300+29*(r-24)
+	return mini(MAX_LEVEL,619+38*(r-35))
+
 func cap(g):
-	return clampi((g.cultivation.realm-4)*10,1,100)
+	return realm_cap(g.cultivation.realm)
 
 func need(level):
-	return NEED[level] if level>0 and level<100 else 0
+	if level<1 or level>=MAX_LEVEL:return 0
+	if level<100:return NEED[level]
+	return roundi(NEED[99]*pow(level/99.,1.12))
+
+# Fixed-point EXP per kill. No new outdoor spawns above the original map band.
+func mob_units(level):
+	if level<100:return MOB[level]
+	return roundi(need(level)*1000000./(1800.+2.*(level-100)))
 
 func guided_target(g,e):
 	if g.story.kind()=="kill"+str(e.get("species")):return true
@@ -112,9 +127,10 @@ func guided_target(g,e):
 
 func kill(g,e):
 	reset_day(g)
-	var delta=delta_pct(int(e.get("level",g.lv))-g.lv)
+	var enemy_level=int(e.get("level",g.lv))
+	var delta=delta_pct(enemy_level-mini(g.lv,100) if enemy_level<=100 else enemy_level-g.lv)
 	e.reward_pct=delta
-	if g.lv>=100 or g.cultivation.realm<5 or delta==0:return 0
+	if g.lv>=MAX_LEVEL or g.cultivation.realm<5 or delta==0:return 0
 	var factor=5 if e.get("k",4)==6 else (3 if e.get("elite",false) else 1)
 	if g.lv<20 and starter_kills<30 and e.get("k",4)!=6 and guided_target(g,e):
 		starter_kills+=1
@@ -123,12 +139,12 @@ func kill(g,e):
 	if g.lv>=20:
 		hunts+=1
 		if hunts<=600:bonus=150
-	var units=micro+MOB[g.lv]*factor*delta*bonus*fatigue()[0]/1000000
+	var units=micro+factor*mob_units(g.lv)*delta*bonus*fatigue()[0]/1000000
 	micro=units%1000000
 	return units/1000000
 
 func on_kill(g,e):
-	if g.lv<20 or g.lv>=100 or e.get("reward_pct",100)==0:return
+	if g.lv<20 or g.lv>=MAX_LEVEL or e.get("reward_pct",100)==0:return
 	if e.k==6:activity(g,"boss")
 	if e.get("story_id","") in ["after","pilgrimage"]:activity(g,"story")
 	if e.get("elite",false) and e.realm>=g.cultivation.realm-1:activity(g,"trial")
@@ -137,25 +153,25 @@ func on_kill(g,e):
 	if hunts>=60:activity(g,"daily3")
 
 func training(g,seconds,pct=25):
-	if g.lv<20 or g.lv>=100 or seconds<=0:return 0
+	if g.lv<20 or g.lv>=MAX_LEVEL or seconds<=0:return 0
 	var previous=g.xp
 	var level=g.lv
-	rest+=seconds*MOB[g.lv]*pct/600000000.
+	rest+=seconds*mob_units(g.lv)*pct/600000000.*(1.+g.gear.stats.get("insight",0.))
 	var gain=floori(rest)
 	rest-=gain
 	if gain>0:gain_xp(g,gain)
 	var credited=g.xp-previous
-	for i in range(level,g.lv):credited+=NEED[i]
+	for i in range(level,g.lv):credited+=need(i)
 	return maxi(0,credited)
 
 func gain_xp(g,amount):
-	if g.lv>=100 or g.cultivation.realm<5:return
+	if g.lv>=MAX_LEVEL or g.cultivation.realm<5:return
 	var previous=g.xp
 	var level=g.lv
 	amount=g.herbalist.reward(amount)
 	g.xp+=amount
-	while g.lv<100:
-		var cost=NEED[g.lv]
+	while g.lv<MAX_LEVEL:
+		var cost=need(g.lv)
 		if g.lv<20 and highest_guide<g.lv:
 			var key=GUIDE[g.lv]
 			if g.story.pos>g.story.index[key] or (g.lv==10 and g.cultivation.foundation>0):
@@ -185,7 +201,7 @@ func gain_xp(g,amount):
 		g.music.play("pick")
 		g.effect("pillar",g.p,1.07,"ffeb96",Vector2.ZERO,98)
 		g.say("Đột phá · Cấp %d"%g.lv)
-	if g.lv==100:g.xp=0
+	if g.lv==MAX_LEVEL:g.xp=0
 	var credited=g.xp-previous
-	for i in range(level,g.lv):credited+=NEED[i]
+	for i in range(level,g.lv):credited+=need(i)
 	if credited>0:g.received("EXP",credited,"ffe386")

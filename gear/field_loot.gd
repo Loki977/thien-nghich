@@ -71,6 +71,7 @@ func click(g,at):
 	return null
 
 func boss_name(g):
+	if g.z.forest:return g.Zones.Kiep.TITLE
 	if g.z.id==2 and g.lair and g.lair.get("title","")=="Huyết Ma sứ giả":return "Huyết Ma sứ giả"
 	return g.z.BOSS_NAMES.get(g.z.id,"Huyền Quy" if g.z.id==1 else "Dực Vệ")
 

@@ -55,16 +55,19 @@ func cast(g,i,source=""):
 	g.face=axis
 	g.qi-=a.mp
 	ready[i]=a.cool*g.gear.cooldown_factor()
+	var elemental=1.+c.element_bonus(g,i)
+	if i==1:ready[i]/=elemental
 	lock=a.duration
 	if i in [2,3]:
 		active={}
 		var launcher=water if i==2 else fire
+		a.damage*=elemental
 		launcher.cast(g,a,target,axis)
 		if i==2 and level==c.MAX_LEVEL and source:water.charge(g,source)
 	else:
 		var at=target.p if target else g.p+axis*REACH[i]*.74
 		active={"id":i,"start":g.p,"axis":axis,"at":at,"level":level,"age":0.,"hit":false,
-			"amount":g.gear.stats.skill*POWER[i]*(1.+.15*(level-1))}
+			"amount":g.gear.stats.skill*POWER[i]*(1.+.15*(level-1))*elemental}
 		if i!=1:
 			g.hero.begin(&"summon",TRAVEL[i],axis)
 			g.hero.spell_motion=600+i

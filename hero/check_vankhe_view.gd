@@ -24,6 +24,9 @@ func settle(g,n=5):
 	await RenderingServer.frame_post_draw
 
 func shot(g,tag,measure=false):
+	# GPUParticles2D continues to move even when the test stops game._process.
+	var snow_speed=g.weather.snow.speed_scale
+	if measure:g.weather.snow.speed_scale=0.
 	await settle(g)
 	var a=root.get_texture().get_image()
 	if not "memory" in OS.get_cmdline_user_args():
@@ -33,12 +36,19 @@ func shot(g,tag,measure=false):
 	# ground seal and shadow by switching only the player billboard off.
 	var player=g.scene.region.player[0]
 	var foot=g.scene.camera.unproject_position(player.global_position)*Vector2(a.get_size())/Vector2(1440,810)
+	var actor=g.scene.region.player
+	var ink=actor[2].get_texture().get_image().get_used_rect()
+	var scale_px=g.scene.region.player_pixel_scale()*a.get_height()/810./actor[1].scale.x
+	var top=foot.y+(ink.position.y-actor[1].position.y)*scale_px
+	var bottom=top+ink.size.y*scale_px
 	player.hide()
 	await RenderingServer.frame_post_draw
 	var b=root.get_texture().get_image()
 	player.show()
+	g.weather.snow.speed_scale=snow_speed
 	var rows=[]
-	for y in range(int(foot.y-a.get_height()*.19),int(foot.y+16)):
+	# Ignore moving background pixels outside the actual projected sprite.
+	for y in range(floori(top)-1,ceili(bottom)+1):
 		var hits=0
 		for x in range(int(foot.x)-27,int(foot.x)+28):
 			var d=a.get_pixel(x,y)-b.get_pixel(x,y)
@@ -177,6 +187,7 @@ func verify(g):
 	check(g.z.id==1 and not r.grove.lens.visible and g.scene.region.grove==null,"exit")
 	g.change_zone(0)
 	check(g.z.field_id==0 and r==g.scene.region and is_equal_approx(r.target_zoom,.81),"return")
+	await check_airspace(g)
 	var pick_error=0.
 	for zoom in [.74,.81,1.52]:
 		r.target_zoom=zoom
@@ -189,6 +200,61 @@ func verify(g):
 	print("VK DONE failures ",errors)
 	quit(int(errors>0))
 
+
+func check_airspace(g):
+	var saved=g.p
+	var origin=g.z.xy(320,215)
+	for dt in [.017,.031]:
+		g.p=origin
+		g.vel=Vector2.ZERO
+		g.path.clear()
+		for i in range(1,21):g.path.append(origin+Vector2.RIGHT*i*g.z.STEP)
+		var steps=[]
+		for i in 20:
+			var before=g.p
+			g.move_player(dt)
+			steps.append(g.p.distance_to(before))
+		check(steps.min()>0. and steps.max()-steps.min()<.1,["steady travel",dt])
+	g.p=saved
+	g.vel=Vector2.ZERO
+	g.path.clear()
+	var river=g.z.xy(553,160)
+	check(not g.traversable(river),"river still blocks walking")
+	for level in [1,2,3]:
+		g.change_height()
+		check(g.flight_level==level,["flight level",level])
+		for route in [[493,160,646,160],[685,267,495,267],[553,288,553,139],[314,348,774,307]]:
+			g.p=g.z.xy(route[0],route[1])
+			g.vel=Vector2.ZERO
+			var goal=g.z.xy(route[2],route[3])
+			g.path=g.travel_path(goal,true)
+			for j in 240:
+				g.move_player(.03)
+				if g.p.distance_to(goal)<1.:break
+			check(g.p.distance_to(goal)<1.,["crossing",level,route])
+	# Right-click the other bank. Check both map picking and movement.
+	g.p=g.z.xy(495,160)
+	g.hero.position=g.p
+	g.cam=g.camera_point()
+	g.scene.position=-g.cam
+	g.scene.refresh(.04)
+	await settle(g,2)
+	var dest=g.z.xy(646,160)
+	var event=InputEventMouseButton.new()
+	event.button_index=MOUSE_BUTTON_RIGHT
+	event.position=g.scene.pin(dest)-g.cam
+	event.pressed=true
+	g._input(event)
+	for j in 90:g.move_player(.03)
+	check(g.p.distance_to(dest)<2.,"right click across river")
+	g.p=river
+	g.change_height()
+	check(g.flight_level==3 and not g.traversable(Vector2(-100,0)),"no river landing or map escape")
+	g.p=saved
+	g.change_height()
+	for i in 24:g.move_player(.04)
+	check(g.flight_level==0 and g.z.valid(g.p) and g.hero.lift==0.,"safe landing")
+	g.scene.refresh(.04)
 
 func release_scene(g):
 	g.set_process(false)

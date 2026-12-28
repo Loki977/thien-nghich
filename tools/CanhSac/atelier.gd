@@ -1,5 +1,6 @@
 extends RefCounted
 const BREEDS=["Huyền Nguyệt","Mật Nhĩ","Lam Tuyết","Đào Yêu","Kim Ly"]
+const PET_STAT=["","accuracy","element_power","crit_resist","insight"]
 const GRADES=["Nguyên bản","Phàm","Linh","Bảo","Địa"]
 const BASE_GEM=["Xích Diệm","Lam Phách","Bích Sinh","Huyền Thiết","Tử Tinh","Kim Nhãn"]
 static var GEM=preload("res://codex_rules.gd").names("gem/",BASE_GEM)
@@ -7,6 +8,13 @@ const SLOT=["Vũ khí","Mũ","Giáp","Quần","Giày","Ngọc bội"]
 const BONUSES=["Công +4%","Phép +4%","Máu +5%","Phòng thủ +5%","Linh lực +5%","Bạo kích +1%"]
 const RATES=[.04,.04,.05,.05,.05,.01]
 const FIELDS=["atk","skill","hp","def","mana","crit"]
+const GEM_EXTRAS=[
+	["penetration","Xuyên giáp",.004],
+	["element_power","Uy lực ngũ hành",.005],
+	["lifesteal","Hút máu",.0015],
+	["damage_reduction","Giảm sát thương",.003],
+	["training_speed","Tốc độ tu luyện",.006],
+	["insight","Ngộ tính",.006]]
 var slot=0
 var picked=0
 var socket=0
@@ -45,6 +53,13 @@ func breed(d):
 func limit(g,i):
 	return clampi(int(g.gear.kit.gear[i])-1,0,3)
 
+static func gem_extra(i):
+	var extra=GEM_EXTRAS[i]
+	return "%s +%.2f%%"%[extra[1],extra[2]*100.]
+
+func pet_bonus(pet):
+	return (int(pet.type)+mini(10,int(pet.xp/100.)))*.001
+
 func stats(g,d,v):
 	var totals=[0,0,0,0,0,0]
 	for i in 6:
@@ -57,11 +72,15 @@ func stats(g,d,v):
 		if not totals[j]:continue
 		if j==5:v.crit+=totals[j]*RATES[j]
 		else:v[FIELDS[j]]*=1.+totals[j]*RATES[j]
+		var extra=GEM_EXTRAS[j]
+		v[extra[0]]=v.get(extra[0],0.)+totals[j]*extra[2]
 	if g.gear.feature("pet") and d.active_pet>=0:
 		var pet=d.pets[int(d.active_pet)]
 		var factor=1.+pet.type*.04+int(pet.xp/100.)*.01
 		v.pet_hp*=factor
 		v.pet_atk*=factor
+		var key=PET_STAT[int(pet.type)]
+		if key:v[key]=v.get(key,0.)+pet_bonus(pet)
 	if d.buffs.has("spirit"):v.mp_regen*=1.3
 
 func change(g,d,op,i):

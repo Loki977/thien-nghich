@@ -46,8 +46,9 @@ func release(g,e):
 			g.dash=0.
 			g.vel=Vector2.ZERO
 			charmed=true
-			e.a.guard_pose.gaze=2.22
-			effects.append({"power":e.get("cast_power",1.),"type":0,"age":0.,"next":0.,"end":2.22})
+			var duration=2.22*Rules.control_scale(g.gear.stats)
+			e.a.guard_pose.gaze=duration
+			effects.append({"power":e.get("cast_power",1.),"type":0,"age":0.,"next":0.,"end":duration})
 			g.music.play("chime",-8.,.7)
 			g.show_text(g.p-Vector2(0,100),"Mê Hồn","ffc1ee")
 		1:
@@ -120,12 +121,12 @@ func tick(g,dt):
 					var reach=f.r if f.next==0. else 23.
 					if Rules.inside_lane(g.p,f.a,f.b,reach):g.hurt(e.damage*f.power*(.57 if f.next==0. else .2),e)
 					if g.pet.live() and Rules.inside_lane(g.pet.p,f.a,f.b,reach):
-						g.pet.hurt(e.damage*f.power*.24*g.enemy_scale(e))
+						g.pet.hurt(e.damage*f.power*.24*g.enemy_scale(e),e)
 					f.next=f.age+.31
 
 func damage(g,e,point,radius,power):
 	if Rules.inside_circle(g.p,point,radius):g.hurt(e.damage*power,e)
-	if g.pet.live() and Rules.inside_circle(g.pet.p,point,radius):g.pet.hurt(e.damage*power*g.enemy_scale(e))
+	if g.pet.live() and Rules.inside_circle(g.pet.p,point,radius):g.pet.hurt(e.damage*power*g.enemy_scale(e),e)
 
 func paint(w,g):
 	var e=g.lair

@@ -6,8 +6,12 @@ if not exist "%godot%" (
   where godot >nul 2>&1 || (echo Can Godot 4.7.2 & pause & exit /b 1)
   set "godot=godot"
 )
-if not exist ".godot\imported\relics.png-*.ctex" (
+set "need_import="
+if not exist ".godot\imported\relics.png-*.ctex" set "need_import=1"
+if not exist ".godot\imported\joints.png-*.ctex" set "need_import=1"
+if not exist ".godot\imported\blood.png-*.ctex" set "need_import=1"
+if defined need_import (
   start "" /wait "%godot%" --headless --path "%~dp0." --import
   if errorlevel 1 exit /b 1
 )
-start "" "%godot%" --path "%~dp0." --resolution 1440x810 --script res://tools/CanhSac/codex.gd
+start "" "%godot%" --path "%~dp0." --resolution 1440x810 --script res://tools/CanhSac/codex.gd -- %*

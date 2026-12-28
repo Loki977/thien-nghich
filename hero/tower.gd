@@ -12,6 +12,9 @@ const WEIGHTS=[450,260,150,80,40,15,5] # Phần nghìn, cùng thứ tự với k
 const ATTR=["Công & thuật","Sinh lực","Phòng thủ"]
 const FIXED=[1.,6.,.5]
 const RELATIVE=[.6,.6,1.2]
+const EXTRA=[
+	["accuracy","Chính xác"],["evasion","Né tránh"],["crit_resist","Kháng bạo kích"],
+	["crit_damage","ST bạo kích"],["control_resist","Kháng khống chế"],["crit_reduction","Giảm ST bạo kích"]]
 const PCT_CHANCE=20
 const GUARDS=["Huyền Giáp","Yêu Hồ","Thạch Linh","Phong Lang","Quỷ Tướng"]
 const BOSSES=["Huyết Nha","Bích Xà","Thiên Mục","Ma Viên","Lôi Giao","Quỷ Vương","U Phượng","Cửu Đầu","Thiên Ma"]
@@ -59,6 +62,19 @@ static func value(gem):
 static func label(gem):
 	return "+%.2f"%value(gem)+("%" if gem.pct else "")
 
+static func extra_index(gem):
+	return gem.stat+(3 if gem.pct else 0)
+
+# Mỗi điểm bằng 0,01%. Cộng nguyên trước khi đổi sang tỷ lệ để khớp số trên bảng khảm.
+static func extra_points(gem):
+	return (gem.grade+gem.level)*(4 if gem.main else 1)
+
+static func extra_label(i,points):
+	return "%s +%.2f%%"%[EXTRA[i][1],points*.01]
+
+static func gem_extra(gem):
+	return extra_label(extra_index(gem),extra_points(gem))
+
 static func cost(gem):
 	return 0 if gem.level>=COST.size() else COST[gem.level]*(2 if gem.main else 1)
 
@@ -90,40 +106,45 @@ static func take_one(d,index):
 	else:row.qty=int(row.qty)-1
 	return single
 
-func active_count(g):
-	if not g.gear.feature("tower") or not g.hunts.has("demon_tower"):return 0
+func totals(g):
+	var gems={"active":0,"flat":[0.,0.,0.],"pct":[0.,0.,0.],"extra":[0,0,0,0,0,0]}
+	if not g.gear.feature("tower") or not g.hunts.has("demon_tower"):return gems
 	var slots=state(g).slots
-	var active=0
 	for key in slots:
 		var i=int(key)
-		if i>=0 and i<SLOTS and slot_level(i)<=g.lv and main_slot(i)==slots[key].main:active+=1
-	return active
+		var gem=slots[key]
+		if i<0 or i>=SLOTS or slot_level(i)>g.lv or main_slot(i)!=gem.main:continue
+		gems.active+=1
+		var base=gems.pct if gem.pct else gems.flat
+		base[gem.stat]+=value(gem)
+		gems.extra[extra_index(gem)]+=extra_points(gem)
+	var milestone=(gems.active/10)*MILESTONE_STAT
+	for i in gems.pct.size():gems.pct[i]+=milestone
+	return gems
+
+func active_count(g):
+	return totals(g).active
 
 func power_bonus(g,total):
 	return roundi(total*(active_count(g)/10)*MILESTONE_CP*.01)
 
 func bonuses(g,pct=true):
-	var bonus=[0.,0.,0.]
-	if not g.gear.feature("tower") or not g.hunts.has("demon_tower"):return bonus
-	var d=state(g)
-	for key in d.slots:
-		var i=int(key)
-		var gem=d.slots[key]
-		if i>=0 and i<SLOTS and slot_level(i)<=g.lv and main_slot(i)==gem.main and gem.pct==pct:
-			bonus[gem.stat]+=value(gem)
-	if pct:
-		var extra=(active_count(g)/10)*MILESTONE_STAT
-		for i in bonus.size():bonus[i]+=extra
-	return bonus
+	var gems=totals(g)
+	return gems.pct if pct else gems.flat
 
 func stats(g,v):
 	if not g.gear.feature("tower"):return
-	var b=bonuses(g)
-	var flat=bonuses(g,false)
+	var gems=totals(g)
+	var b=gems.pct
+	var flat=gems.flat
 	v.atk=(v.atk+flat[0])*(1.+b[0]*.01)
 	v.skill=(v.skill+flat[0])*(1.+b[0]*.01)
 	v.hp=(v.hp+flat[1])*(1.+b[1]*.01)
 	v.def=(v.def+flat[2])*(1.+b[2]*.01)
+	for i in EXTRA.size():
+		if gems.extra[i]:
+			var field=EXTRA[i][0]
+			v[field]=v.get(field,0.)+gems.extra[i]*.0001
 
 func socket(g,action,i,bag_id=-1):
 	if busy() or not g.gear.feature("tower") or i<0 or i>=SLOTS or g.lv<slot_level(i):return "Lỗ khảm chưa mở"

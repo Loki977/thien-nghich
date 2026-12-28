@@ -137,7 +137,7 @@ func quest(g,to):
 
 func clear_dungeon(g):
 	award(g,"dungeon")
-	var key=("realm_"+str(g.z.id)) if g.z.id>=6 else "dungeon_3" if g.z.id==2 else "dungeon_4"
+	var key=("realm_"+str(g.z.field_id)) if g.z.field_id>=6 else "dungeon_3" if g.z.id==2 else "dungeon_4"
 	var source=g.z.field_name()
 	log_entry(source,"Quặng Sao ×3  ·  70 xu")
 	if key in claimed:return []

@@ -29,7 +29,7 @@ func ledger(g):
 func reason(g):
 	if active:return "Đang trong bí cảnh"
 	if g.z.field_id not in g.Zones.SAFE_AREAS:return "Hãy về khu an toàn trước"
-	if g.lv>=100:return "Đã đạt cấp tối đa"
+	if g.lv>=g.season.MAX_LEVEL:return "Đã đạt cấp tối đa"
 	if g.cultivation.realm<tier:return "Chưa đạt cảnh giới"
 	if g.lv==g.season.cap(g) and g.xp>=g.need()*3/2:return "EXP đã đầy · Đột phá trước khi vào"
 	var d=ledger(g)
@@ -40,7 +40,7 @@ func reason(g):
 
 func reward(g):
 	# Lock the budget at entry. Reducing difficulty cannot increase income.
-	var gap=maxi(0,g.cultivation.realm-tier)
+	var gap=maxi(0,mini(g.cultivation.realm,14)-tier)
 	return roundi(g.need()*.12*RATE[bottle]/(10.*(1+gap)))
 
 func command(g,action):

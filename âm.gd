@@ -15,7 +15,7 @@ var muted = false:
 		score.adjust(value,mix.get("music",65),mix.get("effects",80))
 		if value:
 			for node in get_children():
-				if node is AudioStreamPlayer and node!=forest and node!=calls:node.queue_free()
+				if (node is AudioStreamPlayer or node is AudioStreamPlayer2D) and node!=forest and node!=calls:node.queue_free()
 			calls.silence()
 		if is_instance_valid(forest):forest.stream_paused=value
 
@@ -70,6 +70,13 @@ func _ready():
 	for cue in guardian_sounds:
 		banks[cue]=synth(cue,0.,guardian_sounds[cue])
 	banks["claw"]=synth("claw",0.,.29)
+	banks["kiep_heart"]=synth("kiep_heart",0.,.56)
+	banks["kiep_slam"]=synth("kiep_slam",0.,.48)
+	banks["kiep_mantra"]=synth("kiep_mantra",0.,3.35)
+	banks["kiep_lift"]=synth("kiep_lift",0.,1.58)
+	banks["kiep_chain"]=synth("kiep_chain",0.,1.19)
+	banks["kiep_bone"]=synth("kiep_bone",0.,.53)
+	banks["kiep_pierce"]=synth("kiep_pierce",0.,.32)
 	weapon_fx.prepare(banks)
 
 func synth(key,hz,duration):
@@ -95,6 +102,34 @@ func synth(key,hz,duration):
 				v=(throat*.54+rasp)*(.76+.24*cos(t*32.))
 				if howl:v+=sin(phase*.56)*.48+noise*.57
 				else:v*=smoothstep(0.,.17,t)
+			"kiep_lift":
+				var gust=sin(PI*u)*smoothstep(.0,.24,u)
+				var drag=TAU*t*(45.+63.*u)+sin(t*18.)*.4
+				v=gust*(sin(drag)+.54*sin(drag*1.99)+noise*(1.15+.49*sin(t*24.)))
+			"kiep_chain":
+				var tap=floori(t/.084)
+				var clink=fposmod(t,.084)
+				var metal=TAU*clink*(890.+fmod(tap*137.,318.))
+				v=(sin(metal)+sin(metal*2.415)*.44+noise*1.6)*exp(-clink*61.)
+				v+=sin(TAU*t*82.)*exp(-7.*absf(t-.39))
+			"kiep_bone":
+				var zip=TAU*t*(990.-426.*u)+sin(73.*t)*1.32
+				v=sin(PI*u)*(noise*1.96+.46*sin(zip)+.24*sin(zip*.49))
+			"kiep_pierce":
+				v=(noise*2.6+.59*sin(t*8107.))*exp(-51.*t)
+				v+=sin(TAU*t*(123.-67.*u))*exp(-14.*t)+noise*.65*exp(-62.*absf(t-.079))
+			"kiep_heart":
+				var at=t if t<.185 else t-.185
+				v=(sin(TAU*(51.*at+1.-exp(-26.*at)))+.2*sin(640.*at))*exp(-21.*at)
+			"kiep_slam":
+				var low=TAU*39.*t+28.*(1.-exp(-46.*t))
+				v=(1.75*sin(low)+.52*sin(low*1.97))*exp(-6.2*t)
+				v+=(noise*2.6+.38*sin(2540.*t))*exp(-25.*t)
+			"kiep_mantra":
+				for voice in [73.4,74.2,109.8]:
+					var note=TAU*voice*t+.13*sin(t*15.+voice)
+					var vowel=.37*sin(note)+.28*sin(note*2.)+.14*sin(note*4.)+.06*sin(note*7.)
+					v+=vowel*smoothstep(0.,.27,t)*(.69+.31*sin(t*3.7))
 			"quy_step":
 				var phase=TAU*47.*t+9.*(1.-exp(-42.*t))
 				v=(sin(phase)+.6*sin(phase*1.97))*exp(-7.*t)
@@ -204,7 +239,7 @@ func attack(combo: int,blade=true):
 		play("blade1" if combo%2 else "blade2",-5.,rng.randf_range(.92,1.15))
 		play("steel" if combo==0 else "clang",-13.,rng.randf_range(.88,1.1))
 
-func play(key,db=-6.0,speed=1.0):
+func play(key,db=-6.0,speed=1.0,screen=null):
 	if muted or not banks.has(key) or DisplayServer.get_name()=="headless": return
 	if key is String and key=="hit":
 		if hit_cooldown>0.:return
@@ -212,7 +247,11 @@ func play(key,db=-6.0,speed=1.0):
 	if key is String and key=="pick":
 		if pickup_cooldown>0.:return
 		pickup_cooldown=.14
-	var player=AudioStreamPlayer.new()
+	var player=AudioStreamPlayer.new() if screen==null else AudioStreamPlayer2D.new()
+	if screen!=null:
+		player.position=screen
+		player.max_distance=3200.
+		player.panning_strength=1.45
 	add_child(player)
 	player.stream=banks[key]
 	var category="music" if key is int else ("nature" if key in ["bird","birdsong","hare","deer","goat"] or str(key).begins_with("beast") else "effects")

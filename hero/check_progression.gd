@@ -27,6 +27,50 @@ func amount(d,main):
 		if row.main==main:total+=int(row.get("qty",1))
 	return total
 
+func check_gems(g):
+	var base={"atk":100.,"skill":100.,"hp":100.,"def":100.,"mana":100.,"crit":.03,"crit_damage":.05}
+	var a=g.boutique.shop.atelier
+	var d={"sockets":[[0,1,2],[],[],[],[],[]],"wear":[100,0,0,0,0,0],"active_pet":-1,"buffs":{}}
+	var k=g.gear.kit
+	var old=k.worn(0)
+	k.set_worn(0,Vector2i(0,k.pack(5,25)))
+	var v=base.duplicate()
+	a.stats(g,d,v)
+	check(is_equal_approx(v.atk,104.) and is_equal_approx(v.get("penetration",0.),.004) and is_equal_approx(v.get("element_power",0.),.005) and is_equal_approx(v.get("lifesteal",0.),.0015),"F7 công, ngũ hành, hút máu")
+	d.sockets[0]=[3,4,5]
+	v=base.duplicate()
+	a.stats(g,d,v)
+	check(is_equal_approx(v.crit,.04) and is_equal_approx(v.get("damage_reduction",0.),.003) and is_equal_approx(v.get("training_speed",0.),.006) and is_equal_approx(v.get("insight",0.),.006),"F7 thủ, tu luyện, ngộ tính")
+	k.set_worn(0,Vector2i(0,k.pack(2,25)))
+	v=base.duplicate()
+	a.stats(g,d,v)
+	check(is_equal_approx(v.get("damage_reduction",0.),.003) and v.get("training_speed",0.)==0. and v.crit==base.crit and v.get("insight",0.)==0.,"F7 hạ phẩm chỉ tính lỗ đầu")
+	d.wear[0]=0
+	v=base.duplicate()
+	a.stats(g,d,v)
+	check(v==base,"F7 hết độ bền ngừng cả hai chỉ số")
+	k.set_worn(0,old)
+	var t=g.tower
+	var tower=t.state(g)
+	var saved=tower.slots
+	tower.slots={}
+	for i in 6:tower.slots[str(i)]={"stat":i%3,"level":1,"grade":0,"pct":i>=3,"main":false}
+	v=base.duplicate()
+	t.stats(g,v)
+	for key in ["accuracy","evasion","crit_resist","crit_damage","control_resist","crit_reduction"]:
+		check(is_equal_approx(v.get(key,0.)-base.get(key,0.),.0001),"F12 cộng đúng một lần "+key)
+	for i in 90:tower.slots[str(i)]={"stat":0,"level":5,"grade":6,"pct":true,"main":i%10==9}
+	v=base.duplicate()
+	t.stats(g,v)
+	check(is_equal_approx(v.crit_damage,.1787),"F12 tối đa 81 ngọc phụ và 9 ngọc chính")
+	var level=g.lv
+	g.lv=39
+	v=base.duplicate()
+	t.stats(g,v)
+	check(v==base,"F12 tụt cấp ngừng cả hai chỉ số")
+	g.lv=level
+	tower.slots=saved
+
 func verify(g):
 	await process_frame
 	g.set_process(false)
@@ -303,6 +347,7 @@ func verify(g):
 	check(t.active_count(g)==90 and pr.journey.total>reduced,"khảm lại phục hồi mốc 90")
 	# Ngay cả khi chưa khảm, chọn viên dư sẽ không tự tách.
 	check(t.split(g,-1).length()>0 and d.slots.size()==90,"không tách nhầm ngọc đang dùng")
+	check_gems(g)
 	await release_scene(g)
 	print("PROGRESSION ", "FAIL" if errors else "PASS", " errors=",errors)
 	quit(int(errors>0))

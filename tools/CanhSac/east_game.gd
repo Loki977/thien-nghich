@@ -58,6 +58,9 @@ func recall():
 	if not arts.solar and not fox.charmed:super()
 
 func _input(event):
+	if chain_scene():
+		alt_pending=false
+		return
 	# Trigger only a standalone Alt tap. Preserve Alt+Enter and focus changes.
 	if event is InputEventKey and not event.echo:
 		if event.keycode==KEY_ALT:

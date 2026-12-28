@@ -3,6 +3,7 @@ render_mode unshaded, blend_mix;
 
 uniform float phase;
 uniform bool armed;
+uniform bool thrust;
 
 float grain(vec2 p) {
 	vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -42,6 +43,14 @@ void fragment() {
 	float alpha=max(max(.73*edge,core),max(wisps,filament))+.63*bloom;
 	vec3 ink=mix(pow(COLOR.rgb,vec3(2.1))*.61,COLOR.rgb*1.2,1.-smoothstep(.25,1.1,cut));
 	ink=mix(ink,vec3(1.,1.,.99),max(core,.8*filament));
+	if(armed){
+		float ribbon=sin(x*13.-phase*9.+mist*.8)*profile;
+		float ridge=thrust ? y-.27*ribbon : y+.46*profile+.13*ribbon;
+		float silk=(1.-smoothstep(.025,.105,abs(ridge)))*smoothstep(.03,.54,x);
+		float tip=exp(-12.*abs(1.-x)-2.*abs(y));
+		ink=mix(ink,vec3(.96,1.,1.),min(1.,silk*.8+tip));
+		alpha=max(alpha,silk*.87+tip*.8);
+	}
 	float cap=armed ? 1. : 1.-smoothstep(.987,1.,x);
 	COLOR=vec4(ink,clamp(alpha,0.,1.)*fade*smoothstep(0.,.26,x)*cap);
 }

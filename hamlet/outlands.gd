@@ -5,6 +5,29 @@ extends "res://hamlet/vankhe.gd"
 var zone
 var village
 var field_soil
+var forest_stage
+
+func boss_impact(a,radius,b=null,cone=null):
+	var scale_xz=Vector2(L.S,L.S*D)
+	var start=a/scale_xz
+	destroy_line(start,start if b==null else b/scale_xz,radius/L.S,true,cone)
+
+func ground_crater():
+	if forest_stage and is_instance_valid(forest_stage.hole):return forest_stage.hole
+	return super.ground_crater()
+
+func set_view(dt):
+	if forest_stage:forest_stage.update_hole(self,w.g)
+	super.set_view(dt)
+	if forest_stage:forest_stage.update(self,w.g,dt)
+
+func set_active(on):
+	if not on and chain_view!=null:
+		cam.basis=chain_view
+		chain_view=null
+	super.set_active(on)
+	if forest_stage and not on:forest_stage.stop()
+
 var unit=1.
 var autumn=false
 var routes=[]
@@ -15,7 +38,12 @@ const MEADOW={
 	2:["246558","97c760","6198af"],
 	6:["52394a","b79b54","97534a"],
 	7:["28476a","77b9aa","689ec9"],
-	8:["403866","78ae89","8967ac"]
+	8:["403866","78ae89","8967ac"],
+	9:["135349","94cc76","80ae91"],
+	10:["174d66","68bbaa","75a8ce"],
+	11:["273454","719883","69819f"],
+	12:["342e52","977989","5c6eaa"],
+	13:["335965","b9c789","9d8eb0"]
 }
 
 # Bin the curve segments once. Terrain vertices and plants use the same road edge.
@@ -56,10 +84,15 @@ func create(scene):
 	autumn=zone.id==1
 	cam=w.camera
 	prepare()
+	if not zone.settlement() and not zone.forest:
+		sun.light_color=Color("ffe5b9")
+		sun.shadow_opacity=.5
+		env.environment.ambient_light_color=Color("99bfdc")
 	rng.seed=41371+zone.field_id
 	if zone.forest or zone.settlement():settlement_ground()
 	elif zone.id==5:estate_ground()
 	else:nature()
+	if not zone.settlement():preload("res://hamlet/wild_landmarks.gd").new().build(self)
 	for m in liquids:
 		m.set_shader_parameter("field_scale",unit if autumn else 0.)
 		if autumn:m.set_shader_parameter("cascade_base",Vector2(309*unit,52*unit/D+22.)/8.)
@@ -83,6 +116,8 @@ func bridge_lift(x):
 	return L.arch_height(x-305.,66.,14.)
 
 func deck_hint(x,z):
+	if zone.port or (zone.city and zone.city.bridge(Vector2(x,z)/unit)):
+		return village.surface(x/unit,z/unit,true)
 	if zone.forest:
 		# Start over the landing. A ray at water level can pass behind the top step.
 		if absf(x/unit-466.)<6. and z/unit>199. and z/unit<227.:
@@ -117,6 +152,7 @@ func water_margin(x,z):
 
 func terrain_height(x,z):
 	var y=village.surface(x,z,false) if village else walk_height(x,z)
+	if zone.settlement():return y
 	if autumn and x>239 and x<372 and (abs(z-zone.crossing(x,0))<12. or abs(z-zone.crossing(x,1))<13.):
 		y=0.
 	var bank=water_margin(x,z)
@@ -185,6 +221,8 @@ func nature():
 	if zone.id>=6 or zone.field_id>=9:routes=zone.roads
 	elif zone.id==2:routes.append([[580,227],[571,215]])
 	for route in routes:add_route(route)
+	if zone.field_id in zone.OVERLOOKS:add_route(zone.OVERLOOKS[zone.field_id])
+	if zone.field_id in zone.LAKE_PATHS:add_route(zone.LAKE_PATHS[zone.field_id])
 	ground_mesh()
 	water(Vector3(319*unit,river_y,204*unit/D),Vector2(1100*unit,1290*unit))
 	ridges()
@@ -204,7 +242,7 @@ func nature():
 		field_pagoda(445,19,6,1.4)
 	else:
 		if zone.id>=6:
-			cascade(zone.basin.x,zone.basin.y-11.,86.+zone.id*4.,90.)
+			if zone.field_id!=6:cascade(zone.basin.x,zone.basin.y-11.,86.+zone.id*4.,90.)
 			for n in range(2,zone.id-2):
 				var q=zone.BOSS_SITES[zone.id]+Vector2.from_angle(n*1.6)*65.
 				field_pagoda(q.x,q.y,3+n,.72)
@@ -233,8 +271,10 @@ func nature():
 	for gate in zone.gates:
 		var q=gate.p/zone.s
 		gateway(q.x,q.y,gate.dest)
-	riverbank()
+	if zone.field_id!=6:riverbank()
 	foliage()
+	if zone.field_id in zone.OVERLOOKS:overlook(zone.OVERLOOKS[zone.field_id][-1])
+	zone.habitat.banks(self)
 	tower_gardens()
 	if autumn:
 		autumn_banks()
@@ -340,30 +380,33 @@ func ground_mesh():
 	var normals=PackedVector3Array()
 	var indices=PackedInt32Array()
 	var road_uv=PackedVector2Array()
-	var nx=267
-	var tones=MEADOW.get(zone.id,MEADOW[2])
+	# Whole 38 x 36-cell patches, with a skirt beyond the plan for the inclined camera.
+	var extent=zone.bounds/zone.s
+	var nx=maxi(7,ceili((extent.x+154.)/114.))*38+1
+	var nz=maxi(5,ceili((extent.y+137.)/108.))*36+1
+	var tones=MEADOW.get(zone.field_id,MEADOW[2])
 	var deep=Color(tones[0])
 	var sunlit=Color(tones[1])
 	var clearing=Color(tones[2])
 	var other=Color("b8a250" if autumn else "678648")
 	var base=Color("657f48" if autumn else "276953")
-	for j in 181:
-		var z=j*3.-70
+	var town=zone.settlement()
+	var wilderness=zone.id!=5
+	for j in nz:
+		var z:float=j*3.-70
 		for i in nx:
-			var x=i*3.-80
-			var y=terrain_height(x,z)
+			var x:float=i*3.-80
+			var y=village.surface(x,z,false) if town else terrain_height(x,z)
 			pos.append(Vector3(x*unit,y,z*unit/D))
 			var pattern=.47+.19*sin(.05*x+.08*z)+.12*cos(.19*z-.11*x)+.13*sin(.25*x)*cos(.14*z)
-			var c=base.lerp(other,pattern)
-			if water_margin(x,z)<1.: c=Color("807368" if autumn else "427674")
-			if village:c=village.soil(x,z,pattern)
-			if y>48: c=Color("526956")
-			if zone.id!=5:
+			var c:Color
+			if wilderness:
 				var q=Vector2(x,z)
 				var band=sin(x*.044+z*.017)*.14+cos(z*.071-x*.031)*.12
 				if autumn:
 					var gold=smoothstep(.2,.78,z/400.+band+.1*sin(x*.03))
 					c=Color("468454").lerp(Color("abbb55"),pattern).lerp(Color("e6b957"),gold*.79)
+					if zone.field_id==11:c=deep.lerp(sunlit,clampf(pattern+band,0.,1.))
 					var d=((q-zone.BOSS_SITES[1])/Vector2(1.,D)).length()
 					var shade=Color("243245").lerp(Color("64758a"),pattern)
 					var vein=pow(maxf(0.,cos(d*.6+band*4.+sin(x*.7))),9.)
@@ -375,26 +418,36 @@ func ground_mesh():
 				if water_margin(x,z)<1.:c=Color("567e6a")
 				var fade=1.-smoothstep(26.,55.,q.distance_to(zone.BOSS_SITES[1])) if autumn else 0.
 				road_uv.append(Vector2(road_distance(q)+fade*9.,band))
-			if zone.settlement():road_uv.append(Vector2(road_distance(Vector2(x,z)),water_margin(x,z)))
+			else:
+				if village:c=village.soil(x,z,pattern)
+				else:c=Color("427674") if water_margin(x,z)<1. else base.lerp(other,pattern)
+				if y>48:c=Color("526956")
+				if town:road_uv.append(Vector2(road_distance(Vector2(x,z)),water_margin(x,z)))
 			cols.append(vary(c,.023))
 	for n in pos.size():
 		var dz=pos[n+nx if n+nx<pos.size() else n]-pos[n-nx if n>=nx else n]
 		var dx=pos[n+1 if (n+1)%nx else n]-pos[n-1 if n%nx else n]
 		normals.append(dz.cross(dx).normalized())
 	var meadow=village.meadow.ground if zone.settlement() else materials[3]
+	if zone.forest:
+		forest_stage=load("res://art/kiep_chu/stage.gd").new()
+		meadow=meadow.duplicate()
+		field_soil=meadow
+		materials.append(meadow)
 	if zone.id!=5:
 		meadow=materials[3].duplicate()
 		meadow.set_shader_parameter("family",8)
+		zone.habitat.paint(self,meadow)
 		materials.append(meadow)
 		field_soil=meadow
-	# 7 x 5 tiles share the same topology and edge normals. Cull off-camera soil.
+	# Tiles share the same topology and edge normals. Cull off-camera soil.
 	for y in 36:
 		for x in 38:
 			var n=y*39+x
 			indices.append_array([n,n+1,n+40,n+40,n+39,n])
 	arr[Mesh.ARRAY_INDEX]=indices
-	for y in range(0,180,36):
-		for x in range(0,266,38):
+	for y in range(0,nz-1,36):
+		for x in range(0,nx-1,38):
 			var v=PackedVector3Array()
 			var ns=PackedVector3Array()
 			var cs=PackedColorArray()
@@ -770,7 +823,7 @@ func foliage():
 		var arc=arcs[i]
 		var normal=(arc[1]-arc[0]).normalized().orthogonal()
 		var q=arc[0]+normal*rng.randf_range(15.,30.)*(1. if i%8==1 else -1.)
-		if road_distance(q)<12. or not zone.valid(q*zone.s) or water_margin(q.x,q.y)<2.:continue
+		if road_distance(q)<12. or not zone.valid(q*zone.s) or water_margin(q.x,q.y)<2. or zone.habitat.at(q):continue
 		if autumn and absf(q.x-305.)<70.:continue
 		if q.distance_to(zone.BOSS_SITES[zone.id])<34.:continue
 		banks.append(q)
@@ -783,7 +836,7 @@ func foliage():
 		if q.distance_to(zone.BOSS_SITES[zone.id])<80.:tone=[0,2,4][i%3]
 		for j in rng.randi_range(3,8):
 			var p=q+Vector2.from_angle(j*2.4)*Vector2(1.,.62)*rng.randf_range(5.,18.)
-			if road_distance(p)<7. or water_margin(p.x,p.y)<1.:continue
+			if road_distance(p)<7. or water_margin(p.x,p.y)<1. or zone.habitat.at(p):continue
 			if not tower_clearance(p) or p.distance_to(zone.BOSS_SITES[zone.id])<32. or (i>=banks.size() and j>3):continue
 			if not Geometry2D.is_point_in_polygon(p*zone.s,zone.outline):continue
 			if autumn and absf(p.x-305.)<68. and (p.y<122. or p.y>264.):continue
@@ -795,11 +848,11 @@ func foliage():
 			var cell=Vector2i(column,row)
 			for i in (420 if autumn else 248):
 				var q=(Vector2(cell)+Vector2(rng.randf(),rng.randf()))*80.
-				if road_distance(q)<7. or water_margin(q.x,q.y)<1.:continue
+				if road_distance(q)<7. or water_margin(q.x,q.y)<1. or zone.habitat.at(q):continue
 				if not Geometry2D.is_point_in_polygon(q*zone.s,zone.outline):continue
 				if autumn and absf(q.x-305.)<68. and (q.y<122. or q.y>264.):continue
 				var lush=.5+.25*sin(q.x*.14+q.y*.11)+.24*cos(q.y*.27-q.x*.027)
-				var gold=autumn and q.y>210.+sin(q.x*.057)*36.
+				var gold=zone.field_id==1 and q.y>210.+sin(q.x*.057)*36.
 				var tone=Color("91814b" if gold else "3f7654").lerp(Color("dfc680" if gold else "91b578"),lush)
 				if autumn:
 					var basin=((q-zone.BOSS_SITES[1])/Vector2(1.,D)).length()
@@ -819,22 +872,56 @@ func foliage():
 			wildflowers.populate(self,cell)
 			finish_patch()
 
+func overlook(end):
+	var save=origin
+	origin=Transform3D.IDENTITY
+	var center=Vector2(end[0],end[1])
+	var tones=preload("res://hamlet/wildflowers.gd").PALETTE[zone.field_id]
+	# A stone terrace in a crescent of flowers. Keep the front open to the camera.
+	for i in 13:
+		var a=PI+i*PI/12.
+		var q=center+Vector2.from_angle(a)*Vector2(20.,11.)
+		if not zone.valid(q*zone.s) or road_distance(q)<8.:continue
+		var foot=pt(q.x,q.y,-.55)
+		var s=rng.randf_range(.82,1.32)
+		orb(foot,Vector3(7.,2.,5.)*s,vary("5c7069"),3)
+		orb(foot+Vector3.UP*1.6*s,Vector3(6.,1.,4.)*s,vary("97a293"),3)
+		if i in [2,10]:
+			post(foot,foot+Vector3.UP*12.,2.3,"46505b",3)
+			for y in [2.,12.,19.]:block(foot+Vector3.UP*y,Vector3(8.,1.8,8.),"846b54",.1,3)
+			orb(foot+Vector3.UP*15.4,Vector3(2.7,3.1,2.7),tones[1],4)
+			post(foot+Vector3.UP*19.,foot+Vector3.UP*23.,4.6,"285454",0,true)
+		for j in 5:
+			var bed=q+Vector2.from_angle(j*2.4)*Vector2(4.,3.)
+			bouquet(bed,(zone.field_id+i/3)%9,pt(bed.x,bed.y,-.25),1.24)
+		if i%3==0:shrub(q+Vector2(0,-3.),1.04,zone.field_id%5)
+	for j in 4:
+		var q=center+Vector2(-8.+5.*j,-13.+sin(j)*1.3)
+		var base=pt(q.x,q.y,-1.)
+		var top=base+Vector3(2.*j-3.,12.+11.*sin(j*1.04),-1.)
+		post(base,top,4.5,"446167",6,true)
+		orb(top,Vector3(1.2,1.9,1.2),tones[1],4)
+	finish_patch()
+	sunlight.place(self,pt(center.x,center.y),110.)
+	origin=save
+
 func map(h,rect):
 	h.draw_rect(rect,Color("273f4a"))
 	h.draw_colored_polygon(mapped(rect),Color("947d40" if autumn else "36735e"))
-	var f=rect.size/Vector2(640,400)
-	if zone.city:
-		for bank in [zone.city.river,zone.city.lake,zone.city.courts.pool]:
+	var f=rect.size*zone.s/zone.bounds
+	if zone.settlement():
+		for bank in village.water_shapes():
 			var polygon=PackedVector2Array()
 			for q in bank:polygon.append(rect.position+q*f)
-			h.draw_colored_polygon(polygon,Color("287986"))
+			for shape in Geometry2D.intersect_polygons(mapped(rect),polygon):
+				h.draw_colored_polygon(shape,Color("287986"))
 	if zone.forest:
 		for bank in [village.shore,village.pond]:
 			var shape=PackedVector2Array()
 			for q in bank:shape.append(rect.position+q*f)
 			for part in Geometry2D.intersect_polygons(mapped(rect),shape):h.draw_colored_polygon(part,Color("17415b"))
 	for pair in arcs:
-		h.draw_line(rect.position+pair[0]*f,rect.position+pair[1]*f,"dbbc83",9.,true)
+		h.draw_line(rect.position+pair[0]*f,rect.position+pair[1]*f,"dbbc83",4.5 if zone.city else 9.,true)
 	if autumn:
 		for i in range(2,398,3):
 			var a=Vector2(zone.channel(i),i)
@@ -844,8 +931,9 @@ func map(h,rect):
 			h.draw_line(rect.position+Vector2(239,y)*f,rect.position+Vector2(371,y)*f,"edce99",zone.BRIDGES[n].y*1.6)
 	elif zone.id in [2,6,7,8]:
 		h.draw_set_transform(rect.position+zone.basin*f,0,Vector2(66.,53.)*f)
-		h.draw_circle(Vector2.ZERO,1.,"30819b")
+		h.draw_circle(Vector2.ZERO,1.,"9b4434" if zone.field_id==6 else "30819b")
 		h.draw_set_transform(Vector2.ZERO)
+	zone.habitat.draw_map(h,rect,f)
 	for b in zone.blocks:
 		var p=rect.position+Vector2(b[0],b[1])*f
 		h.draw_set_transform(p,0,Vector2(b[2],b[3])*f)
@@ -861,7 +949,7 @@ func settlement_ground():
 		village=zone.forest
 		village.build(self)
 		return
-	village=zone.city if zone.city else preload("res://hamlet/villages.gd").new()
+	village=zone.city if zone.city else zone.port
 	village.build(self)
 
 func estate_ground():

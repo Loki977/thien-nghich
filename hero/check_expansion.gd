@@ -119,7 +119,7 @@ func run():
 		while g.trial.active:g.trial.tick(.1)
 		check(c.realm==r+1 and c.step==1,"advance %d"%r)
 	c.step=c.limit()
-	check(c.realm==14 and c.maximum() and c.foundation==0,"Nhân Tiên season cap")
+	check(c.realm==14 and not c.maximum() and c.foundation==0 and c.limit()==4,"Nhân Tiên opens the next path")
 	check_wilds()
 	g.change_zone(1)
 	var size=g.foes.size()
@@ -155,7 +155,9 @@ func check_wilds():
 			if g.path.is_empty():break
 			g.move_player(.032)
 		check(g.p.distance_to(exit)<24.,"cross bridge %d"%bridge)
-	check(not g.access_zone(4) and g.z.gates.size()==2,"no dungeon gate")
+	var destinations=g.z.gates.map(func(gate):return gate.dest)
+	destinations.sort()
+	check(not g.access_zone(4) and destinations==[0,2,14],"field exits without dungeon gate")
 	check(g.z.valid(g.secret_pos) and not g.z.path(g.p,g.secret_pos).is_empty(),"secret path")
 	g.p=g.secret_pos
 	g.interact()

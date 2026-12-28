@@ -111,7 +111,9 @@ func start():
 	shop.trade(g,"pen",1)
 	shop.trade(g,"egg2",1)
 	assert(shop.trade(g,"expand",1).contains("Đã nhận"))
-	for i in 28:k.add(Vector2i(1,k.pack(2,i+1)))
+	var page_size=g.ui.pack.BAG_PAGE
+	k.rules.items.slots=maxi(k.rules.items.slots,page_size+10)
+	for i in page_size+2:k.add(Vector2i(1,k.pack(2,i+1)))
 	for arow in shop.db.products:
 		assert(shop.UNITS.has(arow.cost.get_slice(" ",1)))
 		assert(shop.price(g,arow)>=0)
@@ -119,12 +121,30 @@ func start():
 	print("PRICES_PASS ",shop.db.products.size())
 	g.menu("bag")
 	for frame in 3:await RenderingServer.frame_post_draw
+	var pack=g.ui.pack
+	assert(pack.target_at(Vector2(1159,638))=="b59")
 	g.ui.pack.run("nextpage")
 	g.ui.queue_redraw()
 	for frame in 3:await RenderingServer.frame_post_draw
-	assert(g.ui.pack.bag_page==1 and k.bag.size()>24)
+	assert(g.ui.pack.bag_page==1 and k.bag.size()>page_size)
+	assert(pack.target_at(Vector2(665,371))=="b60")
 	root.get_texture().get_image().save_png(OS.get_environment("TEMP")+"/tnMarket930.png")
 	g.menu("boutique")
+	var prior_color=g.boutique.active(g)
+	var prior_coins=g.coins
+	shop.command(g,"shop/6")
+	shop.command(g,"group/0")
+	assert(not shop.listings(g).any(func(row):return row.effect=="trail"))
+	shop.command(g,"shop/"+str(shop.db.shops.size()))
+	assert(shop.listings(g).size()==g.boutique.COLORS.size())
+	for i in g.boutique.COLORS.size():
+		shop.command(g,"pick/"+str(i))
+		g.ui.queue_redraw()
+		await RenderingServer.frame_post_draw
+		assert(shop.token=="light"+str(i) and shop.preview.get_child(0).model.lift>0.)
+		assert(shop.listings(g)[i].desc=="Hiệu ứng phi kiếm")
+		assert(shop.preview.get_child(0).model.wake_color==g.boutique.blade_wake(i))
+		assert(g.coins==prior_coins and g.boutique.active(g)==prior_color)
 	for i in [4,5,6,7,8,2,11,1,12,0,3,9,10,14,15,16,17]:
 		shop.command(g,("tab/" if i in [4,5,6,7] else "shop/")+str(i if i<14 else i-10))
 		g.ui.queue_redraw()
@@ -132,7 +152,7 @@ func start():
 		root.get_texture().get_image().save_png(OS.get_environment("TEMP")+"/tnMarket"+str(900+i)+".png")
 	for i in 13:
 		shop.command(g,"shop/"+str(i))
-		for n in range(0,shop.listings(g).size(),9):
+		for n in range(0,shop.listings(g).size(),shop.PAGE_SIZE):
 			shop.command(g,"pick/"+str(n))
 			g.ui.queue_redraw()
 			await RenderingServer.frame_post_draw

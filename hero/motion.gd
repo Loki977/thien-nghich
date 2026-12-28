@@ -26,6 +26,7 @@ var pants_grade=0
 var spirit_weapon=-1
 var elevation=0.
 var lift=0.
+var wake_color=Color("9fffeece")
 var mounted=false
 var mount_id=1
 const MOUNT_SCALE=.7
@@ -102,6 +103,7 @@ func cloth(dt,velocity):
 
 
 func reset_motion():
+	wake_color=Color("9fffeece")
 	sprite_phase=0.
 	air_time=0.
 	air_speed=0.

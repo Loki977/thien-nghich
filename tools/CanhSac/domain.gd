@@ -1,6 +1,7 @@
 extends RefCounted
 const Rules=preload("res://foe_rules.gd")
 const SIGNS={
+	14:[7,"Lôi · Vô Diện","ff594e",preload("res://data/kiep_chu.gd").TITLE],
 	1:[4,"Thổ · Sơn Ấn","e4b166","Sơn Quy Cự Thú"],
 	-1:[2,"Thủy · Huyền Giáp","53e6ed","Huyền Quy Hai Đầu"],
 	2:[0,"Kim · Phong Nhận","ffe084","Dực Vệ"],
@@ -10,6 +11,7 @@ const SIGNS={
 }
 
 static func aspect(g,e):
+	if e.has("kiep"):return SIGNS[14]
 	return SIGNS[-1 if g.z.id==1 and e.species==g.Zones.TWIN else g.z.id]
 
 static func paint(w,g):
@@ -58,6 +60,24 @@ static func warn(ui):
 
 static func label(ui,e):
 	if not ui.g.in_domain(e):return
+	if e.has("kiep"):
+		var tip="Cuồng hóa" if e.kiep.phase==3 else "Sát thương +15%"
+		if e.kiep.raining():
+			var b=e.kiep
+			ui.box(530,85,380,54,.94,Color("e99265"),Color("250e1b"))
+			ui.tx(544,106,"HUYẾT ẤN   %d / %d"%[b.seals,b.C.SEAL_LIMIT],16,Color("ffb491"),0,ui.bold)
+			ui.tx(896,106,"Huyết Vũ %d s  ·  Chỉ nhận 1 ST"%ceili(b.C.RAIN_TIME-b.anim),15,Color("ffead0"),2,ui.bold)
+			for i in b.C.SEAL_LIMIT:
+				var at=Vector2(545+35.5*i,115)
+				var on=i<b.seals
+				ui.draw_rect(Rect2(at,Vector2(29,12)),Color("b83a35") if on else Color("562331"))
+				ui.draw_rect(Rect2(at+Vector2.ONE,Vector2(27,4)),Color("ff9860") if on else Color("77414a"))
+				if on:ui.draw_texture_rect_region(preload("res://art/kiep_chu/blood.png"),Rect2(at-Vector2(-3,5),Vector2(23,23)),Rect2(5,5,500,500))
+			return
+		if not e.pack.alert:tip="Đánh để khiêu chiến"
+		ui.box(889,84,225,36,.89)
+		ui.tx(1001,107,"Pha %d/3  ·  "%e.kiep.phase+tip,15,Color("ffbf82"),1,ui.bold)
+		return
 	var info=aspect(ui.g,e)
 	ui.box(1043,26,156,48,.89)
 	ui.tx(1121,45,info[1],14,ui.GOLD,1,ui.bold)

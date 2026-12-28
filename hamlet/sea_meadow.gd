@@ -8,7 +8,8 @@ var grass
 var crown
 var mats=[]
 var patches=[]
-var occlusion=Image.create(1280,800,false,Image.FORMAT_RGB8)
+var occlusion:Image
+var extent=Vector2(640,400)
 var batches={}
 var quality=true
 var density=.86
@@ -23,7 +24,10 @@ var rng=RandomNumberGenerator.new()
 
 func prepare(v):
 	city=v.zone.field_id==15
-	if city:occlusion=Image.create(1280,800,false,Image.FORMAT_RGBA8)
+	if not city:
+		for mat in v.materials:mat.set_shader_parameter("jade_city",true)
+	extent=(v.zone.bounds/v.zone.s).round()
+	occlusion=Image.create(int(extent.x)*2,int(extent.y)*2,false,Image.FORMAT_RGBA8 if city else Image.FORMAT_RGB8)
 	rng.seed=84791
 	v.structure_cell=Vector2(244.,244.)
 	v.foliage_cell=Vector2(204.,226.)
@@ -37,6 +41,7 @@ func prepare(v):
 		var mat=ShaderMaterial.new()
 		mat.shader=preload("res://hamlet/sea_meadow.gdshader")
 		mat.set_shader_parameter("city",city)
+		mat.set_shader_parameter("plan_size",extent)
 		mat.set_shader_parameter("layer",i)
 		mat.set_shader_parameter("paper",paper)
 		mat.set_shader_parameter("plane",Vector2(1.,v.D)*v.L.METRE/v.unit)
@@ -48,9 +53,9 @@ func prepare(v):
 	crown=mats[2]
 	grass.set_shader_parameter("card",brushes(false))
 	crown.set_shader_parameter("card",brushes(true))
-	v.sun.light_color=Color("ffe2b8")
+	v.sun.light_color=Color("ffe3b1")
 	v.sun.shadow_opacity=.48
-	v.env.environment.ambient_light_color=Color("93aecf")
+	v.env.environment.ambient_light_color=Color("97bdd7")
 	quality=int(v.w.g.settings.detail)>0
 
 # Four silhouettes per sheet. Each stroke is tapered, with a bent tip and lit edge.
@@ -87,16 +92,21 @@ func brushes(leaves):
 	return ImageTexture.create_from_image(im)
 
 # Red = contact, green = crown projection, blue = eaves.
-func shade(q,r,channel,strength):
-	var center=Vector2i(q*2.)
-	var size=Vector2i(r*2.)
+func shade(q:Vector2,r:Vector2,channel:int,strength:float):
+	var center:=Vector2i(q*2.)
+	var size:=Vector2i(r*2.)
+	var scale:=Vector2.ONE/Vector2(size)
+	var left:=maxi(-center.x,-size.x)
+	var right:=mini(occlusion.get_width()-center.x,size.x+1)
 	for y in range(maxi(-center.y,-size.y),mini(occlusion.get_height()-center.y,size.y+1)):
-		for x in range(maxi(-center.x,-size.x),mini(occlusion.get_width()-center.x,size.x+1)):
-			var p=center+Vector2i(x,y)
-			var d=Vector2(x,y)/Vector2(size)
-			if d.length_squared()>=1.:continue
-			var c=occlusion.get_pixelv(p)
-			c[channel]=maxf(c[channel],strength*(1.-smoothstep(.19,1.,d.length_squared())))
+		var dy:float=y*scale.y
+		for x in range(left,right):
+			var dx:float=x*scale.x
+			var d:=dx*dx+dy*dy
+			if d>=1.:continue
+			var p:=center+Vector2i(x,y)
+			var c:=occlusion.get_pixelv(p)
+			c[channel]=maxf(c[channel],strength*(1.-smoothstep(.19,1.,d)))
 			occlusion.set_pixelv(p,c)
 
 func card(q,pos,size,color,is_tree):
@@ -107,14 +117,14 @@ func card(q,pos,size,color,is_tree):
 
 func plant(v,port):
 	for b in v.zone.blocks:
-		shade(Vector2(b[0],b[1]),Vector2(36,22),2,.95)
+		shade(Vector2(b[0],b[1]),Vector2(b[2]+9.,b[3]+6.),2,.95)
 	for q in port.vendors:shade(q,Vector2(14,7),0,.8)
 	plant_trees(v,port)
 	cover(v,port)
 
 func plant_trees(v,port):
 	# Frame the market without covering the shopkeepers or bridge.
-	for q in [Vector2(259,211),Vector2(291,204),Vector2(343,211),Vector2(390,204),Vector2(214,208),Vector2(426,212),Vector2(273,264),Vector2(373,267)]:
+	for q in [Vector2(259,211),Vector2(291,204),Vector2(343,211),Vector2(390,204),Vector2(214,208),Vector2(426,212),Vector2(249,267),Vector2(373,267)]:
 		if port.vendors.all(func(p):return p.distance_to(q)>17.):tree(v,port,q)
 	for i in 315:
 		var q=Vector2(rng.randf_range(70,558),rng.randf_range(92,338))
@@ -122,18 +132,41 @@ func plant_trees(v,port):
 		if port.planted.any(func(p):return p.distance_to(q)<18.):continue
 		tree(v,port,q)
 
+func groves(v,port):
+	# Preserve the old square. Give each new block small groves and clear sight lines.
+	var spacing=Vector2(39.,32.)
+	for j in ceili(extent.y/spacing.y):
+		for i in ceili(extent.x/spacing.x):
+			var seed_point=(Vector2(i,j)+Vector2(rng.randf(),rng.randf()))*spacing
+			if seed_point.x<610. and seed_point.y<360.:continue
+			if rng.randf()<.6:continue
+			var blossom=sin(seed_point.x*.015+seed_point.y*.028)>.65
+			for k in 3:
+				var q=seed_point+Vector2.from_angle(k*2.4+j)*Vector2(21,16)
+				if not Geometry2D.is_point_in_polygon(q*v.zone.s,v.zone.outline):continue
+				if port.channel(q.x,q.y)<8. or port.no_grass(q) or v.road_distance(q)<14.:continue
+				if city and port.occupied(q,6.):continue
+				if not city and not port.clear(v,q,4.):continue
+				if port.planted.any(func(t):return q.distance_squared_to(t)<256.):continue
+				tree(v,port,q,blossom and k!=2)
+				if k==0 and blossom:
+					shade(q+Vector2(5,5),Vector2(21,13),3 if city else 1,.94)
+					v.sunlight.place(v,v.pt(q.x+6.,q.y+6.),76.)
+
 func cover(v,port):
+	groves(v,port)
 	# Cull flowers by block, just like the grass instances.
-	for i in 40960:
-		if i%1024==0:v.finish_patch()
-		var tile=Vector2((i>>10)%8,i>>13)
-		var q=Vector2(54.,78.)+(tile+Vector2(rng.randf(),rng.randf()))*Vector2(68.,56.)
-		if city:q=Vector2(26.,34.)+(q-Vector2(54.,78.))*Vector2(588./544.,332./280.)
+	var cells=Vector2i((extent/Vector2(80.,60.)).ceil())
+	var span=extent/Vector2(cells)
+	var per_tile=704 if city else 896
+	for i in cells.x*cells.y*per_tile:
+		if i%per_tile==0:v.finish_patch()
+		var tile=Vector2((i/per_tile)%cells.x,i/(per_tile*cells.x))
+		var q=(tile+Vector2(rng.randf(),rng.randf()))*span
+		if not Geometry2D.is_point_in_polygon(q*v.zone.s,v.zone.outline):continue
 		var bank=port.channel(q.x,q.y)
 		if bank<6.:continue
-		if city:
-			if port.no_grass(q):continue
-		elif absf(q.x-320.)<13. and q.y>264. and q.y<321.:continue
+		if port.no_grass(q):continue
 		var d=v.road_distance(q)+sin(q.x*.37+q.y*.25)*1.2+cos(q.y*.63)*.7
 		if d<5.+rng.randf()*3.5:continue
 		var tuft=.56+.22*sin(q.x*.44+q.y*.21)+.19*cos(q.y*.73-q.x*.22)
@@ -144,7 +177,7 @@ func cover(v,port):
 		var c=port.soil(q.x,q.y,pattern)*rng.randf_range(.92,1.22)
 		c.a=1.
 		card(q,p,Vector2(11.8,8.4)*k,c,false)
-		if i%197==0 and d>9.:
+		if i%139==0 and d>9.:
 			for j in 3:
 				var a=q+Vector2.from_angle(j*2.4)*2.
 				v.bouquet(a,[0,4,1,8][i%4],v.pt(a.x,a.y,-.12),.9+j*.16)
@@ -215,16 +248,16 @@ func darkness(h):
 	return 1.-smoothstep(4.,6.,h)*(1.-smoothstep(17.,19.5,h))
 
 func light(v,h):
+	grass.set_shader_parameter("lift",v.w.g.hero.lift)
 	if city:
 		var strength=v.village.weather(v,h)
 		for m in [ground,grass]:m.set_shader_parameter("sun_strength",strength)
-		grass.set_shader_parameter("lift",v.w.g.hero.lift)
 	if absf(h-last_hour)<.015:return
 	last_hour=h
 	var angle=clampf((h-12.)/6.,-1.,1.)
 	v.sun.rotation_degrees=Vector3(-42.+21.*absf(angle),-72.*angle,0)
 	v.sun.light_energy=1.-.65*darkness(h)
-	for mat in mats:mat.set_shader_parameter("sun_shift",Vector2(-angle*19./640.,-6./400.))
+	for mat in mats:mat.set_shader_parameter("sun_shift",Vector2(-angle*19.,-6.)/extent)
 
 func active(v,on):
 	panel.hide()

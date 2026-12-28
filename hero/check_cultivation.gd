@@ -117,5 +117,56 @@ func run():
 	check(g.tree==[0,0,0,0] and g.gear.kit.rank(18)==0 and g.gear.tier==1,"legacy mortal")
 	g.test=true
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
+	check_realms(g,c)
 	print("Cultivation failures = ",failures)
 	quit(1 if failures else 0)
+
+func check_realms(g,c):
+	for old in range(1,7):
+		c.restore({"realm":14,"step":old},0)
+		check(c.step==[1,2,3,3,4,4][old-1],"legacy substage %d"%old)
+		var now=c.step
+		c.restore(c.serialize(),0)
+		check(c.step==now,"no second conversion")
+	g.customizer.god=false
+	c.realm=13
+	g.hp=g.maxhp()
+	g.panel=""
+	var initial=g.hp
+	c.storm_in=.01
+	c.tick_sky(g,.1)
+	check(is_equal_approx(g.hp,initial*.99) and c.storm_in>=60. and c.storm_in<=180.,"sky strike")
+	g.hero.lift=45.
+	c.storm_in=.01
+	c.tick_sky(g,.1)
+	check(is_equal_approx(g.hp,initial*.98),"sky strike while flying")
+	g.hero.lift=0.
+	g.pilgrimage.cleared=31
+	c.realm=14
+	c.energy=99999999
+	g.lv=100
+	g.xp=0
+	for r in range(14,46):
+		check(c.realm==r and c.limit()==4,"realm %d"%r)
+		if r>14:
+			check(g.lv<c.next_step_level(g),"no early advance %d"%r)
+			c.act(g,"advance")
+			check(c.step==1,"early advance rejected")
+		while g.lv<g.season.cap(g):
+			var prev=g.lv
+			var kill=g.season.kill(g,{"level":100,"k":6})
+			check(kill>0 and kill<g.need(),"late reward %d"%prev)
+			g.season.gain_xp(g,g.need()-g.xp)
+			if g.lv!=prev+1:
+				check(false,"level %d"%prev)
+				return
+			if c.step<4 and g.lv>=c.next_step_level(g):c.act(g,"advance")
+		check(c.step==4,"four stages %d"%r)
+		if r<45:
+			g.xp=g.need()
+			g.qi=g.maxqi()
+			check(c.eligible(g),"eligible %d"%r)
+			c.ascend(g)
+	check(c.maximum() and g.lv==999 and c.title().begins_with("Hỗn Nguyên Vô Cực Kim Tiên"),"final realm")
+	g.season.gain_xp(g,99999)
+	check(g.lv==999 and g.xp==0 and not c.requires_trial(),"terminal level")

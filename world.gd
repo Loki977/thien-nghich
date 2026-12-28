@@ -243,10 +243,9 @@ func _draw():
 			lit(pin(f.p),381*region.pixel_scale(f.p),Color(f.color,0.44*(1-u)))
 			circle(pin(f.p),f.r*region.pixel_scale(f.p)*(0.8+min(1,u*6)*0.2),Color(f.color,1-u),t*2)
 	if g.path.size():
-		for i in range(0,g.path.size(),3):
-			draw_circle(pin(g.path[i]),3.6,"1a4436aa")
-			draw_circle(pin(g.path[i]),2.3,"ffffce")
 		draw_arc(pin(g.path[-1]),14,0,TAU,24,"ffffff",2)
+	if g.lair and g.lair.has("kiep") and g.lair.kiep.raining():
+		region.forest_stage.blood_sky(self,g.lair.kiep)
 
 func _exit_tree():
 	river.stop()

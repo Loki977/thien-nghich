@@ -5,6 +5,7 @@ var pending=""
 var note=""
 var field
 var book=3
+var attribute_tab=0
 const GOLD=Color("ffda8b")
 const JADE=Color("88f4d4")
 const PALE=Color("e3eff9")
@@ -18,6 +19,7 @@ func reset():
 	note=""
 	pending=""
 	book=3
+	attribute_tab=0
 
 func rename(g,value):
 	var clean=value.strip_edges()
@@ -44,6 +46,7 @@ func act(g,id):
 		"book":
 			reset()
 			book=n
+		"attributes":attribute_tab=n
 		"rename":
 			if not is_instance_valid(field):
 				field=LineEdit.new()
@@ -119,7 +122,7 @@ func profile_page(h,m):
 	var vip=mini(10,int(m.spent/100))
 	h.box(503,138,826,525,.90,Color("94b5cb"),Color("10243b"))
 	h.tx(293,173,g.hero_name(),34,GOLD,1,h.bold)
-	h.tx(293,202,"Cấp %d   ·   %s"%[g.lv,g.cultivation.title()],22,PALE,1)
+	h.tx(293,202,"Cấp %d   ·   %s"%[g.lv,g.cultivation.title()],15 if g.cultivation.title().length()>24 else 22,PALE,1)
 	var center=Vector2(293,481)
 	for radius in [129,117,88]:
 		h.draw_set_transform(center,0.,Vector2(1,.21))
@@ -180,38 +183,74 @@ func attributes(h):
 	var g=h.g
 	var gear=g.gear
 	var s=gear.stats
-	h.tx(534,236,"Tu vi",21,GOLD)
-	h.tx(1296,236,"Viên mãn" if g.lv>=100 else "%d / %d"%[g.xp,g.need()],20,PALE,2)
-	h.bar(534,248,762,9,g.xp_ratio(),JADE)
-	var basic=[
-		["Sinh lực",g.maxhp()],["Tấn công",g.power()],
-		["Linh lực",g.maxqi()],["Phòng thủ",g.defense_power()],
-		["Hồi máu / giây",s.hp_regen],["Pháp thuật",s.skill],
-		["Hồi linh / giây",4+s.mp_regen],["Tốc độ",g.speed_stat()]]
-	var special=[
-		["Tỷ lệ bạo kích",s.crit],["Sát thương bạo kích",gear.kit.progression.crit_multiplier],
-		["Hút máu",s.lifesteal],["Giảm hồi chiêu",s.haste],
-		["Tốc độ liên kích",s.tempo],["Tốc độ thi triển",s.cast],["Tỷ lệ né",s.evasion]]
-	for section in 2:
-		var rows=special if section else basic
-		var top=426 if section else 287
-		h.tx(534,top,"Thuộc tính đặc biệt" if section else "Thuộc tính cơ bản",22,GOLD)
-		for i in rows.size():
-			var x=531+(i%2)*392
-			var y=top+28+(i/2)*(27 if section else 30)
-			if i%4<2:h.draw_rect(Rect2(x,y-20,375,27),Color("afdaff10"))
-			h.tx(x+10,y,rows[i][0],19,PALE)
-			var value=("%.1f%%"%(rows[i][1]*100)) if section else String.num(rows[i][1],2).trim_suffix(".0")
-			h.tx(x+363,y,value,20,JADE if section else GOLD,2)
-	h.tx(534,568,"Kháng nguyên tố",22,GOLD)
+	for i in 2:
+		var r=Rect2(529+i*152,211,146 if i==0 else 224,40)
+		var hover=h.add(r,"relic_attributes/"+str(i))
+		var active=attribute_tab==i
+		if active or hover:h.draw_rect(r,Color("8cecd414" if active else "ffffff0c"))
+		h.draw_rect(Rect2(r.position.x,249,r.size.x,2),JADE if active else Color("45617a"))
+		h.tx(r.get_center().x,237,["Chiến đấu","Tu luyện và Ngũ hành"][i],18,JADE if active else PALE,1,h.bold)
+	h.tx(932,235,"Tu vi",19,GOLD)
+	h.tx(1296,235,"Viên mãn" if g.lv>=g.season.MAX_LEVEL else "%d / %d"%[g.xp,g.need()],18,PALE,2)
+	h.bar(932,244,364,7,g.xp_ratio(),JADE)
+	if attribute_tab==1:
+		training_attributes(h)
+		return
+	h.tx(534,280,"Chỉ số cơ bản",20,GOLD,0,h.bold)
+	attribute_rows(h,307,[
+		["Sinh lực",g.maxhp()],["Linh lực",g.maxqi()],
+		["Hồi máu / giây",s.hp_regen],["Hồi linh / giây",4+s.mp_regen],
+		["Tấn công",g.power()],["Pháp công",s.skill],
+		["Phòng thủ",g.defense_power()],["Tốc độ di chuyển",g.speed_stat()]],false)
+	attribute_rows(h,419,[["Tăng sinh lực",s.vitality_pct],["Tăng linh lực",s.mana_pct]])
+	h.tx(534,450,"Công và thủ",20,GOLD,0,h.bold)
+	attribute_rows(h,477,[
+		["Chính xác",s.get("accuracy",0.)],["Né tránh",s.evasion],
+		["Tỷ lệ bạo kích",s.crit],["Kháng bạo kích",s.get("crit_resist",0.)],
+		["Sát thương bạo kích",gear.kit.progression.crit_multiplier+s.get("crit_damage",0.)],["Giảm sát thương bạo kích",s.get("crit_reduction",0.)],
+		["Xuyên giáp",s.get("penetration",0.)],["Giảm sát thương",s.get("damage_reduction",0.)],
+		["Hút máu",s.lifesteal],["Kháng khống chế",s.get("control_resist",0.)],
+		["Tốc độ liên kích",s.tempo],["Tốc độ thi triển",s.cast],
+		["Giảm hồi chiêu",s.haste],["Sức mạnh Ngũ hành",s.get("element_power",0.)]])
+
+func display_stat(value,ratio=false):
+	return String.num(value*100. if ratio else value,2).trim_suffix(".0").replace(".",",")+("%" if ratio else "")
+
+func attribute_rows(h,top,rows,ratio=true,step=28):
+	for i in rows.size():
+		var x=530+(i%2)*392
+		var y=top+(i/2)*step
+		if i%4<2:h.draw_rect(Rect2(x,y-21,375,27),Color("afdaff10"))
+		h.tx(x+10,y,rows[i][0],19,PALE)
+		h.tx(x+364,y,display_stat(rows[i][1],ratio),19,JADE if ratio else GOLD,2)
+
+func training_attributes(h):
+	var g=h.g
+	var c=g.cultivation
+	var s=g.gear.stats
+	var known=g.initiation>=1
+	h.tx(534,282,"Linh căn",20,GOLD,0,h.bold)
+	h.tx(1296,282,c.active_root() if known else "Chưa trắc linh căn",20,Color(c.ROOT_COLORS[c.root_grade]),2,h.bold)
+	h.tx(534,315,c.names(c.elements) if known else "Gặp Tạ Vân tại sân đình Vân Khê",18,PALE)
+	if c.manual>=0:h.tx(1296,315,"Ngũ Hành Luyện Khí Quyết · "+c.ROOT_ELEMENTS[c.manual],18,JADE,2)
+	h.tx(534,355,"Tu luyện",20,GOLD,0,h.bold)
+	h.tx(1296,355,"Khi thiền   "+display_stat(c.meditation_rate(g))+" linh khí / giây" if g.initiation>=2 else "Chưa học Ngũ Hành Luyện Khí Quyết",18,JADE,2)
+	attribute_rows(h,388,[
+		["Ngộ tính · EXP thiền, nghỉ (cấp 20+)",s.get("insight",0.)],["Tốc độ tu luyện",s.get("training_speed",0.)],
+		["Tăng chỉ số từ linh căn",c.factor(c.STATS,c.root_grade)-1.],["Tăng tốc từ linh căn",c.root_rate()-1.]],true,34)
+	h.tx(534,465,"Ngũ hành và kháng hệ",20,GOLD,0,h.bold)
+	h.tx(1296,465,"Mộc hồi chiêu nhanh hơn, các phép khác tăng sát thương.",16,DIM,2)
+	h.draw_rect(Rect2(530,543,767,36),Color("afdaff10"))
+	h.tx(540,567,"Phép",18,PALE)
+	h.tx(540,614,"Kháng",18,PALE)
 	for i in 8:
-		var x=548+(i%4)*195
-		var y=599+(i/4)*33
+		var x=656+i*85
 		var tint=Color(h.pack.hues[i])
-		h.diamond(x,y-6,7,tint)
-		h.diamond(x,y-6,3,Color("182d46"))
-		h.tx(x+16,y,h.pack.elements[i],19,tint)
-		h.tx(x+150,y,String.num(gear.resist(i),2).trim_suffix(".0")+"%",20,PALE,2)
+		h.diamond(x,493,7,tint)
+		h.diamond(x,493,3,Color("182d46"))
+		h.tx(x,527,h.pack.elements[i],18,tint,1,h.bold)
+		h.tx(x,567,display_stat(c.element_bonus(g,i),true) if i<5 else "—",17,JADE if i<5 else DIM,1)
+		h.tx(x,614,display_stat(g.gear.resist(i))+"%",17,PALE,1)
 
 func collection(h):
 	var g=h.g
@@ -260,8 +299,9 @@ func collection(h):
 	var realm=g.cultivation.data.realms[a[2]-1].name_vi.get_slice(" (",0)
 	h.tx(965,237,("Tấn công" if a[3] else "Phòng ngự")+"  ·  "+realm,19,GOLD)
 	h.tx(965,276,("Công +%d    Thuật +%d"%[a[4],2*a[4]]) if a[3] else "Thủ +%d    HP +%d"%[a[4],5*a[4]],18,PALE)
-	h.tx(965,320,"Bị động · Hộ công mỗi 3 giây" if a[3] else "Bị động · Hộ thể mỗi 6 giây",17,JADE)
-	h.tx(965,351,("%.1f%% Công"%[100.*r.ratio(selected)]) if a[3] else "Chắn %.1f%% HP tối đa"%[100.*r.ratio(selected)],17,PALE)
+	h.tx(965,306,"%s +%.2f%%"%[g.gear.LABELS[r.TRAITS[selected]],r.trait_bonus(selected)*100.],17,JADE)
+	h.tx(965,338,"Bị động · Hộ công mỗi 3 giây" if a[3] else "Bị động · Hộ thể mỗi 6 giây",17,JADE)
+	h.tx(965,364,("%.1f%% Công"%[100.*r.ratio(selected)]) if a[3] else "Chắn %.1f%% HP tối đa"%[100.*r.ratio(selected)],17,PALE)
 	h.tx(965,399,"Quà nhập môn" if selected==7 else "Săn yêu thú   %d / %d"%[mini(a[5],g.cultivation.kills),a[5]],17,DIM)
 	h.tx(965,434,"Đủ cảnh giới" if g.cultivation.realm>=a[2] else "Cần "+realm+" để dùng",17,JADE if g.cultivation.realm>=a[2] else GOLD)
 	if r.owns(d,selected):

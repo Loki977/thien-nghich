@@ -39,9 +39,9 @@ func state(g):
 
 func record(g,e):
 	var d=state(g)
-	var key=g.z.PEOPLE[e.species]
+	var key=e.title if e.has("kiep") else g.z.PEOPLE[e.species]
 	d.seen[key]=int(d.seen.get(key,0))+1
-	if e.k==6 and g.z.id in [1,2,6,7,8] and not e.has("story_id"):d.boss+=1
+	if e.k==6 and g.z.field_id in g.Zones.BOSS_SITES and not e.has("story_id"):d.boss+=1
 
 func owns(d,i):
 	return (int(d.mask)&(1<<i))!=0
@@ -90,6 +90,13 @@ func change(g,action,i,slot=0):
 	return "Đã cập nhật · "+("Thẻ đổi tên" if action in ["card","premium"] else "Pháp khí")
 
 # The same passive coefficients drive the inventory preview and combat.
+const TRAITS=["crit_damage","control_resist","damage_reduction","element_power","training_speed",
+	"penetration","crit_resist","crit_reduction","accuracy","evasion","element_power","lifesteal",
+	"crit","control_resist","penetration","crit_resist","insight","crit_damage"]
+
+func trait_bonus(i):
+	return (.005+.002*grade(i))*(.5 if TRAITS[i] in ["lifesteal","damage_reduction","evasion"] else 1.)
+
 func ratio(i):
 	var a=LIST[i]
 	return .32+a[4]*.004 if a[3] else .02+a[4]*.001
@@ -99,6 +106,8 @@ func stats(g,v):
 		var i=equipped(g,slot)
 		if i<0:continue
 		var a=LIST[i]
+		var key=TRAITS[i]
+		v[key]=v.get(key,0.)+trait_bonus(i)
 		if a[3]:
 			v.atk+=a[4]
 			v.skill+=a[4]*2

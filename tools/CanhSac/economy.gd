@@ -9,6 +9,7 @@ const RANK=[0,100,500,1500,4000]
 const UNITS={"NL":1,"Hạ":1,"Trung":100,"Cực":1000000,"Thượng":10000,"Ngọc":1,"Cống":1}
 var db=JSON.parse_string(FileAccess.get_file_as_string("res://tools/CanhSac/market.json"))
 var index={}
+var swords={}
 var capacity=0
 var stamp=-1
 var faction=0
@@ -37,6 +38,7 @@ func _init(custom=true):
 	for a in db.products:
 		for field in ["n","s","limit","gate"]:a[field]=int(a[field])
 		index[a.key]=a
+		if a.effect=="sword":swords[a.n]=a
 	# Preserve the base SKU and all existing stock and favourite keys.
 	var basic=db.products.filter(func(a):return a.s==3)
 	for tier in range(1,4):
@@ -176,12 +178,12 @@ func reward(g,e):
 	if e.k!=6:return
 	if e.get("lives",-1)==0:d.owned.mount169=true
 	arts.reward(g,d,e)
-	var key="guardian"+str(g.z.id)
+	var key="guardian"+str(g.z.field_id)
 	if not d.has(key):
 		d[key]=true
 		d.jade+=80
 		d.merit+=200
-	var tier=clampi(g.Zones.REALM[g.z.id]-5,0,4)
+	var tier=clampi((e.realm if e.has("kiep") else g.Zones.REALM[g.z.id])-5,0,4)
 	if g.story.dao in [0,1] and randf()<.18:
 		var id=tier*5+[1+2*g.story.dao,2+2*g.story.dao,5].pick_random()
 		var token="bond"+str(id)
@@ -204,12 +206,44 @@ func training(g):
 	var o=state(g).owned
 	return (1.3 if arts.inside(g,129,g.p) else 1.)*(1.2 if o.has("book135") else 1.1 if o.has("book134") else 1.)*(5. if g.z and g.z.id==0 and g.cultivation.realm<5 else 1.)
 
+const BOOK_STATS=[
+	["insight",.01],["insight",.02],["accuracy",.01],["element_power",.01],
+	["crit_resist",.01],["penetration",.02],["crit_damage",.02],["control_resist",.02]]
+const MOUNT_STATS=["control_resist","evasion","insight","accuracy","crit_resist","element_power","crit_reduction"]
+const BOND_STATS=["accuracy","penetration","element_power","crit_damage","damage_reduction"]
+const RELIC_STATS={107:"penetration",108:"damage_reduction",109:"training_speed",111:"control_resist",112:"element_power",113:"crit_resist"}
+
+func extra_stat(a,d=null):
+	match a.effect:
+		"relic":return [RELIC_STATS[a.n],.005+.001*int(d.refine.get(str(a.n),0))]
+		"bond":return [BOND_STATS[(a.n-1)%5],.005*(1+(a.n-1)/5)]
+		"book":return BOOK_STATS[a.n-134]
+		"mount":return [MOUNT_STATS[a.n],.005 if a.n<3 else .01]
+		"sword":return ["training_speed",.005*(int(a.key.trim_prefix("sword"))-100)]
+	return []
+
+func extra_text(g,a,d):
+	if a.effect=="gem":return atelier.gem_extra(a.n)
+	var pair=extra_stat(a,d)
+	return "%s +%.1f%%"%[g.gear.LABELS[pair[0]],100.*pair[1]] if pair else ""
+
+func add_extra(v,a,d=null):
+	var pair=extra_stat(a,d)
+	v[pair[0]]+=pair[1]
+
 func apply(g,v):
 	var d=state(g)
 	atelier.stats(g,d,v)
 	var o=d.owned
+	var artifact=index.get("art"+str(int(d.style.get("relic",0))))
+	if artifact and g.gear.feature("relic") and o.has(artifact.key):add_extra(v,artifact,d)
+	var mount=index.get("mount"+str(163+int(d.mount)))
+	if mount and g.gear.feature("mount") and o.has(mount.key):add_extra(v,mount)
+	var sword=swords.get(int(d.sword))
+	if sword and o.has(sword.key):add_extra(v,sword)
 	var weapon=index.get("bond"+str(int(d.get("bond",0))))
 	if weapon and (weapon.dao==g.story.dao or weapon.dao==2) and o.has(weapon.key) and g.cultivation.realm*10>=weapon.gate:
+		add_extra(v,weapon)
 		var factor=1.+weapon.bonus*.01
 		match weapon.dao:
 			0:v.atk*=factor
@@ -217,24 +251,34 @@ func apply(g,v):
 			2:
 				v.hp*=factor
 				v.def*=factor
-	if o.has("book135"):v.hp*=1.05
+	if o.has("book135"):
+		v.hp*=1.05
+		add_extra(v,index.book135)
+	elif o.has("book134"):add_extra(v,index.book134)
 	if g.story.dao==0:
 		if o.has("book136"):
+			add_extra(v,index.book136)
 			v.atk*=1.1
 			v.cast+=.1
-		if o.has("book139"):v.atk*=1.2
+		if o.has("book139"):
+			add_extra(v,index.book139)
+			v.atk*=1.2
 	if g.story.dao==1:
 		if o.has("book137"):
+			add_extra(v,index.book137)
 			v.skill*=1.12
 			v.mana*=1.1
 		if o.has("book140"):
+			add_extra(v,index.book140)
 			v.skill*=1.22
 			v.mp_regen*=1.15
 	if g.story.dao>=0:
 		if o.has("book138"):
+			add_extra(v,index.book138)
 			v.hp*=1.15
 			v.def*=1.08
 		if o.has("book141"):
+			add_extra(v,index.book141)
 			v.hp*=1.25
 			v.def*=1.15
 	if d.buffs.has("power"):

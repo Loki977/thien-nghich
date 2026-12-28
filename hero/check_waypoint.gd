@@ -70,5 +70,28 @@ func verify(g):
 	assert(g.warp==13 and g.warp_center==spot and g.coins==200-g.z.fare(13))
 	for i in 175:g._process(.02)
 	assert(g.z.field_id==13 and g.z.valid(g.p))
+	for origin in [5,15,16]:
+		g.change_zone(origin)
+		assert(g.z.portals.size()==g.z.gates.size()+1)
+		spot=g.z.portals.back().p
+		assert(g.z.valid(spot,4.) and not g.z.path(g.p,spot).is_empty())
+		g.p=spot
+		g.interact()
+		assert(g.panel=="waypoint" and g.waypoint_dest==-1)
+		g.waypoint_dest=origin
+		g.use_waypoint()
+		assert(g.warp<0)
+		var fee={5:10,15:50,16:80}[origin]
+		assert(g.z.fare(0,origin)==fee)
+		g.waypoint_dest=0
+		g.coins=fee-1
+		g.use_waypoint()
+		assert(g.warp<0 and g.coins==fee-1)
+		g.coins=fee
+		g.use_waypoint()
+		g.use_waypoint()
+		assert(g.warp==0 and g.warp_center==spot and g.coins==0)
+		for i in 175:g._process(.02)
+		assert(g.z.field_id==0 and g.z.valid(g.p))
 	print("WAYPOINT_OK fee=",g.z.fare(13))
 	g.close_game()

@@ -1,5 +1,7 @@
 extends Node2D
 
+const Vision=preload("res://hero/inner_vision.gd")
+
 # All points in each band rotate at the same rate. Keep their draw commands
 # until the realm changes, then move only the rotating transforms.
 const SPEED=[0.,.56,-.27,.39,.12]
@@ -73,6 +75,9 @@ func _draw():
 
 func paint(band,i):
 	if rank<1:return
+	if rank>=5:
+		Vision.ground_layer(band,i,rank)
+		return
 	var color=Color(TONES[rank-1]) if rank<=TONES.size() else Color.from_hsv(fposmod(.41+.381966*rank,1.),.53,.99)
 	var level=1.-exp(-rank*.175)
 	var light=color.lerp(Color("fff1a9"),.38)

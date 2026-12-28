@@ -111,8 +111,10 @@ static func remaining(rate:float,threshold:float)->float:
 func score(s: Dictionary) -> float:
 	var w: Array = rules.attributes.weights
 	var r: Dictionary = rules.rating
-	var attack: float = (s.atk*w[1]+s.skill*w[2])*(1.+s.crit*crit_gain)/(.5+.5*remaining(s.haste,kit_haste_threshold))
+	var attack: float = (s.atk*w[1]+s.skill*w[2])*(1.+s.crit*(crit_gain+s.get("crit_damage",0.)))/(.5+.5*remaining(s.haste,kit_haste_threshold))
+	attack*=1.+.5*s.get("penetration",0.)+.3*s.get("accuracy",0.)+.35*s.get("element_power",0.)
 	var defense: float = (s.hp*w[0]+s.def*w[3])*(1.+s.lifesteal*r.drain)*(1.+s.get("evasion",0.))
+	defense*=1.+s.get("damage_reduction",0.)+.3*s.get("crit_resist",0.)+.2*(s.get("crit_reduction",0.)+s.get("control_resist",0.))
 	var utility: float = s.speed*w[4]+s.mana*r.mana+s.stamina*r.stamina+(s.hp_regen+s.mp_regen)*r.regen
 	return attack*(1.+(s.tempo+s.cast)*.5)+defense+utility+s.resist.reduce(func(a,b):return a+b,0)*w[7]
 
@@ -136,11 +138,10 @@ func build(kit,pet_enabled=true) -> Dictionary:
 	kit.apply_progression(base,false,false)
 	var scaled: Dictionary = kit.stats(level)
 	apply(scaled)
-	scaled.evasion=minf(.25,scaled.evasion+kit.gear[4]*.005+kit.boost[4]*.002)
 	kit.specials(scaled)
 	var gear := scaled.duplicate(true)
-	kit.apply_progression(gear,true,false)
-	kit.apply_progression(scaled)
+	kit.apply_progression(gear,true,false,pet_enabled)
+	kit.apply_progression(scaled,true,true,pet_enabled)
 	if kit.promoted():
 		var blessing: Array = aurora.promotion[kit.class_id]
 		scaled[blessing[0]] *= blessing[1]
@@ -194,6 +195,8 @@ func apply(s: Dictionary):
 	s.def += (level-1)*lv.def+spent.count(5)*a.armor
 	s.crit = agility*a.crit
 	s.evasion=fraction*.18
+	for key in ["accuracy","crit_damage","crit_resist","crit_reduction","penetration","damage_reduction","control_resist","insight","training_speed","element_power"]:
+		s[key]=0.
 	s.atk += (level-1)*lv.atk
 	s.skill = s.atk+spent.count(2)*a.intellect
 	s.atk += spent.count(0)*a.strength

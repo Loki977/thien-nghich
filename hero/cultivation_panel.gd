@@ -6,89 +6,31 @@ const PAPER=Color("fff1d5")
 const MUTED=Color("abc7c8")
 const DEEP=Color("0a1924")
 const LINE=Color("36545b")
-var preview=preload("res://hero/van_tri.gd").new()
-
-func setup(h):
-	preview.meditation_preview=true
-	preview.model=preload("res://hero/motion.gd").new()
-	preview.add_child(preview.model)
-	preview.position=Vector2(349,494)
-	preview.scale=Vector2.ONE*2.59
-	preview.hide()
-	h.add_child(preview)
-
-func landscape(h,t):
-	# Terraced mountain silhouettes and a reflecting pool behind the cushion.
-	for i in 99:
-		var u=i/98.
-		var c=Color("0c192e").lerp(Color("287178"),smoothstep(0.,.61,u))
-		c=c.lerp(Color("081624"),smoothstep(.53,1.,u))
-		h.draw_rect(Rect2(121,131+i*6,456,6),c)
-	var moon=Vector2(349,320)
-	for i in range(15,0,-1):
-		h.draw_circle(moon,104.+i*6.,Color("a4ffe90a"))
-	h.draw_circle(moon,103.,Color("d2f5d7"))
-	h.draw_arc(moon,124,0,TAU,100,Color("fff3bd99"),1.6,true)
-	for j in 48:
-		var v=Vector2.from_angle(j*TAU/48.+t*.044)
-		h.draw_line(moon+v*127.,moon+v*(135. if j%4==0 else 130.),Color("ffe6ab99"),1.2)
-	for j in 3:
-		var ridge=PackedVector2Array([Vector2(121,542)])
-		for i in 77:
-			var x=121.+i*6.
-			var y=374.+55.*j-abs(x-349.)*.36+sin(i*.28+j*5.)*36.+cos(i*.72+j)*10.+sin(i*2.8)*6.
-			ridge.append(Vector2(x,y))
-		ridge.append(Vector2(577,542))
-		h.draw_colored_polygon(ridge,Color(["34747a","215360","102e40"][j]))
-	for side in [-1.,1.]:
-		for j in 4:
-			var x=349.+side*(203.-j*31.)
-			var y=363.+j*23.
-			h.draw_line(Vector2(x,y),Vector2(x,539),DEEP,4.)
-			for i in 7:
-				var w=minf(21.,6.+i*3.)
-				var at=Vector2(x,y+14*i)
-				h.draw_colored_polygon([at,at+Vector2(w,23),at+Vector2(0,18),at+Vector2(-w,25)],DEEP)
-	for i in 24:
-		var y=544.+i*2.2
-		var pos=349.+sin(i*71.+t*.56)*149.
-		h.draw_line(Vector2(pos-34.,y),Vector2(pos+17.,y),Color("87e7e42b"),1.5)
-	for i in 52:
-		var f=fposmod(i*.617+t*.045,1.)
-		var pos=Vector2(142.+fposmod(i*122.3,413.),546.-338.*f)
-		h.draw_circle(pos,1.+i%3*.36,Color(GOLD,sin(PI*f)*.74))
-	h.tx(349,174,"Nhân tộc  -  "+h.g.cultivation.data.realms[h.g.cultivation.realm-1].world_tier,15,GOLD,1,h.bold)
-	h.tx(349,579,"Tĩnh tâm nghe một nhịp trời",23,PAPER,1,h.serif)
+const Vision=preload("res://hero/inner_vision.gd")
 
 func draw(h):
 	var g=h.g
 	var c=g.cultivation
 	var t=Time.get_ticks_msec()*.001
 	h.draw_rect(Rect2(0,0,1440,810),Color("020914c9"))
-	h.ink.landscape(h,Rect2(96,62,1248,686),.69)
+	h.ink.landscape(h,Rect2(96,62,1248,686),.69,false)
+	Vision.frame(h,Rect2(88,54,1264,702),c.realm,t,true)
 	h.tx(126,108,"Tu luyện",30,GOLD,0,h.serif)
 	if g.cultivation.realm>=5:h.tx(890,104,g.season.pace(g),15,JADE,1)
-	h.tx(313,105,g.hero_name()+"   ·   "+c.title(),19,PAPER,0,h.bold)
+	h.tx(313,105,g.hero_name()+"   ·   "+c.title(),15 if c.title().length()>24 else 19,PAPER,0,h.bold)
 	h.tx(1235,104,"Linh Thạch   %d"%c.stones,19,JADE,2,h.bold)
 	h.button(1262,79,59,"×","close",false,36)
-	landscape(h,t)
-	preview.model.path_dye=g.hero.path_dye
-	preview.model.heavenly_root=c.heavenly()
-	preview.model.equip(g.gear.kit)
-	preview.model.female=g.hero.female
-	preview.model.song_hanh=g.hero.song_hanh
-	preview.model.realm=g.hero.realm
-	preview.model.wardrobe=g.hero.wardrobe
-	preview.model.coat_skin=g.hero.coat_skin
-	preview.model.meditating=true
-	preview.show()
-	preview.queue_redraw()
+	Vision.paint(h,c,g.hero.female,t,g.settings.detail)
+	if c.realm>=5:
+		var level="Khai huyệt  %d / 13"%c.step if c.realm==5 else "Linh lực  %d%%"%(100*c.step/c.limit())
+		h.box(279,599,140,26,.89,LINE,DEEP)
+		h.tx(349,618,level,14,GOLD,1,h.bold)
 	h.tx(151,619,"HP   %d / %d"%[g.hp,g.maxhp()],16,PAPER,0,h.bold)
 	h.tx(545,619,"MP   %d / %d"%[g.qi,g.maxqi()],16,PAPER,2,h.bold)
 	h.health_bar(g.hero,151,629,184,6,g.hp/g.maxhp(),"f47b75")
 	h.vital_bar(361,629,184,6,g.qi/g.maxqi(),"53c8ed")
 	h.button(150,650,398,"[N]   Thu công" if g.hero.meditating else "[N]   Ngồi thiền tại chỗ","meditate",true,43)
-	h.tx(349,715,"Chưa học Ngũ Hành Luyện Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(),15,MUTED,1)
+	h.tx(349,715,"Chưa học Ngũ Hành Luyện Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(g),15,MUTED,1)
 	for i in 4:
 		h.button(605+i*179,132,172,["Hành công","Đan phòng","Tiên lộ","Linh căn"][i],"tu_tab"+str(i),c.tab==i,43)
 	match c.tab:
@@ -122,6 +64,7 @@ func training(h,c):
 	h.bar(630,319,658,11,1. if c.maximum() else float(c.energy)/c.cost(),JADE)
 	var n=c.rank_points()
 	h.tx(630,365,"Căn cơ    HP +%d    MP +%d    Công +%d    Thuật +%d    Thủ +%d"%[4*n,2*n,n/2,n,n/3],16,MUTED)
+	if c.realm>=12:h.tx(1287,365,"Đạo Quả +10% Thủ",15,GOLD,2)
 	if c.maximum():
 		h.tx(957,415,"Đạo quả viên mãn",21,GOLD,1,h.serif)
 	else:
@@ -219,7 +162,7 @@ func alchemy(h,c):
 func realms(h,c):
 	c.page=mini(c.page,c.world_index())
 	var start=c.WORLD_START[c.page]
-	var end=c.WORLD_START[c.page+1] if c.page<4 else c.data.cap+1
+	var end=c.WORLD_START[c.page+1] if c.page<c.WORLD_START.size()-1 else c.data.cap+1
 	for i in int(end-start)-(3 if start==1 else 0):
 		var n=(start-4 if start>1 else 0)+i
 		var index=n+3 if n else 0
@@ -231,9 +174,9 @@ func realms(h,c):
 		h.tx(625,y+28,"%02d"%(n+1),16,GOLD,0,h.bold)
 		h.tx(680,y+28,r.name_vi,18,PAPER if r.id<=c.data.cap else MUTED,0,h.bold)
 		var state="Đang tu" if active else ("Đã qua" if r.id<c.realm else ("Tân thủ" if r.id<=6 else "Độ kiếp"))
-		h.tx(1121,y+28,r.world_tier,15,MUTED,2)
+		h.tx(1121,y+28,"Cấp %d"%h.g.season.realm_cap(int(r.id)),15,MUTED,2)
 		h.tx(1291,y+28,state,16,JADE if active else MUTED,2,h.bold)
 	h.button(606,621,136,"‹   Trước","tu_prev")
-	h.tx(957,648,"Tiên lộ    %d / 5"%(c.page+1),18,GOLD,1,h.bold)
+	h.tx(957,648,"Tiên lộ    %d / 4"%(c.page+1),18,GOLD,1,h.bold)
 	if c.page<c.world_index():h.button(1177,621,136,"Sau   ›","tu_next")
-	elif c.page<4:h.tx(1310,648,"Khóa · "+c.data.realms[end-1].name_vi.get_slice(" (",0),16,MUTED,2)
+	elif c.page<c.WORLD_START.size()-1:h.tx(1310,648,"Khóa · "+c.data.realms[end-1].name_vi.get_slice(" (",0),16,MUTED,2)

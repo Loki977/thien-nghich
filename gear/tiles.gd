@@ -1,7 +1,7 @@
 extends RefCounted
 
 const SHEET=preload("res://gear/relics.png")
-const MATERIALS=["seeds","pills","flowers","ore","cores","gather","stones","blood","fur","dew","bone","soul","feather","ice","foundation","coins","shards","forge","essence","marks"]
+const MATERIALS=["seeds","pills","flowers","ore","cores","gather","stones","blood","fur","dew","bone","soul","feather","ice","foundation","coins","shards","forge","essence","marks","fruit","meat","detox"]
 var cache={}
 
 func art(index):
@@ -14,8 +14,7 @@ func art(index):
 	return cache[index]
 
 func item(id,rank):
-	if id==7:return preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd").icon(clampi(rank-1,0,6))
-	return art(id*7+maxi(rank-1,0) if id<=10 else 77+(id-11)*4+clampi(rank-1,0,3))
+	return art(id*7+clampi(rank-1,0,6) if id<=10 else 77+(id-11)*4+clampi(rank-1,0,3))
 
 func draw_item(view,id,rank,rect):
 	var rules=preload("res://codex_rules.gd")
@@ -23,52 +22,10 @@ func draw_item(view,id,rank,rect):
 	var span=rect.size*rules.zoom(key)
 	view.draw_texture_rect(item(id,rank),Rect2(rect.get_center()-span*.5,span),false,rules.tint(key))
 
-# Pixel clusters form a porcelain pill, a jade spiral and a gold orbital band.
 func detox_icon():
-	if cache.has("detox"):return cache.detox
-	var im=Image.create(48,48,false,Image.FORMAT_RGBA8)
-	var colors=["142434","255072","30869a","69c9bd","b2efdc","f2fff0"]
-	for y in 48:
-		for x in 48:
-			var p=Vector2(x-23.5,y-23.5)
-			var r=p.length()
-			var q=p.rotated(.49)
-			var band=absf(Vector2(q.x,q.y*2.94).length()-21.)
-			var c=Color.TRANSPARENT
-			if r<22.:c=Color("4dffc036")
-			if band<2.2:c=Color("844535")
-			if r<16.7:
-				var light=Vector2(p.x+5.,p.y+6.).length()
-				c=Color(colors[clampi(5-int(light/4.),1,5)])
-				if r>15.4:c=Color(colors[0])
-				elif r>14.3:c=Color("ebc578")
-				elif r<13. and cos(p.angle()*2.+r*.54)>.53:c=Color("238379" if p.y>0 else "67c9ac")
-			if band<1.5 and (q.y>0. or r>16.7):c=Color("fff2a7" if band<.8 else "dfa04b")
-			if (p+Vector2(5,7)).length()<2.9:c=Color.WHITE
-			for star in [Vector2(13,-14),Vector2(-16,12),Vector2(-10,-16)]:
-				var d=(p-star).abs()
-				if d.x+d.y<4. and minf(d.x,d.y)<1.:c=Color("fffad2")
-			im.set_pixel(x,y,c)
-	cache.detox=ImageTexture.create_from_image(im)
-	return cache.detox
+	return art(125+MATERIALS.find("detox"))
 
 func resource_icon(v,pos,key,size,ink=Color.WHITE):
-	if key=="detox":
-		v.draw_texture_rect(detox_icon(),Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),false,ink)
-		return
-	if key=="fruit":
-		var unit=size/58.
-		for layer in [[0,3,17,"8f193c"],[0,1,15,"ed4528"],[-1,-2,12,"ff962a"],[-4,-6,6,"fff5a1"],[7,-15,6,"42ce89"],[-3,-15,4,"8aea66"]]:
-			v.draw_circle(pos+Vector2(layer[0],layer[1])*unit,layer[2]*unit,Color(layer[3])*ink)
-		return
-	if key=="meat":
-		var scale=size/58.
-		var dir=Vector2(.67,.74)
-		v.draw_line(pos+dir*4*scale,pos+dir*20*scale,Color("ead7ad")*ink,7*scale,true)
-		for s in [-1,1]:v.draw_circle(pos+(dir*19+dir.orthogonal()*s*4)*scale,5.*scale,Color("fff2d4")*ink)
-		for layer in [[0,-6,17,"77383b"],[0,-8,16,"faaf79"],[0,-9,13,"cf5350"],[-5,-13,5,"ff9781"]]:
-			v.draw_circle(pos+Vector2(layer[0],layer[1]).rotated(-.7)*scale,layer[2]*scale,Color(layer[3])*ink)
-		return
 	var index=MATERIALS.find(key)
 	if index<0:return
 	v.draw_texture_rect(art(125+index),Rect2(pos-Vector2.ONE*size*.5,Vector2.ONE*size),false,ink)
@@ -82,19 +39,45 @@ func shimmer(view,center,size,tint,phase):
 	var origin=Vector2(frame%3,frame/3)*cell
 	view.draw_texture_rect_region(FIZZLE,Rect2(center-size*.5,size),Rect2(origin+Vector2.ONE,cell-Vector2.ONE*2.),tint)
 
-func aura(v,r,tint,grade):
-	if grade<=1:return
-	var phase=Time.get_ticks_msec()*.00057+r.position.x*.023+r.position.y*.01
-	shimmer(v,r.get_center(),r.size,Color(tint,.22+.075*grade),phase)
+# Shared square bezels for equipment, materials and the merchant's catalogue.
+func tile(v,r: Rect2,tint: Color,grade: int,enhanced=false):
+	var rare=grade>=4 or enhanced
+	var bg=Color("091525").lerp(tint,.29 if rare else .12)
+	v.draw_rect(r,Color("050e1b"))
+	v.draw_rect(r.grow(-1),tint.darkened(.12 if rare else .44),false,2.)
+	v.draw_rect(r.grow(-3),bg)
+	var inner=r.grow(-4)
+	v.draw_rect(Rect2(inner.position,Vector2(inner.size.x,2)),Color(tint.lightened(.5),.35))
+	if not rare:return
+	# A lacquered face, stepped facets and gold inlay underneath the sprite.
+	var unit=inner.size.x/8.
+	var metal=Color("ffdc91").lerp(tint,.28)
+	for i in 4:
+		var width=inner.size.x-i*unit*2.
+		v.draw_rect(Rect2(inner.position+Vector2(i*unit,i*unit),Vector2(width,unit)),Color(tint,.13+.05*i))
+		v.draw_rect(Rect2(inner.position+Vector2(i*unit,(7-i)*unit),Vector2(width,unit)),Color("05082055"))
+	for x in [r.position.x+2,r.end.x-5]:
+		for y in [r.position.y+2,r.end.y-5]:
+			v.draw_rect(Rect2(x,y,3,3),metal)
+			v.draw_rect(Rect2(x+1,y,2,1),Color.WHITE)
+	var phase=Time.get_ticks_msec()*.00042+r.position.x*.002+r.position.y*.004
+	shimmer(v,r.get_center(),inner.size,Color(tint,.4),phase)
+	rim(v,r,tint,phase)
+
+func rim(v,r,tint,phase):
+	var track=r.grow(-2)
+	var corners=[track.position,Vector2(track.end.x,track.position.y),track.end,Vector2(track.position.x,track.end.y)]
+	for i in 2:
+		for j in range(8,-1,-1):
+			var t=fposmod(phase*4.+i*2.-j*.078,4.)
+			var side=int(t)
+			var p=corners[side].lerp(corners[(side+1)%4],t-side).round()
+			var f=1.-j*.11
+			v.draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(tint,.28*f))
+			v.draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),Color(tint.lightened(f*f),f))
+			if j==0:
+				v.draw_rect(Rect2(p-Vector2(1,4),Vector2(2,8)),Color("ffefbbda"))
+				v.draw_rect(Rect2(p-Vector2(4,1),Vector2(8,2)),Color.WHITE)
 
 const GLOW = ["60ffff","ffbe38","ff537b"]
 const MATS = ["ff3974","51cafa","ffd455","b789ff","ffcd59","5beafb"]
-
-func tile(h,r: Rect2,tint: Color,shine: bool,plus := 0):
-	var accent := tint
-	var bg := Color("081223").lerp(accent,.38 if plus>=5 else (.32 if shine else .23))
-	h.frame(r,bg,accent,4)
-	var v = h.view
-	if plus>=5 or shine:
-		var phase=Time.get_ticks_msec()*.00083+r.position.y*.015
-		shimmer(v,r.get_center(),r.size*.94,Color(accent.lightened(.45),.38+plus*.025),phase)

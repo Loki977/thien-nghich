@@ -38,6 +38,8 @@ func sync(g,soil):
 						add(battle.tip(i,u),Battle.BEAM_RADIUS,1.+u,battle.cuts[i][1])
 		if battle.skill==Battle.STOMP and battle.elapsed<0.:
 			add(battle.origin,Battle.STOMP_RADIUS,1.+battle.elapsed/battle.WINDUP[Battle.STOMP])
+	elif e and e.hp>0. and e.has("kiep"):
+		e.kiep.telegraph(self,e)
 	elif e and e.hp>0. and e.wind>0. and e.has("sites"):
 		for site in e.sites:
 			var progress=1.-e.wind/e.charge
@@ -49,7 +51,7 @@ func sync(g,soil):
 	var region=g.scene.region
 	set_shader_parameter("map_scale",Vector2(1.,region.D)*region.L.S)
 	set_shader_parameter("plane",Battle.PLANE)
-	set_shader_parameter("contracting",battle!=null)
+	set_shader_parameter("contracting",battle!=null or (e!=null and e.has("kiep") and e.kiep.raining()))
 	set_shader_parameter("cone",battle!=null and battle.skill==Battle.ROAR)
 	set_shader_parameter("rifts",e!=null and e.get("fox_art",false) and e.spell==2 and e.wind>0.)
 	set_shader_parameter("marks",marks)

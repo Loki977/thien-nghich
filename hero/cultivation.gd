@@ -6,6 +6,9 @@ var realm=1
 var step=1
 var energy=0
 var played=0.
+var breakthrough=-1.
+var storm_in=randf_range(60.,180.)
+const DAO_DEFENSE=.10
 
 # Accumulated foreground play, never the accelerated farm calendar.
 func next_hours():
@@ -61,7 +64,7 @@ var spell_xp=[0,0,0,0,0]
 const FIELDS=["realm","step","energy","stones","cores","gather","foundation","kills","reserve"]
 
 func serialize():
-	var result={}
+	var result={"progression_v":2,"storm_in":storm_in}
 	for field in FIELDS:result[field]=get(field)
 	result.offline_day=offline_day
 	result.offline_used=offline_used
@@ -93,7 +96,11 @@ func restore(record,offline,now=int(Time.get_unix_time_from_system())):
 	if realm in [2,3,4]:
 		realm=5
 		step=1
+	if realm>=6 and int(record.get("progression_v",1))<2:
+		step=[1,2,3,3,4,4][clampi(step,1,6)-1]
 	step=clampi(step,1,limit())
+	storm_in=clampf(float(record.get("storm_in",randf_range(60.,180.))),0.,180.)
+	breakthrough=-1.
 	played=maxf(0.,float(record.get("played",7200. if realm>=5 else 0.)))
 	fraction=clampf(float(record.get("fraction",0.)),0.,.999999)
 	seconds=maxf(0.,float(record.get("seconds",0)))
@@ -183,7 +190,7 @@ func root_rate():
 func can_roll():
 	return pending.is_empty() and root_day<Time.get_date_string_from_system()
 
-const WORLD_START=[1,14,25,36,46]
+const WORLD_START=[1,14,25,36]
 func world_index():
 	return WORLD_START.bsearch(realm,false)-1
 
@@ -278,6 +285,29 @@ func refine(advance):
 		refinement=mini(points_needed(),refinement+DUST_POINTS)
 	return true
 
+var flash_time=0.
+func tick_sky(g,dt):
+	if breakthrough>=0.:
+		breakthrough+=dt
+		if breakthrough>=2.8:breakthrough=-1.
+	flash_time=maxf(0.,flash_time-dt)
+	if realm!=13 or (g.panel!="" and not (g.panel=="cultivation" and g.hero.meditating)):return false
+	storm_in-=dt
+	if storm_in>0.:return false
+	storm_in=randf_range(60.,180.)
+	flash_time=.42
+	if not g.customizer.god:
+		var loss=g.maxhp()*.01
+		g.hp=maxf(0.,g.hp-loss)
+		g.hero.flash=.18
+		g.damage_number(g.p,roundi(loss),false,true,105.,g.hero)
+		if g.hp<.00001:
+			g.hp=0.
+			g.hero.meditating=false
+			g.check_player_death()
+			return true
+	return false
+
 func limit():
 	return int(data.realms[realm-1].substage_count)
 
@@ -295,7 +325,7 @@ func complete():
 	return realm>=6
 
 func maximum():
-	return realm>14 or realm==14 and step>=limit()
+	return realm>=data.cap and step>=limit()
 
 func requires_trial():
 	return realm>=5 and step==limit() and not maximum()
@@ -307,7 +337,7 @@ func trial_spec():
 	return spec
 
 func story_gate(g):
-	if realm>=10 and realm<14 and not g.pilgrimage.won(realm):return "Hoàn thành "+g.pilgrimage.title(realm)+" · F3"
+	if realm>=10 and realm<=14 and not g.pilgrimage.won(realm):return "Hoàn thành "+g.pilgrimage.title(realm)+" · F3"
 	if realm==9 and g.story.wins<1:return "Hoàn thành 6.7 và thắng hồi ức đầu tiên · F3"
 	var milestone={6:"3.9",7:"4.8",8:"5.8"}.get(realm,"")
 	if milestone!="" and g.story.pos<=g.story.index[milestone]:
@@ -325,12 +355,21 @@ func barrier(g):
 		return "Cần cấp %d đầy EXP · Hiện cấp %d (%d%%)"%[g.season.cap(g),g.lv,roundi(g.xp_ratio()*100)]
 	return ""
 
+func next_step_level(g):
+	# Keep the original quest milestones through Nhân Tiên. Beyond the
+	# story, spread the four stages over the level range of each realm.
+	if realm<=14 or step>=limit():return 0
+	if realm==data.cap and step==limit()-1:return g.season.MAX_LEVEL
+	var lower=g.season.realm_cap(realm-1)
+	return lower+1+floori((g.season.cap(g)-lower)*float(step)/limit())
+
 func missing_steps(g):
 	var needs=[]
 	if g.initiation<3:needs.append("Ngũ Hành Luyện Khí Quyết")
 	var wait=missing_time()
 	if wait!="":needs.append(wait.split(" · ")[0])
 	if energy<cost():needs.append("%d khí"%(cost()-energy))
+	if g.lv<next_step_level(g):needs.append("cấp %d"%next_step_level(g))
 	if requires_trial():
 		if realm==5:
 			if foundation<1:needs.append("Trúc Cơ Đan")
@@ -345,16 +384,18 @@ func eligible(g):
 	return missing_time()=="" and requires_trial() and barrier(g)=="" and energy>=cost() and g.qi>=g.maxqi()-.001 and (realm>5 or (foundation>0 and g.stage>=8))
 
 func ascend(g):
-	if maximum():return
+	if maximum() or g.lv<next_step_level(g):return
 	if realm==5 and step==limit():foundation-=1
 	energy-=cost()
 	if step==limit():
+		breakthrough=0. if realm>=5 else -1.
 		realm=int(data.realms[realm-1].next_realm_id)
 		if realm in WORLD_START:
 			page=world_index()
 			g.say("Mở Tiên lộ   ·   "+data.realms[realm-1].world_tier)
 		step=1
 	else:step+=1
+	g.hero.realm=realm
 	g.season.gain_xp(g,0)
 	var old_tier=g.gear.tier
 	g.gear.open_arts()
@@ -366,10 +407,13 @@ func ascend(g):
 
 func cost():
 	var row=data.training[realm-1]
-	return int(row[0]+(step-1)*row[1])
+	if realm<6:return int(row[0]+(step-1)*row[1])
+	# Preserve the six-step total across four payments.
+	return roundi(1.5*(row[0]+(step-1)*5./3.*row[1]))
 
 func rank_points():
 	# Fold the retired stages into the first breakthrough to preserve existing stats.
+	if realm>=6:return 32+(realm-6)*6+[0,2,4,5][clampi(step-1,0,3)]
 	var count=step-1+(18 if realm>=5 else 0)
 	for i in realm-1:
 		if data.realms[i]!=null:count+=int(data.realms[i].substage_count)
@@ -386,6 +430,7 @@ func add_realm_stats(stats):
 	stats.atk+=int(n/2)
 	stats.skill+=n
 	stats.def+=int(n/3)
+	if realm>=12:stats.def*=1.+DAO_DEFENSE
 
 func apply_root(stats):
 	var multiplier=factor(STATS,root_grade)
@@ -395,8 +440,15 @@ func apply_root(stats):
 func rate():
 	return cfg.meditation_per_second*root_rate()
 
-func rate_label():
-	return str(snappedf(rate(),.01)).replace(".",",")
+func meditation_rate(g):
+	var home=1.+g.estate.state.sanctum*.05 if g.z.field_id==5 else 1.
+	return rate()*g.boutique.shop.training(g)*home*(1.+g.gear.stats.get("training_speed",0.))
+
+func rate_label(g):
+	return str(snappedf(meditation_rate(g),.01)).replace(".",",")
+
+func element_bonus(g,i):
+	return g.gear.stats.get("element_power",0.)+(.02*root_grade if fits(i) else 0.)
 
 func heavenly():
 	return root_grade>=4
@@ -425,7 +477,7 @@ func meditate(g,dt):
 			g.say("Dẫn khí nhập thể   ·   +30 linh khí   ·   U đột phá")
 			g.save_state()
 	g.season.training(g,dt)
-	fraction+=dt*rate()*g.boutique.shop.training(g)*(1.+g.estate.state.sanctum*.05 if g.z.field_id==5 else 1.)
+	fraction+=dt*meditation_rate(g)
 	var gain=floori(fraction)
 	energy+=gain
 	fraction-=gain
@@ -487,6 +539,9 @@ func act(g,cmd):
 			report("Nhận %d linh khí  ·  Đã dùng 1 Linh Thạch"%credit_time(span))
 		"advance":
 			if maximum():return
+			if g.lv<next_step_level(g):
+				report("Đạt cấp %d để đột phá."%next_step_level(g))
+				return
 			if g.initiation<3:
 				report("Học Ngũ Hành Luyện Khí Quyết từ Tạ Vân rồi nhấn N để dẫn khí nhập thể.")
 				return

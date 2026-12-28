@@ -128,11 +128,12 @@ func draw_tower(h):
 				var gem=res.drops[i]
 				var x=480+i*431
 				crystal(h,Vector2(x,604),13,color(g,gem),gem.main)
-				h.tx(x+23,611,gem_name(g,gem),16,TEXT)
+				h.tx(x+23,599,gem_name(g,gem),16,TEXT)
+				h.tx(x+23,623,t.label(gem)+"  ·  "+t.gem_extra(gem),16,JADE)
 		else:h.tx(459,610,"Không mất vật phẩm. Tăng chỉ số hoặc thử lại để vượt tầng này.",18,TEXT)
 	else:
 		var reward=t.loot(e.n)
-		h.tx(459,568,"Thưởng lần đầu    ·    %s   ·   %d xu   ·   %d tinh sa"%["Đã tối đa cấp" if g.lv>=100 else "%d EXP"%reward.xp,reward.coins,reward.dust],19,GOLD,0,h.bold)
+		h.tx(459,568,"Thưởng lần đầu    ·    %s   ·   %d xu   ·   %d tinh sa"%["Đã tối đa cấp" if g.lv>=g.season.MAX_LEVEL else "%d EXP"%reward.xp,reward.coins,reward.dust],19,GOLD,0,h.bold)
 		h.tx(459,611,"1 ngọc thường"+("  +  1 ngọc đặc biệt" if e.boss else "")+"    ·    Boss mỗi 10 tầng tặng ngọc đặc biệt.",18,DIM)
 	var status=report.block
 	if not g.gear.feature("tower"):status="Mở Trấn Yêu Tháp ở cấp %d"%g.gear.FEATURES.tower
@@ -211,7 +212,7 @@ func draw_sweep(h):
 	for i in keys.size():
 		var y=309+i*49
 		var k=keys[i]
-		var amount=(reward.credited if done else (0 if g.lv>=100 else reward.xp)) if k=="xp" else reward[k]
+		var amount=(reward.credited if done else (0 if g.lv>=g.season.MAX_LEVEL else reward.xp)) if k=="xp" else reward[k]
 		h.draw_rect(Rect2(464,y-22,822,43),Color("28435778" if i%2==0 else "1d354465"))
 		h.diamond(488,y,6,GOLD if i==4 else JADE)
 		h.tx(511,y+7,key_names[i],19,TEXT)

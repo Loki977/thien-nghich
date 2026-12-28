@@ -7,6 +7,8 @@ uniform bool jade_city=false;
 uniform bool khe=false;
 uniform sampler2D canopy_map : filter_linear, repeat_disable;
 uniform vec2 khe_sun;
+uniform vec2 habitat_scale=vec2(0.);
+uniform sampler2D habitat : filter_linear, repeat_disable;
 uniform float breeze=1.;
 uniform float coverage=1.;
 uniform int season;
@@ -148,13 +150,14 @@ float brush(vec2 p){
 void fragment(){
 	// The centre of the mask is above the feet and closer to the camera than
 	// the upright player billboard. Include that depth gap under the eaves.
-	bool obstacle=family==1 || family==5 || ((family==0 || family==10 || (jade_city && (family==3 || family==4))) && wp.y>hero.y+1.);
-	if(khe)obstacle=family!=8 && (wp.y>hero.y+.16 || family==1 || family==5);
-	if(hero.y<50. && obstacle && VERTEX.z>rider.z+(khe ? -.68 : .1)){
+	bool town=khe || jade_city;
+	bool obstacle=family==1 || family==5 || ((family==0 || family==10 || family==3) && wp.y>hero.y+1.);
+	if(town)obstacle=family!=8 && (wp.y>hero.y+.16 || family==1 || family==5);
+	if(hero.y<50. && obstacle && VERTEX.z>rider.z+(town ? -.68 : .1)){
 		vec2 rel=VERTEX.xy-rider.xy*VERTEX.z/min(-.01,rider.z);
 		bool wide=forbidden || jade_city || khe;
 		float fade=1.-smoothstep(wide ? 1.45 : .82,wide ? 3.25 : 1.68,length(rel*vec2(1.,.78)));
-		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*(khe ? 1. : .99))discard;
+		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*(town ? 1. : .99))discard;
 	}
 	if(pit.z>0. && wp.y<pit.w+1.95 && distance(wp.xz,pit.xy)<pit.z) discard;
 	float g=hash(floor(wp*18.));
@@ -208,10 +211,10 @@ void fragment(){
 	if(!khe && family!=4 && family!=7){
 		float cloud=brush(wp.xz*.119+vec2(clock*.02,clock*.011))+.14*sin(wp.z*.53);
 		float sun=smoothstep(.31,.72,cloud+.1*(patches-.5));
-		base*=vec3(.92,.96,.97)+vec3(.135,.078,.016)*sun;
+		base*=mix(vec3(.82,.92,1.04),vec3(1.14,1.09,.99),sun);
 		if(family==1 || family==2 || family==5 || family==8) {
 			float spots=brush(wp.xz*1.45+.27*wp.y+vec2(.09*clock,.0));
-			base+=vec3(.108,.077,.022)*smoothstep(.59,.85,spots)*sun;
+			base+=vec3(.154,.124,.049)*smoothstep(.59,.85,spots)*sun;
 		}
 	}
 	if(family==1 || family==2 || family==5 || family==8){
@@ -317,6 +320,36 @@ void fragment(){
 	}
 	if(family==8 && caldera.z>0. && distance(wp.xz,caldera.xy)<caldera.z*1.14){
 		lava_bed(wp.xz-caldera.xy,ALBEDO,EMISSION);
+	}
+	if(family==8 && habitat_scale.x>0.){
+		vec2 p=wp.xz;
+		vec2 fill=texture(habitat,p*habitat_scale).rg;
+		float depth=max(fill.x,fill.y);
+		if(depth>.001){
+			float cover=smoothstep(0.,.034,depth);
+			float shore=1.-smoothstep(.015,.16,depth);
+			float grain=brush(p*1.7+clock*.09);
+			if(fill.r>fill.g){
+				vec2 u=p*vec2(.77,2.2);
+				float wave=brush(u+grain+vec2(clock*.39,0.));
+				float shine=smoothstep(.63,.84,wave)*smoothstep(.42,.83,grain);
+				float foam=shore*(.46+.37*wave)+.17*smoothstep(.88,1.,cos(43.*depth-clock*2.+grain*6.))*shore;
+				float d=length(p-hero.xz);
+				float rings=smoothstep(.8,1.,cos(d*9.-clock*5.))*(1.-smoothstep(.34,2.,d))*(1.-smoothstep(.1,1.1,abs(wp.y-hero.y)));
+				vec3 teal=mix(vec3(.23,.68,.56),vec3(.025,.31,.37),smoothstep(.0,.68,depth));
+				teal*=.79+.36*wave+.21*grain;
+				teal+=vec3(.65,1.,.92)*(shine*.86+foam*.55+rings*.49);
+				ALBEDO=mix(ALBEDO,teal*daylight,cover);
+				EMISSION=mix(EMISSION,teal*daylight*.54,cover);
+			}else{
+				float flow=brush(p*.67+vec2(.31,-.22)*clock+grain*.41);
+				float crack=1.-smoothstep(.028,.126,abs(flow-.5));
+				float heat=clamp(crack*.79+shore*.55+grain*.29+.1*sin(clock*2.+flow*8.),.0,1.);
+				vec3 crust=mix(vec3(.18,.054,.081),vec3(.94,.16,.023),heat);
+				ALBEDO=mix(ALBEDO,crust,cover);
+				EMISSION=mix(EMISSION,crust*.66+vec3(1.1,.66,.08)*heat*heat,cover);
+			}
+		}
 	}
 	if(fault_time>=0. && (family==3 || family==0 || family==8) && wp.y<4.6){
 		fault_line(wp.xz,ALBEDO,EMISSION);

@@ -52,6 +52,7 @@ func poll(g):
 		var fresh=preload("res://tools/CanhSac/economy.gd").new()
 		shop.db=fresh.db
 		shop.index=fresh.index
+		shop.swords=fresh.swords
 		shop.confirm=""
 	if changed.has("gear"):
 		Gear.NAMES=Store.names("gear/",Gear.BASE_NAMES)

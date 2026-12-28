@@ -91,29 +91,73 @@ func setup(v):
 		elif row[4]!=0:
 			path=v.zone.path(start,v.zone.xy(row[4],row[5]))
 			path.insert(0,start)
-		var sprite=Sprite3D.new()
-		sprite.texture=guests if row[1]>=12 else atlas
-		sprite.region_enabled=true
-		sprite.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		sprite.pixel_size=.321 if row[1]>=12 else .307
-		sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-		sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(sprite)
-		var a={"title":row[0],"id":row[1],"job":row[6],"lines":row[7].split("|"),"line":0,"pos":start,"path":path,"index":1,"step":1,"pause":0.,"speed":109. if row[1] in [4,5] else 68.+people.size()%5*6.,"dir":Vector2.DOWN,"phase":0.,"sprite":sprite,"offset":Vector2.ZERO,"vel":Vector2.ZERO,"cool":0.,"speak":0.,"bubble":"","trade":0.}
+		var a=person(row[1],row[6],start,path)
+		a.title=row[0]
+		a.lines=row[7].split("|")
 		a.through=through
-		a.opacity=1.
-		if through:
-			var distance=0.
-			for n in range(1,path.size()):distance+=path[n-1].distance_to(path[n])
-			distance*=fposmod(walkers*.382,1.)
-			while a.index<path.size()-1 and distance>path[a.index-1].distance_to(path[a.index]):
-				distance-=path[a.index-1].distance_to(path[a.index])
-				a.index+=1
-			a.pos=path[a.index-1].move_toward(path[a.index],distance)
-		people.append(a)
+		if through:place(a,fposmod(walkers*.382,1.))
 		if a.job in ["garden","forge","brew","sell","buy"]:tool(a)
 	for n in v.zone.npcs:
 		residents.append({"pos":n[1],"offset":Vector2.ZERO,"vel":Vector2.ZERO,"cool":0.,"speak":0.,"bubble":"","lines":SERVICES[n[0]],"line":0})
+	if show_crowd(v.w.g):garden_walks(v)
+
+func show_crowd(g):
+	return g.settings.detail>0 and g.settings.get("crowd",true)
+
+func person(id,job,start,path):
+	var sprite=Sprite3D.new()
+	sprite.texture=guests if id>=12 else atlas
+	sprite.region_enabled=true
+	sprite.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.pixel_size=.321 if id>=12 else .307
+	sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.visible=false
+	add_child(sprite)
+	var a={"id":id,"job":job,"line":0,"pos":start,"path":path,"index":1,"step":1,"pause":0.,
+		"speed":109. if id in [4,5] else 68.+people.size()%5*6.,"dir":Vector2.DOWN,"phase":0.,
+		"sprite":sprite,"offset":Vector2.ZERO,"vel":Vector2.ZERO,"cool":0.,"speak":0.,"bubble":"",
+		"trade":0.,"through":false,"opacity":1.,"optional":job in ["walk","local","garden","buy","stroll","host"]}
+	people.append(a)
+	return a
+
+func place(a,fraction):
+	var path=a.path
+	var distance=0.
+	for n in range(1,path.size()):distance+=path[n-1].distance_to(path[n])
+	distance*=fraction
+	while a.index<path.size()-1 and distance>path[a.index-1].distance_to(path[a.index]):
+		distance-=path[a.index-1].distance_to(path[a.index])
+		a.index+=1
+	a.pos=path[a.index-1].move_toward(path[a.index],distance)
+
+# Follow the authored roads on foot. Detour only where a building cuts a corner.
+func garden_walks(v):
+	var z=v.zone
+	for road in v.village.gardens.ROADS:
+		var path=PackedVector2Array()
+		var length=0.
+		for q in road:
+			var p=z.xy(q[0],q[1])
+			if not z.valid(p,.7):continue
+			if not path.is_empty():
+				length+=path[-1].distance_to(p)
+				if not z.can_walk(path[-1],p):
+					var detour=z.path(path[-1],p)
+					if detour.is_empty():break
+					path.append_array(detour)
+					continue
+			path.append(p)
+		if length<700. or path.size()<2:continue
+		var count=ceili(length/2200.)
+		var phase=fposmod(people.size()*.382,1.)
+		for i in count:
+			var a=person(people.size()*7%18,"stroll",path[0],path)
+			place(a,(phase+i)/count)
+			assert(z.valid(a.pos),"Garden walker spawned outside a walkable road")
+			if people.size()%2==0:
+				a.index-=1
+				a.step=-1
 
 func tool(a):
 	var item=MeshInstance3D.new()
@@ -155,7 +199,11 @@ func walk(a,dt):
 	if a.path.size()<2 or a.pause>0. or a.cool>.35 or (is_same(a,chosen) and focus_time>0.):return false
 	var target=a.path[a.index]
 	var old=a.pos
-	a.pos=old.move_toward(target,dt*a.speed)
+	var stride=dt*a.speed
+	if a.job=="stroll":
+		var direction=old.direction_to(target)/Vector2(1.,stage.D)
+		stride/=maxf(1.,direction.length())
+	a.pos=old.move_toward(target,stride)
 	if old!=a.pos:a.dir=old.direction_to(a.pos)
 	if a.pos==target:
 		if a.through and a.index==a.path.size()-1:
@@ -189,6 +237,8 @@ func recoil(a,g,dt):
 
 func tick(dt,rot):
 	var g=stage.w.g
+	var walkers=show_crowd(g)
+	if walkers and people.size()==CAST.size():garden_walks(stage)
 	if g.panel not in ["","barge"]:dt=0.
 	var daylight=1.-stage.village.meadow.darkness(stage.village.meadow.hour(g.estate.hour()))
 	if not g.click_use:approaching=false
@@ -197,6 +247,10 @@ func tick(dt,rot):
 	focus_time-=dt
 	for i in people.size():
 		var a=people[i]
+		if not walkers and a.optional:
+			a.sprite.visible=false
+			if a.has("item"):a.item.visible=false
+			continue
 		var moving=walk(a,dt)
 		if a.opacity>.5:recoil(a,g,dt)
 		a.speak-=dt
@@ -253,6 +307,7 @@ func labels(h,occupied):
 	cruise.labels(h,taken)
 	shops.signs(h,taken)
 	for a in people+residents:
+		if a.has("sprite") and (a.job=="stroll" or not a.sprite.visible):continue
 		if a.get("opacity",1.)<.5:continue
 		var p=a.pos+a.offset
 		if p.distance_squared_to(g.p)>760.*760.:continue
@@ -274,9 +329,10 @@ func labels(h,occupied):
 
 func entries(g,out):
 	if g.airborne():return
-	for i in people.size():
+	var walkers=show_crowd(g)
+	for i in CAST.size():
 		var a=people[i]
-		if a.opacity<.5:continue
+		if a.opacity<.5 or (a.optional and not walkers):continue
 		var p=a.pos+a.offset
 		if p.distance_squared_to(g.p)<108.*108.:
 			if approaching and is_same(chosen,a):
@@ -284,9 +340,10 @@ func entries(g,out):
 			else:out.append([p,"jade",i,a.title])
 
 func click(g,at):
-	for i in people.size():
+	var walkers=show_crowd(g)
+	for i in CAST.size():
 		var a=people[i]
-		if a.opacity<.5:continue
+		if a.opacity<.5 or (a.optional and not walkers):continue
 		var p=a.pos+a.offset
 		if Rect2(-29,-76,58,87).has_point((at-g.scene.pin(p)+g.cam)/stage.pixel_scale(p)):
 			if p.distance_to(g.p)<108.:talk(g,i)

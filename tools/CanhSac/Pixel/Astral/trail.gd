@@ -23,6 +23,7 @@ func advance(g,dt,from,before):
 			motes+=1
 			var off=dir.orthogonal()*sin(motes*2.41)*39.-dir*34.
 			g.effect("sky_wake",g.p+off*plane*m.MOUNT_SCALE,.86,Fx.TINT[i],dir,m.ride)
+			g.fx.back().species=i
 		return
 	# Alternate diagonal stance, with the impact at maximum extension.
 	var after=m.cycle/TAU
@@ -42,10 +43,9 @@ static func draw(w,f,u):
 	if f.kind=="sky_wake":
 		var lift=f.r*(1.-.65*u)+4.*sin(u*TAU)
 		q=w.region.cam.unproject_position(w.region.actor_point(f.p,lift)/8.)+w.g.cam
-		for n in 3:
-			var m=u*3.+n*2.4
-			var spark=q+Vector2(cos(m)*u*19.,sin(m)*9.-u*14.)*k
-			Aura.star(w,spark,(2.7+n)*k,f.color,a*.93)
+		var flutter=Vector2(cos(6.*u+f.p.x)*u*22.,sin(u*PI)*-17.)*k
+		Fx.signature(w,f.species,q+flutter,u,k,a*.83)
+		Aura.star(w,q-flutter*.5,3.*k,f.color,a)
 		return
 	var i=int(f.r)
 	var dir=f.v.rotated(w.region.yaw)
@@ -66,6 +66,7 @@ static func draw(w,f,u):
 			var v=j/(4. if i==2 else 3.)*2.16-1.08
 			w.draw_circle(Vector2.UP.rotated(v)*7.,2.2,color)
 	w.draw_set_transform(Vector2.ZERO)
+	Fx.signature(w,i,q+Vector2(9.*sin(u*4.+q.x),-32.*u)*k,u,k*.84,a*.76)
 	for j in 3:
 		var ray=Vector2.from_angle(2.39*j+u)
 		Aura.star(w,q+(ray*12.-Vector2(0,14.))*k*u,k*2.1,f.color,a)

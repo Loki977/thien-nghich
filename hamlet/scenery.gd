@@ -38,11 +38,7 @@ func build(world):
 	elif z.city:
 		for q in [Vector2(89,160),Vector2(125,170),Vector2(135,145),Vector2(110,178)]:
 			place(4,q*z.s,46.)
-	elif not z.forest and z.field_id!=16 and z.basin!=Vector2.ZERO:
-		for patch in [Vector2(-46,9),Vector2(-21,37),Vector2(38,18)]:
-			for i in rng.randi_range(2,4):
-				var offset=Vector2.from_angle(i*2.4)*sqrt(float(i))*6.
-				place(4,(z.basin+patch+offset)*z.s,rng.randf_range(49,74))
+	# Wilderness lotuses are now part of the 3D shoreline and respect depth.
 	queue_redraw()
 
 func refresh():

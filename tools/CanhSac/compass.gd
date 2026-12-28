@@ -13,6 +13,13 @@ var rim=PackedVector2Array()
 var water=PackedVector2Array()
 var pond=PackedVector2Array()
 var roads=PackedVector2Array()
+var terrain=[]
+var road_bounds=[]
+
+func terrain_patch(shape,tint):
+	var bounds=Rect2(shape[0],Vector2.ZERO)
+	for q in shape:bounds=bounds.expand(q)
+	terrain.append([shape,tint,bounds.grow(RANGE)])
 
 func _init():
 	for i in 64:rim.append(CENTER+Vector2.from_angle(i*TAU/64.)*R)
@@ -40,6 +47,8 @@ func prepare(region,zone):
 	water.clear()
 	pond.clear()
 	roads.clear()
+	terrain.clear()
+	road_bounds.clear()
 	if zone.id==0:
 		for y in range(64,316,6):water.append(zone.xy(region.L.stream(y),y))
 		for path in [[63,212,947,224],[314,77,314,348],[774,115,774,307]]:
@@ -49,9 +58,10 @@ func prepare(region,zone):
 		for arc in region.arcs:
 			roads.append(arc[0]*zone.s)
 			roads.append(arc[1]*zone.s)
-		if zone.city:
-			for q in zone.city.river:water.append(q*zone.s)
-			for q in zone.city.lake:pond.append(q*zone.s)
+		var scale_plan=Transform2D(0.,Vector2.ONE*zone.s,0.,Vector2.ZERO)
+		if zone.settlement():
+			for shape in region.village.water_shapes():
+				terrain_patch(scale_plan*shape,Color("337b94"))
 		elif zone.forest:
 			for q in zone.forest.shore:water.append(q*zone.s)
 			for q in zone.forest.pond:pond.append(q*zone.s)
@@ -62,6 +72,10 @@ func prepare(region,zone):
 					water.append(zone.xy(zone.channel(y)+zone.width_at(y)*side,y))
 		elif zone.id!=5:
 			for i in 48:water.append((zone.basin+Vector2.from_angle(i*TAU/48.)*Vector2(66,53))*zone.s)
+		for patch in zone.habitat.pools:
+			terrain_patch(scale_plan*patch.rim,Color("f67538" if patch.kind==&"lava" else "69cfcb"))
+	for i in range(0,roads.size(),2):
+		road_bounds.append(Rect2(roads[i],Vector2.ZERO).expand(roads[i+1]).grow(RANGE))
 
 func paint(ui,decorated=true):
 	var g=ui.g
@@ -98,10 +112,12 @@ func paint(ui,decorated=true):
 			var at=chart*zone.xy(house[0],house[1])
 			var size=Vector2(house[2],house[3])*zone.s*scale_factor
 			if inside(at,size.length()*.5):ui.draw_rect(Rect2(at-size*.5,size),Color("bb885a"))
-	elif not water.is_empty():land(ui,water,blue)
+	elif not water.is_empty():land(ui,water,Color("9b4434") if zone.field_id==6 else blue)
 	if not pond.is_empty():land(ui,pond,blue)
-	if zone.city:land(ui,Transform2D(0.,Vector2.ONE*zone.s,0.,Vector2.ZERO)*zone.city.courts.pool,blue)
+	for patch in terrain:
+		if patch[2].has_point(g.p):land(ui,patch[0],patch[1])
 	for i in range(0,roads.size(),2):
+		if not road_bounds[i/2].has_point(g.p):continue
 		line(ui,chart*roads[i],chart*roads[i+1],Color("d6be88ba"),2.1)
 	if zone.id==1:
 		for bridge in zone.BRIDGES:
@@ -111,11 +127,12 @@ func paint(ui,decorated=true):
 			if inside(chart*herb):ui.draw_circle(chart*herb,2.,GOLD if zone.forest and zone.forest.fruit.has(herb) else AQUA)
 		if g.secret_pos!=Vector2.ZERO and inside(chart*g.secret_pos):ui.draw_circle(chart*g.secret_pos,3.,GOLD)
 	for drop in g.field_loot.items:
-		if drop.zone==zone.id and drop.age>=g.field_loot.FLIGHT and inside(chart*drop.at):
+		if drop.zone==zone.field_id and drop.age>=g.field_loot.FLIGHT and inside(chart*drop.at):
 			ui.draw_circle(chart*drop.at,1.5,GOLD)
 	if zone.city:
 		for a in region.crowd.people:
 			if a.job not in ["guide","host","brew"]:continue
+			if a.optional and not region.crowd.show_crowd(g):continue
 			var pin=chart*a.pos
 			if inside(pin):ui.diamond(pin.x,pin.y,3.,AQUA)
 	for npc in zone.npcs:

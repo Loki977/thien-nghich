@@ -6,7 +6,12 @@ const PALETTE={
 	2:["0968b0","52f9dd","fffbad","4bc488",3],
 	6:["dc165c","ff6a35","fff293","be9849",0],
 	7:["336ae3","82eaff","f0ffff","569dd9",6],
-	8:["8e35bd","ff89e2","fff6bd","4bc3b0",3]}
+	8:["8e35bd","ff89e2","fff6bd","4bc3b0",3],
+	9:["3aa688","c3ffcd","ffffc6","66ad51",0],
+	10:["3277cf","71fff6","fff0c3","3fa39b",6],
+	11:["a62371","ff8ead","ffe6a0","599778",5],
+	12:["7654ce","baaeff","fffdbb","796490",3],
+	13:["e3a555","ffdd81","ffffdf","85ab62",2]}
 var rng=RandomNumberGenerator.new()
 var beds={}
 var palette
@@ -15,6 +20,7 @@ var posts=[]
 var drifts={}
 
 func open_ground(v,q,margin):
+	if v.zone.habitat.at(q):return false
 	if v.near_bridge(q.x,q.y):return false
 	if q.distance_to(v.zone.BOSS_SITES[v.zone.id])<48. or v.road_distance(q)<margin:return false
 	if v.water_margin(q.x,q.y)<2. or not v.tower_clearance(q) or not v.zone.valid(q*v.zone.s):return false
@@ -29,8 +35,8 @@ func plant(v,q):
 
 func prepare(v):
 	var id=v.zone.id
-	palette=PALETTE[id]
-	rng.seed=71395+id
+	palette=PALETTE[v.zone.field_id]
+	rng.seed=71395+v.zone.field_id
 	var old=v.rng.state
 	var tr=v.origin
 	v.origin=Transform3D.IDENTITY

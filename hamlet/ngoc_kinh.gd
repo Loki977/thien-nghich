@@ -3,8 +3,19 @@ extends RefCounted
 # The same plan drives navigation, terrain, bridges, both maps and planting.
 const BANK=20.
 const BRIDGES=[154.,320.,486.]
+const EAST_BRIDGES=[720.,928.,1152.]
+const SOUTH_BRIDGES=[155.,320.,397.,776.,861.,1088.,1194.]
 const POND=Vector2(111,155)
 const RADII=Vector2(41,31)
+const BASIN=Vector2(584,600)
+const OUTER=Vector2(156,104)
+const ISLE=Vector2(78,47)
+# Centre, radii and width of the north/south crossing (zero for the plunge pool).
+const POOLS=[
+	[Vector2(175,470),Vector2(67,38),0.],
+	[Vector2(720,133),Vector2(49,26),7.],
+	[Vector2(928,154),Vector2(61,18),12.],
+	[Vector2(1056,492),Vector2(39,18),7.]]
 const ROADS=[
 	[[43,214],[154,214],[320,214],[486,214],[595,214]],
 	[[50,110],[406,110]],[[154,110],[154,312]],[[320,179],[320,355]],[[54,226],[586,226]],
@@ -36,14 +47,24 @@ const BLOCKS=[
 	[501,596,278,307,[517,551,584]],[501,589,319,352,[520,557]]]
 const STALLS=[Vector2(207,197),Vector2(264,197),Vector2(379,197),Vector2(437,197),Vector2(544,194),Vector2(350,104),Vector2(459,325),Vector2(76,200),Vector2(107,200),Vector2(177,198),Vector2(471,198),Vector2(578,198),Vector2(280,104)]
 var courts=preload("res://hamlet/jade_courts.gd").new()
+var gardens=preload("res://hamlet/jade_gardens.gd").new()
 var river=PackedVector2Array()
 var lake=PackedVector2Array()
+var waterways=[]
+var spans=[]
+var crossing_cells={}
 var plots={}
 var planted=[]
 var meadow=preload("res://hamlet/sea_meadow.gd").new()
 
 var boats=[]
-const BORDER=[32,72,83,41,222,38,349,32,530,41,607,70,612,212,594,360,476,370,306,365,79,366,32,298]
+
+func water_shapes():
+	return [river,lake,courts.pool]+waterways
+
+const BORDER=[32,72,83,41,222,38,349,32,530,41,665,36,781,48,867,27,1016,27,1142,42,
+	1226,66,1247,136,1241,262,1258,374,1236,501,1252,627,1221,734,1129,772,955,759,
+	819,777,647,763,505,777,362,754,208,770,91,750,42,692,22,550,44,423,32,298]
 
 func layout(z):
 	z.border(BORDER)
@@ -51,24 +72,76 @@ func layout(z):
 	z.npcs=[[2,z.xy(235,205)],[22,z.xy(320,201)],[21,z.xy(405,205)]]
 	courts.plan(self,z)
 	for b in HOMES:courts.footprint(self,z,b)
-	for block in BLOCKS:
+	for block in BLOCKS+gardens.BLOCKS:
 		var left=block[0]
 		var right=block[1]
 		var top=block[2]
 		var bottom=block[3]
-		courts.segment(self,z,(left+right)*.5,top,(right-left)*.5,1.)
+		if block.size()>6:
+			# Riverside pagodas form part of the rear wall.
+			courts.segment(self,z,(left+block[6][0])*.5,top,(block[6][0]-left)*.5,1.)
+			courts.segment(self,z,(right+block[6][1])*.5,top,(right-block[6][1])*.5,1.)
+		else:courts.segment(self,z,(left+right)*.5,top,(right-left)*.5,1.)
 		for x in [left,right]:courts.segment(self,z,x,(bottom+top)*.5,1.,(bottom-top)*.5)
 		var start=left
 		for gate in block[4]:
-			courts.segment(self,z,(start+gate-10)*.5,bottom,(gate-10-start)*.5,1.)
+			if gate-10>start:courts.segment(self,z,(start+gate-10)*.5,bottom,(gate-10-start)*.5,1.)
 			start=gate+10
-		courts.segment(self,z,(start+right)*.5,bottom,(right-start)*.5,1.)
+		if start<right:courts.segment(self,z,(start+right)*.5,bottom,(right-start)*.5,1.)
 	for q in STALLS:plot(z,q.x,q.y,10.,3.6)
+	gardens.plan(self,z)
+	var width=roundi(z.bounds.x/z.s)
 	for side in [-1,1]:
-		for j in 81:
-			var x=j*8. if side<0 else 640.-j*8.
+		for j in range(0,width+1,8):
+			var x=j if side<0 else width-j
 			river.append(Vector2(x,stream(x)+side*BANK))
 	for j in 64:lake.append(POND+Vector2.from_angle(j*TAU/64.)*RADII)
+	for x in EAST_BRIDGES:span(Vector2(x,254),32.,12. if x==928 else 8.)
+	for x in SOUTH_BRIDGES:span(Vector2(x,creek(x)),23.,7.)
+	span(Vector2(175,478),77.,6.5,true)
+	for pool in POOLS:
+		var pond=PackedVector2Array()
+		for j in 64:pond.append(pool[0]+Vector2.from_angle(j*TAU/64.)*pool[1])
+		waterways.append(pond)
+		if pool[2]:span(pool[0],pool[1].y+8.,pool[2])
+	# Draw the lake as two half rings so the island remains land on both maps.
+	for side in [-1,1]:
+		var reach=PackedVector2Array()
+		var ring=PackedVector2Array()
+		for j in 65:
+			var dir=Vector2.from_angle(PI*j/64.)
+			ring.append(BASIN+dir*OUTER*side)
+			ring.insert(0,BASIN+dir*ISLE*side)
+		waterways.append(ring)
+		var left=0 if side<0 else int(BASIN.x)+120
+		var right=int(BASIN.x)-120 if side<0 else width
+		for j in range(left,right+1,4):
+			reach.append(Vector2(j,creek(j)-11.))
+			reach.insert(0,Vector2(j,creek(j)+11.))
+		waterways.append(reach)
+		span(BASIN+Vector2(117*side,0),48.,7.5,true)
+		span(BASIN+Vector2(0,75.5*side),37.,8.)
+
+# The same deck profile drives collision, mesh vertices and the player's feet.
+func span(center,half,width,along_x=false):
+	var size=Vector2(half,width) if along_x else Vector2(width,half)
+	var deck={"center":center,"size":size,"length":half,"width":width,"along_x":along_x}
+	spans.append(deck)
+	var lo=Vector2i(((center-size)/32.).floor())
+	var hi=Vector2i(((center+size)/32.).floor())
+	for x in range(lo.x,hi.x+1):
+		for y in range(lo.y,hi.y+1):
+			var cell=Vector2i(x,y)
+			if not crossing_cells.has(cell):crossing_cells[cell]=[]
+			crossing_cells[cell].append(deck)
+
+func crossing(q:Vector2):
+	var cell=Vector2i((q/32.).floor())
+	if crossing_cells.has(cell):
+		for deck in crossing_cells[cell]:
+			var d=(q-deck.center).abs()
+			if d.x<=deck.size.x and d.y<=deck.size.y:return deck
+	return null
 
 func plot(z,x,y,w,h,angle=0.):
 	z.blocks.append([x,y,w,h])
@@ -93,30 +166,64 @@ func occupied(q,pad):
 		if rect.grow(pad).has_point(local):return true
 	return false
 
-func stream(x):
-	return 254.+2.*sin((x-154.)*PI/166.)+.65*sin((x-154.)*TAU/83.)
+func stream(x:float)->float:
+	if x>=720.:return 254.+10.*sin((x-720.)*PI/208.)
+	var axis=254.+2.*sin((x-154.)*PI/166.)+.65*sin((x-154.)*TAU/83.)
+	if x<=640.:return axis
+	return lerpf(axis,254.+10.*sin((x-720.)*PI/208.),smoothstep(640.,720.,x))
 
-func channel(x,z):
-	return minf(courts.water(x,z),minf(absf(z-stream(x))-BANK,(((Vector2(x,z)-POND)/RADII).length()-1.)*31.))
+func creek(x:float)->float:
+	# Keep the creek south of both island landings. The bank roads cross it separately.
+	var course=600.+16.*sin((x-320.)*.014)+5.*sin(x*.04)
+	return lerpf(631.,course,smoothstep(199.,255.,absf(x-BASIN.x)))
 
-func bridge(q):
-	if courts.on_bridge(q):return true
+func channel(x:float,z:float)->float:
+	var p=Vector2(x,z)
+	var margin=absf(z-stream(x))-BANK if z<375. else 256.
+	if z<245.:
+		if x<620.:
+			return minf(courts.water(x,z),minf(margin,(((p-POND)/RADII).length()-1.)*31.))
+		return minf(margin,pool_edge(p,POOLS[1 if x<817. else 2]))
+	if z<375.:return margin
+	if absf(x-BASIN.x)>120.:margin=minf(margin,absf(z-creek(x))-11.)
+	if x<350.:return minf(margin,pool_edge(p,POOLS[0]))
+	if x>850.:return minf(margin,pool_edge(p,POOLS[3]))
+	var d=p-BASIN
+	return minf(margin,maxf(((d/OUTER).length()-1.)*OUTER.y,(1.-(d/ISLE).length())*ISLE.y))
+
+func pool_edge(p:Vector2,pool:Array)->float:
+	return (((p-pool[0])/pool[1]).length()-1.)*pool[1].y
+
+func river_bridge(q:Vector2)->bool:
 	if absf(q.y-254.)>26.:return false
 	for x in BRIDGES:
 		if absf(x-q.x)<9.:return true
 	return false
+
+func bridge(q):
+	return river_bridge(q) or courts.on_bridge(q) or crossing(q)!=null
 
 func blocked(q,pad):
 	if bridge(q):return false
 	return channel(q.x,q.y)<3.+pad*.3 or occupied(q,.6+pad*.32)
 
 func no_grass(q):
-	return occupied(q,2.) or bridge(q) or (q.x>275. and q.x<365. and q.y>153. and q.y<224.)
+	return occupied(q,2.) or bridge(q) or (q.x>275. and q.x<365. and q.y>153. and q.y<224.) or gardens.clearway(q)
 
-func surface(x,z,deck):
+func surface(x:float,z:float,deck:bool)->float:
 	var h=.78*sin(x*.045)*cos(z*.052)+5.*(1.-smoothstep(71.,168.,z))
-	if deck and courts.on_bridge(Vector2(x,z)):return h+5.*cos((z-129.)*PI/38.)
-	if deck and bridge(Vector2(x,z)):return h+6.*cos((z-254.)*PI/52.)
+	if z>610. and x>900.:
+		# Level summit under the entire pagoda plinth, then a long walking slope.
+		h+=49.*(1.-smoothstep(.44,1.,(Vector2(x-1088.,z-675.)/Vector2(173,64)).length()))
+	if deck:
+		var q=Vector2(x,z)
+		var span_data=crossing(q)
+		if span_data:
+			var axis=q-span_data.center
+			var offset=axis.x if span_data.along_x else axis.y
+			return h+(8.+span_data.length*.15)*cos(offset*PI/(2.*span_data.length))
+		if courts.on_bridge(q):return h+5.*cos((z-129.)*PI/38.)
+		if river_bridge(q):return h+6.*cos((z-254.)*PI/52.)
 	return lerpf(-12.,h,smoothstep(-2.,4.,channel(x,z)))
 
 func soil(x,z,pattern):
@@ -127,16 +234,19 @@ func build(v):
 	for route in ROADS:
 		for j in range(1,route.size()):v.add_route([route[j-1],route[j]])
 	for route in courts.routes:v.add_route(route)
-	for block in BLOCKS:
+	for route in gardens.ROADS:v.add_route(route)
+	for route in gardens.APPROACHES:v.add_route(route)
+	for block in BLOCKS+gardens.BLOCKS:
 		var y=block[3]
-		var street=110 if y<100 else (185 if y<180 else (214 if y<230 else (312 if y<320 else 359)))
+		var street=block[5] if block.size()>5 else (110 if y<100 else (185 if y<180 else (214 if y<230 else (312 if y<320 else 359))))
 		for gate in block[4]:
 			v.add_route([[gate,y-10],[gate,street]])
 		v.add_route([[block[0]+5,y-4],[block[1]-5,y-4]])
 	for material in v.materials:material.set_shader_parameter("jade_city",true)
 	meadow.prepare(v)
 	v.ground_mesh()
-	v.water(Vector3(320*v.unit,v.river_y,201*v.unit/v.D),Vector2(790*v.unit,820*v.unit))
+	var size=v.zone.bounds/v.zone.s*Vector2(1.,1./v.D)*v.unit
+	v.water(Vector3(size.x*.5,v.river_y,size.y*.5),size+Vector2(150,150)*v.unit)
 	v.liquids.back().set_shader_parameter("jade_pond",Vector2(101.,144./v.D)*v.unit/v.L.METRE)
 	waterfront(v)
 	for x in BRIDGES:stone_bridge(v,x)
@@ -148,7 +258,7 @@ func build(v):
 		else:hall(v,b)
 		meadow.shade(Vector2(b[0],b[1]),Vector2(b[2]*.36,19),2,.98)
 	courts.build(v,self)
-	for block in BLOCKS:
+	for block in BLOCKS+gardens.BLOCKS:
 		for gate in block[4]:courts.entrance(v,gate,block[3],false,true)
 	for side in [-1,1]:
 		for j in 4:
@@ -165,6 +275,7 @@ func build(v):
 			for z in [226,282]:stone_lamp(v,x+side*12,z)
 	v.origin=Transform3D.IDENTITY
 	garden(v)
+	gardens.build(v,self)
 	meadow.cover(v,self)
 	v.crowd=preload("res://hamlet/jade_people.gd").new()
 	v.add_child(v.crowd)
@@ -406,7 +517,7 @@ func waterfront(v):
 		var w=edge.length()*v.unit/n
 		for k in n:
 			var q=a.lerp(b,(k+.5)/n)
-			if absf(q.y-stream(q.x))<BANK+6.:continue
+			if channel(q.x,q.y)<7.:continue
 			v.space(q.x,q.y,0.,-edge.angle())
 			v.box(0,10,0,w+1,31,9,"616a6e")
 			for row in 5:

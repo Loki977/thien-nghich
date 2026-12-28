@@ -529,7 +529,7 @@ func season_routes():
 	var c=g.cultivation
 	var total=0
 	for lv in range(1,100):total+=g.season.need(lv)
-	check(total==2335423568 and g.season.need(100)==0,"level table")
+	check(total==2335423568 and g.season.need(100)>0 and g.season.need(999)==0,"level table")
 	g.menu("")
 	g.story.dao=1
 	g.season.highest_guide=19
@@ -610,7 +610,7 @@ func season_routes():
 					g.season.gain_xp(g,g.need())
 					c.step=c.limit()
 					route.tick(g,5.1)
-					check(g.lv==100 and g.xp==0 and c.maximum(),"season limit")
+					check(g.lv==100 and g.xp==0 and not c.maximum() and route.won(14),"story complete before ascension")
 			13:
 				route.tick(g,.04)
 				g.p+=Vector2(210,0)

@@ -2,6 +2,9 @@ extends RefCounted
 
 # One set of shorelines and bridge profiles for the grid, terrain and cursor.
 const SCALE=15.76
+const ALTAR=preload("res://data/kiep_chu.gd").SITE
+const FLOOR_RADIUS=preload("res://data/kiep_chu.gd").ARENA_DIAMETER/(2.*SCALE)
+const PLANE=Vector2(1.,preload("res://hamlet/layout.gd").DEPTH)
 const BRIDGES=[Vector3(211,45,23),Vector3(305,39,13)]
 const LAKE=Vector2(466,160)
 const RADII=Vector2(77,59)
@@ -50,10 +53,12 @@ static func surface(x,z,deck):
 
 static func soil(x,z,pattern):
 	var moss=Color("0a2332").lerp(Color("37715a"),pattern)
-	return Color("243b46").lerp(moss,smoothstep(0.,14.,channel(x,z)))
+	var earth=Color("243b46").lerp(moss,smoothstep(0.,14.,channel(x,z)))
+	var dist=((Vector2(x,z)-ALTAR)/PLANE).length()*37./FLOOR_RADIUS
+	return earth.lerp(Color("342333").lerp(Color("764038"),pattern),1.-smoothstep(19.,44.,dist))
 
 func layout(zone):
-	zone.border([35,89,78,49,162,34,279,55,354,38,526,45,602,89,584,181,614,253,572,351,489,368,369,350,316,382,202,361,63,367,24,287,52,185])
+	zone.border([35,89,78,49,162,34,279,55,354,38,526,45,602,89,584,181,614,253,572,351,489,368,369,350,316,382,202,361,63,367,24,287,7,256,8,221,27,194,52,185])
 	zone.spawn=zone.xy(320,235)
 	zone.camps=[[120,184,4,4,8],[251,196,5,4,17],[333,165,4,4,13],[374,222,5,4,5],
 		[429,241,4,4,15],[495,256,5,4,17],[545,141,4,4,8],[369,289,5,4,5],
@@ -75,6 +80,7 @@ func layout(zone):
 		zone.herbs.append(q*zone.s)
 	for i in 170:
 		var q=Vector2(rng.randf_range(52,590),rng.randf_range(65,345))
+		if ((q-ALTAR)/PLANE).length()<FLOOR_RADIUS+5.:continue
 		if not zone.valid(q*zone.s,3.) or channel(q.x,q.y)<7.:continue
 		if zone.herbs.any(func(p):return p.distance_to(q*zone.s)<zone.s*27.):continue
 		if zone.gates.any(func(gate):return gate.p.distance_to(q*zone.s)<zone.s*16.):continue
@@ -92,6 +98,7 @@ func layout(zone):
 		if zone.npcs.any(func(n):return n[1].distance_to(q*zone.s)<zone.s*13.):continue
 		if zone.blocks.any(func(b):return q.distance_to(Vector2(b[0],b[1]))<15.):continue
 		if trees.any(func(p):return p.distance_squared_to(q)<135.):continue
+		if ((q-ALTAR)/PLANE).length()<FLOOR_RADIUS+5.:continue
 		trees.append(q)
 		for x in range(floori((q.x-4.)/16.),floori((q.x+4.)/16.)+1):
 			for y in range(floori((q.y-4.)/16.),floori((q.y+4.)/16.)+1):
@@ -180,6 +187,7 @@ func pave(v,a,b):
 			for point in [p-depth-across,p-depth+across,p+depth+across,p+depth-across]:
 				corners.append(v.pt(point.x,point.y,lift))
 			var stone=v.vary("59676a" if j%2 else "626f72",.082)
+			if ((p-ALTAR)/PLANE).length()<FLOOR_RADIUS*.95:continue
 			v.quad(corners[0],corners[1],corners[2],corners[3],stone)
 			# Recess the joints below the top face so they follow the same slope.
 			var center=v.pt(p.x,p.y,lift)
@@ -519,6 +527,7 @@ func undergrowth(v):
 		for column in 8:
 			for i in 465:
 				var q=(Vector2(column,row)+Vector2(v.rng.randf(),v.rng.randf()))*80.
+				if ((q-ALTAR)/PLANE).length()<FLOOR_RADIUS:continue
 				if channel(q.x,q.y)<2. or not Geometry2D.is_point_in_polygon(q*v.zone.s,v.zone.outline):continue
 				if crossing(q.x,q.y,-3.).y>0. or (absf(q.x-466.)<6. and q.y>201. and q.y<230.):continue
 				if i%13!=1 and on_road(q,6.4):continue

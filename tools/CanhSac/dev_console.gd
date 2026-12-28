@@ -1,6 +1,6 @@
 extends "res://hero/console.gd"
 
-const areas=[8,1,1,2,6,7]
+const areas=[8,1,1,2,6,7,14]
 var arena=-1
 var trial_mount=-1
 var god=false
@@ -19,13 +19,14 @@ func setup(game):
 	button(t,"Đóng   F11",984,24,150,close)
 	label(t,"Gọi boss sẽ đưa bạn đến đấu trường và tạo lại trận. Tọa kỵ chỉ dùng thử trong phiên này.",38,78,1100,30,JADE)
 	var names=[g.Zones.BOSS_NAMES[8],"Sơn Quy","Huyền Quy",g.Zones.PEOPLE[6],g.Zones.BOSS_NAMES[6],g.Zones.BOSS_NAMES[7]]
+	names.append(g.Zones.Kiep.TITLE)
 	for i in 3:
 		var x=36+i*372
 		var box=put(t,Panel.new(),x,126,354,460)
 		box.add_theme_stylebox_override("panel",style("0c232e","375664"))
 		label(box,["Gọi boss","Gọi tọa kỵ","Điều khiển"][i],18,10,300,42,GOLD,21)
 	for i in areas.size():
-		button(t,names[i]+"  ·  "+g.Zones.NAMES[areas[i]],50,188+i*55,326,summon.bind(i))
+		button(t,names[i]+"  ·  "+g.Zones.NAMES[areas[i]],50,181+i*48,326,summon.bind(i))
 	button(t,"Về Thôn Vân Khê",50,518,326,home,true)
 	button(t,"Cửu Vỹ  ·  Dạng người",794,598,326,summon.bind(0,true))
 	for i in g.boutique.shop.SPEED.size():
@@ -38,7 +39,9 @@ func setup(game):
 	button(t,"Mở toàn bộ kỹ năng",794,463,326,learn_all)
 	button(t,"Về bản lưu gốc",794,518,326,restore_game)
 	info=label(t,"",38,598,735,40,JADE,18)
-	label(t,"Đặt lại trận hồi đầy hai bên và xóa hồi chiêu. Về bản lưu gốc sẽ bỏ mọi thay đổi thử nghiệm.",38,650,1100,34,GOLD,16)
+	label(t,"Đặt lại trận hồi đầy hai bên. Về bản lưu gốc sẽ bỏ mọi thay đổi thử nghiệm.",38,650,735,34,GOLD,16)
+	button(t,"Thử Huyết Vũ",794,650,157,preview_kiep.bind(1),true)
+	button(t,"Thử Huyết Xích",961,650,159,preview_kiep.bind(2),true)
 	t.hide()
 
 func show_editor():
@@ -47,7 +50,7 @@ func show_editor():
 
 func open_tools():
 	tools_panel.show()
-	info.text=g.z.NAMES[g.z.id]+"   ·   HP %d / %d   ·   MP %d / %d"%[g.hp,g.maxhp(),g.qi,g.maxqi()]
+	info.text=g.z.field_name()+"   ·   HP %d / %d   ·   MP %d / %d"%[g.hp,g.maxhp(),g.qi,g.maxqi()]
 
 func toggle_god():
 	begin()
@@ -76,10 +79,22 @@ func learn_all():
 	info.text="Đã học toàn bộ kỹ năng"
 
 func retry():
-	if g.z.id not in areas:
+	if g.z.field_id not in areas:
 		info.text="Hãy gọi boss trước khi đặt lại trận."
 		return
-	summon(2 if g.guardian and g.guardian.second else areas.find(g.z.id))
+	summon(2 if g.guardian and g.guardian.second else areas.find(g.z.field_id))
+
+func preview_kiep(skill):
+	summon(areas.find(g.Zones.Kiep.AREA))
+	var e=g.lair
+	e.pack.alert=true
+	e.kiep.entered=true
+	if skill==2:
+		e.hp=e.cap*.5
+		e.kiep.phase=2
+	e.kiep.prepare(g,e,skill)
+	g.title_t=0.
+	g.scene.refresh(0.)
 
 func summon(i,peaceful=false):
 	begin()

@@ -77,20 +77,21 @@ const PALETTES = {
 	"evade":["ecffff","87f9ee","4db9ef","104268"]}
 var digits := {}
 
-# Two extra rows under the baseline keep the dot in ạ and the descender in g.
+# Leave a blank row between the letters and the accents, including the dot in ạ.
 const LETTERS={
-	"C":[15,25,24,24,24,25,15],
-	"h":[24,24,30,27,27,27,27],
-	"í":[3,6,0,12,12,12,12],
-	"m":[0,0,26,31,21,21,21],
-	"ạ":[0,0,14,3,15,27,15,0,4],
-	"n":[0,0,30,27,27,27,27],
-	"g":[0,0,15,27,27,27,15,3,30],
-	"N":[17,25,29,31,23,19,17],
-	"é":[3,6,14,27,31,24,15]}
-const CAPTIONS={"crit":"Chí mạng","evade":"Né"}
+	"C":[0,15,25,24,24,24,25,15],
+	"h":[0,24,24,30,27,27,27,27],
+	"í":[3,6,0,12,12,12,12,12],
+	"m":[0,0,0,26,21,21,21,21],
+	"ạ":[0,0,0,14,3,15,27,15,0,4],
+	"n":[0,0,0,30,27,27,27,27],
+	"g":[0,0,0,15,27,27,27,15,3,30],
+	"N":[0,17,25,29,31,23,19,17],
+	"é":[3,6,0,14,27,31,24,15]}
+const CAPTIONS={"crit":"Chí mạng","hurt_crit":"Chí mạng","evade":"Né"}
 
 func bitmap(style:String,index:int=-1)->Texture2D:
+	if style=="hurt_crit" and index>=0:style="hurt"
 	var key=style+str(index)
 	if digits.has(key):return digits[key]
 	var caption=index<0
@@ -103,14 +104,14 @@ func bitmap(style:String,index:int=-1)->Texture2D:
 	else:
 		glyphs.append([0,FIGURES[index]])
 		width=5
-	var img=Image.create(width+3,13 if caption else 11,false,Image.FORMAT_RGBA8)
-	var palette=PALETTES[style]
+	var img=Image.create(width+3,14 if caption else 11,false,Image.FORMAT_RGBA8)
+	var palette=PALETTES["hurt" if style=="hurt_crit" else style]
 	for pass_id in 2:
 		for glyph in glyphs:
 			for y in glyph[1].size():
 				for x in 5:
 					if (glyph[1][y] & (16>>x))==0:continue
-					var col=x+glyph[0]+1+int(y<3)
+					var col=x+glyph[0]+1+int(not caption and y<3)
 					if pass_id==0:
 						img.fill_rect(Rect2i(col-1,y+1,3,4),Color("090e23"))
 						img.fill_rect(Rect2i(col-1,y+1,3,3),Color(palette[3]))
@@ -120,49 +121,71 @@ func bitmap(style:String,index:int=-1)->Texture2D:
 	digits[key]=texture
 	return texture
 
-func damage_popup(e: Dictionary,occupied: Array[Rect2]):
-	var t := clampf(e.t/e.life,0.,1.)
-	var crit: bool = e.style=="crit"
-	var evaded: bool = e.style=="evade"
-	var label := "-"+str(e.amount)
-	var fade := 1.-smoothstep(.68,1.,t)
-	var pop := .6+.72*(1.-pow(1.-minf(1.,t/.14),3.))-.39*smoothstep(.14,.33,t)
-	var size := (4.5 if crit else (2.55 if e.style=="normal" else 3.))*pop*(.42+.58*fade)
-	var dir: float = [0.,-1.,1.,-.56,.56][e.lane]
-	var height: float = [0.,14.,24.,60.,69.][e.lane]
+# Slide the whole popup up or sideways, choosing the nearest free position.
+func place_popup(center: Vector2, size: Vector2, area: Rect2, occupied: Array[Rect2]) -> Rect2:
+	const GAP := 10.
+	var origin := (center-size*.5).round().clamp(area.position,area.end-size)
+	var best := Rect2()
+	var distance := INF
+	for side in [0,-1,1]:
+		var box := Rect2(origin,size)
+		while area.encloses(box):
+			var previous := box.position
+			for other in occupied:
+				if not box.grow(GAP).intersects(other):continue
+				if side==0:box.position.y=floorf(other.position.y-size.y-GAP)
+				elif side<0:box.position.x=floorf(other.position.x-size.x-GAP)
+				else:box.position.x=ceilf(other.end.x+GAP)
+			if box.position!=previous:continue
+			var d := origin.distance_squared_to(box.position)
+			if d==0.:return box
+			if d<distance:
+				distance=d
+				best=box
+			break
+	return best
+
+func damage_layout(e: Dictionary,occupied: Array[Rect2]) -> Dictionary:
 	var anchor: Vector2 = game.scene.pin(e.p)-game.cam
 	anchor.y -= e.height*game.scene.region.pixel_scale(e.p)
 	var viewport := get_viewport_rect().size
-	if not Rect2(Vector2.ZERO,viewport).grow(60.).has_point(anchor):return
-	var p := anchor+Vector2(dir*(48.+46.*sqrt(t)),-18.-height-112.*sqrt(t)+16.*t*t)
-	var half := size*(3.5*label.length()+1.)
+	if not Rect2(Vector2.ZERO,viewport).grow(60.).has_point(anchor):return {}
+	var t := clampf(e.t/e.life,0.,1.)
+	var crit: bool = e.style in ["crit","hurt_crit"]
+	var evaded: bool = e.style=="evade"
+	var label := "" if evaded else "-"+str(e.amount)
+	var fade := 1.-smoothstep(.68,1.,t)
+	var pop := .6+.72*(1.-pow(1.-minf(1.,t/.14),3.))-.39*smoothstep(.14,.33,t)
+	var size := (4.5 if crit else (2.55 if e.style=="normal" else 3.))*pop*(.42+.58*fade)
+	var dir: float = [0.,-1.,1.,-1.,1.][e.lane]
+	var height: float = [0.,14.,24.,85.,99.][e.lane]
+	var p := anchor+Vector2(dir*(135.+46.*sqrt(t)),-18.-height-112.*sqrt(t)+16.*t*t)
+	var rise := .38*size if crit else 0.
+	var number_rect := Rect2()
+	if not evaded:
+		number_rect.size=Vector2(size*(7.*label.length()+1.),11.*size+rise*(label.length()-1)).ceil()
 	var caption:Texture2D=bitmap(e.style) if crit or evaded else null
-	var caption_size:=Vector2.ZERO
+	var caption_rect := Rect2()
 	if caption:
-		caption_size=(caption.get_size()*(1.65 if evaded else 1.26)).round()
-		half=maxf(half,caption_size.x*.5+2.)
-	p.x = clampf(p.x,half+8.,viewport.x-8.-half)
-	p.y = clampf(p.y,viewport.y*.15,viewport.y*.8056)
-	var extent := Vector2(half,caption_size.y*.5 if evaded else 5.5*size+caption_size.y)
-	var origin := p
-	for offset in [0.,-1.,1.,-2.,2.,-3.,3.]:
-		p.y = clampf(origin.y+offset*(extent.y+24.),viewport.y*.15,viewport.y*.8056)
-		var bounds := Rect2(p-extent,extent*2.)
-		var collision := false
-		for other in occupied:
-			if bounds.intersects(other):
-				collision = true
-				break
-		if not collision:
-			break
-	if occupied.any(func(b):return b.intersects(Rect2(p-extent,extent*2.))):return
-	occupied.append(Rect2(p-extent,extent*2.))
-	if caption:
-		var offset=Vector2(-caption_size.x*.5,-caption_size.y*.5 if evaded else size*5.5)
-		draw_texture_rect(caption,Rect2((p+offset).round(),caption_size),false,Color(1.,1.,1.,fade))
-	if evaded:return
+		caption_rect.size=(caption.get_size()*(3. if evaded else 2.25)).round()
+	var total := Vector2(maxf(number_rect.size.x,caption_rect.size.x),number_rect.size.y+caption_rect.size.y)
+	var bottom := clampf(floorf(anchor.y-4.),total.y+8.,floorf(viewport.y*.8056))
+	var area := Rect2(8,8,viewport.x-16.,bottom-8.)
+	var bounds := place_popup(p,total,area,occupied)
+	if not bounds.has_area():return {}
+	number_rect.position=bounds.position+Vector2(floorf((total.x-number_rect.size.x)*.5),0.)
+	caption_rect.position=bounds.position+Vector2(floorf((total.x-caption_rect.size.x)*.5),number_rect.size.y)
+	return {"bounds":bounds,"anchor":anchor,"number_rect":number_rect,"caption_rect":caption_rect,
+		"caption":caption,"label":label,"size":size,"rise":rise,"fade":fade}
+
+func damage_popup(e: Dictionary,occupied: Array[Rect2]):
+	var layout := damage_layout(e,occupied)
+	if layout.is_empty():return
+	occupied.append(layout.bounds)
+	var tint := Color(1.,1.,1.,layout.fade)
+	if layout.caption:draw_texture_rect(layout.caption,layout.caption_rect,false,tint)
+	var label: String = layout.label
 	for i in label.length():
 		var id := 10 if label[i]=="-" else int(label[i])
-		var offset := Vector2((i-(label.length()-1)*.5)*7.-4.,-5.5)
-		if crit:offset.y-=i*.38
-		draw_texture_rect(bitmap(e.style,id),Rect2((p+offset*size).round(),Vector2(8.,11.)*size),false,Color(1.,1.,1.,fade))
+		var offset := Vector2(i*7.*layout.size,(label.length()-1-i)*layout.rise)
+		draw_texture_rect(bitmap(e.style,id),Rect2(layout.number_rect.position+offset.round(),Vector2(8.,11.)*layout.size),false,tint)

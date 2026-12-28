@@ -46,6 +46,7 @@ var preview={}
 func _init():
 	for id in 11:icons.append(tiles.item(id,4))
 
+const BAG_PAGE=60
 var bag_page=0
 func reset():
 	bag_page=0
@@ -81,6 +82,12 @@ func title(it):
 	if not it.y: return pr.NAMES[it.x]
 	return "%s  +%d  ·  %s"%[pr.treasury.item_name(g,it),it.y/2000,k.tiers[it.y%10-1].name]
 
+func badge(r,label,color,top=false):
+	var width=view.bold.get_string_size(label,0,-1,12).x+4
+	var corner=Vector2(r.end.x-width-2,r.position.y+2 if top else r.end.y-17)
+	view.draw_rect(Rect2(corner,Vector2(width,15)),Color("04101dd9"))
+	view.draw_string(view.bold,corner+Vector2(2,12),label,HORIZONTAL_ALIGNMENT_LEFT,-1,12,color)
+
 func tile(it,r,cmd,marked=false,count=1):
 	var id=it.x
 	var rank=it.y%10
@@ -88,15 +95,14 @@ func tile(it,r,cmd,marked=false,count=1):
 	var grade=k.quality_rank(id,rank)
 	var tint=Color(k.tiers[grade-1].color)
 	if cmd!="": targets.append([r,cmd])
-	if it.y: tiles.tile(self,r,tint,rank>=5 or plus>=5 or id in [8,9,10],plus)
+	if it.y: tiles.tile(view,r,tint,grade,plus>=5)
 	else: frame(r,PANEL,Color("406071"),4)
-	if it.y:tiles.aura(view,r,tint,grade)
 	var size=r.size.x*.82
 	if it.y:tiles.draw_item(view,id,rank,Rect2(r.get_center()-Vector2.ONE*size*.5,Vector2.ONE*size))
-	if it.y and r.size.x>=55 and id!=6 and not k.potion(id):
+	if it.y and (r.size.x>=54 or plus>0) and id!=6 and not k.potion(id):
 		var label="+%d"%plus if plus else "C.%d"%k.level_of(it.y)
-		tx(r.end.x-6,r.end.y-6,label,14,tint.lightened(.64),2)
-	if count>1: tx(r.position.x+6,r.position.y+18,"×%d"%count,15,IVORY,0)
+		badge(r,label,tint.lightened(.64))
+	if count>1:badge(r,str(count),IVORY,true)
 	if marked or r.has_point(mouse):
 		view.draw_rect(r.grow(2),GOLD,false,2)
 		if r.has_point(mouse):
@@ -108,7 +114,7 @@ func tile(it,r,cmd,marked=false,count=1):
 					var stat=k.rules.items.stats[k.base(id)]
 					attrs[stat]=attrs.get(stat,0.)+k.gear_bonus(k.base(id),rank,k.level_of(it.y))*k.journal.multiplier(plus)
 					for name in attrs:
-						var is_rate=name in ["crit","lifesteal","mana_pct","vitality_pct","haste"]
+						var is_rate=name in pr.PERCENT
 						tip.append("%s   +%.2f"%[pr.LABELS.get(name,name),attrs[name]*(100 if is_rate else 1)]+("%" if is_rate else ""))
 					for line in k.journal.lines(k,it):tip.append("★ "+pr.LABELS.get(line[0],line[0])+" +"+str(line[1]))
 				else:hovered=it
@@ -215,8 +221,8 @@ func draw(h,arts=false):
 		reveal()
 	elif drag!="" and mouse.distance_to(origin)>6:
 		if drag.begins_with("mat"):
-			tiles.resource_icon(view,mouse,resource_rows[int(drag.substr(3))],58)
-		elif grabbed.y:tiles.draw_item(view,grabbed.x,grabbed.y%10,Rect2(mouse-Vector2(32,32),Vector2(64,64)))
+			tiles.resource_icon(view,mouse,resource_rows[int(drag.substr(3))],38)
+		elif grabbed.y:tiles.draw_item(view,grabbed.x,grabbed.y%10,Rect2(mouse-Vector2(21,21),Vector2(42,42)))
 	elif Time.get_ticks_msec()<msg_until:
 		var width=maxf(265,view.font.get_string_size(message,0,-1,17).x+52)
 		frame(Rect2(640-width/2,286,width,43),Color("092531"),GOLD)
@@ -242,7 +248,7 @@ func compare_tip():
 	labels.merge({"tempo":"Liên kích","cast":"Thi triển","hp_regen":"Hồi HP","mp_regen":"Hồi MP","stamina":"Thể lực"})
 	for key in labels:
 		if not pr.stats.has(key):continue
-		var ratio=key in ["lifesteal","crit","evasion","haste","tempo","cast","mana_pct","vitality_pct"]
+		var ratio=key in pr.PERCENT
 		var value=pr.stats[key]
 		var target=preview.values[key]
 		if is_equal_approx(float(target),float(value)):continue
@@ -282,10 +288,10 @@ func equipment():
 	tx(333,190,"Lực chiến   %s"%j.total,19,TEAL)
 	preview_unit(Rect2(204,223,258,257),false)
 	for i in 6:
-		var r=Rect2(110+360*(i/3),187+135*(i%3),84,84)
+		var r=Rect2(125+360*(i/3),202+135*(i%3),54,54)
 		tile(k.worn(i),r,"w"+str(i),slot==i)
 		tx(r.get_center().x,r.end.y+20,["Vũ khí","Mũ","Giáp","Quần","Giày","Dây chuyền"][i],14,DIM)
-	tx(333,516,"Tu vi   Viên mãn" if g.lv>=100 else "Tu vi   %d / %d"%[g.xp,g.need()],16,IVORY)
+	tx(333,516,"Tu vi   Viên mãn" if g.lv>=g.season.MAX_LEVEL else "Tu vi   %d / %d"%[g.xp,g.need()],16,IVORY)
 	view.bar(225,529,216,7,g.xp_ratio(),TEAL)
 	if slot>=0 and slot<6 and k.gear[slot]:
 		btn(231,552,205,40,"Tháo trang bị","off")
@@ -311,7 +317,7 @@ func bag():
 		view.diamond(x+8,y-6,8,Color(hues[i]))
 		tx(x+24,y,elements[i]+" "+String.num(pr.resist(i),2).trim_suffix(".0")+"%",17,Color(hues[i]),0)
 	frame(Rect2(626,291,585,382),Color("0a202e"),BORDER)
-	var pages=maxi(1,ceili(k.rules.items.slots/24.))
+	var pages=maxi(1,ceili(float(k.rules.items.slots)/BAG_PAGE))
 	bag_page=clampi(bag_page,0,pages-1)
 	tx(639,329,"%d / %d"%[k.bag.size(),k.rules.items.slots],16,GOLD,0)
 	if pages>1:
@@ -319,10 +325,10 @@ func bag():
 		tx(809,328,"%d/%d"%[bag_page+1,pages],15,TEAL)
 		btn(847,304,42,34,"›","nextpage")
 	tx(1195,329,"%d xu  ·  %d đá  ·  %d mảnh"%[g.coins,k.journal.state.stones,k.shards],16,TEAL,2)
-	for cell in 24:
-		var i=bag_page*24+cell
+	for cell in BAG_PAGE:
+		var i=bag_page*BAG_PAGE+cell
 		if i>=k.rules.items.slots:break
-		var r=Rect2(643+94*(cell%6),354+79*(cell/6),70,70)
+		var r=Rect2(644+56*(cell%10),350+53*(cell/10),46,46)
 		if i>=k.bag.size():
 			targets.append([r,"empty"+str(i)])
 			frame(r,PANEL,Color("35576a"),4)
@@ -344,7 +350,7 @@ func pet_panel():
 	tx(429,245,"Lực chiến   %d"%j.rating[3],18,TEAL)
 	tx(429,282,"Công %.1f   ·   Thủ %.1f"%[pr.stats.pet_atk,pr.stats.pet_def],15)
 	for i in 3:
-		tile(k.worn(6+i),Rect2(169+i*122,324,84,84),"w"+str(6+i),slot==6+i)
+		tile(k.worn(6+i),Rect2(184+i*122,339,54,54),"w"+str(6+i),slot==6+i)
 		tx(211+i*122,426,pr.NAMES[i+8],15)
 	var next_level=mini(k.pet_cap(0),k.pet.level+k.rules.pet.level_gain)
 	var preview="Cấp %d → %d · %d/1 mảnh"%[k.pet.level,next_level,k.shards] if next_level>k.pet.level else "Cần tăng sao"
@@ -353,7 +359,12 @@ func pet_panel():
 	btn(340,463,196,44,"Tăng sao · 1 hạt","star")
 	if selected.y: btn(214,523,238,43,"Tháo" if slot>=0 else "Trang bị","off" if slot>=0 else "use")
 	if selected.y:elevate_button()
-	else:tx(333,594,"Z / X   ·   Dùng kỹ năng linh thú",15,TEAL)
+	else:
+		var bond=k.pet.bond()
+		tx(333,546,"Đồng hành  ·  Chính xác +%.2f%%   ·   Ngộ tính +%.2f%%"%[bond.accuracy*100.,bond.insight*100.],16,TEAL)
+		tx(333,573,"Kháng khống chế +%.2f%%"%[bond.control_resist*100.],16,TEAL)
+		tx(333,600,"Dùng chung Né, Kháng bạo và Giảm thương với chủ",15,DIM)
+		tx(333,627,"Z / X   ·   Dùng kỹ năng linh thú",15,TEAL)
 
 	tx(333,642,"Giới hạn cấp %d  ·  Hạt linh thú %d"%[k.pet_cap(0),k.journal.state.seeds],15,TEAL)
 
@@ -400,24 +411,24 @@ func forge_panel():
 	if tab==2:
 		tx(333,216,"Chọn 3 món cùng phẩm, từ Thiên phẩm cần 4 món.",16)
 		for i in k.inputs.size():
-			var r=Rect2(290+(i-(k.inputs.size()-1)*0.5)*111,239,86,86)
+			var r=Rect2(305+(i-(k.inputs.size()-1)*0.5)*88,254,56,56)
 			var idx=k.inputs[i]
 			if idx<0: frame(r); tx(r.get_center().x,291,"+",28,DIM)
 			else: tile(k.bag[idx],r,"un"+str(i))
 		btn(228,354,210,49,"Ghép · %d xu"%k.forge_fee(),"fuse",true,k.forge_code()>0)
-		if k.result.x>=0: tile(k.result,Rect2(286,440,94,94),"")
-		else: frame(Rect2(286,440,94,94)); tx(333,496,"?",30,DIM)
+		if k.result.x>=0: tile(k.result,Rect2(302,456,62,62),"")
+		else: frame(Rect2(302,456,62,62)); tx(333,496,"?",30,DIM)
 		tx(333,579,"Món mới ngẫu nhiên, cao hơn một phẩm.",16,TEAL)
 		tx(333,620,"Cấp lấy trung bình  ·  Mất mức cường hóa cũ",15,DIM)
 	elif tab==3:
 		for i in 9: tile(k.worn(i),Rect2(114+i*49,199,44,44),"w"+str(i),slot==i)
 		var cap=selected.y/2000
 		if selected.y:
-			tile(selected,Rect2(290,260,86,86),"clear")
+			tile(selected,Rect2(305,275,56,56),"clear")
 			var phase=Time.get_ticks_msec()*0.001-flash
 			if phase<0.75:
 				tiles.shimmer(view,Vector2(333,302),Vector2(152,133),GOLD,phase/.75)
-		else: frame(Rect2(290,260,86,86));tx(333,312,"+",28,DIM)
+		else: frame(Rect2(305,275,56,56));tx(333,312,"+",28,DIM)
 		tx(333,372,title(selected) if selected.y else "Chọn trang bị đang mặc hoặc trong túi",16,GOLD)
 		tx(333,401,"Đá rèn   %d"%k.journal.state.stones,16,TEAL)
 		var limit=k.journal.temper_cap(g.cultivation.realm)
@@ -434,7 +445,7 @@ func forge_panel():
 		btn(337,543,199,46,"Thức tỉnh · 1 huyết","awake",false,slot>=0 and selected.y%10>=6)
 		tx(333,624,"Cấp 20–99 · Săn 30 và 60 quái mỗi ngày nhận thêm đá",15,GOLD)
 	else:
-		if selected.y: tile(selected,Rect2(280,236,106,106),"clear")
+		if selected.y: tile(selected,Rect2(299,255,68,68),"clear")
 		else: tx(333,286,"Chọn trang bị trong túi",18,DIM)
 		tx(333,380,title(selected),17,GOLD)
 		if selected.y:
@@ -451,7 +462,7 @@ func attributes():
 		tx(645,y+26,pr.ATTR[i]+"  +"+str(j.spent.count(i)),16,IVORY,0)
 		tx(824,y+26,pr.ATTR_GAIN[i],15,DIM,0)
 		btn(1112,y,65,39,"+","stat"+str(i),false,j.points()>0)
-	tx(644,614,"Thuật %.1f   ·   Bạo kích %.1f%%   ·   Hút máu %.1f%%"%[pr.stats.skill,pr.stats.crit*100,pr.stats.lifesteal*100],16,TEAL,0)
+	tx(644,614,"Thuật %.1f  ·  Bạo kích %.1f%%  ·  Né tránh %.1f%%  ·  Hút máu %.1f%%"%[pr.stats.skill,pr.stats.crit*100,pr.stats.evasion*100,pr.stats.lifesteal*100],16,TEAL,0)
 	tx(644,650,"Mỗi cấp +3 điểm, mỗi 10 cấp thêm 5 điểm.",16,DIM,0)
 	btn(1010,628,180,35,"Xem thuộc tính","profile")
 
@@ -475,7 +486,7 @@ func supplies():
 	tx(650,158,"Túi vật tư",22,GOLD,0)
 	tx(1185,156,"Kéo thả để sắp xếp",15,DIM,2)
 	for i in 24:
-		var r=Rect2(652+i%6*89,177+i/6*85,76,76)
+		var r=Rect2(659+i%8*66,183+i/8*106,50,50)
 		frame(r,PANEL,Color("42616b"),4)
 		if i>=resource_rows.size():continue
 		var key=resource_rows[i]
@@ -490,10 +501,10 @@ func supplies():
 		var grade=[1,2,2,1,3,3,3,4,4,3,2,3,4][index] if index<13 else int(t.data.materials[key][2])
 		var tint=Color(k.tiers[grade-1].color)
 		targets.append([r,"mat"+str(i)])
-		tiles.aura(view,r,tint,grade)
-		tiles.resource_icon(view,r.get_center()-Vector2(0,4),key,58)
-		if refineable:tx(r.position.x+5,r.position.y+15,"C.%d"%t.grade(key),12,GOLD,0)
-		tx(r.end.x-6,r.end.y-6,str(n),14,IVORY,2)
+		tiles.tile(view,r,tint,grade)
+		tiles.resource_icon(view,r.get_center(),key,38)
+		if refineable:badge(r,"C.%d"%t.grade(key),GOLD,true)
+		tx(r.get_center().x,r.end.y+18,str(n),14,IVORY)
 		if r.has_point(mouse) or resource_pick==i:view.draw_rect(r,GOLD,false,2.)
 		if r.has_point(mouse):tip=[name+"   ×%d"%n,k.tiers[grade-1].name,desc]
 		if resource_pick==i:
@@ -578,7 +589,7 @@ func pointer(at,down):
 			if int(cmd.substr(5))>=k.bag.size():return true
 			grabbed=k.bag[int(cmd.substr(5))]
 		elif cmd.begins_with("take"):
-			var idx=market.book*24+int(cmd.substr(4))
+			var idx=int(cmd.substr(4))
 			if idx>=pr.treasury.vault.size():return true
 			grabbed=pr.treasury.vault.keys()[idx]
 		elif cmd.begins_with("b") and cmd.substr(1).is_valid_int():
@@ -693,7 +704,7 @@ func run(cmd):
 		if tab==8:fragment_action(cmd)
 		return
 	if cmd in ["nextpage","prevpage"]:
-		bag_page=posmod(bag_page+(1 if cmd=="nextpage" else -1),maxi(1,ceili(k.rules.items.slots/24.)))
+		bag_page=posmod(bag_page+(1 if cmd=="nextpage" else -1),maxi(1,ceili(float(k.rules.items.slots)/BAG_PAGE)))
 		return
 	if cmd in ["titles","profile"]:
 		g.menu(cmd)

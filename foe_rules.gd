@@ -1,7 +1,7 @@
 extends RefCounted
 const Storage=preload("res://codex_rules.gd")
 const Zones=preload("res://zones.gd")
-const BOSSES={"mountain":1,"twin":-1,"guard":2,"simian":6,"selene":7,"deva":8}
+const BOSSES={"mountain":1,"twin":-1,"guard":2,"simian":6,"selene":7,"deva":8,"kiep_chu":14}
 const RECEIPTS=["blood","shards","coins","forge","essence"]
 const MATERIALS=["seeds","pills","flowers","ore","cores","gather","stones","fur","dew","bone","soul","feather","ice","meat"]
 
@@ -47,14 +47,35 @@ static func recover_armor(e,dt):
 static func evasion_pct(key):
 	return {7:4.,8:3.,9:5.,12:3.,13:5.,15:3.,16:4.,17:4.,19:5.}.get(key,0.)
 
+const TRAITS={"accuracy":"Chính xác","crit":"Bạo kích","crit_damage":"Thêm ST bạo",
+	"crit_resist":"Kháng bạo","crit_reduction":"Giảm ST bạo","penetration":"Xuyên giáp",
+	"damage_reduction":"Giảm sát thương","control_resist":"Kháng khống chế"}
+const SPECIALTIES={
+	8:{"crit":4.},13:{"crit":5.,"crit_damage":10.},14:{"damage_reduction":3.,"control_resist":10.},
+	15:{"penetration":5.},16:{"crit":5.},17:{"accuracy":2.},18:{"crit_resist":3.},20:{"crit_reduction":10.},
+	"simian":{"crit":5.},"selene":{"accuracy":2.,"crit":5.},"deva":{"crit":6.,"penetration":4.}}
+
+static func critical(attacker,defender,base):
+	var rate=maxf(0.,attacker.get("crit",0.)-defender.get("crit_resist",0.))
+	if rate<=0.:return 1.
+	var stacks=floori(rate)+int(randf()<fposmod(rate,1.))
+	var extra=maxf(0.,base-1.+attacker.get("crit_damage",0.))
+	return 1.+stacks*extra*(1.-clampf(defender.get("crit_reduction",0.),0.,1.))
+
+static func control_scale(unit):
+	return 1.-clampf(unit.get("control_resist",0.),0.,.8)
+
 static func apply(e,area):
 	var key=e.species
-	if e.k==6:key="twin" if key==Zones.TWIN else BOSSES.find_key(area)
+	if e.k==6:key="twin" if key==Zones.TWIN else BOSSES.find_key(14 if e.has("kiep") else area)
 	e.rule_id=id_for(key)
 	if not e.has("natural"):e.natural=[e.cap,e.damage,e.get("arts",0)]
 	var row=Storage.get_row(e.rule_id)
 	e.tuning=row
 	e.evasion=clampf(float(row.get("evasion",evasion_pct(key)))*.01,0.,1.)
+	var defaults=SPECIALTIES.get(key,{})
+	for stat in TRAITS:
+		e[stat]=clampf(float(row.get(stat,defaults.get(stat,0.)))*.01,0.,1.)
 	if row.get("hp",0)>0:
 		e.cap=int(row.hp)
 		e.hp=e.cap
@@ -70,6 +91,9 @@ static func apply(e,area):
 	e.reach=float(row.get("reach",0))
 	if e.reach<=0:e.reach=370. if e.k==6 else (232. if e.attack_role==5 else 78.)
 	e.speed=float(row.get("speed",0))
+	if e.k==6 and key=="kiep_chu":
+		if row.get("reach",0)<=0:e.reach=Zones.Kiep.REACH
+		if e.speed<=0.:e.speed=Zones.Kiep.SPEED
 	if e.speed<=0:e.speed=146. if e.k==6 else 138.
 
 static func refresh(e,area):

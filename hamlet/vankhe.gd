@@ -34,7 +34,7 @@ var seal_ring=[]
 var companion=[]
 var patches=[]
 const yaw=0.
-const pitch_sine=.61
+const pitch_sine=preload("res://hamlet/layout.gd").VIEW_SINE
 const depth=100.
 const VIEW=Basis(Vector3.RIGHT,-asin(pitch_sine))
 var zoom=1.04
@@ -471,6 +471,9 @@ func deck_hint(x,z):
 	if x>=506. and x<=600. and absf(z-224.)<22.:return L.bridge(x)
 	return 0.
 
+func ground_crater():
+	return w.g.formation.pit
+
 func pick(screen):
 	var ray=cam.project_ray_origin(screen)*8.
 	var dir=cam.project_ray_normal(screen)
@@ -479,7 +482,7 @@ func pick(screen):
 	# Seed from above, then resolve against the real surface (including ruins).
 	var deck=deck_hint(p.x,p.z*D)
 	if deck>0.:p=ray+dir*((deck-ray.y)/dir.y)
-	var pit=w.g.formation.pit
+	var pit=ground_crater()
 	for i in 12:
 		var h=surface(p.x,p.z*D)+preload("res://hamlet/transit.gd").lift(self,Vector2(p.x,p.z*D)*L.S)
 		if is_instance_valid(pit):h-=pit.ground_drop(Vector3(p.x,h,p.z))
@@ -523,7 +526,7 @@ func mask_hero(mat):
 	return pixels
 
 func actor_point(pos,height):
-	var pit=w.g.formation.pit
+	var pit=ground_crater()
 	var q=world_point(pos,height+preload("res://hamlet/transit.gd").lift(self,pos))
 	if is_instance_valid(pit): q.y-=pit.ground_drop(q)
 	return q
@@ -547,6 +550,8 @@ func clouds(g,weight):
 	cloud_deck.visible=true
 	cloud_deck.material_override.set_shader_parameter("opacity",weight)
 	cloud_deck.material_override.set_shader_parameter("haze",Color("495575") if g.estate.is_night() else Color("d1e5eb"))
+
+var chain_view=null
 
 func set_view(dt):
 	var g=w.g
@@ -573,24 +578,44 @@ func set_view(dt):
 	boss_view=lerpf(boss_view,near_boss,1.-exp(-dt*4.))
 	var arena_weight=boss_view*(1.-maxf(focus,maxf(ritual,wide)))
 	var arena_zoom=.56 if g.z.id==1 else (.59 if g.z.id>=6 else .74)
+	if g.z.forest:arena_zoom=.635
 	if g.z.id==8 and g.lair and g.lair.hp>0:
 		arena_zoom=.96 if g.lair.a.guard_pose.human else .52
 	var base_zoom=g.z.default_zoom()
 	arena_ratio=lerpf(arena_ratio,minf(1.,arena_zoom/base_zoom),1.-exp(-dt*6.))
 	# Preserve the zoom control in an arena but leave room for the boss and HUD.
 	var arena_lens=arena_ratio*lerpf(base_zoom,zoom,.25)
-	framing=base_zoom if g.z.forest else lerpf(framing,arena_lens,arena_weight)
+	framing=lerpf(base_zoom if g.z.forest else framing,arena_lens,arena_weight)
 	var sailing=g.panel=="barge" and crowd!=null
 	if sailing:framing=lerpf(framing,crowd.cruise.zoom,crowd.cruise.blend)
 	var cloud_weight=smoothstep(83.,132.,g.hero.lift)
 	clouds(g,cloud_weight)
 	framing*=1.-.075*cloud_weight
+	var b=g.lair.kiep if g.lair and g.lair.has("kiep") else null
+	var cut=b!=null and b.cinematic()
+	var lift=0.
+	if b and b.raining():
+		framing=lerpf(framing,minf(.57,framing),b.rain_weight())
+	if cut:
+		if chain_view==null:chain_view=cam.basis
+		lift=smoothstep(1.,2.64,b.anim)*(1.-smoothstep(3.51,3.98,b.anim))
+		var pan=lerpf(-.17,.38,smoothstep(.25,3.72,b.anim))
+		var pitch=lerpf(-.52,-.37,lift)-.39*smoothstep(3.35,3.97,b.anim)
+		var goal=Basis(Vector3.UP,pan)*Basis(Vector3.RIGHT,pitch)
+		rot=chain_view.slerp(goal,b.chain_weight())
+		cam.basis=rot
+		var span=g.p.distance_to(g.lair.p)
+		var lens=minf(1.28-.625*lift,880./maxf(1.,span+312.))
+		framing=lerpf(framing,lens,b.chain_weight())
+	elif chain_view!=null:
+		cam.basis=chain_view
+		chain_view=null
 	lens_zoom=framing
 	# Keep the camera on a fixed plane. Only the vertical field of view changes.
 	var angle=rad_to_deg(2.*atan(810./(2.*depth*L.S*8.*framing)))
 	if not is_equal_approx(cam.fov,angle):cam.fov=angle
 	var look=world_point(g.cam+Vector2(720,516))/8.
-	if g.lair and g.z.id>=6 and arena_weight>0.:
+	if g.lair and (g.z.id>=6 or g.z.forest) and arena_weight>0.:
 		look=look.lerp(world_point(g.lair.p,32.)/8.,.22*arena_weight)
 	if wide>0.:
 		var d=g.sunder.axis
@@ -606,6 +631,13 @@ func set_view(dt):
 	look.y+=g.hero.ride/8.*.68
 	if g.trial.active:look.y+=g.hero.elevation/8.*.65
 	var offset=lerpf(77. if grove else 111.,172./arena_ratio,arena_weight)/base_zoom
+	if g.z.forest:offset=lerpf(111./base_zoom,130.,arena_weight)
+	if cut:
+		var at=world_point(g.p.lerp(g.lair.p,.46),0.)/8.
+		look=look.lerp(at,b.chain_weight())
+		offset=lerpf(offset,146.+lift*241.-44.*smoothstep(3.6,4.,b.anim),b.chain_weight())
+	elif b and b.raining():
+		look=look.lerp(world_point(g.lair.p,38.)/8.,.23*b.rain_weight())
 	cam.position=look+rot.z*depth+rot.y*(offset/(L.S*8.))+(rot.y*shake.y-rot.x*shake.x)/(L.S*8.*framing)
 	if crowd:crowd.tick(dt,rot)
 	if wheel: wheel.rotation.x=g.clock*.39
@@ -678,6 +710,7 @@ func set_view(dt):
 		actor_screens[src]=at
 		scales[src.position]=lens_zoom*depth/maxf(depth*.45,-local.z)
 		if src.kind==6:
+			if g.z.forest:continue
 			if g.emissary and src==g.emissary.boss.a:
 				draw_emissary(g,feet+rot.z*1.12)
 				continue
@@ -892,7 +925,7 @@ func destroy_line(start,finish,radius,boss_area=false,cone=null):
 			if not item.root.visible or item.links.is_empty()!=(pass_id==0): continue
 			if boss_area:
 				var pos=item.at*Vector2(L.S,L.S*D)
-				if pos.distance_to(g.z.BOSS_SITES[g.z.id]*g.z.s)>preload("res://foe_rules.gd").domain_radius(g.lair):continue
+				if pos.distance_to(g.lair.pack.center)>preload("res://foe_rules.gd").domain_radius(g.lair):continue
 				if cone and not cone.in_cone(pos):continue
 			var linked=item.links.any(func(key): return g.z.ruins.has(key))
 			if not linked and not touches_site(item,start,finish,radius): continue

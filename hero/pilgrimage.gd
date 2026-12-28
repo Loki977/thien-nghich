@@ -44,12 +44,12 @@ func lock_hint(g,dest):
 	return "Mở vùng %s · Hoàn thành 6.7, thắng hồi ức và đạt %s."%[name,realm]
 
 func available(g):
-	return g.story.ending>=0 and g.story.wins>0 and g.cultivation.realm in [10,11,12,13,14] and not g.story.challenge
+	return g.story.ending>=0 and g.story.wins>0 and g.cultivation.realm>=10 and not g.story.challenge
 
 func active(g):
-	return available(g) and not won(g.cultivation.realm)
+	return available(g) and g.cultivation.realm<=14 and not won(g.cultivation.realm)
 
-func zone(g):return MAPS[g.cultivation.realm-10]
+func zone(g):return MAPS[mini(g.cultivation.realm,14)-10]
 
 func prepare(g):
 	if not active(g) or g.z.field_id!=zone(g) or not sites.is_empty():return
@@ -67,19 +67,19 @@ func goal(g):
 func hint(g):
 	var r=g.cultivation.realm
 	if won(r):return epithet(g) if r==14 else "Tu luyện và độ kiếp · U"
-	if g.z.field_id!=zone(g):return "G · Đến "+g.z.TRIAL_NAMES[g.cultivation.realm-10]
+	if g.z.field_id!=zone(g):return "G · Đến "+g.z.TRIAL_NAMES[mini(g.cultivation.realm,14)-10]
 	match r:
 		10:return "Q · Khép khe %d/3"%(phase+1) if phase<3 else "Giữ trận nhãn %.1f/5s"%held
 		11:return "Q · Phá nhân ấn" if phase==0 else "Z / X · Nhắm vào thú ấn"
 		12:return "Giữ cầu %d/3 · %ds"%[phase+1,ceili(time_left)] if enemies else "G · Đón đợt %d/3"%(phase+1)
 		13:return ["Shift · Né sét","Q · Phá lôi tâm","N · Thiền %.1f/4s"%held][mini(phase,2)]
-		14:return "G · Hạ Chấp Niệm" if phase==0 else ("Giữ lời nguyện %.1f/5s"%held if ready(g) else "Cần cấp 100 · Nhân Tiên VI")
+		14:return "G · Hạ Chấp Niệm" if phase==0 else ("Giữ lời nguyện %.1f/5s"%held if ready(g) else "Cần cấp 100 · Nhân Tiên viên mãn")
 	return ""
 
 func epithet(g):
 	return "Thần Minh · Hộ thế" if g.story.dao==1 else "Kiếm Tiên · Hộ thế"
 
-func ready(g):return g.lv==100 and g.cultivation.maximum()
+func ready(g):return g.lv>=100 and g.cultivation.realm>=14 and g.cultivation.step>=g.cultivation.limit()
 
 func guide(g):
 	if g.z.field_id!=zone(g):
@@ -217,12 +217,12 @@ func account(g,r):
 			11:return "Nhân ấn đã sáng. Nhắm Z hoặc X vào thú ấn để nối hai tiếng gọi."
 			12:return ["","Đoàn xe thuốc đã qua. Giữ đầu cầu thêm hai đợt để dân làng rút lui.","Chỉ còn người gác đèn bên kia cầu. Hạ bốn yêu binh trước khi hộ trận vỡ."][mini(phase,2)]
 			13:return "Sét đã cắm xuống đất. Dùng Q phá lôi tâm." if phase==1 else "Ngồi thiền tại lôi tâm đủ 4 giây. Đừng đuổi theo tiếng sét."
-			14:return "Chấp Niệm đã tan. Khi đạt cấp 100 và Nhân Tiên VI, đứng trước thiên môn 5 giây để lập nguyện."
+			14:return "Chấp Niệm đã tan. Khi đạt cấp 100 và Nhân Tiên viên mãn, đứng trước thiên môn 5 giây để lập nguyện."
 	return LORE[r-10]
 
 func journal(h):
 	var g=h.g
-	var r=g.cultivation.realm
+	var r=mini(14,g.cultivation.realm)
 	h.ink.landscape(h,Rect2(194,121,1052,568),.96)
 	h.tx(250,195,"Hành trình 51–100   ·   "+g.cultivation.title(),26,h.GOLD,0,h.serif)
 	h.button(1135,145,65,"×","close")
@@ -230,7 +230,7 @@ func journal(h):
 		var caption=("%d–%d   "%[51+i*10,60+i*10])+g.z.TRIAL_NAMES[i]
 		if won(10+i):h.button(239,235+i*55,344,caption,"storyfield_"+str(i+9))
 		else:h.tx(250,268+i*55,caption,18,h.GOLD if i==r-10 else h.EDGE)
-	h.tx(633,266,title(r)+"   ·   "+g.z.TRIAL_NAMES[g.cultivation.realm-10],22,h.GOLD)
+	h.tx(633,266,title(r)+"   ·   "+g.z.TRIAL_NAMES[mini(g.cultivation.realm,14)-10],22,h.GOLD)
 	var y=317
 	var line=""
 	var body=account(g,r)

@@ -4,6 +4,7 @@ extends "res://game.gd"
 var field_magic=preload("res://tools/CanhSac/elements_fx.gd").new()
 var fox=preload("res://tools/CanhSac/fox_arts.gd").new()
 const PATTERNS={
+	14:preload("res://data/kiep_chu.gd").SKILLS,
 	2:[["Song Kiềm",.82,68,1.2],["Độc Vĩ",1.23,96,.88],["Kim Châm",1.48,54,1.65]],
 	6:[["Xích Giác",1.08,79,.65],["Huyết Đề",.97,133,1.32],["Kinh Cức",1.52,67,1.15]],
 	7:[["Long Trảo",.73,80,.95],["Thương Lôi",1.36,71,1.55],["Vân Bộ",1.05,103,.7]],
@@ -96,11 +97,11 @@ func foe_hit(e):
 		burst(site,3,color,98.)
 	var dmg=e.damage*e.get("cast_power",1.)*[1.,1.32,1.13][e.spell]
 	if hit:hit=hurt(dmg,e)==true
-	if companion and pet.live():pet.hurt(dmg*enemy_scale(e,0.,gear.resist(enemy_element(e))))
+	if companion and pet.live():pet.hurt(dmg*enemy_scale(e,0.,gear.resist(enemy_element(e))),e)
 	var dir=e.p.direction_to(e.target)
 	match z.id*10+e.spell:
 		21:
-			if hit:stun_end=maxf(stun_end,clock+.42)
+			if hit:stun_end=maxf(stun_end,clock+.42*FoeRules.control_scale(gear.stats))
 		22,80:
 			for i in range(-1,2):
 				hostile_shots.append({"source":e,"power":e.get("cast_power",1.),"from":e.p,"to":e.target+dir.orthogonal()*i*118.,"age":0.,"radius":46.,"tone":color,"life":.65 if z.id==8 else .41,"height":hero.ride})
@@ -112,7 +113,7 @@ func foe_hit(e):
 				move_foe(e,loc)
 				burst(loc,4,color,64.)
 		61,71:
-			if hit:stun_end=maxf(stun_end,clock+(.55 if z.id==6 else .75))
+			if hit:stun_end=maxf(stun_end,clock+(.55 if z.id==6 else .75)*FoeRules.control_scale(gear.stats))
 		82:
 			if hit:e.hp=minf(e.cap,e.hp+e.cap*.018)
 	shake=3.+e.spell
@@ -130,7 +131,9 @@ func _ready():
 	arts.setup()
 
 func access_zone(dest):
-	if dest==14:return herbalist.step==5 and cultivation.realm>=Zones.REALM[14]
+	if dest==Zones.Kiep.AREA:
+		if customizer.sandbox and (customizer.forest_unlocked or customizer.arena==dest):return true
+		return herbalist.step==5 and cultivation.realm>=Zones.REALM[dest]
 	if dest in pilgrimage.MAPS:return pilgrimage.available(self) and dest<=pilgrimage.zone(self) and (dest==pilgrimage.zone(self) or pilgrimage.won(dest+1))
 	if customizer.sandbox and dest==customizer.arena and dest in Zones.BOSS_SITES:return true
 	return Zones.REALM.has(dest) and cultivation.realm>=Zones.REALM[dest]
@@ -151,6 +154,7 @@ static func camp_rating(realm,level,elite):
 	return roundi(Power.total(245+realm*78+level*48,realm)*CREEP_POWER)*(4 if elite else 1)
 
 func threat(to):
+	if to==14:return Power.total(Zones.Kiep.POWER_BASE,Zones.Kiep.REALM)
 	if not Zones.BOSS_SITES.has(to):return 0
 	if to>=6:
 		var level=18+(to-6)*10+int(Zones.BOSS_SITES[to].x/640.*7)
@@ -190,6 +194,14 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 	if rift.active:
 		var rank=rift.tier
 		field_stats(e,clampi(lv,(rank-5)*10+1,(rank-4)*10),rank,elite,k)
+	elif z.forest and k==6:
+		scale_stats(e,z,k,pos,pack,elite)
+		e.kiep=preload("res://hero/kiep_chu.gd").new()
+		e.title=Zones.Kiep.TITLE
+		e.pack.radius=Zones.Kiep.SIGHT
+		e.wait=0.
+		e.sites=[]
+		e.spell=0
 	elif z.forest:
 		field_stats(e,maxi(lv+5,30),maxi(cultivation.realm+1,9),elite,k)
 	elif pack!=null and pack.has("history") and z.field_id>=9:
@@ -222,6 +234,17 @@ static func field_stats(e,level,realm,elite,role):
 	e.damage=roundi((44+level*1.35)*(1.6 if elite else 1.))
 
 static func scale_stats(e,z,k,pos,pack,elite):
+	if z.forest and k==6:
+		e.level=Zones.Kiep.LEVEL
+		e.realm=Zones.Kiep.REALM
+		e.step=4
+		e.cap=Zones.Kiep.HP
+		e.hp=e.cap
+		e.damage=Zones.Kiep.DAMAGE
+		e.defense=Zones.Kiep.DEFENSE
+		e.resist=Zones.Kiep.RESIST
+		e.rating=Power.total(Zones.Kiep.POWER_BASE,e.realm)
+		return
 	if z.field_id>=9 and k!=6 and pack!=null:
 		field_stats(e,(z.field_id-4)*10+1,z.field_id+1,elite,k)
 		return
@@ -308,7 +331,13 @@ func hurt(n,source=null):
 	if iframe>0 or warp>=0 or (z.id==5 and not z.forest):return false
 	if boutique.shop.arts.ward>cultivation.played:n*=.6
 	if source is Dictionary and source.get("k")==4 and boutique.shop.arts.inside(self,130,p):return
-	if n>0 and source is Dictionary and source.has("k") and not knocked_down() and roll_evasion(gear.stats.evasion,p,105.+hero.ride*3.,hero):return false
+	if arts.shield>0. and source!=null:
+		var immune=arts.guard_spec.get("immune",5+3*arts.shield_level)
+		if immune>=100 or randf()<immune*.01:
+			arts.flash=.22
+			show_text(p,"Miễn đòn","98fffd")
+			return false
+	if n>0 and source is Dictionary and source.has("k") and not knocked_down() and roll_evasion(gear.stats.evasion,p,105.+hero.ride*3.,hero,source.get("accuracy",0.)):return false
 	interrupt_recall("Bị đánh trúng · Hồi thành gián đoạn")
 	var table=boutique.shop.atelier
 	if table.shield>0. and cultivation.played<table.shield_end:
@@ -321,9 +350,6 @@ func hurt(n,source=null):
 	if arts.shield>0:
 		arts.flash=.22
 		var level=arts.shield_level
-		if source!=null and randf()<arts.guard_spec.get("immune",5+3*level)*.01:
-			show_text(p,"Miễn đòn","98fffd")
-			return
 		n*=1.-arts.guard_spec.get("reduce",20+5*level)*.01
 	if source is Dictionary and source.get("k")==6 and source.species==6 and in_domain(source):n*=1.15
 	var struck=airborne() and source is Dictionary and source.get("k")==6
@@ -335,7 +361,7 @@ func hurt(n,source=null):
 			arts.sun_height=0.
 			arts.events=arts.events.filter(func(f):return f.id!=27)
 			arts.view.queue_redraw()
-		stun_end=clock+(0. if boutique.shop.state(self).buffs.has("focus") else (.375 if boutique.shop.state(self).buffs.has("mind") else .5))
+		stun_end=clock+FoeRules.control_scale(gear.stats)*(0. if boutique.shop.state(self).buffs.has("focus") else (.375 if boutique.shop.state(self).buffs.has("mind") else .5))
 		flight_level=0
 		dash=0.
 		vel=Vector2.ZERO
@@ -347,8 +373,12 @@ func hurt(n,source=null):
 		if not z.valid(p):p=Vector2(z.nearest(p))*z.STEP
 		hero.position=p
 		show_text(p,"Rơi kiếm · Choáng","ffcc72")
-	if hp<=1 or warp>=0:arts.clear()
+	if panel!="death" and (hp<=1 or warp>=0):arts.clear()
 	return hp<before
+
+func check_player_death():
+	super()
+	if panel=="death":arts.clear()
 
 func tick_magic(dt):
 	if z.id==8:fox.tick(self,dt)
