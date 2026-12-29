@@ -24,6 +24,7 @@ func reward(g,d,e):
 		for i in 7:
 			if g.z.id==[1,2,6,2,6,2,6][i]:
 				d.manuals[i]+=1
+				g.receive_item(HINTS[i])
 				if i==2 and d.manuals[i]<5:g.say("Cổ Kiếm Tàn Phiến · %d/5"%d.manuals[i])
 
 func same_path(g,id):
@@ -64,8 +65,10 @@ func collect(g,d,i,sell):
 	if sell:
 		var amount=count*[10,15,30,3,50,60,500,3500][id]
 		g.coins+=amount
+		g.receive_item("Xu",amount)
 		return "Đã bán · %d Xu"%amount
 	g.flowers+=count
+	g.receive_item("Linh Thảo",count)
 	return "Thu hoạch · +%d linh thảo"%count
 
 func forge(g,d,slot):
@@ -137,13 +140,13 @@ func tick(g):
 func cast(g,d,shop):
 	var id=int(d.style.get("secret",0))
 	if not same_path(g,id):
-		g.say("F7 · Chọn bí pháp đúng đường tu")
+		g.say("Cửa hàng · Chọn bí pháp đúng đường tu")
 		return
 	if id in [144,145] and g.hero.weapon!=0:
 		g.say("Bí pháp này cần trang bị kiếm")
 		return
 	if id==0:
-		g.say("F7 · Chọn bí pháp tại Tàng Kinh Các")
+		g.say("Cửa hàng · Chọn bí pháp tại Tàng Kinh Các")
 		return
 	var now=g.cultivation.played
 	var key=str(id)

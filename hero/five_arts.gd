@@ -34,7 +34,7 @@ func cast(g,i,source=""):
 	if g.incarnation.active():return false
 	var c=g.cultivation
 	if c.manual<0 or g.initiation<2:
-		g.say("U · Linh căn · Chọn Ngũ Hành Luyện Khí Quyết")
+		g.say("Tu luyện · Linh căn · Chọn Ngũ Hành Luyện Khí Quyết")
 		return false
 	if g.panel!="" or g.warp>=0 or g.warp_t>0. or g.hp<=0 or g.law.locked() or g.casting() or g.knocked_down() or g.dash>0. or g.aiming or g.arts.pending>=0 or g.arts.solar or g.hero.swing>0. or g.airborne() or lock>0.:return false
 	var level=c.spell_level(i)

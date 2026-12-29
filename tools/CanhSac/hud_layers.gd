@@ -9,6 +9,8 @@ var previous_hp=0.
 var previous_aim
 var previous_wings=0
 var previous_flight=-1
+var previous_qi=0.
+var previous_shield=0.
 var cursor=0
 
 func setup(ui):
@@ -34,11 +36,17 @@ func update(ui,show):
 	previous_zone=g.z
 	previous_size=size
 	previous_flight=g.flight_level
+	var matrix=g.schools.matrix
+	var using_matrix=matrix.active(g)
+	var shield=matrix.casts.defense.shield.get("hp",0.)
 	# Rotate work at high frame rates. React immediately to damage, aiming
 	# and pointer transitions instead of delaying interactive feedback.
 	for i in strips.size():
 		var strip=strips[i]
-		var refresh=all or i==cursor or ui.get_process_delta_time()>.023
+		# Keep rotating the retained strips during expensive casts. Otherwise
+		# a slow frame forces all three to redraw and makes the next frame slower.
+		var refresh=all or i==cursor or (not using_matrix and ui.get_process_delta_time()>.023)
+		if using_matrix and i==2 and (previous_qi>g.qi or previous_shield!=shield or previous_hp>g.hp or (previous_hp<g.hp and g.hp>=g.maxhp())):refresh=true
 		if i==1 and (strip.compass.chart*g.p).distance_squared_to(strip.compass.CENTER)>1.:refresh=true
 		if i==0 and int(previous_hp)!=int(g.hp):refresh=true
 		if i==2 and (previous_aim!=g.aiming or previous_wings!=wing_state):refresh=true
@@ -54,6 +62,8 @@ func update(ui,show):
 			strip.show()
 			strip.queue_redraw()
 	previous_hp=g.hp
+	previous_qi=g.qi
+	previous_shield=shield
 	previous_aim=g.aiming
 	previous_wings=wing_state
 	cursor=(cursor+1)%(5 if harbour else strips.size())

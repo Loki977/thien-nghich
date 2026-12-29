@@ -72,6 +72,7 @@ func activity(g,key):
 	claims[key]=true
 	if key in ["daily2","daily3"]:
 		g.gear.kit.journal.state.stones+=1
+		g.receive_item("Đá cường hóa")
 		g.say("Săn yêu · +1 Đá rèn")
 	var reward=roundi(basis*600.*50./9.*share/100000000.)
 	gain_xp(g,reward)
@@ -181,8 +182,8 @@ func gain_xp(g,amount):
 			reset_day(g)
 			var ceiling=cost*3/2
 			if g.xp>=cost and allowance==0:allowance=cost/50
-			if g.xp>=ceiling and g.xp-amount<ceiling:g.say("EXP đạt 150% · U để xem điều kiện đột phá")
-			elif g.xp>=cost and g.xp-amount<cost:g.say("Đã đủ EXP · U để xem điều kiện đột phá")
+			if g.xp>=ceiling and g.xp-amount<ceiling:g.say("EXP đạt 150% · Xem điều kiện đột phá trong Tu luyện")
+			elif g.xp>=cost and g.xp-amount<cost:g.say("Đã đủ EXP · Xem điều kiện đột phá trong Tu luyện")
 			var extra=mini(maxi(0,g.xp-ceiling)/10,maxi(0,allowance-converted))
 			converted+=extra
 			mastery_xp+=extra

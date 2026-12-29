@@ -1,5 +1,7 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 # Five outdoor routes. Static objectives persist, live combat restarts on re-entry.
 const MAPS=[9,10,11,12,13]
 const TITLES=["Ba khe hư không","Song ấn đồng tâm","Đêm giữ Vân Khê","Ba hồi thiên kiếp","Lời nguyện thiên môn"]
@@ -66,14 +68,14 @@ func goal(g):
 
 func hint(g):
 	var r=g.cultivation.realm
-	if won(r):return epithet(g) if r==14 else "Tu luyện và độ kiếp · U"
-	if g.z.field_id!=zone(g):return "G · Đến "+g.z.TRIAL_NAMES[mini(g.cultivation.realm,14)-10]
+	if won(r):return epithet(g) if r==14 else "Tu luyện và độ kiếp"+g.shortcuts.hint("cultivation")
+	if g.z.field_id!=zone(g):return "Đến "+g.z.TRIAL_NAMES[mini(g.cultivation.realm,14)-10]+g.shortcuts.hint("guide")
 	match r:
 		10:return "Q · Khép khe %d/3"%(phase+1) if phase<3 else "Giữ trận nhãn %.1f/5s"%held
 		11:return "Q · Phá nhân ấn" if phase==0 else "Z / X · Nhắm vào thú ấn"
-		12:return "Giữ cầu %d/3 · %ds"%[phase+1,ceili(time_left)] if enemies else "G · Đón đợt %d/3"%(phase+1)
-		13:return ["Shift · Né sét","Q · Phá lôi tâm","N · Thiền %.1f/4s"%held][mini(phase,2)]
-		14:return "G · Hạ Chấp Niệm" if phase==0 else ("Giữ lời nguyện %.1f/5s"%held if ready(g) else "Cần cấp 100 · Nhân Tiên viên mãn")
+		12:return "Giữ cầu %d/3 · %ds"%[phase+1,ceili(time_left)] if enemies else "Đón đợt %d/3"%(phase+1)+g.shortcuts.hint("guide")
+		13:return ["Shift · Né sét","Q · Phá lôi tâm","Thiền %.1f/4s"%held+g.shortcuts.hint("meditate")][mini(phase,2)]
+		14:return "Hạ Chấp Niệm"+g.shortcuts.hint("guide") if phase==0 else ("Giữ lời nguyện %.1f/5s"%held if ready(g) else "Cần cấp 100 · Nhân Tiên viên mãn")
 	return ""
 
 func epithet(g):
@@ -149,6 +151,7 @@ func finish(g):
 	var item=Vector2i([1,2,3,4,0][r-10],g.gear.kit.pack(rank,g.lv))
 	var label=g.gear.treasury.grant(g,item,title(r))
 	g.cultivation.stones+=10
+	g.receive_item("Linh Thạch",10)
 	g.effect("sigil",g.p,1.6,"ffdf86",Vector2.ZERO,194.)
 	g.say((epithet(g) if r==14 else title(r))+" · "+label)
 	g.save_state()
@@ -174,7 +177,7 @@ func tick(g,dt):
 				g.foes.erase(e)
 				e.a.queue_free()
 			enemies.clear()
-			g.say("Hộ trận đã vỡ · G để thử lại đợt này")
+			g.say("Hộ trận đã vỡ · Theo nhiệm vụ để thử lại"+g.shortcuts.hint("guide"))
 	elif r==13 and phase==0:
 		if storm==null:
 			if near:
@@ -198,7 +201,7 @@ func draw(w):
 	if not active(g) or sites.size()<3 or g.z.field_id!=zone(g):return
 	var at=w.pin(goal(g))
 	g.field_loot.tiles.shimmer(w,at,Vector2(169,116),Color("8fffe3"),g.clock*.73)
-	w.draw_string_outline(g.ui.font,at-Vector2(65,74),hint(g),0,-1,18,5,Color("071326"))
+	w.draw_string_outline(g.ui.font,at-Vector2(65,74),hint(g),0,-1,18,5,K.DEEP)
 	w.draw_string(g.ui.font,at-Vector2(65,74),hint(g),0,-1,18,Color("fff1bb"))
 
 func account(g,r):
@@ -247,4 +250,4 @@ func journal(h):
 	h.button(245,585,288,"Xem lại Cổ Ngọc","storyarchive_0")
 	h.button(937,585,222,"Bộ chiêu","storysets_1")
 	if won(r):h.button(633,585,275,"Trở lại bãi săn","storyfield_"+str(r-1))
-	else:h.button(633,585,275,"Theo nhiệm vụ [G]","track_story",true)
+	else:h.button(633,585,275,"Theo nhiệm vụ"+g.shortcuts.hint("guide"),"track_story",true)

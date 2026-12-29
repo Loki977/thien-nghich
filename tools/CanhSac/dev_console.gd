@@ -13,7 +13,7 @@ func setup(game):
 	button(editor,"Thử chiến  ›",752,24,210,open_tools,true)
 	tools_panel=put(editor,Panel.new(),0,0,1170,714)
 	var t=tools_panel
-	t.add_theme_stylebox_override("panel",style("071821","c5a066"))
+	t.add_theme_stylebox_override("panel",K.style(K.BASE,K.BRASS,16,2))
 	label(t,"Thiên cơ  /  Thử chiến",36,17,650,56,GOLD,30)
 	button(t,"‹  Nhân vật",752,24,210,t.hide)
 	button(t,"Đóng   F11",984,24,150,close)
@@ -23,7 +23,7 @@ func setup(game):
 	for i in 3:
 		var x=36+i*372
 		var box=put(t,Panel.new(),x,126,354,460)
-		box.add_theme_stylebox_override("panel",style("0c232e","375664"))
+		box.add_theme_stylebox_override("panel",style(K.CARD,K.LINE))
 		label(box,["Gọi boss","Gọi tọa kỵ","Điều khiển"][i],18,10,300,42,GOLD,21)
 	for i in areas.size():
 		button(t,names[i]+"  ·  "+g.Zones.NAMES[areas[i]],50,181+i*48,326,summon.bind(i))

@@ -18,6 +18,8 @@ static func step_rate(speed):
 var air_time=0.
 var air_speed=0.
 var weapon=-1
+var school_form:String=""
+var bow_draw=0.
 var blade_grade=0
 var crown_grade=0
 var coat_grade=0
@@ -130,6 +132,7 @@ func reset_motion():
 	flash=0.
 	basic=null
 	swing=0.
+	bow_draw=0.
 	action=&"idle"
 	drift=0.
 	stop=0.

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Wardrobe=preload("res://hamlet/jade_costume.gd")
+
 # One pleasure boat per reach. The low stone arches stay clear of the upper roof.
 const REACHES=[[71.,101.],[209.,265.],[375.,431.],[539.,566.]]
 var hull
@@ -151,7 +153,8 @@ func build(v,i):
 	hull.add_child(ripple)
 	for n in 6:
 		var actor=Sprite3D.new()
-		actor.pixel_size=.34
+		actor.pixel_size=.34*preload("res://codex_rules.gd").FIGURE
+		actor.texture=Wardrobe.sheet()
 		actor.region_enabled=true
 		actor.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		actor.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
@@ -206,13 +209,11 @@ func sail(v,rot,time):
 			var paddle=oars[n-4]
 			paddle.position=foot+Vector3(-s*3,9,2)
 			paddle.rotation=Vector3(.61+.19*cos(stroke),.57*sin(stroke),0)
-			actor.texture=v.crowd.atlas
-			actor.region_rect=v.crowd.tile(8,0,0)
+			actor.region_rect=Wardrobe.tile(8,0,0)
 		else:
 			var upper=n>=2
 			foot=Vector3(s*(21+3*sin(t*.5)),(49.5 if upper else 10.)+absf(sin(t))*1.1,14 if upper else 21)
 			lean=.105*sin(t)
-			actor.texture=v.crowd.performance
-			actor.region_rect=Rect2(posmod(int(t*2.8),12)*88,n*96,88,96)
-		actor.transform=Transform3D(facing*Basis(Vector3.BACK,lean),foot+facing.y*actor.pixel_size*(32. if n>=4 else 27.))
+			actor.region_rect=Wardrobe.performer(n,posmod(int(t*2.8),12))
+		actor.transform=Transform3D(facing*Basis(Vector3.BACK,lean),foot+facing.y*actor.pixel_size*Wardrobe.OFFSET)
 

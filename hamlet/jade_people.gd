@@ -1,6 +1,8 @@
 extends Node3D
 
-# The first 12 costumes are the village's eight-direction walking sheets.
+const Wardrobe=preload("res://hamlet/jade_costume.gd")
+const Adjust=preload("res://codex_rules.gd")
+
 # Each entry has a home, optional destination, occupation and three local lines.
 const CAST=[
 	["Kỷ Trần · Dẫn lộ",17,304,207,0,0,"guide","Ta giữ sổ hành trình cho khách qua thành.|Tạ Vân và A Đào vẫn ở Vân Khê. Muốn tìm Lyra, hãy đến Trúc Lâm.|Cổ Ngọc cất tiếng thì nhớ mở Nhật ký xem việc còn dang dở."],
@@ -53,8 +55,6 @@ var time=0.
 var focus_time=0.
 var approaching=false
 var atlas
-var guests
-var performance
 var trades=0
 var cruise=preload("res://hamlet/jade_cruise.gd").new()
 var shops=preload("res://hamlet/jade_shops.gd").new()
@@ -74,10 +74,7 @@ func avenue(v,i):
 
 func setup(v):
 	stage=v
-	atlas=ImageTexture.create_from_image(Image.load_from_file("res://tools/CanhSac/Cho/dan.png"))
-	var wardrobe=preload("res://hamlet/jade_costume.gd").new()
-	guests=wardrobe.atlas()
-	performance=wardrobe.stage_atlas()
+	atlas=Wardrobe.sheet()
 	var walkers=0
 	for row in CAST:
 		var start=v.zone.xy(row[2],row[3])
@@ -106,10 +103,10 @@ func show_crowd(g):
 
 func person(id,job,start,path):
 	var sprite=Sprite3D.new()
-	sprite.texture=guests if id>=12 else atlas
+	sprite.texture=atlas
 	sprite.region_enabled=true
 	sprite.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sprite.pixel_size=.321 if id>=12 else .307
+	sprite.pixel_size=(.321 if id>=12 else .307)*Adjust.FIGURE
 	sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sprite.visible=false
@@ -204,7 +201,10 @@ func walk(a,dt):
 		var direction=old.direction_to(target)/Vector2(1.,stage.D)
 		stride/=maxf(1.,direction.length())
 	a.pos=old.move_toward(target,stride)
-	if old!=a.pos:a.dir=old.direction_to(a.pos)
+	if old!=a.pos:
+		a.dir=old.direction_to(a.pos)
+		var distance=((a.pos-old)/Vector2(1.,stage.D)).length()/stage.L.S
+		a.phase=Wardrobe.advance(a.id,a.phase,distance,a.sprite.pixel_size)
 	if a.pos==target:
 		if a.through and a.index==a.path.size()-1:
 			a.pause=2.
@@ -217,8 +217,8 @@ func walk(a,dt):
 			a.step=-a.step
 			arrival(a)
 		a.index+=a.step
-	a.phase=fposmod(a.phase+dt*9.,8.)
-	return true
+	# A customer already faces the seller on arrival. Plant both feet before the turn.
+	return a.pause<=0.
 
 func recoil(a,g,dt):
 	a.cool=maxf(0.,a.cool-dt)
@@ -265,10 +265,10 @@ func tick(dt,rot):
 		var motion=sin(time*5.+i)
 		var lean=0.
 		lean+=.22*signf(a.vel.x)*a.vel.length()/405.
-		var dir=posmod(roundi(atan2(a.dir.x,a.dir.y)*4./PI),8)
-		var f=int(a.phase) if moving else 0
-		sprite.region_rect=tile(a.id,dir,f)
-		sprite.transform=Transform3D(rot*Basis(Vector3.BACK,lean),foot+rot.y*32.*sprite.pixel_size+rot.z*.58)
+		var dir=Wardrobe.heading(a.dir/Vector2(1.,stage.D),rot)
+		var f=int(a.phase) if moving else int(time*2.+i)%Wardrobe.IDLE
+		sprite.region_rect=Wardrobe.tile(a.id,dir,f,moving)
+		sprite.transform=Transform3D(rot*Basis(Vector3.BACK,lean),foot+rot.y*Wardrobe.OFFSET*sprite.pixel_size+rot.z*.58)
 		sprite.modulate=Color(.56,.63,.86).lerp(Color.WHITE,daylight)
 		sprite.modulate.a=a.opacity
 		sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED if a.opacity<1. else SpriteBase3D.ALPHA_CUT_DISCARD
@@ -296,10 +296,6 @@ func tick(dt,rot):
 		n[1]=a.pos+a.offset
 		for actor in g.actors.get_children():
 			if actor!=g.hero and actor.get_meta("npc_id",-1)==n[0]:actor.position=n[1]
-
-func tile(id,dir,frame):
-	if id>=12:return Rect2((frame%4)*64,((id-12)*4+roundi(dir*.5)%4)*88,64,88)
-	return Rect2((id%4*8+frame)*64,(floori(id/4.)*8+dir)*88,64,88)
 
 func labels(h,occupied):
 	var g=h.g
@@ -379,4 +375,5 @@ func answer(g):
 
 func portrait(h,at):
 	var id=chosen.id
-	h.draw_texture_rect_region(guests if id>=12 else atlas,Rect2(at-Vector2(31,37),Vector2(62,74)),Rect2(tile(id,0,0).position+Vector2(11,0),Vector2(42,50)))
+	var top=Wardrobe.tile(id,0,0).position+Vector2(11,14 if id in [4,5] else 0)
+	h.draw_texture_rect_region(atlas,Rect2(at-Vector2(31,37),Vector2(62,74)),Rect2(top,Vector2(42,50)))

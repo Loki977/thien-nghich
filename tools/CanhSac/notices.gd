@@ -1,5 +1,7 @@
 extends Node2D
 
+const K=preload("res://hero/khoi_am.gd")
+
 const PLACES={
 	"board":[740,262,"Bảng cáo thị"],
 	"wood":[901,214,"Mộc nhân"],
@@ -15,9 +17,9 @@ const JOBS=[
 	{"name":"Thư gửi người sang sông","owner":"Bà chủ An","stops":["inn","pier"],"actions":["Nhận thư của bà An","Trao thư cho lái đò"],"reward":55},
 	{"name":"Thử mộc nhân mới","owner":"Võ sư Trần","stops":["yard"],"actions":["Nhận lời thử mộc nhân"],"reward":45}]
 
-const GOLD=Color("f6d08a")
-const JADE=Color("90efd8")
-const PAPER=Color("fff1d5")
+const GOLD=K.GOLD
+const JADE=K.SPD
+const PAPER=K.TEXT
 var g
 var wood=preload("res://tools/CanhSac/dummy.gd").new()
 var active=-1
@@ -85,6 +87,8 @@ func choose(i):
 		var reward=JOBS[active].reward
 		g.coins+=reward
 		g.boutique.shop.state(g).jade+=5
+		g.receive_item("Xu",reward)
+		g.receive_item("Ngọc",5)
 		done|=1<<active
 		active=-1
 		step=0
@@ -130,13 +134,13 @@ func _process(dt):
 func label(x,y,text,size=18,c=PAPER,align=0):
 	g.ui.tx(x,y,text,size,c,align,g.ui.bold,self)
 
-func plate(x,y,w,h,edge=Color("948359"),fill=Color("10232d")):
+func plate(x,y,w,h,edge=K.LINE,fill=K.BASE):
 	g.ui.box(x,y,w,h,.96,edge,fill,self)
 
 func _draw():
 	if g.warp_t>0. or g.z.id!=0 or (g.clean_view and g.panel!="east_board") or g.trial.active or g.law.locked():return
 	if g.panel=="east_board":
-		draw_rect(Rect2(0,0,1440,810),Color("03121db0"))
+		draw_rect(Rect2(0,0,1440,810),K.SHADE)
 		plate(322,171,796,468,GOLD)
 		label(357,211,"THÔN VÂN KHÊ    /    KHU BỜ ĐÔNG",15,GOLD)
 		label(357,255,"Bảng cáo thị",32)
@@ -149,7 +153,7 @@ func _draw():
 			var enabled=active<0 and not complete or ready_to_claim() and i==0
 			if active>=0 and i>0 and (ready_to_claim() or i>1):break
 			if active>=0 and i==0:j=JOBS[active]
-			plate(r.position.x,r.position.y,r.size.x,r.size.y,GOLD if hovered else Color("54645e"),Color("284448") if hovered else Color("162f39"))
+			plate(r.position.x,r.position.y,r.size.x,r.size.y,GOLD if hovered else K.LINE,K.LIT if hovered else K.CARD)
 			var y=r.position.y
 			if active>=0 and i==1:
 				label(378,y+47,"2    Trả lại cáo thị",19)
@@ -158,7 +162,7 @@ func _draw():
 			label(421,y+61,j.owner+"    ·    "+str(j.reward)+" Xu · 5 Ngọc",16)
 			var action="Đã xong" if complete else "Nhận việc"
 			if active>=0:action="Lĩnh thưởng" if ready_to_claim() else "Đi đến"
-			label(1055,y+47,action,17,JADE if enabled else Color("a5b1af"),2)
+			label(1055,y+47,action,17,JADE if enabled else K.DIM,2)
 		var hint="Chọn bằng chuột hoặc phím số. Hoàn tất công việc rồi trở về đây lĩnh thưởng."
 		if active>=0 and not ready_to_claim():hint=prompt(current_place())+"    ·    "+PLACES[current_place()][2]
 		label(358,602,hint,16,JADE)

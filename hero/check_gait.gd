@@ -96,6 +96,30 @@ func check_beasts():
 		check(actor.wind==phase and actor.stride==0.,"Idle paw sliding %s"%kind)
 	actor.free()
 
+const Wardrobe=preload("res://hamlet/jade_costume.gd")
+
+func planted_x(image,id,dir,frame):
+	var tile=image.get_region(Rect2i(Wardrobe.tile(id,dir,frame,true)))
+	var bounds=tile.get_used_rect()
+	var feet=tile.get_region(Rect2i(0,bounds.end.y-1,tile.get_width(),1))
+	return feet.get_used_rect().get_center().x
+
+func check_residents():
+	var image=Image.load_from_file("res://tools/CanhSac/Cho/dan.png")
+	for d in 8:
+		var axis=Vector2.DOWN.rotated(-d*PI/4.)
+		check(Wardrobe.heading(axis,Basis.IDENTITY)==d,"NPC direction %s"%d)
+	for id in Wardrobe.COSTUMES:
+		for dir in [2,6]:
+			for f in [2,8]:
+				# A planted boot moves back in local space as the body advances.
+				var distance=1.9 if id in [4,5] else 1.55
+				var next=int(Wardrobe.advance(id,f,distance,.25))
+				var delta=planted_x(image,id,dir,next)-planted_x(image,id,dir,f)
+				var drift=distance+delta*.25*(1 if dir==2 else -1)
+				check(absf(drift)<.4,"NPC foot slip %s"%str([id,dir,f,drift]))
+	print("NPC gait ",Wardrobe.COSTUMES," costumes, both feet, east and west")
+
 func song_hanh_steps():
 	var m=Motion.new()
 	m.song_hanh=true
@@ -125,6 +149,7 @@ func song_hanh_steps():
 	m.free()
 
 func _initialize():
+	check_residents()
 	song_hanh_steps()
 	check(Track.RUN.size()==Track.COUNT*Track.WIDTH and Track.WALK.size()==Track.RUN.size(),"Incomplete BVH data")
 	for fps in [30,60,120]:

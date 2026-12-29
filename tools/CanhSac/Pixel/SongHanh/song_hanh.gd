@@ -107,14 +107,15 @@ func basic_at(b,u):
 		view=posmod(view-roundi(8.*(1.-smoothstep(turn_start,b.contact,u))),8)
 	return frame(kind+"_"+cut,view,phase)
 
-func sample(p,d):
+func sample(p,d,visible_weapon=null):
 	var m=p.model
+	if visible_weapon==null:visible_weapon=m.weapon
 	if not p.portrait and m.swing>0.:
 		if m.basic:
 			m.basic.dir=d
 			return basic_row(m.basic,m.basic.frame)
 		var u=clampf(1.-m.swing,0.,1.)
-		var held=m.spirit_weapon if m.spirit_weapon>=0 else m.weapon
+		var held=m.spirit_weapon if m.spirit_weapon>=0 else visible_weapon
 		if m.spell_motion in [18,21,24] or m.action==&"sunder":held=0
 		var weapon="fist" if held<0 else ("spear" if held==7 else "sword")
 		if m.spell_motion==114:
@@ -138,6 +139,7 @@ func sample(p,d):
 				var strike=.5*smoothstep(.445,release,t)+.5*smoothstep(relax,m.duration,t)
 				return frame("release",d,strike)
 			&"dash":return frame("dash",d,u)
+			&"recover":return frame("dash",d,.48*smoothstep(.0,.29,u)*(1.-smoothstep(.4,.97,u)))
 			&"roll":return frame("roll",d,u)
 			&"thrust":return frame(weapon+"_thrust",d,u)
 			&"spin":return frame(weapon+"_diagonal",posmod(d-roundi(8.*smoothstep(.1,.83,u)),8),u)
@@ -153,7 +155,7 @@ func sample(p,d):
 				var time=u*m.duration
 				return frame("cast",d,.4*smoothstep(0.,seq.SEALED,time)+.6*smoothstep(seq.HIT,seq.RELEASE,time))
 			_:return frame("cast",d,u)
-	var suffix="" if m.weapon<0 or m.lift>.1 or m.mounted else ("_spear" if m.weapon==7 else "_sword")
+	var suffix="" if visible_weapon<0 or m.lift>.1 or m.mounted else ("_spear" if visible_weapon==7 else "_sword")
 	if not p.portrait and not m.mounted:
 		if m.lift>.1:
 			if m.air_time<.24:return frame("launch",d,m.air_time/.24)

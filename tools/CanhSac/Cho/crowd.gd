@@ -4,6 +4,8 @@ const L=preload("res://hamlet/layout.gd")
 const SCALE=Vector2(1.,L.DEPTH)
 const PX=.29
 const FOLDER="res://tools/CanhSac/Cho/"
+const Wardrobe=preload("res://hamlet/jade_costume.gd")
+const Adjust=preload("res://codex_rules.gd")
 const DOORS=[[702,190,9,"wine","Tửu quán Túy Nguyệt","Chủ quán Lục"],
 	[812,188,10,"inn","Khách điếm An Vân","Bà chủ An"]]
 var stage
@@ -31,12 +33,12 @@ func setup(region):
 	route([750,239, 770,225, 778,245, 785,269, 780,289, 766,282, 764,259, 762,248],[1,0],16.)
 	route([277,205, 290,198, 327,205, 349,217, 329,226, 298,218],[4,5,4],35.,true)
 	route([692,237, 709,230, 745,217, 770,212, 780,220, 772,231, 739,238, 712,243],[5,4,5],39.,true)
-	atlas=ImageTexture.create_from_image(Image.load_from_file(FOLDER+"dan.png"))
+	atlas=Wardrobe.sheet()
 	var art=ShaderMaterial.new()
 	art.shader=preload("res://tools/CanhSac/Cho/dan.gdshader")
 	art.set_shader_parameter("cast_sheet",atlas)
 	var quad=QuadMesh.new()
-	quad.size=Vector2(64,88)*PX
+	quad.size=Wardrobe.CELL*PX
 	sprites=batch(quad,art,true)
 	steam=ShaderMaterial.new()
 	steam.shader=preload("res://tools/CanhSac/Cho/hoi.gdshader")
@@ -67,7 +69,7 @@ func batch(mesh,material,custom):
 
 func stand(id,x,z):
 	people.append({"id":id,"pos":Vector2(x,z),"dir":Vector2.DOWN,"route":null,
-		"phase":rng.randf()*8.,"size":1.,"kid":false})
+		"phase":rng.randf()*Wardrobe.IDLE,"size":1.,"kid":false})
 
 func route(points,cast_ids,speed,chase=false):
 	var path=Curve2D.new()
@@ -86,7 +88,7 @@ func route(points,cast_ids,speed,chase=false):
 		var dist=length*.17+i*(14. if chase else length/cast_ids.size())
 		people.append({"id":cast_ids[i],"pos":path.sample_baked(dist)*SCALE,"dir":Vector2.DOWN,
 			"route":path,"length":length,"dist":dist,"speed":speed*(1. if chase else rng.randf_range(.86,1.12)),
-			"phase":rng.randf()*8.,"pause":0.,"next":rng.randf_range(3.,13.),"size":rng.randf_range(.91,1.04),
+			"phase":rng.randf()*Wardrobe.WALK,"pause":0.,"next":rng.randf_range(3.,13.),"size":rng.randf_range(.91,1.04),
 			"kid":chase,"offset":Vector2.ZERO,"avoid":Vector2.ZERO,"hidden":false})
 	return path
 
@@ -129,12 +131,13 @@ func tick(dt,rot):
 			steer()
 	steam.set_shader_parameter("clock",time)
 	var count=0
-	var right=Vector2(rot.x.x,rot.x.z)
-	var front=Vector2(-right.y,right.x)
 	var camera=stage.cam
 	var view=Rect2(-98,-40,1636,1010)
 	var broken=stage.w.z.ruins.has(Vector2i(553,224))
 	for a in people:
+		var id="crowd/"+str(a.id)
+		var scale_factor=a.size*Adjust.zoom(id)*Adjust.FIGURE
+		var moving=false
 		if a.route:
 			a.hidden=not walkers or (broken and a.route==bridge_path)
 			if a.hidden:continue
@@ -157,18 +160,18 @@ func tick(dt,rot):
 				a.offset=Vector2.ZERO
 				a.pos=q*SCALE
 			a.dir=q.direction_to(a.route.sample_baked(fposmod(a.dist+3.,a.length)))
-			a.phase=fposmod(a.phase+stride*(.54 if a.kid else .59),8.)
-			if pace<.01:a.phase=0.
+			moving=pace>=.01
+			if moving:a.phase=Wardrobe.advance(a.id,a.phase,stride,PX*scale_factor)
 		else:
-			a.phase=fposmod(a.phase+dt*(3. if a.id>=9 else 5.),8.)
+			a.phase=fposmod(a.phase+dt*(1.5 if a.id>=9 else 2.5),Wardrobe.IDLE)
 		var base=L.point(a.pos.x,a.pos.y,.52)
 		if camera.is_position_behind(base/8.) or not view.has_point(camera.unproject_position(base/8.)):continue
-		var dir=posmod(roundi(atan2(a.dir.dot(right),a.dir.dot(front))*4./PI),8)
-		var id="crowd/"+str(a.id)
-		var scale_factor=a.size*preload("res://codex_rules.gd").zoom(id)*preload("res://codex_rules.gd").FIGURE
-		sprites.set_instance_color(count,preload("res://codex_rules.gd").tint(id))
+		var dir=Wardrobe.heading(a.dir,rot)
+		var frame=int(a.phase) if moving or not a.route else int(time*2.)%Wardrobe.IDLE
+		var tile=Wardrobe.tile(a.id,dir,frame,moving)
+		sprites.set_instance_color(count,Adjust.tint(id))
 		sprites.set_instance_transform(count,Transform3D(rot.scaled(Vector3.ONE*scale_factor),
-			base+rot.y*32.*PX*scale_factor+rot.z*.49))
-		sprites.set_instance_custom_data(count,Color((a.id%4)*8+int(a.phase),floori(a.id/4.)*8+dir,0,1))
+			base+rot.y*Wardrobe.OFFSET*PX*scale_factor+rot.z*.49))
+		sprites.set_instance_custom_data(count,Color(tile.position.x,tile.position.y,0,1))
 		count+=1
 	sprites.visible_instance_count=count

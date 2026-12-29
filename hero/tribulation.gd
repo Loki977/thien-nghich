@@ -67,6 +67,7 @@ func begin():
 		sky.material.set_shader_parameter("mist",noise_texture)
 		veil.material.set_shader_parameter("mist",noise_texture)
 	active=true
+	g.schools.matrix.casts.clear()
 	var d=g.boutique.shop.state(g)
 	protection=1.
 	if d.guard_pill==g.cultivation.realm:

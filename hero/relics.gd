@@ -87,6 +87,8 @@ func change(g,action,i,slot=0):
 			else:d.mask=int(d.mask)|(1<<i)
 		_:return ""
 	shop.commit(g)
+	if action in ["claim","jade","gold"]:g.receive_item(a[0])
+	if action in ["card","premium"]:g.receive_item("Thẻ đổi tên")
 	return "Đã cập nhật · "+("Thẻ đổi tên" if action in ["card","premium"] else "Pháp khí")
 
 # The same passive coefficients drive the inventory preview and combat.

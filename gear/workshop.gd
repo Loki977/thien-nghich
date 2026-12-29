@@ -95,7 +95,7 @@ func pay(cost):
 func odds(t):
 	return mini(95,RATES[t-1]+2*(stage("kiln")+stage("fire"))+mini(20,int(counters.get("practice",0))/3))
 
-func brew(g,t,f=-1):
+func brew(g,t,f=-1,outputs=[]):
 	if g.cultivation.realm<5 or t>tier(g)+1 or (f==-1 and t==2 and g.stage<8):return "Chưa đủ cảnh giới hoặc tiến độ"
 	if f not in range(-1,3) or (f>=0 and t>tier(g)):return "Chưa đủ cảnh giới"
 	var recipe=formula(t,f) if f>=0 else {}
@@ -112,14 +112,18 @@ func brew(g,t,f=-1):
 			stock.waste-=10
 			g.flowers+=1
 			g.ore+=1
+			outputs.append_array(["Linh Thảo","Quặng Sao"])
 			return "10 Phế Đan · Thu hồi 1 Linh Thảo và 1 Quặng Sao"
+		outputs.append("Phế Đan")
 		return "Luyện thất bại · Nhận 1 Phế Đan"
 	if recipe:
 		if recipe.key=="gather":g.cultivation.gather+=1
 		else:stock[recipe.key]=count(recipe.key)+1
+		outputs.append(recipe.name)
 		return "Đã luyện "+recipe.name
 	if t==2:g.cultivation.foundation+=1
 	else:stock["pill%d"%t]=count("pill%d"%t)+1
+	outputs.append(PILLS[t-1])
 	return "Đã luyện "+PILLS[t-1]
 
 func use_pill(g,t):
@@ -148,19 +152,22 @@ func execute(g,cmd,t,pick):
 	var bag=k.bag.duplicate()
 	var extra=k.extra.duplicate()
 	var result=""
+	# Keep receipts local until save_state confirms the transaction.
+	var outputs=[]
 	match cmd:
-		"swap","up","sell":result=exchange(g,t,pick,cmd)
-		"cleanse","purify":result=cleanse(g,cmd=="purify")
-		"kiln","fire":result=upgrade(g,cmd)
-		"forge":result=forge(g,t,pick)
-		"mix":result=brew(g,t,pick)
+		"swap","up","sell":result=exchange(g,t,pick,cmd,int(Time.get_unix_time_from_system()),outputs)
+		"cleanse","purify":result=cleanse(g,cmd=="purify",outputs)
+		"kiln","fire":result=upgrade(g,cmd,outputs)
+		"forge":result=forge(g,t,pick,outputs)
+		"mix":result=brew(g,t,pick,outputs)
 		"drink":result=special(g,t,pick)
-		"brew":result=brew(g,t)
+		"brew":result=brew(g,t,-1,outputs)
 		"use":result=use_pill(g,t)
 		_:return ""
 	if before==record() and wallet[3]==c.foundation and wallet[4]==c.energy and bag==k.bag:return result
 	if g.save_state():
 		if cmd=="forge" and bag!=k.bag:k.clear_forge()
+		for item in outputs:g.receive_item(item)
 		return result
 	k.bag.assign(bag)
 	k.extra.assign(extra)
@@ -211,7 +218,7 @@ func blueprint(g,t,slot):
 	var fee=maxi(20*t,k.sale_price(out)-k.sale_price(base)+5*t)
 	return {"out":out,"base":base,"cost":cost,"fee":fee}
 
-func forge(g,t,slot):
+func forge(g,t,slot,outputs=[]):
 	if slot not in range(6) or g.cultivation.realm<5 or t>tier(g) or g.lv<10*(t-1)+1:return "Chưa đủ cấp hoặc cảnh giới"
 	var k=g.gear.kit
 	var b=blueprint(g,t,slot)
@@ -222,7 +229,9 @@ func forge(g,t,slot):
 	k.add(b.out)
 	pay(b.cost)
 	g.coins-=b.fee
-	return "Đã rèn "+g.gear.treasury.item_name(g,b.out)
+	var name=g.gear.treasury.item_name(g,b.out)
+	outputs.append(name)
+	return "Đã rèn "+name
 
 # Only primary resources can be sold. No reverse exchange or purchased inputs.
 func quote(g,t,pick,cmd,now=int(Time.get_unix_time_from_system())):
@@ -254,19 +263,21 @@ func quote(g,t,pick,cmd,now=int(Time.get_unix_time_from_system())):
 	q.ok=g.cultivation.realm>=5 and t<=tier(g)+int(cmd=="swap") and count(source)>=q.amount
 	return q
 
-func exchange(g,t,pick,cmd,now=int(Time.get_unix_time_from_system())):
+func exchange(g,t,pick,cmd,now=int(Time.get_unix_time_from_system()),outputs=[]):
 	if pick not in range(keys(t).size()):return "Chọn nguyên liệu"
 	var q=quote(g,t,pick,cmd,now)
 	if not q.ok:return "Chưa đủ điều kiện giao dịch"
 	stock[q.source]=count(q.source)-q.amount
 	if q.dest:
 		stock[q.dest]=count(q.dest)+1
+		outputs.append(label(q.dest))
 		return "Đã nhận "+label(q.dest)
 	var day=g.season.day_key(now)
 	if day>counters.get("day",""):
 		counters.day=day
 		counters.sales=0
 	g.coins+=q.coins
+	outputs.append("Xu")
 	counters.sales=int(counters.get("sales",0))+1
 	return "Đã bán 5 "+label(q.source)+" · +%d xu"%q.coins
 
@@ -282,13 +293,14 @@ func upgrade_cost(key):
 	if key=="fire":return {"tier":t,"name":FIRES[n],"key":id(t,3,0),"n":1+n/2,"fee":40*t*t}
 	return {"tier":t,"name":KILNS[n],"key":id(t,1,0),"n":3+n,"fee":30*t*t}
 
-func upgrade(g,key):
+func upgrade(g,key,outputs=[]):
 	var b=upgrade_cost(key)
 	if not b or g.cultivation.realm<4+b.tier:return "Chưa thể nâng bậc"
 	if count(b.key)<b.n or g.coins<b.fee:return "Thiếu xu hoặc nguyên liệu"
 	g.coins-=b.fee
 	stock[b.key]=count(b.key)-b.n
 	counters[key]=stage(key)+1
+	outputs.append(b.name)
 	return "Đã mở "+b.name
 
 func day(now=int(Time.get_unix_time_from_system())):
@@ -307,12 +319,13 @@ func potency(key,consume=false,now_day=day()):
 		counters.doses[key]=n+1
 	return maxi(50,100-10*maxi(0,n-4))
 
-func cleanse(g,make):
+func cleanse(g,make,outputs=[]):
 	if make:
 		if g.flowers<3+int(g.stage==5) or g.ore<1:return "Thiếu phụ liệu"
 		g.flowers-=3
 		g.ore-=1
 		stock.cleanse=count("cleanse")+1
+		outputs.append("Thanh Độc Đan")
 		return "Đã luyện Thanh Độc Đan"
 	if not count("cleanse"):return "Chưa có Thanh Độc Đan"
 	for key in counters.get("doses",{}):

@@ -674,5 +674,5 @@ function pose(f,clip,t,carry=''){
  }
  return {roll,hip,shift,body,head,nod,arms,feet,knees,flow,phase,fold,attack:attack||!!carry,cast,lean,twist,grip,axis,spear}
 }
-module.exports={render,clips,dirs,loop,distance,pose,W,H,X,Y,pitch,readHeads}
+module.exports={render,clips,dirs,loop,distance,pose,W,H,X,Y,pitch,readHeads,headTile}
 

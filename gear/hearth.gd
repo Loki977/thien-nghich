@@ -1,4 +1,6 @@
 extends RefCounted
+
+const K=preload("res://hero/khoi_am.gd")
 const Art=preload("res://gear/hearth_art.gd")
 const ATLAS=preload("res://hero/rift_atlas.png")
 const FIRES=["ff812f","81f78e","ff5325","af78ff","50e0ff","fff391"]
@@ -107,7 +109,7 @@ func stage(v,tiles,at,smith,kiln,fire,preview=null):
 	var r=Rect2(at,Vector2(464,264))
 	var src=Rect2(774,6,756,326) if smith else Rect2(774,346,756,326)
 	v.draw_texture_rect_region(ATLAS,r,src)
-	v.draw_rect(r,Color("160e21a0" if smith else "091b2f94"))
+	v.draw_rect(r,Color("302627a0" if smith else "2c272694"))
 	# Lacquered plinth and side railings in front of the mountain window.
 	for x in [0,444]:
 		v.draw_rect(Rect2(at+Vector2(x,0),Vector2(20,260)),Color("201223"))
@@ -121,7 +123,7 @@ func stage(v,tiles,at,smith,kiln,fire,preview=null):
 		v.draw_rect(Rect2(at.x,yy+1,464,8),Color("4d3038" if y%2 else "563238"))
 		for i in 5:v.draw_rect(Rect2(at.x+30+89*i+y%2*42,yy,3,10),Color("281927"))
 	var center=at+Vector2(232,0)
-	halo(v,center+Vector2(0,228),Vector2(432,76),Color("100c20"),1.)
+	halo(v,center+Vector2(0,228),Vector2(432,76),K.DEEP,1.)
 	var origin=center-Vector2(128,0)
 	var size=Vector2(256,256)
 	var target=center+Vector2(0,104)
@@ -200,7 +202,7 @@ func stage(v,tiles,at,smith,kiln,fire,preview=null):
 	v.draw_rect(r,Color("c59257"),false,2)
 	v.ink.corners(v,r,Color("ffde91"),12)
 	var bar=at+Vector2(0,270)
-	v.draw_rect(Rect2(bar,Vector2(464,38)),Color("091b27"))
+	v.draw_rect(Rect2(bar,Vector2(464,38)),K.CARD)
 	if busy():
 		v.draw_rect(Rect2(bar,Vector2(464*p,38)),Color("723526" if smith else "145250"))
 		v.draw_rect(Rect2(bar+Vector2(0,35),Vector2(464*p,3)),Color("ffc36c"))
@@ -217,7 +219,7 @@ func stage(v,tiles,at,smith,kiln,fire,preview=null):
 	v.tx(bar.x+232,bar.y+25,label,14 if label.length()>43 else 17,Color("ffecab" if not result or success else "ffa48b"),1)
 
 func modal(v,tiles,g):
-	v.draw_rect(Rect2(0,0,1280,720),Color("020611d8"))
+	v.draw_rect(Rect2(0,0,1280,720),K.SHADE)
 	v.ink.landscape(v,Rect2(376,128,528,474),1.)
 	var w=g.gear.treasury.workshop
 	stage(v,tiles,Vector2(408,181),is_smith(),w.stage("kiln"),w.stage("fire"))
@@ -242,5 +244,5 @@ func showcase(v,tiles,key,label,tier):
 	icon(v,tiles,key,center,112)
 	v.draw_rect(r,Color("cb975c"),false,2)
 	v.ink.corners(v,r,Color("ffde91"),12)
-	v.draw_rect(Rect2(101,452,464,38),Color("091b27"))
+	v.draw_rect(Rect2(101,452,464,38),K.CARD)
 	v.tx(333,477,"%s  ·  Phẩm %d"%[label,tier],17,Color("ffecab"),1)

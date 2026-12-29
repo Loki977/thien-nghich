@@ -1,10 +1,12 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 const ATLAS=preload("res://gear/arts.png")
-const GOLD=Color("f1d298")
-const PAPER=Color("f5f0db")
-const JADE=Color("95e4d6")
-const MIST=Color("a1b1b3")
+const GOLD=K.GOLD
+const PAPER=K.TEXT
+const JADE=K.SPD
+const MIST=K.DIM
 const PAGES=[
 	[],
 	[4,8,12,5,9,13,6,10,14,7,11,15,16,17],
@@ -19,6 +21,9 @@ func icon(id):
 	if id in [114,115]:return preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd").icon(id-107)
 	if id==304:id=503
 	var n=id if id<31 else (41+id-500 if id>=500 else 31+EXTRA.find(id))
+	return atlas_icon(n)
+
+func atlas_icon(n):
 	if not textures.has(n):
 		var tex=AtlasTexture.new()
 		tex.atlas=ATLAS
@@ -82,33 +87,15 @@ func entries(h):
 	return [0,1,2,3] if h.branch==4 else branches[h.branch]
 
 
-func ridge(v,y,offset,col):
-	var points=PackedVector2Array([Vector2(0,720)])
-	for i in 161:
-		var x=i*8.
-		var wave=sin(x*.011+offset)*27.+sin(x*.024-offset)*12.+cos(x*.079+offset)*5.+sin(x*.33)*2.
-		points.append(Vector2(x,minf(716.,y+wave)))
-	points.append(Vector2(1280,720))
-	v.draw_colored_polygon(points,col)
-
 func background(v):
-	for i in 72:
-		var u=i/71.
-		var col=Color("080d13").lerp(Color("203039"),u)
-		v.draw_rect(Rect2(0,i*10,1280,10),col)
+	K.panel(v,Rect2(18,16,1244,688),K.BASE,K.BRASS,true)
 	for j in range(14,0,-1):
 		v.draw_circle(Vector2(1138,157),52.+j*7.,Color("f6ca8e05"))
 	v.draw_circle(Vector2(1138,157),54,Color("ffe4af21"))
-	v.draw_circle(Vector2(1138,157),51,Color("0a1119"))
+	v.draw_circle(Vector2(1138,157),51,K.CARD)
 	v.draw_arc(Vector2(1138,157),57,.32,PI-.32,40,Color("f1d29883"),1.,true)
 	for side in [-1,1]:
 		v.diamond(1138+side*57,157,3,GOLD)
-	for i in 3:
-		ridge(v,608.+i*38.,i*2.4,Color(["324449","26373e","12222c"][i]))
-	for i in 75:
-		var x=fposmod(i*279.3,1279.)
-		var y=644.+sin(i*2.73)*30.
-		v.draw_line(Vector2(x,y),Vector2(x+12.+i%37,y),Color("f8f0ca0c"),1.)
 	for i in 15:
 		var x=1202.+i*5.
 		var y=421.+i*14.
@@ -119,10 +106,6 @@ func background(v):
 			var leaf=end.lerp(a,j*.22)
 			var tip=leaf+Vector2(-24-i%4*5,(-1 if j%2 else 1)*(18+j*4))
 			v.draw_colored_polygon([leaf,leaf.lerp(tip,.48)+Vector2(0,5),tip,leaf.lerp(tip,.42)-Vector2(0,2)],Color("8fa9ae16"))
-	for x in [30,1250]:v.draw_line(Vector2(x,30),Vector2(x,691),Color("b5a57749"))
-	for y in [28,692]:
-		v.draw_line(Vector2(30,y),Vector2(1250,y),Color("b5a57768"))
-		for x in [30,1250]:v.diamond(x,y,4,GOLD)
 
 func outline(p,w,height):
 	return PackedVector2Array([p+Vector2(w*.5,0),p+Vector2(w,22),p+Vector2(w,height),p+Vector2(0,height),p+Vector2(0,22),p+Vector2(w*.5,0)])
@@ -152,7 +135,7 @@ func card(h,id,i,time):
 	var tone=Color(["c9a784","76dac9","87b8ec","c699e4","f3ab70","f2d58b"][tier-1])
 	var shape=outline(pos,93,122)
 	var accent=GOLD if selected else (tone if hot else Color(tone,.48 if learned else .22))
-	v.draw_colored_polygon(shape.slice(0,5),Color("1b272f") if selected else Color("091018e8"))
+	v.draw_colored_polygon(shape.slice(0,5),K.CARD if selected else Color(K.DEEP,.91))
 	for j in 12:
 		v.draw_rect(Rect2(pos+Vector2(2,24+j*8),Vector2(89,8)),Color(tone,(.04+j*.014)* (1.5 if selected else (1. if learned else .34))))
 	if selected:
@@ -164,13 +147,10 @@ func card(h,id,i,time):
 	var label=name_of(h,id)
 	if id>=400 and h.g.story.dao!=1:label=["Khai Thiên","Kiếm Trận"][id-400]
 	if id==3 and h.g.story.dao!=1:label="Quy Tông"
-	var size=14
-	if id==114 and h.g.story.dao!=1:
-		h.tx(pos.x+46,pos.y+76,"Thiên Thương",12,PAPER if learned or selected else MIST)
-		h.tx(pos.x+46,pos.y+90,"Trấn Địa",12,PAPER if learned or selected else MIST)
-	else:
-		while size>10 and v.font.get_string_size(label,0,-1,size).x>86:size-=1
-		h.tx(pos.x+46,pos.y+86,label,size,PAPER if learned or selected else MIST)
+	var lines=K.card_lines(v.font,label,86)
+	for j in lines.size():
+		var y=86 if lines.size()==1 else 76+j*14
+		h.tx(pos.x+46,pos.y+y,lines[j],15 if lines.size()==1 else 12,PAPER if learned or selected else MIST,1,86)
 	var n=h.pr.slots.find(id)
 	var info="Cấp %d"%h.pr.min_level(id) if not h.pr.reached(id) else "Chưa học"
 	if learned:
@@ -188,8 +168,9 @@ func draw(h):
 	var time=Time.get_ticks_msec()*.001
 	background(v)
 	v.tx(64,79,"Thần thuật" if h.g.story.dao==1 else "Võ học",34,GOLD,0,v.serif)
-	h.tx(250,74,h.g.hero_name()+"     /     "+h.g.cultivation.title(),17,PAPER,0)
-	h.tx(1038,74,"%d xu     ·     %d Điểm kỹ năng"%[h.g.coins,h.g.points],16,GOLD,2)
+	h.tx(250,74,h.g.hero_name()+"     /     "+h.g.cultivation.title(),17,PAPER,0,270)
+	h.btn(530,46,157,40,"Hệ vũ khí","school")
+	h.tx(1038,74,"%d xu     ·     %d Điểm kỹ năng"%[h.g.coins,h.g.points],16,GOLD,2,330)
 	h.btn(1060,46,96,40,"Túi đồ","bag")
 	h.btn(1165,46,61,40,"×","close")
 	v.draw_line(Vector2(55,96),Vector2(1225,96),Color("ae986754"))
@@ -201,7 +182,7 @@ func draw(h):
 		var tone=GOLD if on or rect.has_point(h.mouse) else MIST
 		if i<4:v.draw_line(pos+Vector2(0,60),pos+Vector2(0,73),Color("827966"))
 		v.diamond(pos.x,pos.y,29,tone)
-		v.diamond(pos.x,pos.y,27,Color("20383a") if on else Color("101b22"))
+		v.diamond(pos.x,pos.y,27,K.LIT if on else K.DEEP)
 		if i==4:emblem(v,pos,3,16.,time)
 		else:glyph(h,[100,9,302,400][i],pos,31,on)
 		h.tx(pos.x,pos.y+49,GROUPS[i],15,tone)
@@ -218,7 +199,7 @@ func draw(h):
 		var desc="Thần thuật không phụ thuộc vũ khí." if divine else ["Trang bị kiếm để thi triển.","Trang bị thương để thi triển.","Dùng với cả kiếm và thương.","Nội công bổ trợ kiếm pháp."][h.branch]
 		h.tx(416,476,desc,17,JADE)
 		h.tx(416,512,"Cấp hiển thị trên chiêu khóa là cấp nhân vật yêu cầu.",16,PAPER)
-		h.btn(163,548,247,42,"Trấn Yêu Tháp  [F12]","tower")
+		h.btn(163,548,247,42,"Trấn Yêu Tháp"+h.g.shortcuts.hint("tower"),"tower")
 		h.btn(420,548,247,42,"Khảm ngọc","sockets")
 		h.btn(163,600,504,42,"Mốc trưởng thành   ·   Cấp %d"%h.g.lv,"milestones")
 	for i in list.size():card(h,list[i],i,time)
@@ -228,7 +209,7 @@ func draw(h):
 
 func emblem(v,at,i,r,time):
 	var hue=Color(["ffcf75","74efaf","67dcff","ff8035","e1ad78"][i])
-	v.draw_circle(at,r*1.09,Color("07131c"))
+	v.draw_circle(at,r*1.09,K.DEEP)
 	v.draw_arc(at,r,0.,TAU,48,Color(hue,.68),1.25,true)
 	for j in 5:v.draw_circle(at,r*(.93-.11*j),Color(hue,.07))
 	for j in 3:
@@ -290,7 +271,7 @@ func basic_spells(h,time):
 		var tone=Color(c.HUES[i])
 		var rect=Rect2(178,y,485,87)
 		var active=i==selected
-		h.frame(rect,Color("20383e") if active else Color("0b1b24"),tone if active or rect.has_point(h.mouse) else Color("37505a"),8)
+		h.frame(rect,K.LIT if active else K.BASE,tone if active or rect.has_point(h.mouse) else K.LINE,8)
 		emblem(v,Vector2(228,y+43),i,30.,time)
 		h.tx(278,y+36,c.SPELLS[i],21,PAPER,0)
 		h.tx(278,y+64,c.ROOT_ELEMENTS[i]+("   ·   Chuyên tu" if i==c.manual else ""),16,tone,0)
@@ -328,7 +309,7 @@ func basic_spells(h,time):
 	h.tx(744,508,"Cấp %d / 5"%level,19,GOLD,0)
 	h.tx(1206,508,"Viên mãn" if level==5 else "Điểm luyện  %d / %d"%[xp,c.XP_STEP],16,JADE,2)
 	for j in 5:
-		v.draw_rect(Rect2(745+j*93,526,86,5),tint if j<level else Color("384952"))
+		v.draw_rect(Rect2(745+j*93,526,86,5),tint if j<level else K.LINE)
 	var ready=magic.ready[selected]<=0. and g.qi>=a.mp
 	h.btn(744,568,289,52,"Thi triển   [%d]"%(5+selected) if ready else ("Đang hồi chiêu" if magic.ready[selected]>0 else "Thiếu MP"),"use_basic",true,ready)
 	h.tx(744,655,"Thi triển thành công sẽ tích điểm luyện phép.",16,MIST,0)
@@ -437,7 +418,7 @@ func details(h):
 			var x=785+i*123
 			var r=Rect2(x-52,592,107,68)
 			var on=slot==id
-			h.frame(r,Color("11232c"),GOLD if on or r.has_point(h.mouse) else Color("42555b"),5)
+			h.frame(r,K.BASE,GOLD if on or r.has_point(h.mouse) else K.LINE,5)
 			if known and pr.usable(id):h.targets.append([r,"bind"+str(i)])
 			var long_name=slot==114 and h.g.story.dao!=1
 			if slot>=0:glyph(h,slot,Vector2(x,609 if long_name else 617),29 if long_name else 36,true)

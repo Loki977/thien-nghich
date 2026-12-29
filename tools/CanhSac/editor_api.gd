@@ -103,6 +103,8 @@ func check_fields(id,patch,base):
 	return ""
 
 func validate(data):
+	if skills.matrix.error:return skills.matrix.error
+	if skills.matrix.invalid:return "Chiêu không hợp lệ · "+str(skills.matrix.invalid)
 	if conflicts:return "Trùng ID "+str(conflicts)
 	if not data is Dictionary:return "Dữ liệu không phải đối tượng JSON"
 	for id in data:

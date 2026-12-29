@@ -26,6 +26,7 @@ func verify(g):
 	g.gear.kit.pet.level=7
 	assert(g.pet.spec(0).radius==107)
 	assert(g.sunder.MANA==35 and g.sunder.REACH==901)
+	g.lv=g.gear.FEATURES.pet
 	g.gear.tier=2
 	g.gear.kit.pet.count=1
 	g.qi=30

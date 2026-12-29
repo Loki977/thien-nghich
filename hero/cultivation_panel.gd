@@ -1,23 +1,24 @@
 extends RefCounted
 
-const GOLD=Color("ffda91")
-const JADE=Color("89f7de")
-const PAPER=Color("fff1d5")
-const MUTED=Color("abc7c8")
-const DEEP=Color("0a1924")
-const LINE=Color("36545b")
+const K=preload("res://hero/khoi_am.gd")
+
+const GOLD=K.GOLD
+const JADE=K.SPD
+const PAPER=K.TEXT
+const MUTED=K.DIM
+const DEEP=K.BASE
+const LINE=K.LINE
 const Vision=preload("res://hero/inner_vision.gd")
 
 func draw(h):
 	var g=h.g
 	var c=g.cultivation
 	var t=Time.get_ticks_msec()*.001
-	h.draw_rect(Rect2(0,0,1440,810),Color("020914c9"))
-	h.ink.landscape(h,Rect2(96,62,1248,686),.69,false)
-	Vision.frame(h,Rect2(88,54,1264,702),c.realm,t,true)
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
+	h.ink.landscape(h,Rect2(88,54,1264,702),.69)
 	h.tx(126,108,"Tu luyện",30,GOLD,0,h.serif)
 	if g.cultivation.realm>=5:h.tx(890,104,g.season.pace(g),15,JADE,1)
-	h.tx(313,105,g.hero_name()+"   ·   "+c.title(),15 if c.title().length()>24 else 19,PAPER,0,h.bold)
+	h.fit(313,105,g.hero_name()+"   ·   "+c.title(),413,19,PAPER,0,h.bold)
 	h.tx(1235,104,"Linh Thạch   %d"%c.stones,19,JADE,2,h.bold)
 	h.button(1262,79,59,"×","close",false,36)
 	if c.tab==1:
@@ -37,11 +38,11 @@ func draw(h):
 		var level="Khai huyệt  %d / 13"%c.step if c.realm==5 else "Linh lực  %d%%"%(100*c.step/c.limit())
 		h.box(279,599,140,26,.89,LINE,DEEP)
 		h.tx(349,618,level,14,GOLD,1,h.bold)
-	h.tx(151,619,"HP   %d / %d"%[g.hp,g.maxhp()],16,PAPER,0,h.bold)
-	h.tx(545,619,"MP   %d / %d"%[g.qi,g.maxqi()],16,PAPER,2,h.bold)
+	h.fit(151,619,"HP   %d / %d"%[g.hp,g.maxhp()],122,16,K.HP,0,h.bold)
+	h.fit(545,619,"MP   %d / %d"%[g.qi,g.maxqi()],121,16,K.MP,2,h.bold)
 	h.health_bar(g.hero,151,629,184,6,g.hp/g.maxhp(),"f47b75")
 	h.vital_bar(361,629,184,6,g.qi/g.maxqi(),"53c8ed")
-	h.button(150,650,398,"[N]   Thu công" if g.hero.meditating else "[N]   Ngồi thiền tại chỗ","meditate",true,43)
+	h.button(150,650,398,("Thu công" if g.hero.meditating else "Ngồi thiền tại chỗ")+g.shortcuts.hint("meditate"),"meditate",true,43)
 	h.tx(349,715,"Chưa học Ngũ Hành Luyện Khí Quyết   ·   Chỉ hồi HP và MP" if g.initiation<2 else "Mỗi giây  +6%% HP   ·   +8,5%% MP   ·   +%s linh khí"%c.rate_label(g),15,MUTED,1)
 	for i in 4:
 		h.button(605+i*179,132,172,["Hành công","Đan phòng","Tiên lộ","Linh căn"][i],"tu_tab"+str(i),c.tab==i,43)
@@ -53,13 +54,13 @@ func draw(h):
 	h.tx(957,710,c.notice if c.notice_time>0. else "U   Đóng khung     ·     N   Ngồi thiền hoặc thu công",16,GOLD if c.notice_time>0. else MUTED,1,h.bold)
 
 func training(h,c):
-	h.box(605,193,709,257,.95,LINE,Color("102b34"))
+	h.box(605,193,709,257,.95,LINE,K.BASE)
 	h.tx(629,228,c.title(),18 if c.title().length()>24 else 24,GOLD,0,h.serif)
 	h.tx(1288,226,c.ROOT_NAMES[c.root_grade] if h.g.initiation>0 else "Chưa trắc linh căn",16,JADE,2)
 	var threshold=c.requires_trial()
 	var hint="Lập đạo cơ cần 1 Trúc Cơ Đan. Đang có %d viên."%c.foundation if threshold and c.realm==5 else c.data.training[c.realm-1][2]
 	if h.g.initiation<2:hint="Đến sân đình gặp Tạ Vân để trắc linh căn và học Ngũ Hành Luyện Khí Quyết."
-	elif h.g.initiation==2:hint="Dẫn khí nhập thể   ·   %s   ·   %d%%   [N]"%[c.breath_span(),int(c.breath_progress()*100)]
+	elif h.g.initiation==2:hint="Dẫn khí nhập thể   ·   %s   ·   %d%%"%[c.breath_span(),int(c.breath_progress()*100)]+h.g.shortcuts.hint("meditate")
 	elif h.g.stage==5:hint="Luyện Hồi Xuân Đan rồi mang một viên về cho A Đào."
 	elif threshold and c.realm==5 and h.g.stage<8:hint="Hoàn thành nhiệm vụ Hỏa hồ để lập đạo cơ."
 	elif threshold and (c.realm>5 or c.foundation>0):
@@ -68,26 +69,28 @@ func training(h,c):
 	var needs=[] if c.maximum() else c.missing_steps(h.g)
 	if needs and h.g.initiation>=3:
 		hint="Còn thiếu   ·   "+" · ".join(needs.slice(0,2))
-		if needs.size()>2:h.tx(630,444," · ".join(needs.slice(2)),15,GOLD)
-	h.tx(630,266,hint,17,PAPER)
+		if needs.size()>2:h.fit(630,439," · ".join(needs.slice(2)),650,15,GOLD)
+	h.fit(630,266,hint,652,17,PAPER)
 	h.tx(630,306,"Linh khí",17,MUTED,0,h.bold)
 	var total=str(c.energy) if c.maximum() else "%d / %d"%[c.energy,c.cost()]
 	h.tx(1287,306,total,19,JADE,2,h.bold)
 	h.bar(630,319,658,11,1. if c.maximum() else float(c.energy)/c.cost(),JADE)
 	var n=c.rank_points()
-	h.tx(630,365,"Căn cơ    HP +%d    MP +%d    Công +%d    Thuật +%d    Thủ +%d"%[4*n,2*n,n/2,n,n/3],16,MUTED)
+	h.tx(630,365,"Căn cơ",16,MUTED)
+	var gains=["HP +%d"%(4*n),"MP +%d"%(2*n),"Công +%d"%(n/2),"Thuật +%d"%n,"Thủ +%d"%(n/3)]
+	for i in 5:h.fit(696+i*91,365,gains[i],87,16,[K.HP,K.MP,K.ATK,K.MP,K.DEF][i])
 	if c.realm>=12:h.tx(1287,365,"Đạo Quả +10% Thủ",15,GOLD,2)
 	if c.maximum():
 		h.tx(957,415,"Đạo quả viên mãn",21,GOLD,1,h.serif)
 	else:
-		h.button(630,385,306,"Dùng Tụ Khí Đan  ×%d"%c.gather,"tu_use")
+		h.button(630,377,306,"Dùng Tụ Khí Đan  ×%d"%c.gather,"tu_use")
 		if needs:
-			h.box(952,385,336,42,.85,LINE,Color("19272c"))
-			h.tx(1120,412,"Chưa thể dẫn lôi" if threshold else "Chưa thể đột phá",17,MUTED,1)
+			h.box(952,377,336,42,.85,LINE,K.CARD)
+			h.tx(1120,404,"Chưa thể dẫn lôi" if threshold else "Chưa thể đột phá",17,MUTED,1)
 		else:
 			var label=("Độ kiếp   ·   " if threshold else "Đột phá   →   ")+c.next_title()
-			h.button(952,385,336,label if label.length()<32 else "Độ kiếp", "tu_advance",c.energy>=c.cost())
-	h.box(605,467,709,211,.95,LINE,Color("0e222e"))
+			h.button(952,377,336,label if label.length()<32 else "Độ kiếp", "tu_advance",c.energy>=c.cost())
+	h.box(605,467,709,211,.95,LINE,K.DEEP)
 	h.tx(630,504,"Tu luyện offline",23,GOLD,0,h.serif)
 	h.tx(1288,503,str(snappedf(c.root_rate(),.01)).replace(".",",")+" linh khí / phút",16,JADE,2,h.bold)
 	h.tx(630,540,"Lần nghỉ vừa rồi   %s     ·     Đã cộng miễn phí  +%d linh khí"%[duration(c.last_offline),c.last_free],17,PAPER)
@@ -107,14 +110,14 @@ func spirit_root(h,c):
 	var known=g.initiation>=1
 	var ready=c.can_roll()
 	var wait=not c.pending.is_empty()
-	h.box(605,193,709,114,.97,LINE,Color("102b34"))
+	h.box(605,193,709,114,.97,LINE,K.BASE)
 	h.tx(626,225,c.active_root() if known else "Chưa trắc linh căn",22,Color(c.ROOT_COLORS[c.root_grade]),0,h.serif)
 	h.tx(1292,223,"Đang chờ quyết định" if wait else ("Còn 1 lượt miễn phí" if ready else "Lượt mới lúc 00:00"),16,JADE,2)
 	h.tx(626,259,c.names(c.elements) if known else "Gặp Tạ Vân tại sân đình Vân Khê",18,PAPER)
 	if known:h.tx(626,287,"HP, MP, Công, Thuật, Thủ +"+c.bonus(c.STATS,c.root_grade)+"    ·    Tu luyện +"+c.bonus(c.SPEED,c.root_grade),16,PAPER)
 	if ready or wait or not known:h.button(1086,242,206,"Xem lượt chờ" if wait else "Gặp Tạ Vân","root_keeper",true,42)
-	h.box(605,317,350,209,.97,LINE,Color("0e222e"))
-	h.box(964,317,350,209,.97,LINE,Color("0e222e"))
+	h.box(605,317,350,209,.97,LINE,K.DEEP)
+	h.box(964,317,350,209,.97,LINE,K.DEEP)
 	h.tx(625,346,"Loại",16,MUTED)
 	for i in 3:h.tx([775,856,939][i],346,["Tỉ lệ","Chỉ số","Tốc độ"][i],15,MUTED,2)
 	for i in 6:
@@ -134,7 +137,7 @@ func spirit_root(h,c):
 			var level=c.spell_level(i)
 			var progress="Tối đa" if level==c.MAX_LEVEL else "%d/%d"%[c.spell_xp[i]%c.XP_STEP,c.XP_STEP]
 			h.tx(1295,y,"Cấp %d    "%level+progress,15,PAPER,2)
-	h.box(605,537,709,142,.97,LINE,Color("102b34"))
+	h.box(605,537,709,142,.97,LINE,K.BASE)
 	var full=c.root_grade==5
 	var enough=c.refinement>=c.points_needed()
 	h.tx(625,566,"Tiên thiên · Hợp mọi công pháp" if full else "Tinh lọc   %d / %d   →   %s linh căn"%[c.refinement,c.points_needed(),c.TYPES[c.root_grade+1]],18,GOLD,0,h.bold)
@@ -156,7 +159,7 @@ func alchemy(h,c):
 		var y=243+i*133
 		var r=c.ingredients(g,c.data.recipes[i])
 		if i==0:r.info="Dùng để nhận %d linh khí."%g.gear.treasury.gather_qi(g)
-		h.box(605,y,709,120,.96,LINE,Color("102933"))
+		h.box(605,y,709,120,.96,LINE,K.CARD)
 		var pos=Vector2(659,y+60)
 		var tint=[JADE,Color("de99ff"),Color("ff8370")][i]
 		h.ink.socket(h,pos,66,tint)
@@ -183,7 +186,7 @@ func realms(h,c):
 		var r=c.data.realms[index]
 		var y=193+i*38
 		var active=int(r.id)==c.realm
-		if active:h.draw_rect(Rect2(605,y,709,37),Color("1c4949"))
+		if active:h.draw_rect(Rect2(605,y,709,37),K.LIT)
 		h.tx(625,y+28,"%02d"%(n+1),16,GOLD,0,h.bold)
 		h.tx(680,y+28,r.name_vi,18,PAPER if r.id<=c.data.cap else MUTED,0,h.bold)
 		var state="Đang tu" if active else ("Đã qua" if r.id<c.realm else ("Tân thủ" if r.id<=6 else "Độ kiếp"))

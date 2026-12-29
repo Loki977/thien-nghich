@@ -61,11 +61,9 @@ func verify(g):
 	var daily=g.rift.daily
 	var d=daily.state(g)
 	for run in daily.RUNS:daily.complete(d,run,42.,5,g)
-	for items in d.mail.values():check(daily.summary(items)!="","mail label")
+	check(d.mail.is_empty(),"daily rewards delivered directly")
 	g.cultivation.realm=5
-	daily.act(g,"collect")
-	daily.act(g,"collect")
-	check(w.count(w.id(9,3,0))+w.count(w.id(9,3,1))==1,"mail tier")
+	check(w.count(w.id(9,3,0))+w.count(w.id(9,3,1))==1,"daily tier")
 	g.cultivation.realm=13
 	g.ore=500
 	g.flowers=500
@@ -141,8 +139,11 @@ func verify(g):
 	check(w.count(herb)==50 and g.coins==coins+3200,"sale limit")
 	var later=w.id(8,0,1)
 	var initial=w.count(later)
+	var messages=g.customizer.system_messages
+	messages.clear()
 	w.execute(g,"swap",8,0)
 	check(w.count(herb)==47 and w.count(later)==initial+1,"swap")
+	check(messages==['Bạn đã nhận được "%s".'%w.label(later)],"one item receipt per swap")
 	var original=g.save_path
 	g.save_path="user://missing_workshop_%d/test.json"%OS.get_process_id()
 	g.test=false
@@ -150,6 +151,7 @@ func verify(g):
 	g.test=true
 	g.save_path=original
 	check(w.count(herb)==47 and w.count(later)==initial+1 and rollback.begins_with("Lưu thất bại"),"rollback")
+	check(messages.size()==1,"rolled-back swap must stay silent")
 	check(tr.price(g,{"key":"ore","price":10,"sell":30})>30,"edited offer")
 	for r in tr.data.offers:
 		if r.has("cost"):continue

@@ -50,6 +50,9 @@ func hit(g,e):
 		last_refund=g.clock
 		g.qi=minf(g.maxqi(),g.qi+g.maxqi()*.06)
 		g.show_text(g.p,"Hồi thần · 6% MP","97fff2")
+	if g.schools.active_mode(g)!="classic":
+		last_hit=g.clock
+		return
 	if g.story.dao<0 or g.clock-last_hit<.8:return
 	last_hit=g.clock
 	if charge==5:return
@@ -100,7 +103,7 @@ func cast(g,id,slot=-1):
 	if g.story.dao!=1 or not BOOK.has(id) or g.panel!="" or g.casting() or g.aiming!=null or g.dash>0 or g.hp<=0 or g.warp>=0 or g.warp_t>0 or g.knocked_down() or g.law.locked():return
 	if id==18 and wings.active():return
 	if not g.gear.permitted(id):
-		g.say("L · Học "+BOOK[id][0])
+		g.say("Võ học · Học "+BOOK[id][0])
 		return
 	var art=g.sunder if id==400 else g.formation
 	if id>=400:

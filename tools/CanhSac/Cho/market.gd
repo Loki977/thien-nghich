@@ -1,5 +1,7 @@
 extends Node2D
 
+const K=preload("res://hero/khoi_am.gd")
+
 const Cast=preload("res://tools/CanhSac/Cho/crowd.gd")
 const L=preload("res://hamlet/layout.gd")
 const PRICE=5
@@ -92,9 +94,9 @@ func accept():
 func portrait(canvas,at):
 	var a=g.scene.region.crowd
 	var id=a.people[service].id
-	canvas.draw_circle(at,64,Color("172d35"))
+	canvas.draw_circle(at,64,K.CARD)
 	canvas.draw_arc(at,64,0.,TAU,64,Color("edc174"),2.,true)
-	var tile=Vector2((id%4*8+1)*64,floori(id/4.)*8*88)
+	var tile=Cast.Wardrobe.tile(id,0,1).position
 	canvas.draw_texture_rect_region(a.atlas,Rect2(at-Vector2(50,56),Vector2(100,112)),Rect2(tile+Vector2(12,0),Vector2(40,45)))
 
 func variant(prefix):
@@ -237,7 +239,7 @@ func _draw():
 		if plate.position.y>=height+68.:y=plate.position.y-height
 		else:y=plate.end.y
 	var edge=Color("9fd7bf") if speaker.kid else Color("d2aa69")
-	g.ui.box(x-width*.5,y,width,height,.94,edge,Color("14252c"),self)
+	g.ui.box(x-width*.5,y,width,height,.94,edge,K.BASE,self)
 	var arrow=clampf(pt.x,x-width*.5+16.,x+width*.5-16.)
 	draw_colored_polygon(PackedVector2Array([Vector2(arrow-6.,y+height),Vector2(arrow+6.,y+height),Vector2(arrow,y+height+6.)]),edge)
 	for j in rows.size():g.ui.tx(x,y+23.+j*23.,rows[j],17,Color("fff0cf"),1,g.ui.bold,self)

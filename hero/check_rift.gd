@@ -419,7 +419,8 @@ func verify(g):
 	var buttons=g.ui.buttons.filter(func(b):return b[1]=="rift_open")
 	check(buttons.size()==1,"F12 shortcut")
 	if buttons:g.ui.press(buttons[0][0].get_center())
-	check(g.panel=="exp_rift","enter from tower")
+	check(g.panel=="exp_rift" and g.rift.daily.page=="overview","enter from tower")
+	g.rift.command(g,"exp")
 	g.rift.tier=9
 	g.rift.bottle=2
 	await frame(g)

@@ -5,7 +5,8 @@ extends RefCounted
 const ART={
 	"tower":["ffbf75","red","M15 56V26H49V56Z","gold","M32 1L39 10L53 16H11L25 10ZM9 29L20 21H44L55 29ZM4 43L17 34H47L60 43ZM5 55H59V61H5Z","pearl","M28 16H36V22H28ZM28 29H36V36H28Z","ink","M27 45H37V56H27Z"],
 	"titles":["ffce73","gold","M4 16L21 26L32 6L43 26L60 16L53 48H11ZM12 51H52V57H12Z","red","M32 23L40 34L32 44L24 34Z","pearl","M32 27L35 33L30 34Z"],
-	"activities":["ffdc91","gold","M4 12H60V53H4Z","pearl","M6 15H58L32 36Z","ink","M5 19L32 37L59 19V25L32 45L5 25Z","red","M32 26L43 37L32 48L21 37Z","gold","M32 32L36 37L32 42L28 37Z"],
+	"activities":["ffdc91","red","M9 10H55V55H9Z","gold","M6 8H58V17H6ZM6 51H58V58H6Z","pearl","M17 4H23V13H17ZM41 4H47V13H41Z","gold","M32 18L37 28L48 30L40 37L42 48L32 42L22 48L24 37L16 30L27 28Z"],
+	"sys_4":["ffdc91","gold","M4 12H60V53H4Z","pearl","M6 15H58L32 36Z","ink","M5 19L32 37L59 19V25L32 45L5 25Z","red","M32 26L43 37L32 48L21 37Z","gold","M32 32L36 37L32 42L28 37Z"],
 	"fly":["91e8ff","blue","M13 39L48 4L58 3L56 15L22 49Z","pearl","M16 38L56 5L22 43Z","gold","M6 28L35 57L28 60L18 49L7 60L3 56L14 44L3 33Z","jade","M35 42L42 41L54 29L49 41L38 47Z"],
 
 	"metal":["ffda86","gold","M32 2L48 32L32 62L16 32ZM2 20L11 30L17 48L6 41ZM62 20L53 30L47 48L58 41Z","pearl","M32 8V51L22 31Z"],
@@ -72,7 +73,8 @@ static func texture(id):
 		textures[id]=ImageTexture.create_from_image(img)
 	return textures[id]
 
-static func tile(h,rect,id,label,key,active=false,notice=false):
+static func tile(h,rect,id,label,active=false,notice=false):
+	var key=h.g.shortcuts.label(id)
 	var hot=h.add(rect,id)
 	var lit=active or hot
 	var center=rect.get_center().round()
@@ -80,11 +82,11 @@ static func tile(h,rect,id,label,key,active=false,notice=false):
 	var compact=rect.size.y<=60
 	var side=34 if compact else 42
 	var c=Color(ART[id][0])
-	h.ink.socket(h,p,side,c.darkened(.22) if not lit else c,lit)
+	if lit:h.ink.socket(h,p,side,c,true)
 	var size=30 if compact else 36
 	h.draw_texture_rect(texture(id),Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size),false)
 	if key:
-		h.ink.keycap(h,p+Vector2(-24,-8 if compact else -12),key,lit)
+		h.world_text(h,p+Vector2(-22,-2 if compact else -6),key,h.GOLD if lit else h.IVORY,15,39)
 	if hot:glints(h,p,side*.5,c)
 	if notice:
 		var dot=p+Vector2(17,-12)
@@ -92,14 +94,12 @@ static func tile(h,rect,id,label,key,active=false,notice=false):
 		h.diamond(dot.x,dot.y,6,Color("ee3344"))
 		h.draw_rect(Rect2(dot-Vector2(2,3),Vector2(3,3)),Color("fff7d1"))
 	var y=rect.end.y-10
-	var size_text=18 if label.length()<=7 else 17
-	var width=maxf(38,h.font.get_string_size(label,0,-1,size_text).x+9)
-	h.ink.bevel(h,Rect2(center.x-width*.5,y-10,width,20),Color("115354") if lit else Color("081828f5"),3)
-	h.tx(center.x,y+6,label,size_text,h.GOLD if lit else h.IVORY,1,h.bold)
+	var size_text=17
+	h.world_text(h,Vector2(center.x,y+6),label,h.GOLD if lit else h.IVORY,size_text,rect.size.x-5)
 	return hot
 
-static func draw(h,at,id,label,key,active=false,notice=false):
-	return tile(h,Rect2(at-Vector2(34,28),Vector2(68,70)),id,label,key,active,notice)
+static func draw(h,at,id,label,active=false,notice=false):
+	return tile(h,Rect2(at-Vector2(34,28),Vector2(68,70)),id,label,active,notice)
 
 static func glints(h,p,r,tint):
 	var index=Time.get_ticks_msec()/180

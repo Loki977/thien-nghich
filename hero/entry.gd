@@ -1,11 +1,10 @@
 extends Control
 
-var portal_font:FontFile=preload("res://hero/VT323-Regular.ttf").duplicate()
+const K=preload("res://hero/khoi_am.gd")
 const BACKS=[preload("res://hero/gate.png"),preload("res://hero/dais.png"),preload("res://hero/loading.png")]
-const GOLD=Color("ffd897")
-const PALE=Color("fff4d8")
-const JADE=Color("87f9e5")
-const INK=Color("071623")
+const GOLD=K.GOLD
+const PALE=K.TEXT
+const JADE=K.SPD
 const Story=preload("res://hero/main_story.gd")
 const PATHS=Story.PATHS
 const BOONS=Story.GIFTS
@@ -55,9 +54,7 @@ func _ready():
 	score.switch_to(0)
 	sound_button=button(1256,34,148,50,"Bật âm" if score.muted else "Tắt âm",toggle_sound)
 	buttons.pop_back()
-	texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	portal_font.antialiasing=TextServer.FONT_ANTIALIASING_NONE
-	portal_font.subpixel_positioning=TextServer.SUBPIXEL_POSITIONING_DISABLED
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	skies.resize(BACKS.size())
 	var image=TITLE.get_image()
 	image.resize(360,240,Image.INTERPOLATE_LANCZOS)
@@ -93,7 +90,8 @@ func read_servers():
 		var record={}
 		if FileAccess.file_exists(path) and not (account==accounts.DEMO and "test" in OS.get_cmdline_user_args()):
 			var data=JSON.parse_string(FileAccess.get_file_as_string(path))
-			if data is Dictionary and data.has_all(["saved","tree","farm","discovered"]):record=data
+			if data is Dictionary and data.has_all(["saved","tree","farm","discovered"]):
+				record=data if preload("res://hero/weapon_matrix.gd").supports_profile(data) else {"error":"version"}
 			else:record={"error":true}
 		slots.append(record)
 	servers()
@@ -119,73 +117,22 @@ func clear():
 	puppet=null
 	message=""
 
-func style(fill,border):
-	var s=StyleBoxFlat.new()
-	s.bg_color=Color(fill)
-	s.border_color=Color(border)
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(0)
-	s.shadow_color=Color("02091766")
-	s.shadow_size=0
-	return s
-
-func button(x,y,w,h,label,action,primary=false):
+func button(x,y,w,h,label,action,primary=false,toggle=false):
 	var b=Button.new()
 	b.text="" if w<80 else label
 	b.position=Vector2(x,y)
 	b.size=Vector2(w,h)
-	b.add_theme_font_override("font",portal_font)
-	b.add_theme_font_size_override("font_size",36 if primary else 28)
-	b.add_theme_stylebox_override("normal",style("994719" if primary else "0c2231ed","ffdd84" if primary else "997754"))
-	for key in ["hover","focus","pressed"]:
-		b.add_theme_stylebox_override(key,style("ae5a1e" if primary else "17565a","ffe3a3"))
-	for key in ["font_color","font_focus_color","font_hover_color","font_pressed_color","font_disabled_color"]:
-		b.add_theme_color_override(key,PALE)
-	b.add_theme_color_override("font_outline_color",Color("071321"))
-	b.add_theme_constant_override("outline_size",0)
+	b.toggle_mode=toggle
+	K.native_button(b,primary,23 if h>=70 else 19)
 	if action!=toggle_sound:b.pressed.connect(score.cue.bind("click"))
 	b.pressed.connect(action)
 	add_child(b)
-	b.draw.connect(gild.bind(b,primary,label))
+	if w<80:b.draw.connect(chevron.bind(b,b.size*.5,-1 if label=="<" else 1,GOLD))
 	buttons.append(b)
 	return b
 
-func gild(b,primary,label):
-	var w=b.size.x
-	var h=b.size.y
-	if w<80:
-		var side=-1 if label=="<" else 1
-		var mid=Vector2(w,h)*.5
-		b.draw_rect(Rect2(4,4,w-8,h-8),Color("467576"),false,2)
-		for i in 4:
-			for up in [-1,1]:
-				var pos=mid+Vector2(side*(5-3*i),up*i*3)
-				b.draw_rect(Rect2(pos-Vector2(3,2),Vector2(6,4)),GOLD if b.is_hovered() else JADE)
-		if w==64:
-			for s in [-1,1]:
-				b.draw_rect(Rect2(mid+Vector2(-7,17*s-1),Vector2(14,2)),GOLD)
-		return
-	var center=h*.5
-	var ink=GOLD if primary else Color("82cfbc")
-	for j in 5:
-		b.draw_rect(Rect2(5,5+j*4,w-10,4),Color(ink,(5-j)*.043))
-	b.draw_rect(Rect2(5,h-10,w-10,5),Color("090e24a6"))
-	b.draw_rect(Rect2(5,5,w-10,h-10),Color(ink,.7),false,2.)
-	for s in [-1,1]:
-		var x=15 if s==1 else w-15
-		for v in [-1,1]:
-			var y=10 if v==1 else h-10
-			b.draw_rect(Rect2(x,y,s*14,v*2).abs(),ink)
-			b.draw_rect(Rect2(x+s*12,y,s*2,v*7).abs(),ink)
-			b.draw_rect(Rect2(x+s*6,y+v*6,s*8,v*2).abs(),ink)
-		if w<205 or b.text.is_empty() or b.text in PATHS:continue
-		x+=s*15
-		for i in 5:
-			var height=12-i*2
-			b.draw_rect(Rect2(x-2+s*i*4,center-height,4,height*2),ink)
-		for i in 4:
-			b.draw_rect(Rect2(x-9+i*2,center-2-i*2,18-i*4,4+i*4),Color("113b46"))
-		b.draw_rect(Rect2(x-3,center-3,6,6),JADE)
+func chevron(b,mid,side,hue):
+	b.draw_polyline(PackedVector2Array([mid+Vector2(-4*side,-8),mid+Vector2(4*side,0),mid+Vector2(-4*side,8)]),hue,2.,true)
 
 func lobby():
 	clear()
@@ -195,18 +142,12 @@ func lobby():
 	if not account.is_empty():
 		var title="Tiếp tục với "+account
 		var resume=button(884,512,428,74,title,read_servers,true)
-		var size=34
-		while size>17 and portal_font.get_string_size(title,0,-1,size).x>332:size-=1
-		resume.add_theme_font_size_override("font_size",size)
-		resume.clip_text=true
-		resume.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		resume.tooltip_text=title
 		button(884,608,428,70,"Đăng xuất",logout)
 		resume.grab_focus()
 		return
-	var login=button(884,512,428,74,"ĐĂNG NHẬP",auth_form.bind(false),true)
-	var register=button(884,608,428,70,"ĐĂNG KÝ",auth_form.bind(true))
-	register.add_theme_font_size_override("font_size",36)
+	var login=button(884,512,428,74,"Đăng nhập",auth_form.bind(false),true)
+	button(884,608,428,70,"Đăng ký",auth_form.bind(true))
 	login.grab_focus()
 
 func forget_login():
@@ -231,28 +172,18 @@ func edit_box(x,y,w,placeholder,secret=false):
 	edit.secret_character="*"
 	edit.max_length=64 if secret else 24
 	edit.placeholder_text=placeholder
-	edit.add_theme_font_override("font",portal_font)
-	edit.add_theme_font_size_override("font_size",28)
-	edit.add_theme_color_override("font_placeholder_color",Color("a7bdc5"))
-	edit.add_theme_color_override("font_color",PALE)
-	edit.add_theme_color_override("caret_color",JADE)
-	edit.add_theme_color_override("selection_color",Color("21636e"))
-	edit.add_theme_color_override("font_selected_color",PALE)
-	for key in ["normal","read_only","focus"]:
-		var box=style("081625fa","74f0de" if key=="focus" else "967646")
-		box.content_margin_left=16
-		edit.add_theme_stylebox_override(key,box)
+	K.native_edit(edit,19)
 	add_child(edit)
 	return edit
 
 func tick_icon(on):
 	var image=Image.create(22,22,false,Image.FORMAT_RGBA8)
-	image.fill(GOLD if on else Color("ae8d59"))
-	image.fill_rect(Rect2i(2,2,18,18),Color("143943") if on else INK)
+	image.fill(GOLD if on else K.LINE)
+	image.fill_rect(Rect2i(2,2,18,18),K.ACTION if on else K.DEEP)
 	if on:
 		for i in 7:
 			var y=3+i if i<=2 else 7-i
-			image.fill_rect(Rect2i(3+2*i,3+2*y,4,4),JADE)
+			image.fill_rect(Rect2i(3+2*i,3+2*y,4,4),K.DARK)
 	return ImageTexture.create_from_image(image)
 
 func auth_form(create):
@@ -276,16 +207,17 @@ func auth_form(create):
 		remember.add_theme_icon_override("checked",tick_icon(true))
 		remember.add_theme_icon_override("unchecked",tick_icon(false))
 		remember.add_theme_constant_override("h_separation",12)
-		remember.add_theme_font_override("font",portal_font)
-		remember.add_theme_font_size_override("font_size",26)
-		for key in ["font_color","font_pressed_color","font_hover_color","font_focus_color"]:
+		remember.add_theme_font_override("font",K.body())
+		remember.add_theme_font_size_override("font_size",17)
+		remember.add_theme_stylebox_override("focus",K.style(Color.TRANSPARENT,GOLD,6))
+		for key in ["font_color","font_pressed_color","font_hover_color","font_hover_pressed_color","font_focus_color"]:
 			remember.add_theme_color_override(key,PALE)
 		remember.toggled.connect(func(_on):score.cue("click"))
 		remember.disabled=OS.get_name()!="Windows"
 		add_child(remember)
 		buttons.append(remember)
 	button(898,658,132,56,"Quay lại",lobby)
-	button(1044,658,254,56,"ĐĂNG KÝ" if create else "ĐĂNG NHẬP",submit,true)
+	button(1044,658,254,56,"Đăng ký" if create else "Đăng nhập",submit,true)
 	username.grab_focus()
 
 func submit():
@@ -329,20 +261,18 @@ func submit():
 
 func summary_for(i):
 	var record=slots[i]
+	if record.get("error")=="version":return "Phiên bản không phù hợp"
 	if record.has("error"):return "Lỗi bản lưu"
 	if not record:return "Tạo nhân vật"
 	return "%s   Lv.%d"%[record.get("hunts",{}).get("hero_name","Vân Trì"),int(record.get("lv",1))]
 
 func server_row(b,i):
-	var hue=JADE if slots[i] else GOLD
-	var label=summary_for(i)
-	var size_px=28
-	while size_px>16 and portal_font.get_string_size(label,0,-1,size_px).x>265.:size_px-=1
-	b.draw_string(portal_font,Vector2(32,33),"MÁY CHỦ  %02d"%(i+1),0,-1,23,GOLD)
-	b.draw_string(portal_font,Vector2(32,68),SERVERS[i],0,-1,30,PALE)
-	b.draw_rect(Rect2(380,18,2,54),Color("836840"))
-	b.draw_string(portal_font,Vector2(398,53),label,HORIZONTAL_ALIGNMENT_RIGHT,270,size_px,hue)
-	for j in 3:b.draw_rect(Rect2(690+j*4,35+j*4,4,20-j*8),hue)
+	var hue=K.BAD if b.disabled else (K.GOOD if slots[i] else GOLD)
+	K.text(b,Vector2(30,26),"Máy chủ %02d"%(i+1),16,GOLD,K.strong())
+	K.text(b,Vector2(30,58),SERVERS[i],24,PALE,K.title(),0,330)
+	b.draw_rect(Rect2(377,20,1,50),Color(K.BRASS,.6))
+	K.text(b,Vector2(668,45),summary_for(i),19,hue,K.strong(),2,275)
+	if not b.disabled:chevron(b,Vector2(692,45),1,hue)
 
 func servers():
 	clear()
@@ -368,21 +298,12 @@ func _unhandled_input(event):
 	else:lobby()
 	get_viewport().set_input_as_handled()
 
-# Sword and spirit flame.
-const SIGILS=[
-	[1,3,7,14,28,56,624,352,192,480,784],
-	[16,24,60,62,318,383,1023,1015,951,438,204]]
-
 func path_icon(b,index):
 	var on=index==dao
-	var hue=GOLD if on else JADE
-	for y in 11:
-		for x in 11:
-			if SIGILS[index][y] & (1<<(10-x)):
-				b.draw_rect(Rect2(31+3*x,17+3*y,3,3),hue.lightened(.32) if y<5 else hue)
-	b.draw_rect(Rect2(78,15,2,38),Color(hue,.6))
-	if on:
-		for i in 4:b.draw_rect(Rect2(226+i*4,20+i*4,4,28-i*8),GOLD)
+	var hue=K.DARK if on else GOLD
+	K.glyph(b,"attack" if index==0 else "fire",Vector2(41,34),31,hue)
+	b.draw_rect(Rect2(69,17,1,34),Color(hue,.6))
+	if on:chevron(b,Vector2(230,34),1,hue)
 
 func select_slot(i):
 	if screen!="servers" or account.is_empty() or slots[i].has("error"):return
@@ -402,18 +323,26 @@ func select_slot(i):
 	puppet.model=load("res://hero/motion.gd").new()
 	puppet.add_child(puppet.model)
 	puppet.model.turn(Vector2.DOWN,1.)
+	puppet.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
 	puppet.portrait=true
 	puppet.position=Vector2(720,527)
 	puppet.scale=Vector2.ONE*3.4
 	add_child(puppet)
+	# Keep the moving aura behind the server name and controls.
+	var footer=Node2D.new()
+	add_child(footer)
+	footer.draw.connect(func():
+		K.panel(footer,Rect2(506,554,428,205),K.BASE,K.BRASS,true)
+		K.text(footer,Vector2(720,588),"Máy chủ %d  ·  %s"%[selected+1,SERVERS[selected]],17,GOLD,K.strong(),1,348)
+	)
 	button(48,32,228,54,"Máy chủ",servers)
 	for j in PATHS.size():
-		var b=button(84,242+84*j,264,68,PATHS[j],pick.bind(j))
+		var b=button(84,242+84*j,264,68,PATHS[j],pick.bind(j),false,true)
 		b.draw.connect(path_icon.bind(b,j))
 		b.add_theme_constant_override("h_separation",0)
 		choices.append(b)
 	for j in 2:
-		var b=button(550+178*j,618,162,52,["Nam","Nữ"][j],sex.bind(j))
+		var b=button(550+178*j,618,162,52,["Nam","Nữ"][j],sex.bind(j),false,true)
 		choices.append(b)
 	for side in [-1,1]:
 		var mark="<" if side<0 else ">"
@@ -422,11 +351,9 @@ func select_slot(i):
 	field.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	field.max_length=12
 	field.text=["Vân Trì","Lục Dao","Minh An"][selected]
-	field.add_theme_font_size_override("font_size",29)
-	for key in ["normal","read_only","focus"]:field.add_theme_stylebox_override(key,style("081929ee","d8ae65"))
-	field.add_theme_color_override("font_uneditable_color",PALE)
+	field.add_theme_font_size_override("font_size",21)
 	field.text_submitted.connect(func(_s):enter())
-	button(1050,666,326,70,"KHỞI HÀNH",enter,true)
+	button(1050,666,326,70,"Khởi hành",enter,true)
 	sex(gender)
 	field.grab_focus()
 	field.select_all()
@@ -450,10 +377,7 @@ func pick(n):
 	if n!=dao:score.cue("accept" if n==1 else "open")
 	dao=n
 	for j in choices.size():
-		choices[j].queue_redraw()
-		var active=j==dao or j==choices.size()-2+gender
-		for state in ["normal","disabled"]:
-			choices[j].add_theme_stylebox_override(state,style("905022ef" if active else "091d2ee8","ffde93" if active else "618289"))
+		choices[j].set_pressed_no_signal(j==dao or j==choices.size()-2+gender)
 	puppet.model.coat_grade=0
 	puppet.coat=-1
 	puppet.queue_redraw()
@@ -491,6 +415,12 @@ func launch(identity):
 		return
 	await loading(48,"Đang mở hành trang")
 	var game=game_script.new()
+	if game.schools.matrix.error and slots[selected].get("weapon_matrix",{}):
+		var problem=game.schools.matrix.error
+		game.free()
+		servers()
+		message=problem
+		return
 	game.name="ThienNghich"
 	game.identity=identity
 	game.save_path=path_for(selected)
@@ -523,28 +453,20 @@ func _process(dt):
 		puppet.queue_redraw()
 	queue_redraw()
 
-func text(x,y,line,n,color=PALE,outline=4):
-	var point=Vector2(roundf(x-portal_font.get_string_size(line,0,-1,n).x*.5),y)
-	draw_string_outline(portal_font,point,line,0,-1,n,outline,INK)
-	draw_string(portal_font,point,line,0,-1,n,color)
+func panel(r:Rect2,heading_text=""):
+	K.panel(self,r,Color(K.BASE,.98),K.BRASS,true)
+	if heading_text.is_empty():return
+	var p=Vector2(r.get_center().x,r.position.y+43)
+	var gap=K.title().get_string_size(heading_text,0,-1,28).x*.5+18
+	for d in [-1,1]:
+		K.side(self,p.x+gap*d,p.y,d,minf(144.,r.size.x*.5-gap-28),K.BRASS)
+	K.text(self,p,heading_text,28,PALE,K.title(),1,r.size.x-72)
+	var line=Rect2(r.position+Vector2(26,68),Vector2(r.size.x-52,1))
+	K.ramp(self,line,[Color(K.BRASS,0.),K.BRASS,Color(K.BRASS,0.)],[0.,.5,1.],1)
 
-func panel(r):
-	draw_rect(r.grow(6),Color("071325e8"))
-	draw_rect(r,Color("0a1d30ed"))
-	draw_rect(r,GOLD,false,2.)
-	draw_rect(r.grow(-6),Color("986f49"),false,2.)
-	for a in [r.position,r.end,Vector2(r.end.x,r.position.y),Vector2(r.position.x,r.end.y)]:
-		var inward=(r.get_center()-a).sign()
-		for j in 3:
-			var o=Vector2(5+j*5,5+j*5)*inward
-			var end=27-j*7
-			draw_rect(Rect2(a+o,Vector2(inward.x*end,inward.y*2)).abs(),GOLD)
-			draw_rect(Rect2(a+o,Vector2(inward.x*2,inward.y*end)).abs(),GOLD)
-		for j in 4:
-			var h=3+j*3
-			draw_rect(Rect2(a.x-h,a.y-12+j*3,h*2,3),GOLD)
-			draw_rect(Rect2(a.x-h,a.y+9-j*3,h*2,3),GOLD)
-		draw_rect(Rect2(a-Vector2(3,3),Vector2(6,6)),INK)
+func notice(x,y,w):
+	K.box(self,Rect2(x-w*.5,y-19,w,38),Color(K.DEEP,.95),K.LINE)
+	K.text(self,Vector2(x,y),message,17,GOLD if busy else K.BAD,K.strong(),1,w-24)
 
 func halo(at,r,stretch):
 	draw_set_transform(at,t*.05 if stretch==1. else 0.,Vector2(1.,stretch))
@@ -592,38 +514,25 @@ func crest():
 
 func portal():
 	if screen=="servers":
-		draw_rect(Rect2(0,0,1440,810),Color("02112880"))
-		panel(Rect2(306,104,828,604))
-		text(720,167,"CHỌN MÁY CHỦ",46,GOLD)
-		text(720,207,"Tài khoản   ·   "+account,26,JADE)
-		ornament(720,233,286)
-		ornament(720,586,286)
+		draw_rect(Rect2(0,0,1440,810),Color(K.DEEP,.52))
+		panel(Rect2(306,104,828,604),"Chọn máy chủ")
+		K.text(self,Vector2(720,213),"Tài khoản   ·   "+account,20,GOLD,K.strong(),1,714)
+		if message:notice(720,752,540)
 		return
 	crest()
 	if screen=="home":
 		panel(Rect2(850,478,496,236))
-		ornament(1098,478,155)
-		ornament(1098,714,155)
-		if message:text(1098,769,message,23)
+		if message:notice(1098,757,496)
 	else:
 		var y=354 if screen=="register" else 380
-		panel(Rect2(864,y,468,750-y))
-		text(1098,y+48,"TẠO TÀI KHOẢN" if screen=="register" else "ĐĂNG NHẬP",33,GOLD)
-		ornament(1098,y+66,140)
-		text(1098,636,message if message else "Tài khoản nội bộ trên máy này",22,Color("ffb89f") if message else JADE)
+		panel(Rect2(864,y,468,750-y),"Tạo tài khoản" if screen=="register" else "Đăng nhập")
+		var tint=(GOLD if busy else K.BAD) if message else K.DIM
+		K.text(self,Vector2(1098,635),message if message else "Tài khoản nội bộ trên máy này",16,tint,K.body(),1,400)
 
 func star(at,span,hue):
 	draw_rect(Rect2(at-Vector2(1,span),Vector2(3,span*2+2)),hue)
 	draw_rect(Rect2(at-Vector2(span,1),Vector2(span*2+2,3)),hue)
 	draw_rect(Rect2(at-Vector2(2,2),Vector2(6,6)),PALE)
-
-func ornament(x,y,w):
-	for side in [-1,1]:
-		draw_rect(Rect2(x+side*(w/2.+18)-w/2.,y,w,2),Color("cc8f51"))
-		for j in 3:
-			var dx=side*(14+j*5)
-			draw_rect(Rect2(x+dx-1,y-4+j,3,10-j*2),GOLD)
-	star(Vector2(x,y),8,JADE)
 
 func scenery():
 	if not skies[page]:
@@ -648,42 +557,26 @@ func _draw():
 	scenery()
 	if page==0:
 		portal()
-		if screen=="servers" and message:text(720,756,message,26)
 	elif page==1:
-		panel(Rect2(50,138,332,488))
-		text(216,198,"CHỌN PHÁI",37,GOLD)
-		ornament(216,217,98)
-		ornament(216,423,92)
-		text(216,474,"NHÂN VẬT",32,GOLD)
-		text(216,525,"Thanh Liên" if gender else "Mặc Phong",30,JADE)
-		text(216,575,"Dùng ‹  › để xoay xem",22,PALE)
-		panel(Rect2(1048,138,334,488))
-		text(1215,198,"ĐƯỜNG TU",34,GOLD)
-		ornament(1215,217,98)
-		text(1215,303,PATHS[dao],56,JADE)
-		for i in 2:text(1215,364+i*38,LINES[dao][i],28)
-		ornament(1215,441,76)
-		text(1215,499,BOONS[dao],36,GOLD)
-		text(1215,570,"Đổi một lần tới hết 3.5",23,JADE)
-		panel(Rect2(506,601,428,158))
+		panel(Rect2(50,138,332,488),"Chọn phái")
+		for d in [-1,1]:K.side(self,216+78*d,464,d,57,K.BRASS)
+		K.text(self,Vector2(216,464),"Nhân vật",24,GOLD,K.title(),1,144)
+		K.text(self,Vector2(216,513),"Thanh Liên" if gender else "Mặc Phong",23,PALE,K.title(),1,260)
+		K.text(self,Vector2(216,564),"Dùng ‹  › để xoay xem",17,K.DIM,K.body(),1,260)
+		panel(Rect2(1048,138,334,488),"Đường tu")
+		K.text(self,Vector2(1215,273),PATHS[dao],35,GOLD,K.title(),1,260)
+		for i in 2:K.text(self,Vector2(1215,340+i*38),LINES[dao][i],19,PALE,K.body(),1,274)
+		K.box(self,Rect2(1082,452,266,72),K.DEEP,Color(K.LINE,.7))
+		K.glyph(self,"attack" if dao==0 else "fire",Vector2(1129,488),28,GOLD)
+		K.text(self,Vector2(1232,488),BOONS[dao],24,GOLD,K.title(),1,166)
+		K.text(self,Vector2(1215,563),"Đổi một lần tới hết 3.5",17,K.DIM,K.body(),1,272)
 		halo(Vector2(720,539),183,.24)
-		draw_rect(Rect2(508,554,424,44),Color("041b28dc"))
-		text(720,584,"Máy chủ %d  ·  %s"%[selected+1,SERVERS[selected]],26,GOLD)
-		if message:text(720,792,message,24)
+		if message:notice(720,784,428)
 	else:
 		var w=roundi(824.*percent/100.)
-		text(720,674,status+"   "+str(percent)+"%",30)
-		draw_rect(Rect2(298,694,844,32),Color("142038"))
-		draw_rect(Rect2(298,694,844,32),GOLD,false,2.)
-		draw_rect(Rect2(304,700,832,20),Color("040e1e"))
-		for j in 4:
-			draw_rect(Rect2(308,702+j*4,w,4),Color(["ddfff1","6af6ec","34bddd","2878a4"][j]))
-		for i in 9:draw_rect(Rect2(390+i*82,702,2,16),Color("05152b66"))
-		for side in [-1.,1.]:
-			draw_set_transform(Vector2(720+side*428,710),PI*.25)
-			draw_rect(Rect2(-15,-15,30,30),GOLD)
-			draw_rect(Rect2(-12,-12,24,24),INK)
-			draw_rect(Rect2(-7,-7,14,14),JADE)
-		draw_set_transform(Vector2.ZERO)
-		star(Vector2(308+w,710),13,PALE)
-		text(720,775,"Mẹo   ·   B mở hành trang và mặc nhanh. F5 mở sổ danh hiệu.",23,GOLD)
+		panel(Rect2(253,618,934,166))
+		K.text(self,Vector2(720,659),status+"   "+str(percent)+"%",23,PALE,K.title(),1,818)
+		K.box(self,Rect2(298,691,844,24),K.DEEP,K.LINE,12)
+		K.box(self,Rect2(308,697,w,12),K.ACTION,GOLD,6)
+		K.diamond(self,Vector2(308+w,703),7,PALE)
+		K.text(self,Vector2(720,745),"Mẹo   ·   Vào Tùy chọn → Điều khiển để gán hoặc bỏ phím tắt cho các menu.",17,GOLD,K.body(),1,816)

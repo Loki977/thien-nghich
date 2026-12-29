@@ -366,7 +366,7 @@ func show_entry(row):
 			else:detail.text+="\n\n"+path+".json"
 		"creep","npc":
 			actor.kind=row.key
-			clips={"idle":null,"walk":null}
+			clips={"idle":null}
 			if fox_layers.visible:
 				fox=Fox.new(row.key)
 				fox_layers.clear()
@@ -374,10 +374,10 @@ func show_entry(row):
 				fox_layers.select(0)
 				clips={}
 				for key in Fox.KEYS:clips[key]=null
-			else:note="NPC vẽ trực tiếp · Không có xương"
+			else:note="NPC · 8 hướng · Song Hành"
 		"crowd":
-			clips={"walk" if row.key not in [6,7,8,9,10] else "idle":null}
-			note="Sprite chợ · Không có xương"
+			clips={"idle":null,"walk":null}
+			note="Dân làng · 8 hướng · Song Hành"
 	caption.text=row.title+"   ·   16 lớp" if fox_layers.visible else note
 	bones.disabled=row.kind in ["npc","crowd"]
 	for k in clips:
@@ -402,7 +402,7 @@ func change_action(i):
 	var last=maxi(0,direction.selected) if fox_layers.visible else 0
 	direction.clear()
 	var data=clips[clips.keys()[i]]
-	var n=data.size() if data!=null else (8 if chosen.has("mount_id") or chosen.kind=="crowd" or fox_layers.visible else 2)
+	var n=data.size() if data!=null else (8 if chosen.has("mount_id") or chosen.kind in ["npc","crowd"] or fox_layers.visible else 2)
 	if chosen.id==KIEP_ID:
 		n=1 if clips.keys()[i] in ["rise","rage","ritual","sweep","death"] else 8
 		direction.disabled=n==1
@@ -413,7 +413,9 @@ func change_action(i):
 func reset_frames():
 	var data=clips[clips.keys()[action.selected]]
 	frames=data[direction.selected] if data!=null else []
-	total=frames.size() if frames else (8 if chosen.kind=="crowd" else 36)
+	total=frames.size() if frames else 36
+	if chosen.kind in ["npc","crowd"]:
+		total=Data.Wardrobe.IDLE if clips.keys()[action.selected]=="idle" else Data.Wardrobe.WALK
 	if fox_layers.visible:total=Fox.COUNT[action.selected]
 	if chosen.id==KIEP_ID:
 		total=Kiep.CLIPS[clips.keys()[action.selected]][0]
@@ -558,6 +560,9 @@ func refresh():
 		scale_px=4.8
 		actor.facing=1 if direction.selected==0 else -1
 		actor.phase=u*TAU/3.2
+		if chosen.kind=="npc":
+			actor.npc_dir=direction.selected
+			actor.phase=frame*.5
 		actor.wind=u*TAU*(2. if k=="run" else 1.)
 		actor.stride=1. if k in ["run","walk"] else 0.
 		actor.attack=sin(PI*u) if k=="strike" else 0.
@@ -593,8 +598,8 @@ func paint():
 			Data.P.Song.draw_spear(art,hand,hand+Vector2(source[8]-source[6],source[9]-source[7])*1.36*Data.P.Song.Shaft.REACH,0,frame/24.)
 		if chosen.key=="deva" and f[6].has("flame0"):Data.P.Pixel.fox_fire(art,f,1.,frame/24.)
 	elif chosen.kind=="crowd":
-		var i=int(chosen.key)
-		art.draw_texture_rect_region(db.crowd,Rect2(-32,-76,64,88),Rect2((i%4*8+frame)*64,(i/4*8+direction.selected)*88,64,88))
+		var tile=Data.Wardrobe.tile(chosen.key,direction.selected,frame,clips.keys()[action.selected]=="walk")
+		art.draw_texture_rect_region(Data.Wardrobe.sheet(),Rect2(-Data.Wardrobe.PIVOT,Data.Wardrobe.CELL),tile)
 
 const KIEP_BONES={
 	"core":["Trục thân",Color("fff3bc")],"leg":["Chân",Color("82ff96")],

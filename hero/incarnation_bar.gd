@@ -1,12 +1,14 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 const C=preload("res://data/kiep_chu.gd")
 const Vm=preload("res://data/vo_mien.gd")
 const Art=preload("res://art/kiep_chu/puppet.gd")
 const Blade=preload("res://art/kiep_chu/huyet_nhan.svg")
 const Hammer=preload("res://art/kiep_chu/hammer.png")
 const EDGE=Color("a37758")
-const GOLD=Color("ffdb9c")
+const GOLD=K.GOLD
 const INK=Color("1a121e")
 const TONES=[Color("ff974b"),Color("ff5464"),Color("ed795c"),Color("e68aff")]
 const HINTS=["Đập ba nhịp, nhịp cuối xé đất  ·  Giữ J hoặc nhấp trái để nhắm búa",

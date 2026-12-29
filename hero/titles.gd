@@ -1,5 +1,7 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 const ART=preload("res://hero/ranks.png")
 const CUTS=[[0,202,120],[202,425,335],[425,662,566],[662,914,804],[914,1254,1088]]
 
@@ -39,7 +41,9 @@ func sync(g,notify=false):
 		if values[i]>=ROWS[i][3] and not (unlocked & (1<<i)):
 			unlocked|=1<<i
 			if i:g.boutique.shop.state(g).jade+=10
-			if notify and i:g.say("Danh hiệu mới   ·   "+ROWS[i][0]+"   +10 Ngọc   [F5]")
+			if notify and i:
+				g.receive_item("Ngọc",10)
+				g.say("Danh hiệu mới   ·   "+ROWS[i][0]+"   +10 Ngọc")
 	g.hunts.honors=unlocked
 	return unlocked
 
@@ -107,7 +111,7 @@ func lettering(h,at,i,zoom,width):
 		var stroke=maxi(1,roundi(size/17.))
 		h.draw_string_outline(h.font,origin,ch,0,-1,size,stroke*2,Color("090c20"))
 		h.draw_string(h.font,origin+Vector2(0,stroke),ch,0,-1,size,tint.darkened(.53))
-		h.draw_string(h.font,origin-Vector2(0,1),ch,0,-1,size,Color("fff8de"))
+		h.draw_string(h.font,origin-Vector2(0,1),ch,0,-1,size,K.TEXT)
 		h.draw_string(h.font,origin,ch,0,-1,size,Color.WHITE if absi(sheen-j)<=1 else bright)
 		pos.x+=h.font.get_string_size(ch,0,-1,size).x+gap
 
@@ -143,7 +147,7 @@ func draw(h):
 	var row=ROWS[i]
 	var available=unlocked & (1<<i)
 	var wearing=not g.hunts.get("hide_title",false) and current(g)==i
-	h.draw_rect(Rect2(0,0,1440,810),Color("030919b8"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(140,60,1160,690),.45)
 	var total=String.num_int64(unlocked,2).count("1")
 	var values=progress(g)
@@ -167,7 +171,7 @@ func draw(h):
 		else:
 			h.bar(x+20,y+47,95,5,float(values[j])/target,tint)
 			h.tx(x+184,y+55,"%d / %d"%[values[j],target],17,h.IVORY,2)
-	h.box(636,167,618,487,.79,h.EDGE,Color("101932"))
+	h.box(636,167,618,487,.79,h.EDGE,K.CARD)
 	h.tx(945,225,RARITY[row[1]].to_upper(),29,Color(COLORS[row[1]]),1)
 	for radius in range(140,0,-10):
 		h.draw_circle(Vector2(945,349),radius,Color(Color(COLORS[row[1]]),.018))

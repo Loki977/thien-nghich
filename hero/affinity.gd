@@ -32,7 +32,7 @@ static func give(g,d,key):
 	if count==2:return "Đã mở nhiệm vụ  ·  "+npc.title
 	return "%s nhận quà  ·  Hảo cảm %d/3"%[g.Zones.PEOPLE[npc.face],count+1]
 
-static func finish(daily,d,run,plants):
+static func finish(g,d,run,plants):
 	for key in d.get("bonds",{}):
 		if key not in CAST:continue
 		var npc=CAST[key]
@@ -40,7 +40,7 @@ static func finish(daily,d,run,plants):
 		if npc.run!=run or bond.count<3 or bond.get("done",false):continue
 		if run=="garden" and plants<3:return ""
 		bond.done=true
-		daily.send(d,npc.title,npc.reward)
+		g.rift.daily.grant(g,npc.reward)
 		return npc.title
 	return ""
 
@@ -54,4 +54,4 @@ static func dispatch(g,d,now):
 		d.sent=previous
 		d.due=0
 		return "Chưa lưu được · Chưa phái Nguyên Anh"
-	return "Nguyên Anh đã lên đường · Sau 1 giờ nhận nguyên liệu qua thư"
+	return "Nguyên Anh đã lên đường · Sau 1 giờ tự nhận nguyên liệu"

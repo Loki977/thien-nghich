@@ -31,7 +31,9 @@ func verify(game):
 	for i in 4:
 		g.p=master+[Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2.UP][i]*60.
 		g.scene.refresh(.01)
-		assert(h.figure.region_rect.position.x==[8,395,775,1134][i])
+		var start=h.Wardrobe.resident(25,[0,6,2,4][i],0)
+		assert(h.figure.region_rect.position.y==start.position.y)
+		assert(h.figure.region_rect.position.x>=start.position.x and h.figure.region_rect.position.x<start.position.x+start.size.x*h.Wardrobe.IDLE)
 	g.p=master+Vector2(-182,28)
 	if h.active():
 		assert(g.goal()==master and not g.z.path(g.z.spawn,g.goal()).is_empty())

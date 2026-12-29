@@ -1,9 +1,11 @@
 extends Node2D
 
+const K=preload("res://hero/khoi_am.gd")
+
 const CENTER=Vector2(720,265)
 const RADIUS=209.
-const JADE=Color("81f9ed")
-const GOLD=Color("f2d494")
+const JADE=K.SPD
+const GOLD=K.GOLD
 var disc=ColorRect.new()
 var hud
 var reveal=0.
@@ -86,13 +88,13 @@ func socket(i,p,result):
 				draw_circle(q,1.65,Color("fff7d4",a))
 			var wave=fposmod(t*.87,1.)
 			draw_arc(p,r+5.+wave*18.,0.,TAU,56,Color(hue,light*(1.-wave)*.78),1.8,true)
-	draw_circle(p+Vector2(0,4),r+1.,Color("040e17"))
-	draw_circle(p,r,Color("09141c"))
-	draw_circle(p,r-3.,Color("10212b").lerp(hue,light*(.54+.39*intensity)))
-	draw_arc(p,r-1.,0.,TAU,48,Color("425463").lerp(hue,light),1.6+light*2.,true)
+	draw_circle(p+Vector2(0,4),r+1.,K.DEEP)
+	draw_circle(p,r,K.DEEP)
+	draw_circle(p,r-3.,K.CARD.lerp(hue,light*(.54+.39*intensity)))
+	draw_arc(p,r-1.,0.,TAU,48,K.LINE.lerp(hue,light),1.6+light*2.,true)
 	draw_arc(p,r-4.,3.48,5.8,22,Color("fff9dc",light*.93),1.3,true)
 	if on:glow(p,r*1.4,hue,light*(.46+.23*intensity))
-	var text=Color("8296a2").lerp(Color("071623"),light)
+	var text=K.DIM.lerp(K.BASE,light)
 	label(p.x,p.y+7,hud.g.cultivation.ROOT_ELEMENTS[i],20 if on else 17,text,hud.bold)
 
 func _draw():
@@ -122,12 +124,12 @@ func _draw():
 		draw_circle(CENTER,6.+2.*sin(6.*t),Color("fffbd8"))
 		return
 	glow(CENTER,180.,tint,flare*(.4+.5*quality))
-	draw_circle(CENTER,109.,Color("06131df8"))
+	draw_circle(CENTER,109.,Color(K.BASE,.97))
 	draw_arc(CENTER,109.,0.,TAU,86,tint,1.5,true)
 	draw_arc(CENTER,104.,0.,TAU,86,Color(GOLD,.5),1.,true)
 	label(720,214,"TRẮC LINH",15,GOLD,hud.bold)
 	label(720,255,c.root_label(result.grade,result.elements),23,Color("fff9e8"),hud.serif)
 	label(720,288,c.ROOT_NAMES[result.grade] if result.grade<5 else "Hợp mọi hành",19,tint,hud.bold)
 	label(720,321,"Tu luyện +"+c.bonus(c.SPEED,result.grade),16,JADE,hud.bold)
-	hud.box(451,524,538,48,.97,tint,Color("071921"),self)
+	hud.box(451,524,538,48,.97,tint,K.DEEP,self)
 	label(720,555,c.names(result.elements)+"     •     Chỉ số +"+c.bonus(c.STATS,result.grade),19,Color("fff2ce"),hud.bold)

@@ -23,6 +23,11 @@ func start():
 	g.hp=g.maxhp()-58
 	g.qi=g.maxqi()-33
 	g.coins=10
+	for n in g.z.npcs:
+		if n[0] in [26,27]:
+			g.p=n[1]
+			var nearest=g.near()
+			assert(nearest[1]=="talk" and nearest[2]==n[0])
 	for i in c.L.CARTS.size()+c.DOORS.size():
 		g.p=m.location(i)
 		g.hero.position=g.p

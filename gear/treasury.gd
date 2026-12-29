@@ -124,7 +124,7 @@ func change(g,key,n):
 	elif key in data.materials:materials[key]=value
 	else:owner(g,key).set(key,value)
 
-func grant(g,it,source,n=1):
+func grant(g,it,source,n=1,notify=true):
 	var k=g.gear.kit
 	if Vm.piece(it.x) and not collection.has(it.x):
 		collection.append(it.x)
@@ -138,7 +138,7 @@ func grant(g,it,source,n=1):
 	if not k.add(it,n):
 		g.gear.journey.pending.append([it.x,it.y,n])
 		label+=" (chờ nhận)"
-	else:g.received(item_name(g,it),n,"aeeaff")
+	elif notify:g.received(item_name(g,it),n,"aeeaff")
 	log_entry(source,label+" ×%d"%n)
 	return label
 
@@ -236,6 +236,7 @@ func convert(g):
 	if n>=g.lv/10 or shards_at(n)<2:return false
 	fragments[str(n)]=shards_at(n)-2
 	fragments[str(n+1)]=shards_at(n+1)+1
+	g.receive_item("Mảnh Linh Khí")
 	return true
 
 func assemble(g,kind,quality):
@@ -318,8 +319,12 @@ func open(g,it):
 	var rare=false
 	drops.append([Vector2i(-2,1),1,"Tinh Phách Thú"])
 	log_entry(item_name(g,it),"Tinh Phách Thú ×1")
+	# Every chest grants one shard. A bonus stack is part of the same receipt.
+	g.receive_item("Tinh Phách Thú",1+loot.get(Vector2i(-2,1),0))
 	for reward in loot:
-		var label=item_name(g,reward) if reward.x>=0 else ["Chân Linh Huyết","Tinh Phách Thú","Xu","Đá cường hóa","Hạt thức tỉnh"][-reward.x-1]
+		var label=item_name(g,reward) if reward.x>=0 else g.field_loot.LABELS[-reward.x-1]
+		# open_many queues a new stack when it cannot fit. collect() announces it later.
+		if reward.x!=-2 and (reward.x<0 or k.count(reward)>0):g.receive_item(label,loot[reward])
 		drops.append([reward,loot[reward],label])
 		if reward.x>=0 and not k.potion(reward.x):
 			label+=" · "+k.tiers[reward.y%10-1].name
@@ -374,6 +379,7 @@ func trade(g,index,sell=false):
 		if count(g,r.key)<=keep:return "Không đủ vật phẩm dư để bán."
 		change(g,r.key,-1)
 		g.coins+=int(r.sell)
+		g.receive_item("Xu",int(r.sell))
 	else:
 		if g.cultivation.realm<r.realm:return "Chưa đủ cảnh giới."
 		if r.has("cost"):
@@ -386,6 +392,7 @@ func trade(g,index,sell=false):
 		if r.has("cost"):
 			for key in r.cost:change(g,key,-required(key,r.cost[key]))
 		else:g.coins-=price(g,r)
+		g.receive_item(label)
 	log_entry("Bán" if sell else "Vạn Bảo Các",label)
 	g.gear.refresh()
 	g.save_state()

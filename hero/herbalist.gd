@@ -1,6 +1,9 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 const MASTER=25
+const Wardrobe=preload("res://hamlet/jade_costume.gd")
 const ORCHID=Vector2(184,166)
 const GAZES=["Cấm khu","Cấm địa","Thần vực","Thần giới"]
 const LORE=["Khí tức Tàn Diện phủ kín rừng. Hung thú và quỷ dị chiếm chỗ người sống.","Dị chất vượt ngưỡng. Những chủng tộc có trí tuệ có thể sinh ra.","Chỉ ba nơi từng được ghi nhận đã chịu ánh nhìn thứ ba.","Ánh nhìn thứ tư biến cả vùng thành Thần giới."]
@@ -33,7 +36,6 @@ func tainted_presence(g,id,active):
 
 
 var voice
-var atlas
 var figure
 var orchid
 var wolf
@@ -41,16 +43,14 @@ var vortex
 
 func populate(v):
 	if v.w.z.field_id==0:
-		var file="res://hero/bach.png"
-		atlas=load(file) if ResourceLoader.exists(file) else ImageTexture.create_from_image(Image.load_from_file(file))
 		figure=Sprite3D.new()
-		figure.texture=atlas
+		figure.texture=Wardrobe.sheet()
 		figure.region_enabled=true
-		figure.pixel_size=.035
+		figure.pixel_size=.33*preload("res://codex_rules.gd").FIGURE
 		figure.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 		figure.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		figure.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		figure.offset.y=380.
+		figure.offset.y=Wardrobe.OFFSET
 		v.add_child(figure)
 		var halo=MeshInstance3D.new()
 		halo.mesh=QuadMesh.new()
@@ -92,15 +92,13 @@ func animate(v,g):
 	var delta=g.p-root
 	var face=0
 	if delta.length()<290.:
-		face=(1 if delta.x<0. else 2) if absf(delta.x)>absf(delta.y) else (3 if delta.y<0. else 0)
+		face=Wardrobe.heading(delta/Vector2(1.,v.D),v.cam.basis)
 	var speaking=g.panel=="talk" and g.talk_id==MASTER
 	var time=Time.get_ticks_msec()*.001
-	var breath=sin(time*2.4)
 	var bow=pow(maxf(0.,sin(time*4.)),3.) if speaking else 0.
-	figure.region_rect=Rect2([8,395,775,1134][face],142,[386,354,358,400][face],762)
+	figure.region_rect=Wardrobe.resident(MASTER,face,int(time*2.)%Wardrobe.IDLE)
 	figure.position=v.world_point(root,.65)
-	figure.scale=Vector3(1.01-.009*breath,1.+.013*breath-.057*bow,1.)
-	figure.rotation.z=.014*breath
+	figure.rotation.z=.045*bow
 
 func record():
 	return [step,taint,white,dew,remainder,gazes]
@@ -201,7 +199,7 @@ func talk(g):
 			g.dialog(MASTER,"Nào, đưa tay cho ta. Đừng lo, lão phu chỉ bắt mạch thôi. Mạch con rất ổn. Ngửi qua đã phân biệt được rễ với lá, con có tài luyện dược đấy.","Xin được học y thuật","bach_exam")
 		1,2:
 			speak(g,"bach_track")
-			g.dialog(MASTER,"Tử Lan Thảo mọc ở phía tây Đồng Kim Diệp. Có Lang Vương canh giữ. Con nhớ cẩn thận nhé.","Theo dấu [G]","bach_track")
+			g.dialog(MASTER,"Tử Lan Thảo mọc ở phía tây Đồng Kim Diệp. Có Lang Vương canh giữ. Con nhớ cẩn thận nhé.","Theo dấu"+g.shortcuts.hint("guide"),"bach_track")
 		3:
 			speak(g,"bach_kinh")
 			g.dialog(MASTER,"Ừ, đúng rồi. Gân lá tím, rễ vẫn còn nguyên. Có thuốc cứu người rồi, con ạ. Cuốn Bách Thảo Kinh này, ta truyền lại cho con.","Nhận Bách Thảo Kinh","bach_give")
@@ -223,10 +221,11 @@ func answer(g,action):
 			g.dialog(MASTER,"Có người trúng độc đang chờ thuốc. Con sang Đồng Kim Diệp, hạ Lang Vương rồi đem Tử Lan Thảo về nhé. Ta sẽ dạy con luyện đan.","Nhận nhiệm vụ","bach_take")
 		"bach_take":
 			step=1
-			g.say("Tử Lan Thảo · Nhấn G để theo dấu")
+			g.say("Tử Lan Thảo · Theo nhiệm vụ"+g.shortcuts.hint("guide"))
 		"bach_track":g.guide()
 		"bach_give":
 			step=4
+			g.receive_item("Bách Thảo Kinh")
 			talk(g)
 		"bach_learn":
 			step=5
@@ -260,6 +259,7 @@ func brew(g,cmd):
 			"white":white+=1
 			"heal":g.pills+=1
 			"qi":g.cultivation.gather+=1
+		g.receive_item({"white":"Dị khư đan","heal":"Hồi Xuân Đan","qi":"Tụ Khí Đan"}[cmd])
 	g.music.play("chime")
 	g.save_state()
 	g.ui.queue_redraw()
@@ -270,7 +270,7 @@ func meter(h,x,y,width):
 
 func book(h):
 	var g=h.g
-	h.draw_rect(Rect2(0,0,1440,810),Color("030a12bb"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.box(177,75,1086,663,.98,h.GOLD)
 	h.tx(235,137,"Bách Thảo Kinh",36,h.GOLD,0,h.serif)
 	h.tx(235,172,"Y sư Khương đại sư   ·   Dược thảo và dị chất",18,h.JADE)

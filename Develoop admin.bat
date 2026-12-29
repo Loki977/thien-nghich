@@ -10,6 +10,8 @@ set "need_import="
 if not exist ".godot\imported\relics.png-*.ctex" set "need_import=1"
 if not exist ".godot\imported\joints.png-*.ctex" set "need_import=1"
 if not exist ".godot\imported\blood.png-*.ctex" set "need_import=1"
+if not exist ".godot\imported\WorkSans-Regular.ttf-*.fontdata" set "need_import=1"
+if not exist ".godot\imported\Lora-Regular.ttf-*.fontdata" set "need_import=1"
 if defined need_import (
   start "" /wait "%godot%" --headless --path "%~dp0." --import
   if errorlevel 1 exit /b 1

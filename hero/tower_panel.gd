@@ -1,12 +1,14 @@
 extends RefCounted
 
-const GOLD=Color("ffdb8b")
-const JADE=Color("87eed3")
-const TEXT=Color("edf4f1")
-const DIM=Color("adc5cd")
-const ALERT=Color("ffab92")
-const RIM=Color("557579")
-const INK=Color("0b1923")
+const K=preload("res://hero/khoi_am.gd")
+
+const GOLD=K.GOLD
+const JADE=K.SPD
+const TEXT=K.TEXT
+const DIM=K.DIM
+const ALERT=K.WARN
+const RIM=K.LINE
+const INK=K.BASE
 const TABS=["tower","sweep","sockets","milestones"]
 var view=preload("res://hero/tower_view.gd").new()
 var tab="tower"
@@ -57,13 +59,12 @@ func act(g,cmd):
 func draw(h):
 	var g=h.g
 	var t=g.tower
-	h.draw_rect(Rect2(0,0,1440,810),Color("030916ca"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(74,45,1292,720))
-	h.draw_rect(Rect2(84,54,1272,75),Color("0918298c"))
+	h.draw_rect(Rect2(84,54,1272,75),Color(K.LIT,.38))
 	h.tx(116,95,"Trấn Yêu Tháp",31,GOLD,0,h.serif)
 	h.tx(118,119,"Cấp %d   ·   %d/99"%[g.lv,t.state(g).cleared],16,JADE)
-	var mail=g.rift.daily.mail_count(g)
-	h.button(394,70,164,"Hoạt động (%d)"%mail if mail else "Hoạt động","rift_open",mail>0)
+	h.button(394,70,164,"Hoạt động","rift_open",g.rift.daily.notice(g))
 	for i in TABS.size():
 		h.button(567+i*164,70,157,["Vượt ải","Càn quét","Khảm ngọc","Trưởng thành"][i],"tower_"+TABS[i],tab==TABS[i])
 	h.button(1230,70,97,"Đóng","close")
@@ -77,7 +78,7 @@ func milestones(h):
 	var pr=g.gear
 	h.tx(123,185,"Hành trình tu luyện",29,GOLD,0,h.serif)
 	h.tx(1304,181,"Cấp nhân vật  ·  "+g.cultivation.title(),19,TEXT,2)
-	var tips=["Mở túi gấm  ·  Z/X ra lệnh, C hóa hình","Y  ·  Cần có tọa kỵ, nhận lộc sau Hỏa hồ","Hồ sơ → Pháp khí  ·  Đủ cảnh giới của từng món","F3 → Bộ chiêu  ·  Hoàn thành nhiệm vụ 3.5","F3 → Bộ chiêu → Thú  ·  Từ 4.6 và Kim Đan","F12  ·  Vượt 99 tầng và mở dần 90 lỗ đến cấp 100"]
+	var tips=["Mở túi gấm  ·  Z/X ra lệnh, C hóa hình","Cưỡi  ·  Cần có tọa kỵ, nhận lộc sau Hỏa hồ","Hồ sơ → Pháp khí  ·  Đủ cảnh giới của từng món","Nhật ký → Bộ chiêu  ·  Hoàn thành nhiệm vụ 3.5","Nhật ký → Bộ chiêu → Thú  ·  Từ 4.6 và Kim Đan","Trấn Yêu  ·  Vượt 99 tầng và mở dần 90 lỗ đến cấp 100"]
 	var ready=[g.pet.owned(),pr.feature("mount") and g.boutique.shop.state(g).owned.has("mount"+str(163+g.hero.mount_id)),pr.feature("relic"),pr.sets_open(),g.pet.trained(),pr.feature("tower")]
 	var i=0
 	for key in pr.FEATURES:
@@ -90,8 +91,8 @@ func milestones(h):
 		h.tx(582,y+39,tips[i],17,DIM)
 		h.tx(1292,y+39,"Đã mở" if ready[i] else ("Đủ cấp" if pr.feature(key) else "Còn %d cấp"%(pr.FEATURES[key]-g.lv)),18,color,2)
 		i+=1
-	h.tx(120,708,"L  ·  Xem điều kiện học từng chiêu theo đường tu, vũ khí và cảnh giới.",18,JADE)
-	h.button(1080,679,232,"Võ học   [L]","arts")
+	h.tx(120,708,"Võ học  ·  Xem điều kiện học từng chiêu theo đường tu, vũ khí và cảnh giới.",18,JADE)
+	h.button(1080,679,232,"Võ học"+h.g.shortcuts.hint("arts"),"arts")
 
 func draw_tower(h):
 	var g=h.g
@@ -110,10 +111,10 @@ func draw_tower(h):
 	var enemy_stats=[e.cp,e.atk,e.hp,e.def]
 	for i in hero_stats.size():
 		h.tx(465,293+i*37,["Lực chiến","Công","Thuật","Sinh lực","Phòng thủ"][i],17,DIM)
-		h.tx(697,293+i*37,str(hero_stats[i]),19,JADE if i==0 else TEXT,2,h.bold)
+		h.fit(697,293+i*37,str(hero_stats[i]),135,19,[K.GOLD,K.ATK,K.MP,K.HP,K.DEF][i],2,h.bold)
 	for i in enemy_stats.size():
 		h.tx(1049,293+i*37,["LC đề cử","Công","Sinh lực","Phòng thủ"][i],17,DIM)
-		h.tx(1290,293+i*37,str(enemy_stats[i]),19,GOLD if i==0 else TEXT,2,h.bold)
+		h.fit(1290,293+i*37,str(enemy_stats[i]),135,19,[K.GOLD,K.ATK,K.HP,K.DEF][i],2,h.bold)
 	if e.boss:h.tx(1290,441,"Công và thủ phải đạt 85%",16,ALERT,2)
 	clash(h,t)
 	h.tx(878,444,"Đang giao đấu…" if t.busy() else "Tỷ lệ thắng  %d%%"%report.odds,21,JADE if report.odds else ALERT,1,h.bold)
@@ -151,7 +152,7 @@ func draw_tower(h):
 # Hai lưỡi kiếm nhiều mặt chạm nhau hai lần. Cùng mốc thời gian với tiếng kim loại.
 func clash(h,t):
 	var mid=Vector2(876,326)
-	h.draw_circle(mid,84,Color("273e4c65"))
+	h.draw_circle(mid,84,Color(K.CARD,.45))
 	h.draw_arc(mid,84,0,TAU,80,Color(GOLD,.45),1.6,true)
 	var phase=t.elapsed-.38 if t.elapsed<.85 else t.elapsed-1.02
 	var travel=0. if not t.busy() else clampf(absf(phase)*3.,0.,1.)
@@ -214,7 +215,7 @@ func draw_sweep(h):
 		var y=309+i*49
 		var k=keys[i]
 		var amount=(reward.credited if done else (0 if g.lv>=g.season.MAX_LEVEL else reward.xp)) if k=="xp" else reward[k]
-		h.draw_rect(Rect2(464,y-22,822,43),Color("28435778" if i%2==0 else "1d354465"))
+		h.draw_rect(Rect2(464,y-22,822,43),Color(K.LIT if i%2==0 else K.CARD))
 		h.diamond(488,y,6,GOLD if i==4 else JADE)
 		h.tx(511,y+7,key_names[i],19,TEXT)
 		if reward.carry[k]:h.tx(916,y+7,"Tích lũy %d/5"%reward.carry[k],17,DIM)

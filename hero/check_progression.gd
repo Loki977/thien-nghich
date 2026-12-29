@@ -21,6 +21,40 @@ func choose(g,id):
 			return
 	check(false,"Không có nút "+id)
 
+func check_pet_menu(g):
+	var p=g.ui.pack
+	var k=g.gear.kit
+	var before=[k.pet.level,k.pet.stars,k.shards,k.journal.state.seeds]
+	g.menu("bag")
+	p.run("tab1")
+	k.shards=0
+	k.journal.state.seeds=1
+	await settle(g,2)
+	check(not p.targets.any(func(b):return b[1] in ["train","star"]),"linh thú thiếu mảnh, chưa đủ cấp tăng sao")
+	k.pet.level=k.pet_cap(0)-1
+	k.shards=1
+	k.journal.state.seeds=0
+	await settle(g,2)
+	choose(g,"train")
+	await settle(g,2)
+	check(k.pet.level==k.pet_cap(0) and k.shards==0 and not p.targets.any(func(b):return b[1]=="star"),"tu luyện chạm trần, thiếu hạt")
+	k.journal.state.seeds=1
+	await settle(g,2)
+	choose(g,"star")
+	check(k.pet.stars==before[1]+1 and k.journal.state.seeds==0 and k.pet.level<k.pet_cap(0),"tăng sao trừ đúng một hạt và mở trần cấp")
+	k.pet.stars=k.rules.pet.stars
+	k.pet.level=k.pet_cap(0)
+	k.shards=1
+	k.journal.state.seeds=1
+	await settle(g,2)
+	check(not p.targets.any(func(b):return b[1] in ["train","star"]),"linh thú tối đa không thể tiêu nguyên liệu")
+	k.pet.level=before[0]
+	k.pet.stars=before[1]
+	k.shards=before[2]
+	k.journal.state.seeds=before[3]
+	g.gear.refresh()
+	g.menu("")
+
 func amount(d,main):
 	var total=0
 	for row in d.bag:
@@ -107,6 +141,7 @@ func verify(g):
 	check("secret144" in secrets and "secret145" in secrets and "secret146" not in secrets and "secret147" not in secrets,"bí pháp Tu Tiên")
 	at_level(g,5)
 	check(g.pet.owned() and pr.journey.rating[3]>0,"linh thú 5")
+	await check_pet_menu(g)
 	at_level(g,9)
 	g.toggle_mount()
 	check(not g.mounted,"khóa tọa kỵ 9")

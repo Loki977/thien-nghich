@@ -95,6 +95,7 @@ func split(g,index):
 	if not g.save_state():
 		g.hunts.demon_tower=before
 		return "Không lưu được, đã hoàn lại ngọc"
+	g.receive_item("Mảnh ngọc",gain)
 	g.music.play("pick")
 	return "Đã tách 1 viên  ·  +%d mảnh ngọc"%gain
 
@@ -285,6 +286,10 @@ func payout(g,reward):
 	reward.drops=[]
 	d.dust+=reward.dust
 	g.coins+=reward.coins
+	g.receive_item("Tinh sa",reward.dust)
+	g.receive_item("Xu",reward.coins)
+	g.receive_item("Ngọc thường",reward.normal)
+	g.receive_item("Ngọc đặc biệt",reward.special)
 	for i in reward.normal+reward.special:
 		var gem=gem_drop(i>=reward.normal)
 		reward.drops.append(gem)

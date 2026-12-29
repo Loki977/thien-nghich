@@ -4,6 +4,7 @@ extends RefCounted
 const PATH="res://tools/CanhSac/Pixel/"
 const SCALE=1.5
 const Song=preload("res://tools/CanhSac/Pixel/SongHanh/song_hanh.gd")
+const School=preload("res://hero/school_weapons.gd")
 const Divine=preload("res://tools/CanhSac/Pixel/SongHanh/VoMien/appearance.gd")
 const Wardrobe=preload("res://tools/CanhSac/Pixel/VanY/collection.gd")
 var robes=preload("res://tools/CanhSac/Pixel/VanY/robes.gd").new()
@@ -34,6 +35,7 @@ var row:Array
 var grip=Vector2.ZERO
 var tip=Vector2.ZERO
 var colors=-1
+var form:String=""
 
 static func update_style():
 	var key="Style"+str(hair) if hair else "VanTri"
@@ -101,8 +103,9 @@ func sample(p):
 	var m=p.model
 	var d=heading(m.direction)
 	var u=clampf(1.-m.swing,0.,1.)
+	form=School.active(p)
 	if m.song_hanh:
-		row=Song.get_set(m.female).sample(p,d)
+		row=Song.get_set(m.female).sample(p,d,School.held(form,m.weapon))
 		grip=Song.point(row,6)
 		tip=Song.point(row,8)
 	elif m.swing>0. and not p.portrait:
@@ -111,6 +114,19 @@ func sample(p):
 		select("walk" if m.gait.blend<.5 else "run",d,m.gait.phase)
 	else:
 		select("idle",d,fposmod(p.t/1.5,1.))
+	if form=="B" and m.swing>0. and m.action!=&"summon":
+		# The fist and sword cells share the exact wrist, including the turn.
+		var view:int=School.view(d,m.action,u)
+		var thrust:bool=m.action==&"thrust" or (m.song_hanh and m.action==&"rise")
+		var axis:Array
+		if m.song_hanh:
+			axis=Song.get_set(m.female).frame("sword_thrust" if thrust else "sword_diagonal",view,u)
+			tip=Song.point(axis,8)
+		else:
+			var poses:Array=clips["thrust_sword" if thrust else "cut_sword"][view]
+			var phase:float=fposmod(1.-u,1.) if m.action==&"rise" else u
+			axis=poses[clampi(floori(phase*poses.size()),0,poses.size()-1)]
+			tip=Vector2(axis[8],axis[9])*SCALE*figure_scale
 	tip=preload("res://shock/spear.gd").level_tip(m,tip)
 	# F, V and the skill painter multiply by mirror once after reading the wrist.
 	p.pivot=Vector2.ZERO
@@ -129,11 +145,12 @@ func action(p,d,u):
 		var pose=cut_pose(m.basic,d,m.basic.frame)
 		select(m.basic.clip,pose.x,(pose.y+.5)/12.)
 		return
-	var held=m.spirit_weapon if m.spirit_weapon>=0 else m.weapon
+	var held=m.spirit_weapon if m.spirit_weapon>=0 else School.held(form,m.weapon)
 	if m.spell_motion in [18,21,24]:held=0
 	var weapon="none" if held<0 else ("spear" if held==7 else "sword")
 	var t=u*m.duration
 	match m.action:
+		&"recover":select("dodge",d,.48*smoothstep(.0,.29,u)*(1.-smoothstep(.4,.97,u)))
 		&"dash":select("dodge",d,u)
 		&"thrust":select("thrust_"+weapon,d,u)
 		&"spin":
@@ -180,6 +197,17 @@ func dye(p):
 		p.material.set_shader_parameter(["coat","pants","crown","weapon"][i],color)
 
 func paint(p,base=Vector2.ZERO,rider_scale=1.):
+	var custom:bool=form!="" and (form not in ["K","T"] or (not p.model.song_hanh and grip==tip))
+	var view:int=0
+	var behind:bool=false
+	if custom:
+		view=School.view(heading(p.model.direction),p.model.action,1.-p.model.swing)
+		behind=view in [3,4,5]
+		if behind:School.paint(p,form,grip,tip,view)
+	paint_body(p,base,rider_scale)
+	if custom and not behind:School.paint(p,form,grip,tip,view)
+
+func paint_body(p,base,rider_scale):
 	if p.model.song_hanh:
 		p.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if p.model.mounted and p.model.mount_id==5 else CanvasItem.TEXTURE_FILTER_NEAREST
 		p.material=null
@@ -238,6 +266,7 @@ func paint(p,base=Vector2.ZERO,rider_scale=1.):
 		p.draw_line(grip,tip,Color(edge,.19),7.,false)
 
 func meditate(p):
+	form=""
 	if p.model.song_hanh:
 		row=Song.get_set(p.model.female).frame("sit",0,fposmod(p.t/2.8,1.))
 	else:select("sit",0,fposmod(p.t/2.8,1.))
@@ -248,6 +277,7 @@ const RIDES=["courser","stag","bull","crane","ignis","luan","foxride"]
 
 # The billboard contains both silhouettes. Scale just the rider around the saddle.
 func rider(p,d,seat):
+	form=""
 	# Only the pose changes. Actual meditation would stop travel and hide the mount.
 	var halo=p.model.realm>=12 and not p.portrait
 	var center=seat+Vector2.UP*26.*Adjust.FIGURE

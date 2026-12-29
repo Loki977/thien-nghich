@@ -1,8 +1,9 @@
 extends CanvasLayer
 
 # Local chat and a session-only character editor.
-const GOLD="f0d79b"
-const JADE="88e5d4"
+const K=preload("res://hero/khoi_am.gd")
+const GOLD=K.GOLD
+const JADE=K.SPD
 const CAP=9000000000000000
 const FIELDS=[
 	["lv","Cấp nhân vật",1,999],["realm","Cảnh giới",1,45],["step","Tầng / tiểu cảnh",1,13],
@@ -29,6 +30,12 @@ var line
 var history
 var messages=[]
 var unread=0
+var system_messages=[]
+var system_unread=0
+var system_until=0.
+var system_tab=false
+var channels=[]
+var send_button
 var editor
 var status
 var badge
@@ -54,28 +61,28 @@ func put(parent,node,x,y,w,h):
 	node.size=Vector2(w,h)
 	return node
 
-func label(parent,title,x,y,w,h,color="e6efe9",size=17):
+func label(parent,title,x,y,w,h,color=K.TEXT,size=17):
 	var l=put(parent,Label.new(),x,y,w,h)
 	l.text=title
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color",Color(color))
-	l.add_theme_font_size_override("font_size",size)
+	var face=K.title() if size>=24 else K.body()
+	l.add_theme_font_override("font",face)
+	l.add_theme_font_size_override("font_size",K.fitted(face,title,size,w-5)[1])
+	l.clip_text=true
+	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	return l
 
 func button(parent,title,x,y,w,callback,highlight=false):
 	var b=put(parent,Button.new(),x,y,w,42)
 	b.text=title
-	b.add_theme_stylebox_override("normal",style("17534e" if highlight else "142e3a","ceac6c" if highlight else "456575"))
-	for key in ["hover","pressed","focus"]:b.add_theme_stylebox_override(key,style("245e60","eacb87"))
-	b.add_theme_color_override("font_color",Color(GOLD if highlight else "e1ece7"))
+	K.native_button(b,highlight,17)
 	b.pressed.connect(callback)
 	return b
 
 func edit(parent,x,y,w):
 	var l=put(parent,LineEdit.new(),x,y,w,38)
-	l.add_theme_stylebox_override("normal",style("071820","35525f"))
-	l.add_theme_stylebox_override("focus",style("0d2831","85ddc9"))
-	l.add_theme_color_override("font_color",Color(JADE))
+	K.native_edit(l,16)
 	l.context_menu_enabled=false
 	return l
 
@@ -87,22 +94,27 @@ func setup(game):
 	theme.default_font_size=17
 	chat=put(self,Panel.new(),26,394,550,282)
 	chat.theme=theme
-	chat.add_theme_stylebox_override("panel",style("071821f5","967743"))
+	chat.add_theme_stylebox_override("panel",K.style(Color(K.BASE,.96),K.BRASS,15,2))
 	chat.hide()
-	label(chat,"Trò chuyện   /   Cục bộ",17,8,350,38,GOLD,20)
+	channels=[button(chat,"Trò chuyện",17,9,164,select_channel.bind(false)),button(chat,"Hệ thống",190,9,164,select_channel.bind(true))]
+	for tab in channels:
+		tab.add_theme_stylebox_override("disabled",K.style(K.LIT,K.SELECT,7,2))
+		tab.add_theme_color_override("font_disabled_color",Color(GOLD))
 	button(chat,"Đóng",445,9,87,close)
 	history=put(chat,RichTextLabel.new(),20,59,509,143)
 	history.scroll_following=true
-	history.add_theme_color_override("default_color",Color("c2eddf"))
+	history.add_theme_font_override("normal_font",K.body())
+	history.add_theme_font_size_override("normal_font_size",17)
+	history.add_theme_color_override("default_color",K.TEXT)
 	line=edit(chat,17,222,416)
 	line.placeholder_text="Nhập tin nhắn…"
 	line.max_length=180
 	line.keep_editing_on_text_submit=true
 	line.text_submitted.connect(submit)
-	button(chat,"Gửi",445,220,87,func():submit(line.text))
+	send_button=button(chat,"Gửi",445,220,87,func():submit(line.text))
 	editor=put(self,Panel.new(),135,48,1170,714)
 	editor.theme=theme
-	editor.add_theme_stylebox_override("panel",style("071821fc","c5a066"))
+	editor.add_theme_stylebox_override("panel",K.style(K.BASE,K.BRASS,16,2))
 	editor.hide()
 	label(editor,"Thiên cơ  /  Tùy chỉnh nhân vật",36,17,474,56,GOLD,30)
 	button(editor,"10.000 Vàng thử",516,24,216,trial_gold)
@@ -133,7 +145,7 @@ func setup(game):
 	button(editor,"Áp dụng thay đổi",855,632,279,apply_fields,true)
 	badge=label(self,"PHIÊN THỬ   ·   F11   ·   Không lưu",355,4,265,26,GOLD,15)
 	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	badge.add_theme_stylebox_override("normal",style("071821ed","967743"))
+	badge.add_theme_stylebox_override("normal",style(K.DEEP,K.LINE))
 	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	badge.hide()
 
@@ -173,21 +185,49 @@ func handle(event):
 		return true
 	return opened()
 
-func open_chat():
+func open_chat(system=false):
 	pause_actions()
-	unread=0
 	chat.show()
-	line.grab_focus()
-	line.edit()
+	select_channel(system)
+
+func select_channel(system):
+	system_tab=system
+	line.visible=not system
+	send_button.visible=not system
+	history.size.y=202 if system else 143
+	if system:
+		system_unread=0
+		line.release_focus()
+	else:
+		unread=0
+		line.grab_focus()
+		line.edit()
+	refresh_chat()
+
+func refresh_chat():
+	channels[0].text="Trò chuyện"+(" (%d)"%unread if unread else "")
+	channels[1].text="Hệ thống"+(" (%d)"%system_unread if system_unread else "")
+	for i in 2:
+		channels[i].disabled=i==int(system_tab)
+	history.text="\n".join(system_messages if system_tab else messages)
+	if system_tab and system_messages.is_empty():history.text="Vật phẩm nhận được trong phiên sẽ hiện ở đây."
 
 func receive(text):
 	messages.append(text)
 	if messages.size()>50:messages.pop_front()
-	if not chat.visible:unread=mini(50,unread+1)
-	history.text="\n".join(messages)
+	if not chat.visible or system_tab:unread=mini(50,unread+1)
+	if chat.visible:refresh_chat()
+
+func receive_system(text):
+	system_messages.append(text)
+	if system_messages.size()>100:system_messages.pop_front()
+	if not chat.visible or not system_tab:
+		system_unread=mini(100,system_unread+1)
+		system_until=g.clock+6.
+	if chat.visible:refresh_chat()
 
 func submit(msg):
-	if not chat.visible:return
+	if not chat.visible or system_tab:return
 	var value=msg.strip_edges()
 	line.clear()
 	if value=="321997":

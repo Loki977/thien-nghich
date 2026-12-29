@@ -168,7 +168,7 @@ func draw(w):
 		w.draw_string(g.ui.font,point,label,0,-1,18,Color("a9fff1"))
 
 func hint():
-	if not boss.pack.alert:return "G · Đến chỗ sứ giả"
+	if not boss.pack.alert:return "Đến chỗ sứ giả"
 	if disrupted>0.:return "Ấn bị ngắt · Dụ đòn ra xa"
 	if not sealed():return "Phá giáp · Còn %d ấn"%(2-seals) if seals<2 else "Hạ Huyết Ma sứ giả"
 	return "Dụ đòn xa ấn · %.1f/3s"%held if mark()==0 else "Giữ ấn cùng đồng môn · %.1f/3s"%held

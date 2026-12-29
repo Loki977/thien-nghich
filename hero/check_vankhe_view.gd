@@ -114,9 +114,13 @@ func verify(g):
 		check(root.size==res,"viewport")
 		for b in g.ui.layers.hitboxes(g.ui.buttons):
 			if not Rect2(0,0,1440,810).encloses(b[0]):check(false,"outside "+b[1])
-		for id in ["bag","journal","map","khe_help","cultivation","profile","artifacts","tree","boutique","pause"]:
+		for id in ["bag","journal","map","khe_help","cultivation","character","artifacts","tree","boutique","pause"]:
 			press(g,id)
 			check(g.panel==("pause" if id=="khe_help" else id),"press %s %d"%[id,res.x])
+			if id=="character" and g.panel=="character":
+				await settle(g)
+				press(g,"sheet_profile")
+				check(g.panel=="profile","profile from character %d"%res.x)
 			g.menu("")
 			await settle(g)
 	key(g,KEY_F4)

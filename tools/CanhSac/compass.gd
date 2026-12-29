@@ -1,9 +1,11 @@
 extends RefCounted
 
-const PAPER=Color("ffebc0")
-const GOLD=Color("efc67e")
-const INK=Color("0d1b24")
-const AQUA=Color("6cf8d9")
+const K=preload("res://hero/khoi_am.gd")
+
+const PAPER=K.TEXT
+const GOLD=K.GOLD
+const INK=K.BASE
+const AQUA=K.SPD
 const CENTER=Vector2(1317,143)
 const R=58.
 const RANGE=1400.
@@ -83,24 +85,24 @@ func paint(ui,decorated=true):
 	var region=g.scene.region
 	for i in (5 if decorated else 0):
 		var alert=g.gear.menu_notice(i)
-		ui.Icons.draw(ui,Vector2(1096+i*72,33),["boutique","artifacts","bag","tree","pause"][i],["Cửa hàng","Pháp khí","Túi đồ","Kỹ năng","Tùy chọn"][i],["F7","","B","K","Esc"][i],false,alert)
+		ui.Icons.draw(ui,Vector2(1096+i*72,33),["boutique","artifacts","bag","tree","pause"][i],["Cửa hàng","Pháp khí","Túi đồ","Kỹ năng","Tùy chọn"][i],false,alert)
 	if decorated:
 		ui.box(1210,207,214,27,.91,ui.EDGE,INK)
-		ui.tx(CENTER.x,226,zone.field_name()+("" if g.rift.active else "  [M]"),18,PAPER,1,ui.bold)
+		ui.fit(CENTER.x,226,zone.field_name()+("" if g.rift.active else g.shortcuts.hint("map")),204,18,PAPER,1)
 		ui.clock_face(1210,236,214)
 		ui.box(1210,267,214,27,.91,ui.EDGE,INK)
 		var realm=g.rift.tier if g.rift.active else zone.REALM[zone.field_id]
-		ui.tx(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[realm-1].name_vi.get_slice(" (",0),15,PAPER,1,ui.bold)
+		ui.fit(1317,286,"Cảnh giới vùng   ·   "+g.cultivation.data.realms[realm-1].name_vi.get_slice(" (",0),199,15,PAPER,1,ui.bold)
 	if not g.rift.active and zone.field_id in zone.JOURNEYS:
 		var task=zone.JOURNEYS[zone.id]
 		var n=int(g.boutique.shop.state(g).get("task"+str(zone.id),0))
 		if n<=task[2]:
 			ui.box(1210,306,214,56,.87)
-			ui.tx(1317,328,task[0],15,GOLD,1,ui.bold)
+			ui.fit(1317,328,task[0],194,15,GOLD,1,ui.bold)
 			ui.tx(1317,350,("Hạ "+zone.BOSS_NAMES[zone.id]) if n==task[2] else "%s   %d / %d"%[zone.PEOPLE[task[1]],n,task[2]],13,PAPER,1,ui.bold)
 	var hovered=ui.add(Rect2(CENTER-Vector2.ONE*64.,Vector2.ONE*128.),"map")
 	ui.draw_circle(CENTER,R+6,INK)
-	ui.draw_circle(CENTER,R,Color("122838"))
+	ui.draw_circle(CENTER,R,K.DEEP)
 	var scale_factor=R/RANGE
 	chart=Transform2D(0.,Vector2.ONE*scale_factor,0.,CENTER-g.p*scale_factor)
 	if last_region!=region:prepare(region,zone)

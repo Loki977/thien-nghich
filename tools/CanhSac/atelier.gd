@@ -96,6 +96,7 @@ func change(g,d,op,i):
 			if d.pets.size()>=d.space:return "Thú Viên đã đầy"
 			d.pets.append({"type":egg.type,"xp":0})
 			d.eggs.remove_at(i)
+			g.receive_item(BREEDS[int(egg.type)])
 			return "Nở thành "+BREEDS[int(egg.type)]+" · "+GRADES[int(egg.type)]
 		"follow":
 			if i>d.pets.size() or not g.pet.owned():return "Mở khóa linh thú trước"
@@ -216,6 +217,7 @@ func grant(g,d,a,count):
 			if randf()>=chance:return "Thoát khỏi vòng bắt · đã dùng hoàn"
 			var n=mini(4,a.n+randi_range(0,1))
 			d.pets.append({"type":n,"xp":0})
+			g.receive_item(BREEDS[n])
 			g.foes.erase(e)
 			e.a.queue_free()
 			g.camp_kill(e)
@@ -260,7 +262,7 @@ func invoke(g,d):
 		return
 	var id=int(d.style.get("relic",0))
 	if not id:
-		g.say("F7 · Chọn pháp bảo ở Bách Bảo Các")
+		g.say("Cửa hàng · Chọn pháp bảo ở Bách Bảo Các")
 		return
 	var now=g.cultivation.played
 	var key=str(id)

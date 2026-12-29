@@ -1,5 +1,7 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 const DAY_SECONDS=3600.
 const HOUR_SECONDS=DAY_SECONDS/24.
 const SEASONS=["Xuân","Hạ","Thu","Đông"]
@@ -56,7 +58,7 @@ func clock_text():
 func calendar():
 	return "%s · Ngày %02d  ·  %s"%[SEASONS[season()],state.day+1,clock_text()]
 
-func advance_day():
+func advance_day(g=null):
 	state.day+=1
 	state.time=0.
 	state.taken.clear()
@@ -64,6 +66,7 @@ func advance_day():
 	if state.jar>0 and state.day>=state.jar:
 		state.jar=0
 		state.wine+=1
+		if g:g.receive_item("Rượu")
 	dirty=true
 
 func tick(g,dt):
@@ -72,7 +75,7 @@ func tick(g,dt):
 	if state.time>=DAY_SECONDS:
 		while state.time>=DAY_SECONDS:
 			var remainder=state.time-DAY_SECONDS
-			advance_day()
+			advance_day(g)
 			state.time=remainder
 		if g.z.forest:g.herbs=g.z.herbs.duplicate()
 		g.say(calendar())
@@ -113,7 +116,7 @@ func interact(g,i):
 		var f=state.fields.get(key,null)
 		if f==null:
 			state.fields[key]=[]
-			message="Đã cuốc đất · I chọn giống, E gieo"
+			message="Đã cuốc đất · Vào Gia viên chọn giống, E gieo"
 		elif f.is_empty():
 			if crop/4!=season():return
 			state.fields[key]=[crop,state.day+CROPS[crop][1]]
@@ -122,10 +125,12 @@ func interact(g,i):
 			var id=int(f[0])
 			var yield_count=state.house+1
 			state.bag[str(id)]=int(state.bag.get(str(id),0))+yield_count
+			g.receive_item(CROPS[id][0],yield_count)
 			var herbs=0
 			if id%4==3:
 				herbs=2 if garden(i) else 1
 				g.flowers+=herbs
+				g.receive_item("Linh Thảo",herbs)
 				g.gear.treasury.workshop.gather(g,0,true,herbs)
 				g.gear.treasury.log_entry("Dược viên" if garden(i) else "Linh điền","Linh Thảo ×%d"%herbs)
 			state.fields.erase(key)
@@ -140,6 +145,7 @@ func interact(g,i):
 	else:
 		var kind=NODES[i-22][2]
 		state.wood[kind]+=3
+		g.receive_item(MATERIAL[kind],3)
 		state.taken[key]=true
 		message=MATERIAL[kind]+" +3 · Ngày mai có thể thu lại"
 		g.music.play("break")
@@ -160,13 +166,13 @@ func open(g,tab=0):
 	g.menu("estate")
 
 func objective(g):
-	if g.z.field_id==5 and not state.harvest:return ["Khai khẩn linh điền","Cuốc đất · I chọn giống · E gieo"]
-	if g.stage<11:return ["Trang viên Thanh Vân","I quản lý · M về chính tuyến"]
-	if not state.sect:return ["Khai tông lập phái","I · Dựng sơn môn tại gia viên"]
-	if state.crew<2:return ["Chiêu mộ đồng môn","I · Mời hai người vào tông"]
+	if g.z.field_id==5 and not state.harvest:return ["Khai khẩn linh điền","Cuốc đất · Gia viên chọn giống · E gieo"]
+	if g.stage<11:return ["Trang viên Thanh Vân","Gia viên · Bản đồ về chính tuyến"]
+	if not state.sect:return ["Khai tông lập phái","Gia viên · Dựng sơn môn"]
+	if state.crew<2:return ["Chiêu mộ đồng môn","Gia viên · Mời hai người vào tông"]
 	if g.story.kind()=="raid":return ["Huyết Ma sứ giả","Phá hai ấn ở Trúc Lâm"]
 	if state.veins==0:return ["Tranh linh mạch","Đánh bại Hắc Nham ở Trúc Lâm"]
-	return ["Tông môn Thanh Vân","I giao sản vật · Giữ linh mạch"]
+	return ["Tông môn Thanh Vân","Gia viên · Giao sản vật, giữ linh mạch"]
 
 func journal(g):
 	if g.z.field_id==5:return "Tây · Linh điền     Bắc · Nhà trúc     Đông · Hầm rượu     Nam · Chợ phiên"
@@ -255,7 +261,7 @@ func command(g,cmd):
 			if g.p.distance_to(point(g,18))>108.:
 				walk(g,18)
 				return
-			advance_day()
+			advance_day(g)
 			g.hp=g.maxhp()
 			g.qi=g.maxqi()
 			message="Bình minh · "+calendar()
@@ -266,10 +272,12 @@ func command(g,cmd):
 		"sell":
 			if remove(n,1):
 				g.coins+=CROPS[n][2]
+				g.receive_item("Xu",CROPS[n][2])
 				message="Đã bán "+CROPS[n][0]+" · +%d xu"%CROPS[n][2]
 		"stone":
 			if remove(n,3):
 				g.cultivation.stones+=1
+				g.receive_item("Linh Thạch")
 				message="+1 Linh Thạch"
 			else:message="Cần 3 sản vật cùng loại."
 		"brew":
@@ -282,6 +290,7 @@ func command(g,cmd):
 		"wine":
 			if state.wine>0:
 				g.coins+=85
+				g.receive_item("Xu",85)
 				state.wine-=1
 				message="Bán rượu · +85 xu"
 		"recruit":message=recruit(g)
@@ -299,6 +308,7 @@ func command(g,cmd):
 			elif state.mission>0.:message="Đệ tử đang tìm quặng."
 			elif state.mission==0.:
 				g.gear.kit.journal.state.stones+=1
+				g.receive_item("Đá cường hóa")
 				state.mission=-1.
 				message="Đã nhận 1 Đá rèn."
 			elif consume_kind(0,2):
@@ -310,6 +320,7 @@ func command(g,cmd):
 			elif consume_kind(0,2):
 				state.delivery=state.day
 				g.coins+=36
+				g.receive_item("Xu",36)
 				g.cultivation.energy+=90
 				message="Giao lương · +36 xu, +90 linh khí"
 				if state.sect and state.crew>=2:
@@ -363,14 +374,14 @@ func map_marks(h,rect):
 
 func draw(h):
 	var g=h.g
-	h.draw_rect(Rect2(0,0,1440,810),Color("071825ad"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(126,54,1188,695),.69)
 	h.tx(176,113,"Thanh Vân Trang",36,h.GOLD,0,h.serif)
 	h.tx(1234,109,calendar(),21,h.JADE,2,h.bold)
 	h.button(1241,73,54,"×","close")
 	for i in 4:
 		h.button(171+i*277,142,266,["Linh điền","Nhà & kiến tạo","Chợ & hầm rượu","Tông môn"][i],"farm_tab_"+str(i),page==i,48)
-	h.box(171,208,315,435,.91,h.EDGE,Color("103239"))
+	h.box(171,208,315,435,.91,h.EDGE,K.CARD)
 	h.tx(198,253,"Kho trang viên",24,h.GOLD,0,h.serif)
 	for i in 3:
 		h.tx(201,293+i*36,MATERIAL[i],18)
@@ -380,7 +391,7 @@ func draw(h):
 	h.tx(201,485,"Đã thu hoạch %d lượt"%state.harvest,16)
 	h.button(191,513,274,"Ngủ qua ngày" if g.p.distance_to(point(g,18))<=108. else "Đến nhà nghỉ","farm_sleep")
 	h.button(191,573,274,"Hồi thôn Vân Khê","farm_back")
-	h.box(504,208,758,435,.86,Color("49706d"))
+	h.box(504,208,758,435,.86,K.LINE)
 	match page:
 		0:
 			h.tx(537,253,"Hạt giống mùa "+SEASONS[season()],25,h.GOLD,0,h.serif)
@@ -404,7 +415,7 @@ func draw(h):
 				h.tx(737,y+27,quote(i),16,h.JADE)
 				h.button(1052,y,172,"Xây dựng","farm_build_"+str(i))
 			h.tx(537,578,"Nâng nhà tăng sản lượng. Đèn hoa thắp dọc lối vào nhà.",16)
-			h.tx(537,611,"Nhấn M tìm gỗ, đá và cỏ. Các điểm thu thập hồi vào ngày mới.",16,h.JADE)
+			h.tx(537,611,"Mở bản đồ tìm gỗ, đá và cỏ. Các điểm thu thập hồi vào ngày mới.",16,h.JADE)
 		2:
 			h.tx(532,246,"Bán 1 lấy xu   /   Đổi 3 lấy 1 Linh Thạch",18,h.GOLD)
 			var j=0
@@ -488,24 +499,28 @@ func deliver(g,n):
 	state.merit+=1
 	g.season.activity(g,"sect")
 	g.coins+=job[4]
+	g.receive_item("Xu",job[4])
 	g.cultivation.energy+=job[5]
 	if MEDICINE_BONUS.has(job[2]):
 		var gift=MEDICINE_BONUS[job[2]]
 		t.change(g,gift[0],gift[1])
+		g.receive_item(t.CARGO[gift[0]],gift[1])
 		t.log_entry(job[0],t.CARGO[gift[0]]+" ×%d"%gift[1])
-	if state.merit%5==0:g.cultivation.stones+=1
+	if state.merit%5==0:
+		g.cultivation.stones+=1
+		g.receive_item("Linh Thạch")
 	g.music.play("pick")
 	g.save_state()
 
 func journal_panel(h):
 	var g=h.g
 	var c=g.cultivation
-	h.draw_rect(Rect2(0,0,1440,810),Color("041725b5"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(125,63,1190,682),.69)
 	h.tx(173,124,"Sổ hành trình",36,h.GOLD,0,h.serif)
 	h.tx(1202,118,"%d Điểm kỹ năng   ·   %d công trạng"%[g.points,state.merit],18,h.JADE,2)
 	h.button(1223,87,52,"×","close")
-	h.box(170,158,366,531,.88,h.EDGE,Color("10343d"))
+	h.box(170,158,366,531,.88,h.EDGE,K.BASE)
 	h.tx(202,203,"Đường lập tông",24,h.GOLD,0,h.serif)
 	var milestones=[g.stage>=2,g.stage>=6,g.stage>=8,g.stage>=9,state.survey>=3 or g.stage>=10,c.realm>=5,g.stage>=10,g.stage>=11,state.sect,state.crew>=2,state.veins>0]
 	var active=milestones.find(false)
@@ -524,7 +539,7 @@ func journal_panel(h):
 		var owned=g.gear.treasury.count(g,row[2])
 		var done=int(state.orders.get(str(i),-1))==int(c.played/1800.)
 		var y=217+i*73
-		h.box(572,y,689,64,.9,Color("3a5f64"),Color("142f37"))
+		h.box(572,y,689,64,.9,K.LINE,K.CARD)
 		h.pack.tiles.resource_icon(h,Vector2(608,y+33),row[2],42)
 		h.tx(644,y+26,row[0],17,h.IVORY,0,h.bold)
 		h.tx(644,y+49,"%s  %d / %d"%[row[1],owned,row[3]],15,h.JADE)

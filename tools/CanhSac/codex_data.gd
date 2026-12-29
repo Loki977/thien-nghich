@@ -10,7 +10,7 @@ const Bag=preload("res://gear/inventory.gd")
 const Relics=preload("res://hero/relics.gd")
 const ROOT="res://tools/CanhSac/Pixel/"
 var tabs={"Quái thường":[],"Boss":[],"Nhân vật":[],"Linh thú":[],"Tọa kỵ":[],"Vật phẩm":[]}
-var crowd=ImageTexture.create_from_image(Image.load_from_file("res://tools/CanhSac/Cho/dan.png"))
+const Wardrobe=preload("res://hamlet/jade_costume.gd")
 var max_gate=read("data/cultivation").realms.size()*10+9
 var market_art=Shop.new(false)
 var tiles=preload("res://gear/tiles.gd").new()
@@ -79,7 +79,7 @@ func _init(lite=false):
 			var prefix=FileAccess.open(ROOT+file,FileAccess.READ).get_buffer(32).get_string_from_utf8()
 			if not prefix.begins_with('{"idle":') and not read("tools/CanhSac/Pixel/"+key).has("idle"):continue
 			add("Nhân vật",styles.get(key,key),"hero",key,"Atlas cũ / "+key)
-	for i in (crowd.get_height()/88/8)*4:
+	for i in 12:
 		add("Nhân vật","Dân làng %02d"%(i+1),"crowd",i,"Thôn Vân Khê · Chợ")
 	items()
 

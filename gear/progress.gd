@@ -36,7 +36,7 @@ func _init():
 
 # The two requirements are cumulative. Training ahead cannot bypass the story.
 const LESSONS=["","","Mở túi gấm","Cứu mẹ A Đào","Trừ tà Hỏa hồ","Luyện Khí · Nhận ấn Lyra","Trúc Cơ"]
-const GIFTS=["","","Chiêu cơ bản [Q] · Lướt [Shift]","L xem chiêu chủ lực","L xem chiêu phòng hộ [R]","Luyện Khí · L xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · L xem tuyệt kỹ"]
+const GIFTS=["","","Chiêu cơ bản [Q] · Lướt [Shift]","Võ học · Chiêu chủ lực","Võ học · Chiêu phòng hộ [R]","Luyện Khí · Võ học xem điều kiện học tuyệt kỹ","Ngự kiếm [Space] · Võ học xem tuyệt kỹ"]
 const TIERS=[2,3,4,5,2,2,3,4,2,3,3,4,2,3,3,4,4,5,2,3,3,4,3,4,4,5,5,6,3,4,5]
 const SPECIAL={100:2,101:4,114:3,115:5,300:2,301:4,302:3,303:5,304:2}
 var dormant={}
@@ -90,14 +90,19 @@ func reached(id):
 	if tier<requirement(id) or g.lv<min_level(id) or g.cultivation.realm<min_realm(id):return false
 	return not BOOK.has(id) or g.stage>=STORY[BOOK[id][2]]
 
-func weapon_ok(id):
+func weapon_ok(id,weapon=g.hero.weapon):
 	if g.story.dao==1:return true
-	if id in SPEAR:return g.hero.weapon==7
-	if id in SWORD or id in [400,401]:return g.hero.weapon==0
+	if id in SPEAR:return weapon==7
+	if id in SWORD or id in [400,401]:return weapon==0
 	return true
 
-func usable(id):
-	return permitted(id) and weapon_ok(id) and (id>=400 or kit.available(id))
+func usable(id,weapon=g.hero.weapon):
+	return permitted(id) and weapon_ok(id,weapon) and (id>=400 or kit.available(id))
+
+func active_bar(weapon):
+	var bar=[0,1,2,3]+slots.filter(func(id):return id>=0 and usable(id,weapon))
+	if stance>=0:bar.append(stance)
+	return bar
 
 func missing_parent(id):
 	var parents=g.path_arts.PARENTS if g.story.dao==1 else {101:100,115:114}
@@ -159,12 +164,14 @@ func open_arts():
 		if permitted(id) and (g.story.dao==1 or id not in SWORD or kit.types[0] in [0,kit.Vm.FIRST]) and not slots.has(id):slots[slots.find(-1)]=id
 	refresh()
 
-func starter():
+func starter(notify=false):
 	kit.set_worn(0,Vector2i(0,kit.pack(2,1)+2000*clampi(g.weapon-1,0,15)))
+	if notify:g.receive_item(treasury.item_name(g,kit.worn(0)))
 	kit.pet.count=1
 	for id in [2,4,8,11,12]:
-		treasury.grant(g,Vector2i(id,1),"Túi gấm",2 if id>10 else 1)
+		treasury.grant(g,Vector2i(id,1),"Túi gấm",2 if id>10 else 1,notify)
 	kit.journal.state.stones+=3
+	if notify:g.receive_item("Đá cường hóa",3)
 	open_arts()
 
 func refresh():
@@ -174,10 +181,9 @@ func refresh():
 	journey.level=g.lv
 	journey.coins=g.coins
 	journey.cleared=2 if g.stage>=2 else 0
-	kit.bars[0]=[0,1,2,3]+slots.filter(func(id): return id>=0 and usable(id))
-	if stance>=0: kit.bars[0].append(stance)
+	kit.bars[0]=active_bar(g.hero.weapon)
 	stats=calculate_stats()
-	g.hp=min(g.hp,stats.hp)
+	g.hp=min(g.hp,stats.hp*g.schools.matrix.bone_factor(g))
 	g.qi=min(g.qi,stats.mana)
 
 func calculate_stats():
@@ -248,9 +254,15 @@ func compare(it):
 	var old=kit.worn(dest)
 	var total=journey.total
 	var rating=journey.rating
+	var bar=kit.bars[0]
 	kit.set_worn(dest,it)
+	# Combat power includes usable skills. Preview the new weapon without changing the actor.
+	if dest==0:
+		var weapon=0 if it.x==kit.Vm.FIRST else it.x
+		kit.bars[0]=active_bar(weapon if it.y else -1)
 	var values=calculate_stats()
 	var delta=journey.total-total
+	kit.bars[0]=bar
 	kit.set_worn(dest,old)
 	journey.total=total
 	journey.rating=rating
@@ -293,6 +305,7 @@ func breakthrough_notice():
 	return g.initiation>=3 and not c.maximum() and c.energy>=c.cost() and c.missing_steps(g).is_empty()
 
 func quick_equip():
+	if g.schools.matrix.enabled and not can_change():return 0
 	var changed=0
 	for dest in 9:
 		if dest>=6 and not g.pet.owned():continue
@@ -406,8 +419,8 @@ func tick(dt):
 func resist(index):
 	return stats.resist[index]+(strength*50*g.incarnation.multiplier() if index<7 and potion==index+13 else 0)
 
-func cooldown_factor():
-	return journey.remaining(stats.haste,kit.canopy.cdr_cap)
+func cooldown_factor(extra_haste=0.):
+	return journey.remaining(stats.haste+extra_haste,kit.canopy.cdr_cap)
 
 const WEAPON_NAMES={100:"Trăng Khuyết",101:"Nhật Thực",114:"Thiên Thương Trấn Địa",115:"Bão Thương"}
 
@@ -453,6 +466,9 @@ static func base_spell(kit,id,rank):
 func cast(slot):
 	if g.incarnation.active():
 		g.incarnation.request(g,slot)
+		return
+	if g.schools.matrix.active(g):
+		g.cast_martial(slot)
 		return
 	if g.casting() or g.dash>0 or g.warp>=0 or g.warp_t>0 or g.panel!="" or g.hp<=0: return
 	var id=slots[slot]
@@ -556,6 +572,7 @@ func sets_open():
 	return feature("sets") and g.story.pos>g.story.index["3.5"]
 
 func can_change():
+	if g.schools.matrix.enabled and (g.schools.matrix.blocked(g) or g.schools.recent>0.):return false
 	if g.casting() or g.aiming!=null or g.warp>=0 or g.hp<=0 or g.dash>0:return false
 	if g.clock-g.path_arts.last_hit<5. or g.path_arts.events or g.path_arts.wings.active() or g.divine.active or g.arts.events or g.arts.pending>=0 or g.arts.shield>0 or guard>0:return false
 	if timers.max()>0. or g.cooldown[2]>0. or g.cooldown[1]>0. or g.sunder.cooldown>0. or g.formation.cooldown>0.:return false
@@ -574,7 +591,7 @@ func preset(index,save):
 			return
 		var row=presets[index]
 		if row.is_empty():
-			preset_note="Hãy gán chiêu trong L rồi lưu bộ này."
+			preset_note="Hãy gán chiêu trong Võ học rồi lưu bộ này."
 			return
 		var next=row.slots.map(func(value):return int(value))
 		var posture=int(row.stance)
@@ -597,7 +614,7 @@ func draw_presets(h):
 		h.button(605,117,202,"Thú · "+g.pet.ROLES[g.pet.role],"storyrole_0")
 		h.button(818,117,205,g.pet.ORDERS[g.pet.directive],"storyorder_0")
 	h.button(1035,117,185,"Về nhật ký","storysets_0")
-	h.tx(203,210,"Nhấn L để học và gán chiêu. Mỗi bộ lưu bốn ô và một tư thế.",19,h.JADE)
+	h.tx(203,210,"Mở Võ học để học và gán chiêu. Mỗi bộ lưu bốn ô và một tư thế.",19,h.JADE)
 	for i in 2:
 		var y=272+i*164
 		var row=presets[i]

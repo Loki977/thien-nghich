@@ -39,7 +39,7 @@ color_space=0
 
 [gui]
 
-theme/custom_font="res://hero/VT323-Regular.ttf"
+theme/custom_font="res://hero/WorkSans-Regular.ttf"
 
 [rendering]
 

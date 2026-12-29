@@ -138,7 +138,7 @@ func available(id,index):
 	if g.story.dao==1:return false
 	if g.knocked_down() or g.casting() or g.aiming!=null or solar or g.dash>0 or g.panel!="" or g.hp<=0 or g.warp>=0 or g.warp_t>0 or g.law.locked():return false
 	if not g.gear.permitted(id):
-		g.say("L · Học "+g.gear.art_name(id))
+		g.say("Võ học · Học "+g.gear.art_name(id))
 		return false
 	if not g.gear.usable(id) or (id!=26 and (index<0 or g.gear.slots[index]!=id)):
 		g.say("Hãy trang bị đúng vũ khí.")

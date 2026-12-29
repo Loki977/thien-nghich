@@ -40,6 +40,7 @@ static func impact(g,e,spec):
 	if spec.get("stun_time",0)>0:
 		e.wind=0.
 		e.stun=maxf(e.stun,spec.stun_time*ratio)
+		e.skill_stun_until=maxf(e.get("skill_stun_until",0.),g.clock+spec.stun_time*ratio)
 	if spec.has("knockback"):
 		var step=spec.knockback*ratio/6.
 		for i in 6:

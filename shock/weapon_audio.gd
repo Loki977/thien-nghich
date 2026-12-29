@@ -9,7 +9,8 @@ const MOUNT_STEPS=["clop","paw","stomp"]
 const LENGTH={"sword":.166,"spear":.205,"fist":.113,"flesh":.148,"metal":.29,
 	"stone":.193,"wood":.166,"ice":.235,"fire":.226,"bolt":.177,
 	"soil":.128,"paving":.116,"plank":.154,"snow":.164,"hoof":.162,
-	"wind":.36,"water":.32,"ember":.27,"rock":.31,"chime_edge":.28,"thrust":.17}
+	"wind":.36,"water":.32,"ember":.27,"rock":.31,"chime_edge":.28,"thrust":.17,
+	"temple":1.24,"pulse":.46}
 var rng=RandomNumberGenerator.new()
 var last={}
 
@@ -113,6 +114,13 @@ func sample(cue,variant):
 			var thump=sin(TAU*ratio*(96.*t+2.6*(1.-exp(-85.*t))))*exp(-29.*t)
 			var a=t*TAU*ratio
 			match cue:
+				"temple":
+					v=.48*thump+.18*strike+(sin(164.*a)+.48*sin(165.8*a))*exp(-2.8*t)
+					v+=(.59*sin(408.*a)+.37*sin(635.*a)+.24*sin(972.*a))*exp(-6.*t)
+					v+=.26*sin(1580.*a)*exp(-21.*t)
+				"pulse":
+					v=thump
+					if t>.17:v+=.7*sin(TAU*76.*(t-.17))*exp(-19.*(t-.17))
 				"water":
 					v=body*1.64*sin(PI*u)+.28*hiss*exp(-10.*t)
 					for j in 3:

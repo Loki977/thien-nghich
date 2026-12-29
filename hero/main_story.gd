@@ -1,4 +1,6 @@
 extends RefCounted
+
+const K=preload("res://hero/khoi_am.gd")
 const CHAPTERS=["Phàm nhân","Nhập tông môn","Trúc Cơ","Kim Đan","Nguyên Anh","Hóa Thần"]
 const PATHS=["Tu Tiên","Tu Thần"]
 const GIFTS=["Công +12%","Thuật +12%"]
@@ -155,8 +157,12 @@ func sync(g):
 			var gain=r.chapter*120
 			g.cultivation.energy+=gain
 			g.cultivation.stones+=r.chapter
+			g.receive_item("Linh Thạch",r.chapter)
 			last="%s   +%d linh khí   +%d Linh Thạch"%[r.id,gain,r.chapter]
-			if r.id in ["5.3","5.5","5.7"]:g.cultivation.gather+=2
+			if r.id in ["5.3","5.5","5.7"]:
+				g.cultivation.gather+=2
+				g.receive_item("Mảnh Cổ Ngọc")
+				g.receive_item("Tụ Khí Đan",2)
 			if r.id=="6.7":
 				g.gear.treasury.grant(g,Vector2i(2 if ending==0 else 0,g.gear.kit.pack(7,g.lv)),ENDS[ending])
 				last=ENDS[ending]+"   ·   Nhận trang bị Thần phẩm"
@@ -172,7 +178,7 @@ func tick(g,dt):
 	var previous=step
 	sync(g)
 	if pos!=before or step!=previous:
-		if kind()=="dao":g.say("Cổ Ngọc thức tỉnh · F3 chọn đạo tu hành")
+		if kind()=="dao":g.say("Cổ Ngọc thức tỉnh · Vào Nhật ký chọn đạo tu hành")
 		g.save_state()
 	if enemy==null and ((kind()=="duel" and g.z.id==amount()) or (challenge and g.z.field_id==2)):
 		var r=rows[pos] if not challenge else {"skin":13 if ending==1 else 14,"id":"after","chapter":6,"foe":opponent()}
@@ -270,6 +276,7 @@ func defeated(g,e):
 			if current>reward_week:
 				reward_week=current
 				g.cultivation.stones+=10
+				g.receive_item("Linh Thạch",10)
 				last+=" · +10 Linh Thạch tuần"
 			else:last+=" · Đã nhận thưởng tuần"
 			g.say(last)
@@ -282,22 +289,22 @@ func text_for(g,s):
 	var n=s[1]
 	if k.begins_with("kill"):return "Hạ "+g.z.PEOPLE[int(k.substr(4))]+" ×%d"%n
 	match k:
-		"stage":return {1:"Nhận túi của Tạ Vân",2:"B · Mở túi gấm",3:"Gặp A Đào xin giống",4:"E · Gieo một luống",5:"E · Hái cây đã chín",6:"Giao thuốc cho A Đào",8:"Hạ 4 Hỏa hồ",9:"Nhận ấn từ Lyra",10:"Hạ Dực Vệ tại Trúc Lâm",11:"Gặp Tạ Vân nhận Đạo Ấn"}[n]
-		"init":return ["","Trắc linh căn","Học Ngũ Hành Luyện Khí Quyết","N · Dẫn khí · "+g.cultivation.breath_span(),"","U · Luyện Hồi Xuân Đan"][n]
-		"realm":return "U · Đạt "+g.cultivation.data.realms[n-1].name_vi.get_slice(" (",0)
+		"stage":return {1:"Nhận túi của Tạ Vân",2:"Mở túi gấm"+g.shortcuts.hint("bag"),3:"Gặp A Đào xin giống",4:"E · Gieo một luống",5:"E · Hái cây đã chín",6:"Giao thuốc cho A Đào",8:"Hạ 4 Hỏa hồ",9:"Nhận ấn từ Lyra",10:"Hạ Dực Vệ tại Trúc Lâm",11:"Gặp Tạ Vân nhận Đạo Ấn"}[n]
+		"init":return ["","Trắc linh căn","Học Ngũ Hành Luyện Khí Quyết","Dẫn khí · "+g.cultivation.breath_span()+g.shortcuts.hint("meditate"),"","Tu luyện · Luyện Hồi Xuân Đan"][n]
+		"realm":return "Tu luyện · Đạt "+g.cultivation.data.realms[n-1].name_vi.get_slice(" (",0)
 		"survey":return g.estate.SURVEY[n-1][3]
 		"talk":return "Gặp "+g.z.PEOPLE[n]
 		"fly":return "Space · Bay ở "+g.z.NAMES[n]
 		"pet_order":return "Z/X · Chọn điểm ra chiêu" if g.gear.feature("pet") else "Đạt cấp 5 để gọi linh thú"
-		"ride":return "Y · Cưỡi lộc ở Kim Diệp" if g.gear.feature("mount") else "Đạt cấp 10 để cưỡi thú"
-		"sit":return "N · Thiền %d giây"%n
+		"ride":return "Cưỡi lộc ở Kim Diệp"+g.shortcuts.hint("mount") if g.gear.feature("mount") else "Đạt cấp 10 để cưỡi thú"
+		"sit":return "Thiền %d giây"%n+g.shortcuts.hint("meditate")
 		"skill":return "Q · %s ×%d"%[("Thần Vực" if wave_path()==1 else "Thánh Triệu") if dao==1 else ("Xuyên hàng" if wave_path()==0 else "Dùng kiếm khí"),n]
 		"herb":return "E · Hái Linh Thảo ×%d"%n
-		"brew":return "U · Luyện Tụ Khí Đan ×%d"%n
-		"heal":return "U · Hồi Xuân Đan ×%d mẻ"%n
+		"brew":return "Tu luyện · Luyện Tụ Khí Đan ×%d"%n
+		"heal":return "Tu luyện · Hồi Xuân Đan ×%d mẻ"%n
 		"cache":return "E · Rương ẩn "+g.z.NAMES[n]
 		"duel":return "Hạ "+rows[selected].foe
-	return {"fox":"Hạ hai Hỏa hồ","layer":"Luyện Khí tầng 13","foundation":"U · Luyện Trúc Cơ Đan","dao":"F3 · Chọn đạo tu hành","end":"F3 · Định đoạt Cổ Ngọc","harvest":"I · Thu hoạch một vụ","sect":"I · Dựng sơn môn","crew":"I · Mời hai đồng môn","raid":"Phá hai ấn ở Trúc Lâm","dragon":"C · Hóa hình linh thú","boss":"Hạ Huyền Quy Hai Đầu"}.get(k,k)
+	return {"fox":"Hạ hai Hỏa hồ","layer":"Luyện Khí tầng 13","foundation":"Tu luyện · Luyện Trúc Cơ Đan","dao":"Nhật ký · Chọn đạo tu hành","end":"Nhật ký · Định đoạt Cổ Ngọc","harvest":"Gia viên · Thu hoạch một vụ","sect":"Gia viên · Dựng sơn môn","crew":"Gia viên · Mời hai đồng môn","raid":"Phá hai ấn ở Trúc Lâm","dragon":"C · Hóa hình linh thú","boss":"Hạ Huyền Quy Hai Đầu"}.get(k,k)
 
 func active(g):
 	return challenge or pos<rows.size() and (kind() in ["dao","pet_order"] or g.stage==11)
@@ -338,7 +345,7 @@ func goal(g):
 func guide(g):
 	if g.airborne() and kind() not in ["fly","dao","end"]:
 		g.flight_level=0
-		g.say("Hạ kiếm · Nhấn G khi chạm đất")
+		g.say("Hạ kiếm · Theo nhiệm vụ khi chạm đất"+g.shortcuts.hint("guide"))
 		return
 	var dest=zone(g)
 	if dest>=0 and dest!=g.z.field_id:
@@ -408,7 +415,7 @@ func command(g,id):
 			g.menu("")
 			g.save_state()
 			if g.z.field_id!=2:g.travel(2)
-			else:g.say("G · Tìm "+opponent())
+			else:g.say("Tìm "+opponent()+g.shortcuts.hint("guide"))
 		"jobs":jobs=not jobs
 		"row":selected=clampi(n,0,rows.size()-1)
 		"page":
@@ -477,7 +484,7 @@ func draw(h):
 		g.estate.journal_panel(h)
 		h.button(544,89,222,"Về chính tuyến","storyjobs_0",true)
 		return
-	h.draw_rect(Rect2(0,0,1440,810),Color("020914ce"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(94,52,1252,710),.69)
 	h.tx(139,110,"Cổ Ngọc  ·  Chính tuyến",32,h.GOLD,0,h.serif)
 	if g.gear.sets_open():h.button(586,76,192,"Bộ chiêu","storysets_1")
@@ -494,12 +501,12 @@ func draw(h):
 		if rows[i].chapter!=r.chapter:continue
 		var box=Rect2(143,y-28,354,42)
 		var hover=h.add(box,"storyrow_"+str(i))
-		if i==selected or hover:h.draw_rect(box,Color("21474c"))
-		var color=h.JADE if i<pos else (h.GOLD if i==pos else Color("899ba6"))
+		if i==selected or hover:h.draw_rect(box,K.LIT)
+		var color=h.JADE if i<pos else (h.GOLD if i==pos else K.DIM)
 		h.diamond(162,y-6,6,color)
 		h.tx(180,y,rows[i].id+"   "+rows[i].title,17,color)
 		y+=47
-	h.box(529,201,778,493,.96,h.EDGE,Color("0e252e"))
+	h.box(529,201,778,493,.96,h.EDGE,K.BASE)
 	h.tx(565,249,r.title,28,h.GOLD,0,h.serif)
 	h.tx(1272,246,"Đã hoàn thành" if selected<pos else ("Đang thực hiện" if selected==pos else ("Phiên thử" if g.customizer.all_features else "Cần hoàn thành "+rows[selected-1].id)),16,h.JADE,2)
 	if selected>pos and not g.customizer.all_features:
@@ -548,7 +555,7 @@ func draw(h):
 		var other=1-dao
 		h.button(565,602,310,("Xác nhận đổi · "+GIFTS[other] if pending==other else "Đổi sang "+PATHS[other]),"storyswitch_"+str(other),true,50)
 		h.tx(900,634,"Một lần · đến hết 3.5",16,h.GOLD)
-	elif selected==pos and not kind() in ["dao","end"]:h.button(565,602,276,"Theo nhiệm vụ   [G]","track_story",true,50)
+	elif selected==pos and not kind() in ["dao","end"]:h.button(565,602,276,"Theo nhiệm vụ"+g.shortcuts.hint("guide"),"track_story",true,50)
 	elif ending>=0 and selected==rows.size()-1:
 		if not challenge:
 			h.button(565,589,335,"Hồi ức · "+opponent(),"storyafter_0",true)

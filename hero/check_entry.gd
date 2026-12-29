@@ -14,8 +14,12 @@ func run():
 	gate.toggle_sound()
 	assert(not gate.score.muted)
 	if DisplayServer.get_name()!="headless":assert(gate.score.voices[gate.score.active].playing)
-	assert(gate.buttons[0].get_theme_font("font").antialiasing==TextServer.FONT_ANTIALIASING_NONE)
+	await shot("welcome")
+	assert(gate.buttons[0].get_theme_font("font")==gate.K.strong())
+	assert(gate.buttons[0].get_theme_color("font_color")==gate.K.DARK)
 	gate.buttons[0].pressed.emit()
+	assert(gate.username.get_theme_font("font")==gate.K.body())
+	await shot("login")
 	gate.username.text="test"
 	gate.remember.button_pressed=true
 	gate.password.text="wrong"
@@ -49,6 +53,7 @@ func run():
 	assert(fallback.screen=="login" and not fallback.account and not FileAccess.file_exists(gate.ticket))
 	fallback.queue_free()
 	gate.buttons[1].pressed.emit()
+	await shot("registration")
 	gate.username.text="test"
 	gate.password.text="123"
 	gate.repeat_password.text="123"
@@ -86,6 +91,7 @@ func run():
 	gate.password.text="123"
 	gate.remember.button_pressed=true
 	await gate.submit()
+	await shot("servers")
 	gate.buttons[2].pressed.emit()
 	assert(gate.selected==2)
 	assert(gate.page==1 and gate.score.current==1)
@@ -97,6 +103,7 @@ func run():
 	assert(gate.heading==0 and gate.puppet.model.direction.is_equal_approx(Vector2.DOWN))
 	gate.pick(1)
 	gate.field.text="Tuyết Nhi"
+	await shot("character")
 	var slot_path=gate.path_for(2)
 	await gate.enter()
 	var g=current_scene
@@ -147,7 +154,7 @@ func run():
 	for n in [1,31,61,91,121]:
 		assert(g.titles.level_ink(n)==g.titles.level_ink(n+29))
 		assert(g.titles.level_ink(n)!=g.titles.level_ink(n+30))
-	assert(g.ui.font==load("res://hero/VT323-Regular.ttf"))
+	assert(g.ui.font==load("res://hero/WorkSans-Regular.ttf"))
 	var old=kit.worn(0)
 	var best=Vector2i(0,kit.pack(5,1))
 	var locked=Vector2i(0,kit.pack(6,50))

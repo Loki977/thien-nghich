@@ -40,7 +40,7 @@ func reason(g):
 	if g.lv==g.season.cap(g) and g.xp>=g.need()*3/2:return "EXP đã đầy · Đột phá trước khi vào"
 	var d=ledger(g)
 	if d.used>=2:return "Đã hết lượt hôm nay"
-	if bottle>0 and d.stock[bottle]<1:return "Thiếu bình · F7 → Đan Phường"
+	if bottle>0 and d.stock[bottle]<1:return "Thiếu bình · Cửa hàng → Đan Phường"
 	if g.warp>=0 or g.warp_t>0 or g.hp<=0 or g.casting() or g.trial.active or g.law.locked():return "Chưa thể vào lúc này"
 	return ""
 
@@ -48,6 +48,14 @@ func reward(g):
 	# Lock the budget at entry. Reducing difficulty cannot increase income.
 	var gap=maxi(0,mini(g.cultivation.realm,14)-tier)
 	return roundi(g.need()*.12*RATE[bottle]/(10.*(1+gap)))
+
+func open(g):
+	if active or g.casting() or g.knocked_down() or g.warp>=0:return
+	tier=clampi(g.cultivation.realm,5,14)
+	bottle=0
+	daily.page="overview"
+	note=""
+	g.menu("exp_rift")
 
 func command(g,action):
 	if active:
@@ -57,7 +65,7 @@ func command(g,action):
 		return
 	if g.panel!="exp_rift":return
 	note=""
-	if action in ["exp","runs","day","event","bonds","mail"]:
+	if action in daily.PAGES:
 		daily.page=action
 		return
 	if daily.page=="bonds" and action.begins_with("quest_"):
@@ -217,9 +225,9 @@ func finish(g,title):
 		if waves==daily.RUNS[run].waves and g.foes.is_empty() and seals.is_empty() and left>0 and title=="Hoàn thành":
 			var d=daily.state(g)
 			daily.complete(d,run,left,plants(),g)
-			var quest=daily.Affinity.finish(daily,d,run,plants())
-			note="3 sao · Đã mở quét nhanh · Quà trong thư" if not quest else "3 sao · Hoàn thành "+quest+" · Quà trong thư"
-			if not g.save_state():note="Quà trong thư · Chưa lưu được, hãy lưu lại"
+			var quest=daily.Affinity.finish(g,d,run,plants())
+			note="3 sao · Đã mở quét nhanh · Đã nhận thưởng" if not quest else "3 sao · Hoàn thành "+quest+" · Đã nhận thưởng"
+			if not g.save_state():note="Đã nhận thưởng · Chưa lưu được, hãy lưu lại"
 		g.change_zone(origin)
 		g.customizer.receive(daily.RUNS[run].name+" · "+note)
 		run=""

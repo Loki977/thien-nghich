@@ -79,21 +79,24 @@ func simulate(g,t,roll):
 			for n in spec.limit:
 				daily.enter(g,true)
 				check(d.used.get(run,0)==n+1,["sweep",run,g.lv,daily.reason(g,d)])
+		var award=0
 		for i in 30:
 			var e={"k":4,"elite":i<5,"p":g.p,"realm":t+4,"stock_loot":true}
 			g.coins+=roundi(25*g.season.fatigue()[1]*.0025*(1+k.coin_bonus()))
+			var previous=g.coins
 			daily.defeated(g,e)
+			award+=g.coins-previous
 			if i==5:
-				var award=d.mail.get("Truy nã",{}).get("coins",0)
+				# The first two sect rounds also pay directly, starting at level 15.
+				if g.lv>=15:award-=15
 				check(award==5*daily.bounty(g,t+4) and daily.bounty(g,5)==0,"bounty")
-				if "baseline" in OS.get_cmdline_user_args() and award:d.mail["Truy nã"].erase("coins")
+				if "baseline" in OS.get_cmdline_user_args():g.coins-=award
 			var drops=[]
 			w.drops(g,e,drops)
 			tr.field_roll(g,e,drops,-1,tr.FIELD_RATES[1])
 			for row in drops:
 				if row[0] is Array:g.coins+=k.sale_price(Vector2i(row[0][0],row[0][1]))
 				else:w.stock[row[0]]=w.count(row[0])+row[1]
-		daily.act(g,"collect")
 		for kind in 2:
 			for i in 6:
 				var key=w.next_key(t,kind)

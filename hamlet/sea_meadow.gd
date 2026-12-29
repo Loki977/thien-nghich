@@ -292,6 +292,8 @@ func handle(event):
 			return true
 	return panel.visible and event is InputEventMouse and panel.get_global_rect().has_point(panel.get_canvas_transform().affine_inverse()*event.position)
 
+const K=preload("res://hero/khoi_am.gd")
+
 func controls(v,place=""):
 	lens=ColorRect.new()
 	lens.top_level=true
@@ -308,11 +310,7 @@ func controls(v,place=""):
 	panel.position=Vector2(1084,316)
 	panel.custom_minimum_size.x=328
 	ui.add_child(panel)
-	var style=StyleBoxFlat.new()
-	style.bg_color=Color("102428f5")
-	style.border_color=Color("ccaf72")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(10)
+	var style=K.style(Color(K.BASE,.98),K.BRASS,12,2)
 	style.set_content_margin_all(18)
 	panel.add_theme_stylebox_override("panel",style)
 	var box=VBoxContainer.new()
@@ -320,8 +318,10 @@ func controls(v,place=""):
 	panel.add_child(box)
 	var title=Label.new()
 	title.text=(place if place else ("NGỌC KINH" if city else "VỌNG HẢI"))+"    ·    F10 để đóng"
-	title.modulate=Color("ffda93")
-	title.add_theme_font_size_override("font_size",23)
+	title.modulate=K.GOLD
+	title.add_theme_font_override("font",K.title())
+	title.add_theme_font_size_override("font_size",K.fitted(K.title(),title.text,20,290)[1])
+	title.clip_text=true
 	box.add_child(title)
 	mode=Button.new()
 	mode.text="Đồ họa  ·  Cao" if quality else "Đồ họa  ·  Thấp"
@@ -329,6 +329,9 @@ func controls(v,place=""):
 		quality=not quality
 		mode.text="Đồ họa  ·  Cao" if quality else "Đồ họa  ·  Thấp"
 		apply())
+	mode.custom_minimum_size=Vector2(292,40)
+	mode.size=mode.custom_minimum_size
+	K.native_button(mode,false,17)
 	box.add_child(mode)
 	slider(box,"Mật độ cỏ",density*100.,0.,100.,func(x):density=x*.01;apply())
 	slider(box,"Sức gió",wind*100.,0.,200.,func(x):wind=x*.01;apply())
@@ -336,12 +339,16 @@ func controls(v,place=""):
 
 func slider(box,title,value,lo,hi,callback):
 	var label=Label.new()
-	label.add_theme_font_size_override("font_size",20)
+	label.add_theme_font_override("font",K.body())
+	label.add_theme_color_override("font_color",K.TEXT)
+	label.add_theme_font_size_override("font_size",17)
 	box.add_child(label)
 	var control=HSlider.new()
 	control.min_value=lo
 	control.max_value=hi
 	control.value=value
+	control.add_theme_stylebox_override("slider",K.style(K.DEEP,K.LINE,4))
+	for key in ["grabber_area","grabber_area_highlight"]:control.add_theme_stylebox_override(key,K.style(K.ACTION,K.SELECT,4))
 	box.add_child(control)
 	var update=func(x):
 		var text="%d%%"%x if lo==0. else ("Theo game" if x<0. else "%02d:00"%x)

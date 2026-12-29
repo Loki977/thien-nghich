@@ -58,7 +58,7 @@ func labels(h,taken):
 		var r=sign_rect(g,i)
 		if not Rect2(0,0,1440,810).intersects(r):continue
 		taken.append(r)
-		h.box(r.position.x,r.position.y,172,34,.94,h.GOLD,Color("47252a"))
+		h.box(r.position.x,r.position.y,172,34,.94,h.GOLD,h.INK)
 		h.tx(r.get_center().x,r.position.y+23,"Bến thuyền hoa",18,h.GOLD if r.has_point(h.over) else h.IVORY,1,h.bold)
 
 func click(g,at,sign_only=false):
@@ -114,6 +114,6 @@ func handle(g,event):
 func paint(h):
 	if hidden:return
 	h.box(36,727,469,47,.87,h.EDGE)
-	h.tx(270,758,"Hoa Đăng   ·   Cuộn để thu phóng   ·   F4 Ẩn giao diện",17,h.IVORY,1,h.bold)
+	h.fit(270,758,"Hoa Đăng   ·   Cuộn để thu phóng   ·   F4 Ẩn giao diện",445,17,h.IVORY,1,h.bold)
 	h.box(1190,723,212,55,.95,h.GOLD if RETURN.has_point(h.over) else h.EDGE)
 	h.tx(1296,758,"Đang về bến" if leaving else "Về bến   [E]",22,h.GOLD,1,h.bold)

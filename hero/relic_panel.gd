@@ -1,15 +1,17 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 var selected=7
 var pending=""
 var note=""
 var field
 var book=3
 var attribute_tab=0
-const GOLD=Color("ffda8b")
-const JADE=Color("88f4d4")
-const PALE=Color("e3eff9")
-const DIM=Color("99b4c8")
+const GOLD=K.GOLD
+const JADE=K.SPD
+const PALE=K.TEXT
+const DIM=K.DIM
 
 func editing():
 	return is_instance_valid(field) and field.visible
@@ -54,8 +56,7 @@ func act(g,id):
 				field.size=Vector2(410,52)
 				field.max_length=14
 				field.placeholder_text="Tên mới · 2 đến 14 ký tự"
-				field.add_theme_font_override("font",g.ui.bold)
-				field.add_theme_font_size_override("font_size",21)
+				g.ui.K.native_edit(field,21)
 				field.text_submitted.connect(func(value):note=rename(g,value))
 				g.ui.add_child(field)
 			field.text=""
@@ -88,9 +89,9 @@ func draw(h):
 	var shop=g.boutique.shop
 	var m=shop.state(g)
 	var profile=g.panel=="profile"
-	h.draw_rect(Rect2(0,0,1440,810),Color("02081acc"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(74,45,1292,720))
-	h.draw_rect(Rect2(82,53,1276,73),Color("0a19356a"))
+	h.draw_rect(Rect2(82,53,1276,73),Color(K.LIT,.42))
 	h.tx(117,107,"Nhân vật" if profile else "Pháp khí",33,GOLD,0,h.serif)
 	h.tx(712,100,"%d Xu      ·      %d Ngọc      ·      %d Vàng"%[g.coins,m.jade,m.gold],20,PALE,1,h.bold)
 	h.button(1038,70,180,"Pháp khí" if profile else "Hồ sơ","artifacts" if profile else "profile",true)
@@ -105,13 +106,13 @@ func draw(h):
 	if profile and not editing():
 		if note:h.tx(119,726,note,18,JADE)
 		else:
-			h.button(115,698,215,"Hành trang   [B]","bag",false,39)
-			h.button(342,698,215,"Võ học   [L]","arts",false,39)
+			h.button(115,698,215,"Hành trang"+h.g.shortcuts.hint("bag"),"bag",false,39)
+			h.button(342,698,215,"Võ học"+h.g.shortcuts.hint("arts"),"arts",false,39)
 			h.button(569,698,210,"Tu luyện","cultivation",false,39)
-		h.button(791,698,246,"Danh hiệu   [F5]","titles",false,39)
-		h.button(1049,698,274,"Cửa hàng   [F7]","boutique",false,39)
+		h.button(791,698,246,"Danh hiệu"+h.g.shortcuts.hint("titles"),"titles",false,39)
+		h.button(1049,698,274,"Cửa hàng"+h.g.shortcuts.hint("boutique"),"boutique",false,39)
 		return
-	h.tx(119,726,note if note else "Thẻ đổi tên   × %d"%m.cards,18,JADE)
+	h.fit(119,726,note if note else "Thẻ đổi tên   × %d"%m.cards,517,18,JADE)
 	buy(h,652,698,240,"Thẻ đổi tên · 50 Ngọc","card")
 	buy(h,903,698,225,"Thẻ · 25 Vàng","premium")
 	h.button(1142,698,181,"Cửa hàng","boutique",false,39)
@@ -120,10 +121,10 @@ func profile_page(h,m):
 	var g=h.g
 	var d=g.relics.state(g)
 	var vip=mini(10,int(m.spent/100))
-	h.box(503,138,826,525,.90,Color("94b5cb"),Color("10243b"))
-	h.tx(293,173,g.hero_name(),34,GOLD,1,h.bold)
-	h.tx(293,202,"Cấp %d   ·   %s"%[g.lv,g.cultivation.title()],15 if g.cultivation.title().length()>24 else 22,PALE,1)
-	var center=Vector2(293,481)
+	h.box(503,138,826,525,.90,K.LINE,K.BASE)
+	h.fit(293,173,g.hero_name(),334,34,GOLD,1,h.serif)
+	h.fit(293,202,"Cấp %d   ·   %s"%[g.lv,g.cultivation.title()],334,21,PALE,1)
+	var center=Vector2(293,463)
 	for radius in [129,117,88]:
 		h.draw_set_transform(center,0.,Vector2(1,.21))
 		h.draw_circle(Vector2.ZERO,radius,Color("a2ffff23"))
@@ -132,8 +133,8 @@ func profile_page(h,m):
 	h.pack.view=h
 	h.pack.g=g
 	h.pack.k=g.gear.kit
-	h.pack.preview_unit(Rect2(136,214,314,314),false,false)
-	h.tx(293,540,"Lực chiến   %d"%g.gear.journey.total,30,GOLD,1)
+	h.pack.preview_unit(Rect2(148,211,290,290),false,false)
+	h.fit(293,540,"Lực chiến   "+h.format_power(g.gear.journey.total),368,30,GOLD,1)
 	h.tx(293,570,"Nhân tộc   ·   "+g.cultivation.data.realms[g.cultivation.realm-1].world_tier,19,PALE,1)
 	g.herbalist.meter(h,153,595,280)
 	h.button(124,623,158,"Đổi tên ×%d"%m.cards,"relic_rename",false,37)
@@ -187,8 +188,8 @@ func attributes(h):
 		var r=Rect2(529+i*152,211,146 if i==0 else 224,40)
 		var hover=h.add(r,"relic_attributes/"+str(i))
 		var active=attribute_tab==i
-		if active or hover:h.draw_rect(r,Color("8cecd414" if active else "ffffff0c"))
-		h.draw_rect(Rect2(r.position.x,249,r.size.x,2),JADE if active else Color("45617a"))
+		if active or hover:h.draw_rect(r,Color("eac18d26" if active else "ffffff0c"))
+		h.draw_rect(Rect2(r.position.x,249,r.size.x,2),JADE if active else K.LINE)
 		h.tx(r.get_center().x,237,["Chiến đấu","Tu luyện và Ngũ hành"][i],18,JADE if active else PALE,1,h.bold)
 	h.tx(932,235,"Tu vi",19,GOLD)
 	h.tx(1296,235,"Viên mãn" if g.lv>=g.season.MAX_LEVEL else "%d / %d"%[g.xp,g.need()],18,PALE,2)
@@ -216,13 +217,24 @@ func attributes(h):
 func display_stat(value,ratio=false):
 	return String.num(value*100. if ratio else value,2).trim_suffix(".0").replace(".",",")+("%" if ratio else "")
 
+const STAT_COLORS={
+	"Sinh lực":K.HP,"Hồi máu / giây":K.HP,"Tăng sinh lực":K.HP,"Hút máu":K.HP,
+	"Linh lực":K.MP,"Hồi linh / giây":K.MP,"Tăng linh lực":K.MP,"Pháp công":K.MP,
+	"Tấn công":K.ATK,"Xuyên giáp":K.ATK,"Chính xác":K.ATK,"Sức mạnh Ngũ hành":K.ATK,
+	"Phòng thủ":K.DEF,"Giảm sát thương":K.DEF,"Kháng khống chế":K.DEF,
+	"Tỷ lệ bạo kích":K.CRIT,"Kháng bạo kích":K.CRIT,"Sát thương bạo kích":K.CRIT,"Giảm sát thương bạo kích":K.CRIT,
+	"Tốc độ di chuyển":K.SPD,"Né tránh":K.SPD,"Tốc độ liên kích":K.SPD,"Tốc độ thi triển":K.SPD,"Giảm hồi chiêu":K.SPD}
+
 func attribute_rows(h,top,rows,ratio=true,step=28):
 	for i in rows.size():
 		var x=530+(i%2)*392
 		var y=top+(i/2)*step
-		if i%4<2:h.draw_rect(Rect2(x,y-21,375,27),Color("afdaff10"))
-		h.tx(x+10,y,rows[i][0],19,PALE)
-		h.tx(x+364,y,display_stat(rows[i][1],ratio),19,JADE if ratio else GOLD,2)
+		if i%4<2:h.draw_rect(Rect2(x,y-21,375,27),Color(K.BRASS,.07))
+		var label=rows[i][0]
+		var value=display_stat(rows[i][1],ratio)
+		var width=minf(127.,h.bold.get_string_size(value,0,-1,h.text_size(19)).x)
+		h.fit(x+10,y,label,344-width,19,PALE)
+		h.fit(x+364,y,value,128,19,STAT_COLORS.get(label,K.XP),2,h.bold)
 
 func training_attributes(h):
 	var g=h.g
@@ -240,17 +252,17 @@ func training_attributes(h):
 		["Tăng chỉ số từ linh căn",c.factor(c.STATS,c.root_grade)-1.],["Tăng tốc từ linh căn",c.root_rate()-1.]],true,34)
 	h.tx(534,465,"Ngũ hành và kháng hệ",20,GOLD,0,h.bold)
 	h.tx(1296,465,"Mộc hồi chiêu nhanh hơn, các phép khác tăng sát thương.",16,DIM,2)
-	h.draw_rect(Rect2(530,543,767,36),Color("afdaff10"))
+	h.draw_rect(Rect2(530,543,767,36),Color(K.BRASS,.07))
 	h.tx(540,567,"Phép",18,PALE)
 	h.tx(540,614,"Kháng",18,PALE)
 	for i in 8:
 		var x=656+i*85
 		var tint=Color(h.pack.hues[i])
 		h.diamond(x,493,7,tint)
-		h.diamond(x,493,3,Color("182d46"))
+		h.diamond(x,493,3,K.CARD)
 		h.tx(x,527,h.pack.elements[i],18,tint,1,h.bold)
 		h.tx(x,567,display_stat(c.element_bonus(g,i),true) if i<5 else "—",17,JADE if i<5 else DIM,1)
-		h.tx(x,614,display_stat(g.gear.resist(i))+"%",17,PALE,1)
+		h.fit(x,614,display_stat(g.gear.resist(i))+"%",78,17,tint,1,h.bold)
 
 func collection(h):
 	var g=h.g
@@ -259,7 +271,7 @@ func collection(h):
 	var t=Time.get_ticks_msec()*.001
 	var a=r.LIST[selected]
 	var col=Color(a[1])
-	h.box(101,130,628,536,.8,Color("809cb8"),Color("132a43"))
+	h.box(101,130,628,536,.8,K.LINE,K.CARD)
 	h.tx(115,159,"ĐỒ GIÁM   /   18 PHÁP KHÍ",19,GOLD,0,h.bold)
 	h.button(523,137,194,"Hiện pháp khí" if d.get("hidden",false) else "Ẩn pháp khí","relic_hide",false,34)
 	for j in 18:
@@ -280,7 +292,7 @@ func collection(h):
 	h.tx(115,607,"Nhiệm vụ Song Khí   ·   Kim Đan   ·   Hạ boss ngoài trời  %d / 3"%mini(3,d.boss),17,JADE)
 	if not d.second:h.button(112,619,604,"Nhận ô thứ hai","relic_second",g.cultivation.realm>=7 and d.boss>=3,39)
 	else:h.tx(115,647,"Đã mở hai ô · Mỗi pháp khí chỉ có thể đặt ở một ô.",16,DIM)
-	h.box(743,137,584,522,.87,col.darkened(.22),Color("132944"))
+	h.box(743,137,584,522,.87,col.darkened(.22),K.CARD)
 	var p=Vector2(850,330)
 	for j in range(10,0,-1):h.draw_circle(p,10*j,Color(col,.022))
 	h.draw_set_transform(p+Vector2(0,105),0.,Vector2(1,.22))

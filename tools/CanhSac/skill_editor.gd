@@ -19,9 +19,12 @@ func open(view):
 	host=view
 	color=Color("08151f")
 	host.label("KỸ NĂNG",30,16,260,52,26,host.GOLD,self)
-	host.btn("Vân Trì",30,84,150,choose.bind("main"),self)
-	host.btn("Linh thú",188,84,152,choose.bind("pet"),self)
+	host.btn("Vân Trì",30,84,98,choose.bind("main"),self)
+	host.btn("Linh thú",134,84,101,choose.bind("pet"),self)
+	host.btn("Vũ khí",241,84,99,choose.bind("matrix"),self)
 	host.place(list,30,140,310,638,self)
+	list.fixed_icon_size=Vector2i(30,30)
+	list.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	list.add_theme_constant_override("v_separation",9)
 	list.item_selected.connect(select_skill)
 	title=host.label("",378,16,700,52,24,host.GOLD,self)
@@ -45,7 +48,11 @@ func choose(owner):
 		var info=book.skills[key]
 		if info.owner==owner:
 			var index=list.add_item(info.title)
+			if owner=="matrix":list.set_item_icon(index,preload("res://gear/matrix_icons.gd").icon(key.get_slice("/",2)))
 			list.set_item_metadata(index,key)
+	if list.item_count==0:
+		status.text=book.matrix.error
+		return
 	list.select(0)
 	select_skill(0)
 
@@ -77,7 +84,7 @@ func refresh(reset=false):
 		var x=(fields.size()%2)*525
 		var y=54+floori(fields.size()/2.)*61
 		var value=patch.get(k,base[k])
-		host.label(book.LABEL[k],x,y,238,33,16,host.GOLD if patch.has(k) else host.PALE,form)
+		host.label(book.LABEL.get(k,book.MATRIX_LABEL.get(k)),x,y,238,33,16,host.GOLD if patch.has(k) else host.PALE,form)
 		host.label("Gốc  "+str(base[k]),x,y+27,245,22,13,host.DIM,form)
 		var control
 		if k=="tint":

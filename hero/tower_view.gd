@@ -1,8 +1,10 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 # Một màn 10 lầu. Dịch cả tòa tháp qua ranh giới màn, giữ người chơi cạnh cửa.
 const GOLD=Color("ffdc93")
-const JADE=Color("84ffda")
+const JADE=K.SPD
 const WHITE=Color("f9f1d8")
 const PITCH=43.
 const BASE=617.
@@ -26,7 +28,7 @@ func draw(h,selected):
 	if left>0. and origin%10==0:bottom=lerpf(float(first-10),float(first),u)
 	var hero_floor=lerpf(float(origin),float(here),u) if left>0. else float(here)
 	var progress=float(d.cleared)/t.LAST
-	h.box(98,143,320,588,.90,Color("698187"),Color("0a1927"))
+	h.box(98,143,320,588,.90,Color("698187"),K.BASE)
 	# Trăng và vùng sương đổi màu theo độ cao.
 	var sky=Color("255562").lerp(Color("62447b"),progress)
 	for i in 30:
@@ -101,15 +103,14 @@ func storey(h,n,y,selected,won,hot,top):
 		h.diamond(0,-43,5,GOLD)
 		h.diamond(0,-50,2,GOLD)
 	var gate=Rect2(-42,-12,84,26)
-	h.draw_rect(gate,Color("1b564e" if lit and not boss else ("682f27" if boss else "0f1c2b")))
-	h.draw_rect(gate,tint if lit or boss else Color("907657"),false,2. if selected else 1.)
-	h.tx(0,8,("Boss " if boss else "Tầng ")+"%02d"%n,17,WHITE if lit else (GOLD if boss else (JADE if won else Color("b7cbd5"))),1,h.bold)
+	K.box(h,gate,K.LIT if lit and not boss else (Color("682f27") if boss else K.DEEP),tint if lit or boss else K.LINE,4,2 if selected else 1)
+	K.text(h,gate.get_center(),("Boss " if boss else "Tầng ")+"%02d"%n,15,K.TEXT if lit else (GOLD if boss else (JADE if won else K.DIM)),h.bold,1,76)
 	h.draw_set_transform(Vector2.ZERO)
 
 func marker(h,y):
 	var x=143.
 	h.draw_set_transform(Vector2(x,y),0.,Vector2(1,.23))
-	h.draw_circle(Vector2.ZERO,30,Color("1b5152"))
+	h.draw_circle(Vector2.ZERO,30,K.LIT)
 	h.draw_arc(Vector2.ZERO,29,0,TAU,44,JADE,4,true)
 	h.draw_set_transform(Vector2.ZERO)
 	var pack=h.pack

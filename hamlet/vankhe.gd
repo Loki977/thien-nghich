@@ -588,6 +588,9 @@ func set_view(dt):
 	# Preserve the zoom control in an arena but leave room for the boss and HUD.
 	var arena_lens=arena_ratio*lerpf(base_zoom,zoom,.25)
 	framing=lerpf(base_zoom if g.z.forest else framing,arena_lens,arena_weight)
+	# Blend only this frame's lens. Arena and companion shots retain priority.
+	if g.schools.matrix.casts.events:
+		framing*=1.-.10*g.schools.matrix.casts.frame_weight()*(1.-maxf(boss_view,maxf(focus,maxf(ritual,wide))))
 	var sailing=g.panel=="barge" and crowd!=null
 	if sailing:framing=lerpf(framing,crowd.cruise.zoom,crowd.cruise.blend)
 	var cloud_weight=smoothstep(83.,132.,g.hero.lift)
@@ -623,6 +626,11 @@ func set_view(dt):
 	var angle=rad_to_deg(2.*atan(810./(2.*depth*L.S*8.*framing)))
 	if not is_equal_approx(cam.fov,angle):cam.fov=angle
 	var look=world_point(g.cam+Vector2(720,516))/8.
+	if not cut and g.schools.matrix.casts.events:
+		for e in g.schools.matrix.casts.events:
+			if e.id=="phat_tran.ult" and e.paid:
+				var drift=smoothstep(.5,1.1,e.age)*(1.-smoothstep(1.1,1.8,e.age))
+				look+=Vector3(e.dir.x,0.,e.dir.y)*drift*1.8*(1.-arena_weight)
 	if g.lair and (g.z.id>=6 or g.z.forest) and arena_weight>0.:
 		look=look.lerp(world_point(g.lair.p,32.)/8.,.22*arena_weight)
 	if wide>0.:
@@ -661,6 +669,7 @@ func set_view(dt):
 			item.scale=Vector3.ONE*clampf(.22+time/g.GROW,.22,1.22)
 		else: item.visible=patch[1] in (g.rocks if patch[3] else g.herbs)
 	player[0].position=actor_point(g.hero.position,.78+g.hero.elevation+g.hero.ride)+rot.z*.98
+	if g.schools.matrix.casts.events:player[0].position.y+=g.schools.matrix.casts.jump_height()*460.
 	if sailing:player[0].position=crowd.cruise.seat(player[0].position)
 	var presence=preload("res://hamlet/transit.gd").opacity(g)
 	var dye=g.hero.modulate.lerp(Color(1.6,2.,2.1),1.-presence)
@@ -705,6 +714,9 @@ func set_view(dt):
 		companion[0].modulate=Color(1.,.5,.56) if g.pet.hurt_cd>.62 else Color.WHITE
 		var breed=g.boutique.shop.atelier.breed(g.boutique.shop.state(g))
 		companion[0].scale=Vector3.ONE
+		for e in g.schools.matrix.casts.events:
+			if e.id=="S8":
+				companion[0].scale*=1.+.2*smoothstep(.38,.6,e.age)*(1.-smoothstep(.67,1.,e.age))
 		style_card(companion[0],"atlas/"+("dragon" if g.pet.dragon else ("moon" if not breed else "cub"+str(breed))))
 		companion[1].queue_redraw()
 	var used=0
@@ -718,6 +730,7 @@ func set_view(dt):
 		if not src.visible or src==g.hero or src.is_queued_for_deletion() or src.kind>=g.Zones.MOUNTAIN: continue
 		var creep=Puppet.is_creep(src.kind)
 		var feet=actor_point(src.position,.14 if creep or src.kind==6 else .64)
+		if creep and g.schools.matrix.casts.marks:feet.y+=g.schools.matrix.casts.lift(src,g.clock)
 		var limit=Rect2(-360,-180,2160,1500) if src.kind==6 else Rect2(-75,-48,1590,994) if creep else Rect2(-145,-125,1730,1170)
 		var local=cam.to_local(feet/8.)
 		if local.z>=-cam.near:continue
@@ -790,7 +803,10 @@ func set_view(dt):
 			pair[2].render_target_update_mode=SubViewport.UPDATE_DISABLED
 			continue
 		pair[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
-		a2.kind=src.kind
+		a2.kind=src.get_meta("npc_id",src.kind)
+		if not enemy:
+			var toward=(g.p-src.position)/Vector2(1.,D)
+			a2.npc_dir=Puppet.Wardrobe.heading(toward,rot) if toward.length_squared()<290.*290. else (1 if src.facing>0 else 7)
 		a2.attack=src.attack
 		a2.phase=src.phase
 		a2.wind=src.wind
@@ -968,7 +984,7 @@ func destroy_line(start,finish,radius,boss_area=false,cone=null):
 		g.p=Vector2(g.z.nearest(g.p))*g.z.STEP
 		g.hero.position=g.p
 		g.effect("pillar",g.p,.54,"94ffff",Vector2.ZERO,80.)
-		g.say("Đã ngự kiếm về bờ. Mở M và chọn lại bản đồ để dựng lại cầu.")
+		g.say("Đã ngự kiếm về bờ. Mở Bản đồ và chọn lại khu vực để dựng lại cầu.")
 	for e in g.foes:
 		if not g.z.valid(e.p):
 			e.p=Vector2(g.z.nearest(e.p))*g.z.STEP

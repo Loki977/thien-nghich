@@ -21,7 +21,9 @@ func run():
 	g.stage=11
 	g.initiation=5
 	g.lv=10
+	var receipts=g.customizer.system_messages.size()
 	g.gear.starter()
+	check(g.customizer.system_messages.size()==receipts,"starter setup must stay silent")
 	g.gear.kit.loot.rng.seed=624
 	for i in range(4,21):
 		var stream=g.music.banks["beast"+str(i)]
@@ -36,6 +38,7 @@ func run():
 	g.field_loot.items.clear()
 	check_boss()
 	check_garden()
+	check_receipts()
 	print("Hunt failures = ",failures)
 	quit(1 if failures else 0)
 
@@ -163,9 +166,14 @@ func check_boss():
 	g.change_zone(1)
 	check(not loot.available(g,g.packs[0]),"theft cooldown persists")
 	g.p=center
+	var messages=g.customizer.system_messages
+	messages.clear()
 	g.interact()
 	check(loot.items.is_empty() and g.pills==old+3,"collect once after loading")
+	var count=messages.size()
+	check(messages.count('Bạn đã nhận được "Hồi Xuân Đan".')==1,"one receipt per stack")
 	loot.pickup(g)
+	check(messages.size()==count,"empty pickup must stay silent")
 	check(g.gear.treasury.workshop.count(mat)==before+1,"boss material pickup after reload")
 	check(g.pills==old+3 and g.gear.kit.shards==expected,"no duplicate")
 
@@ -193,3 +201,38 @@ func check_garden():
 	g.estate.deliver(g,4)
 	g.estate.deliver(g,4)
 	check(g.cultivation.gather==old+4,"commission awards once per period")
+
+func check_receipts():
+	var k=g.gear.kit
+	var t=g.gear.treasury
+	var messages=g.customizer.system_messages
+	var slots=k.rules.items.slots
+	var chest=Vector2i(6,k.pack(4,1))
+	k.bag.clear()
+	k.extra.clear()
+	k.rules.items.slots=1
+	k.add(chest,2)
+	messages.clear()
+	t.open(g,chest)
+	var waiting=g.gear.journey.pending
+	check(not waiting.is_empty(),"chest queues gear when bag is full")
+	check(messages.count('Bạn đã nhận được "Tinh Phách Thú".')==1,"chest shard receipt")
+	if waiting.is_empty():return
+	var item=Vector2i(waiting[0][0],waiting[0][1])
+	var line='Bạn đã nhận được "%s".'%t.item_name(g,item)
+	g.gear.collect()
+	check(not messages.has(line),"queued item has no receipt yet")
+	k.rules.items.slots=slots
+	g.gear.collect()
+	g.gear.collect()
+	check(messages.count(line)==1,"queued gear announced once when it fits")
+	messages.clear()
+	t.move_stack(g,item,true,1)
+	t.move_stack(g,item,false,1)
+	k.remove(0)
+	g.coins=0
+	t.trade(g,0)
+	check(messages.is_empty(),"storage, unequip and refused purchase are silent")
+	g.coins=t.price(g,t.data.offers[0])
+	t.trade(g,0)
+	check(messages==['Bạn đã nhận được "%s".'%t.data.offers[0].name],"successful purchase")

@@ -341,11 +341,11 @@ func trial_spec():
 	return spec
 
 func story_gate(g):
-	if realm>=10 and realm<=14 and not g.pilgrimage.won(realm):return "Hoàn thành "+g.pilgrimage.title(realm)+" · F3"
-	if realm==9 and g.story.wins<1:return "Hoàn thành 6.7 và thắng hồi ức đầu tiên · F3"
+	if realm>=10 and realm<=14 and not g.pilgrimage.won(realm):return "Hoàn thành "+g.pilgrimage.title(realm)+" · Nhật ký"
+	if realm==9 and g.story.wins<1:return "Hoàn thành 6.7 và thắng hồi ức đầu tiên · Nhật ký"
 	var milestone={6:"3.9",7:"4.8",8:"5.8"}.get(realm,"")
 	if milestone!="" and g.story.pos<=g.story.index[milestone]:
-		return "Hoàn thành nhiệm vụ %s trước khi dẫn lôi · F3"%milestone
+		return "Hoàn thành nhiệm vụ %s trước khi dẫn lôi · Nhật ký"%milestone
 	return ""
 
 func needs_exp(g):
@@ -405,7 +405,7 @@ func ascend(g):
 	g.gear.open_arts()
 	g.burst(g.p,27,"80fbe6",172.)
 	if realm==5 and step==1:
-		g.say("Mở Gia viên Thanh Vân · Nhấn I")
+		g.say("Mở Gia viên Thanh Vân"+g.shortcuts.hint("home"))
 		g.awakening.start(g,true)
 	report("Lĩnh ngộ   ·   "+g.gear.GIFTS[g.gear.tier] if g.gear.tier>old_tier else "Đột phá thành công   ·   "+title())
 
@@ -478,7 +478,7 @@ func meditate(g,dt):
 			g.initiation=3
 			energy+=30
 			g.awakening.start(g,false)
-			g.say("Dẫn khí nhập thể   ·   +30 linh khí   ·   U đột phá")
+			g.say("Dẫn khí nhập thể   ·   +30 linh khí   ·   Vào Tu luyện để đột phá")
 			g.save_state()
 	g.season.training(g,dt)
 	var lab=g.gear.treasury.workshop
@@ -503,6 +503,8 @@ func defeat(g,e):
 	energy+=int(cfg.kill_qi)*count
 	var found=3 if boss else int(kills%int(cfg.stone_every_kills)==0)
 	stones+=found
+	g.receive_item("Yêu Đan",count)
+	g.receive_item("Linh Thạch",found)
 	if found>0:g.say("Linh Thạch +%d   ·   Yêu Đan +%d   ·   Linh khí +%d"%[found,count,count*cfg.kill_qi])
 
 func report(text):
@@ -554,7 +556,7 @@ func act(g,cmd):
 				report("Đạt cấp %d để đột phá."%next_step_level(g))
 				return
 			if g.initiation<3:
-				report("Học Ngũ Hành Luyện Khí Quyết từ Tạ Vân rồi nhấn N để dẫn khí nhập thể.")
+				report("Học Ngũ Hành Luyện Khí Quyết từ Tạ Vân rồi ngồi thiền để dẫn khí nhập thể.")
 				return
 			if realm==5 and step==limit() and g.stage<8:
 				report("Hoàn thành nhiệm vụ Hỏa hồ ở Đồng Kim Diệp.")
@@ -574,7 +576,7 @@ func act(g,cmd):
 					report(barrier(g))
 					return
 				if not eligible(g):
-					report("Hồi đầy MP rồi dẫn lôi. Có thể ngồi thiền bằng phím N.")
+					report("Hồi đầy MP rồi dẫn lôi. Có thể ngồi thiền"+g.shortcuts.hint("meditate")+".")
 					return
 				g.trial.begin()
 				return
@@ -609,6 +611,7 @@ func act(g,cmd):
 				else:
 					g.pills+=output
 					if g.stage==5:g.initiation=5
+				g.receive_item(recipe.name,output)
 				if cmd in ["spring","gather"]:g.story.event(g,"heal" if cmd=="spring" else "brew")
 				report("Đã luyện "+recipe.name+(" ×%d"%output))
 				break

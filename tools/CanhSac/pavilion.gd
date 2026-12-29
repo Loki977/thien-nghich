@@ -1,14 +1,16 @@
 extends RefCounted
+
+const K=preload("res://hero/khoi_am.gd")
 const Pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")
-const GOLD=Color("ffdc98")
-const JADE=Color("92ebcc")
-const SOFT=Color("d8e9e4")
+const GOLD=K.GOLD
+const JADE=K.SPD
+const SOFT=K.SOFT
 const RARITY=["c4d6dc","f7d6ad","83ebb7","90cfff","ffb2f7"]
 static func draw(shop,h,mode):
 	var g=h.g
 	var a=shop.atelier
 	var d=shop.state(g)
-	h.box(350,203,988,516,1.,Color("997748"),Color("0d2229"))
+	h.box(350,203,988,516,1.,K.LINE,K.BASE)
 	match mode:
 		4:nursery(shop,h,a,d)
 		5:forge(shop,h,a,d)
@@ -30,7 +32,7 @@ static func nursery(shop,h,a,d):
 		var y=273+i/4*212
 		var j=i-d.pets.size()
 		var picked=d.active_pet==i
-		h.box(x,y,228,202,1.,GOLD if picked else Color("446763"),Color("1c4141") if picked else Color("182e36"))
+		h.box(x,y,228,202,1.,GOLD if picked else K.LINE,K.LIT if picked else K.CARD)
 		if i>=d.space:
 			shop.label(h,x+114,y+92,"Chưa mở",18,SOFT,190)
 			shop.label(h,x+114,y+124,"Thú Viên · 60 Ngọc",15,GOLD,190)
@@ -51,7 +53,7 @@ static func nursery(shop,h,a,d):
 			var rare=egg.type>=3
 			shop.label(h,x+114,y+29,"Trứng Bảo Thú" if rare else "Trứng Linh Thú",18,GOLD,196,h.serif)
 			shop.icon(h,shop.index["egg2" if rare else "egg1"],x+114,y+79+sin(time*3+i)*3,76)
-			h.draw_rect(Rect2(x+16,y+131,196,5),Color("0c2028"))
+			h.draw_rect(Rect2(x+16,y+131,196,5),K.DEEP)
 			h.draw_rect(Rect2(x+16,y+131,196*clampf(1.-left/(egg.due-egg.start),0.,1.),5),JADE)
 			h.button(x+16,y+149,196,"Còn %02d:%02d"%[left/60,left%60] if left else "Cho nở","store_hatch/"+str(j),not left,39)
 		else:
@@ -81,10 +83,10 @@ static func forge(shop,h,a,d):
 	for i in 3:
 		var x=375+i*316
 		var stone=int(row[i]) if i<row.size() else -1
-		h.box(x,379,302,80,1.,GOLD if i==a.socket else Color("45625d"),Color("254647") if i==a.socket else Color("132e37"))
+		h.box(x,379,302,80,1.,GOLD if i==a.socket else K.LINE,K.LIT if i==a.socket else K.CARD)
 		h.add(Rect2(x,379,302,80),"store_socket/"+str(i))
 		if stone>=0:shop.icon(h,shop.index["gem"+str(stone)],x+44,419,62)
-		else:h.diamond(x+44,419,14,Color("60817c"))
+		else:h.diamond(x+44,419,14,K.LINE)
 		var active=stone>=0 and i<cap and d.wear[a.slot]>0
 		shop.label(h,x+188,403 if active else 412,a.GEM[stone] if stone>=0 else "Lỗ %d"%(i+1),18,GOLD,210)
 		if active:
@@ -94,12 +96,14 @@ static func forge(shop,h,a,d):
 			shop.label(h,x+188,438,"Chưa đủ phẩm chất" if i>=cap else "Chưa đục" if i>=row.size() else "Hết độ bền" if stone>=0 else "Còn trống",15,SOFT,210)
 	for i in 6:
 		var x=375+i*158
-		h.box(x,474,147,152,1.,JADE if a.picked==i else Color("3d5358"),Color("204646") if a.picked==i else Color("152e38"))
+		h.box(x,474,147,152,1.,JADE if a.picked==i else K.LINE,K.LIT if a.picked==i else K.CARD)
 		h.add(Rect2(x,474,147,152),"store_stone/"+str(i))
-		shop.icon(h,shop.index["gem"+str(i)],x+74,514,65)
-		shop.label(h,x+74,567,a.GEM[i]+" ×"+str(int(d.gems[i])),15,GOLD,137)
-		shop.label(h,x+74,589,a.BONUSES[i],14,SOFT,138)
-		shop.label(h,x+74,611,a.gem_extra(i),14,JADE,138)
+		shop.icon(h,shop.index["gem"+str(i)],x+74,507,52)
+		shop.label(h,x+74,554,a.GEM[i]+" ×"+str(int(d.gems[i])),16,GOLD,135)
+		shop.label(h,x+74,575,a.BONUSES[i],15,SOFT,135)
+		var extra=a.gem_extra(i).split(" +")
+		shop.label(h,x+74,595,extra[0],15,JADE,135)
+		shop.label(h,x+74,614,"+"+extra[1],15,JADE,135)
 	h.button(375,642,215,"Đục lỗ · %d Hạ"%[5,20,75][row.size()] if row.size()<cap else "Đã hết lỗ","store_drill/0")
 	h.button(600,642,215,"Khảm vào lỗ %d"%(a.socket+1),"store_inlay/0",true)
 	h.button(825,642,196,"Tháo miễn phí","store_remove/0")
@@ -142,7 +146,7 @@ static func garden(shop,h,d):
 	for i in 8:
 		var x=372+i%4*238
 		var y=277+i/4*155
-		h.box(x,y,225,143,1.,Color("517465"),Color("173737"))
+		h.box(x,y,225,143,1.,K.LINE,K.CARD)
 		if i>=d.fields.size():
 			shop.label(h,x+112,y+77,"Luống trống",17,SOFT,191)
 			continue

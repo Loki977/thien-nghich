@@ -1,5 +1,7 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 # House index, sign, keeper, costume, stock, textile dye, local menu names.
 const STORES=[
 	[0,"Khách điếm Vân Lai","Tần chưởng quầy",9,["heal","food191","food192"],"337a79",["Nghỉ tại phòng thượng hạng"]],
@@ -101,7 +103,7 @@ func paint(h):
 	h.draw_set_transform(Vector2(-310 if browsing else 0,0))
 	room(h,dye)
 	var id=store[3]
-	h.draw_texture_rect_region(c.guests if id>=12 else c.atlas,Rect2(643,183,154,212),c.tile(id,0,0))
+	h.draw_texture_rect_region(c.atlas,Rect2(643,183,154,212),c.Wardrobe.tile(id,0,0))
 	h.world_text(h,Vector2(720,176),store[2],h.IVORY,23)
 	wood(h,454,332,532,90,"563326")
 	for j in 5:
@@ -139,7 +141,7 @@ func catalogue(h):
 		var price=shop.quote(g,a,1)
 		var reason=shop.lock(g,a)
 		var hot=r.has_point(h.over)
-		h.box(798,y,588,93,.94,h.GOLD if hot else h.EDGE,Color("22414a") if hot else h.INK)
+		h.box(798,y,588,93,.94,h.GOLD if hot else h.EDGE,K.CARD if hot else h.INK)
 		shop.icon(h,a,846,y+46,62)
 		h.tx(891,y+36,title(shop,i),21,h.IVORY,0,h.bold)
 		h.tx(891,y+67,reason if reason else a.desc,16,h.GOLD if reason else h.JADE)

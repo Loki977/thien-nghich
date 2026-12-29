@@ -1,5 +1,6 @@
 extends Node2D
 const SpearFx=preload("res://shock/spear_fx.gd")
+const Volley=preload("res://shock/volley.gd")
 const SIZE=preload("res://skill_rules.gd").VISUAL
 var sim
 var water_fx=preload("res://shock/water_fx.gd").new()
@@ -183,6 +184,26 @@ func _process(_dt):
 			lens.material.set_shader_parameter("strength",.009*(1.-phase*.66)*(1.-f.age/f.life))
 			lens.visible=true
 			break
+		# Only the most recent bell front refracts the scene. Reuse the
+		# existing lens and leave the HUD and the low-detail mode untouched.
+		if not lens.visible and detail>=2:
+			for e in g.schools.matrix.casts.events:
+				if e.id!="chuong.ult" or e.pulse==0:continue
+				var phase:float=(e.age-e.spec.pulses[e.pulse-1])/e.spec.flight
+				if phase<=0. or phase>=.86:continue
+				var size:=get_viewport_rect().size
+				var r:float=e.spec.radius*g.scene.region.pixel_scale(e.origin)
+				var shock:Vector2=point(e.origin)
+				var y:float=maxf(.18,g.scene.region.pitch_sine)
+				var extent:=Vector2(1.,y)*r*(phase+.18)
+				lens.position=shock-extent
+				lens.size=2.*extent
+				lens.material.set_shader_parameter("center",shock/size)
+				lens.material.set_shader_parameter("dimensions",size/Vector2(r,1.5*r*y))
+				lens.material.set_shader_parameter("stage",phase)
+				lens.material.set_shader_parameter("strength",(.0021+.0007*e.pulse)*sin(phase*PI/.86))
+				lens.visible=true
+				break
 	if sim.pending>=0:queue_redraw()
 
 func _draw():
@@ -281,6 +302,7 @@ func shadows(f,p,t):
 	var end=p+UP*37*z
 	light(center,168*z,INDIGO,.37*a)
 	dust(point(f.origin),106.*z,t,INDIGO,a,19)
+	var slots=[]
 	for i in f.a.hits:
 		var angle=lerpf(-2.96,-.18,i/float(f.a.hits-1))
 		var radial=Vector2.from_angle(angle)
@@ -289,11 +311,12 @@ func shadows(f,p,t):
 		var fly=clampf((t-.27-i*.08)/.29,0.,1.)
 		if form<=0. or fly>=1.:continue
 		var q=start.lerp(end,fly*fly)+UP*sin(fly*PI)*17.*z
+		if not Volley.reserve(slots,q,UP,22.*z,22.*z):continue
 		var direction=radial.rotated(angle_difference(radial.angle(),start.direction_to(end).angle())*smoothstep(-.074,.37,fly))
 		var k=a*form
 		var length=z*(69.+18.*fly)
 		var tail=q-direction*length*.38
-		light(q,53*z,INDIGO,.62*k)
+		light(q,30*z,INDIGO,.56*k)
 		if fly>.08:ray(tail,tail.lerp(start,.82),INDIGO,5.*z,k)
 		ray(q,q-direction*length*1.19,ICE,1.2*z,k*.67)
 		blade(q,direction,length,k,Ink.SHADOW,form,1.18)
@@ -317,6 +340,7 @@ func ward(f,p,t):
 	brush(Ink.VEIL,center,span*2.19,energy*.74,0.,flash)
 	# Two staggered populations on a tilted egg. Back blades are depth masked
 	# by the same animated silhouette as the Huyền Kiếm Sát Trận seal.
+	var slots=[]
 	for back in [true,false]:
 		for i in f.a.hits:
 			var j=i%3
@@ -328,6 +352,7 @@ func ward(f,p,t):
 			var tangent=Vector2(-sin(phase),cos(phase)*.46).rotated(tilt)
 			var u=smoothstep(.008*i,.46+.008*i,t)
 			var q=center+pos*span*u
+			if not Volley.reserve(slots,q,UP,18.*z,18.*z):continue
 			var dir=(span*tangent).normalized().lerp(UP,.34*(1.-u)).normalized()
 			var length=z*(51.+depth*13.)*u
 			var a=energy*(.83+.38*depth)
@@ -447,11 +472,13 @@ func sun(f,p,t,r):
 	seal(p,r,t*.32,.37*warmth)
 	dust(p,r,t*1.6,GOLD,warmth,38)
 	light(disk,228*k,GOLD,a*.74)
+	var falls=[]
 	for j in f.a.hits:
 		var u=(t-.84-2.05*j/(f.a.hits-1))/.63
 		if u<-.36 or u>1.:continue
 		for i in 5:
 			var end=p+Vector2.from_angle(i*TAU/5.+j*.83)*Vector2(1.,pitch)*r*(.59+.26*sin(j+i))
+			if not Volley.reserve(falls,end,UP,33.*z,26.*z):continue
 			var power=1.-maxf(u,0.)
 			oval(end,Vector2(31.,15.)*z,Color(GOLD,power),1.65*z)
 			var lead=disk.lerp(end,smoothstep(-.29,0.,u))

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
 const Vm=preload("res://data/vo_mien.gd")
 static var divine=[]
 
@@ -25,10 +26,11 @@ func item(id,rank):
 		return divine[id-Vm.FIRST]
 	return art(id*7+clampi(rank-1,0,6) if id<=10 else 77+(id-11)*4+clampi(rank-1,0,3))
 
-func draw_item(view,id,rank,rect):
+func draw_item(view,id,rank,rect,max_span=0.):
 	var rules=preload("res://codex_rules.gd")
 	var key=Vm.key(id-Vm.FIRST) if Vm.piece(id) else "gear/"+str(id)
 	var span=rect.size*rules.zoom(key)
+	if max_span>0.:span=span.min(Vector2.ONE*max_span)
 	view.draw_texture_rect(item(id,rank),Rect2(rect.get_center()-span*.5,span),false,rules.tint(key))
 
 func detox_icon():
@@ -55,42 +57,16 @@ func shimmer(view,center,size,tint,phase):
 # Shared square bezels for equipment, materials and the merchant's catalogue.
 func tile(v,r: Rect2,tint: Color,grade: int,enhanced=false):
 	var rare=grade>=4 or enhanced
-	var bg=Color("091525").lerp(tint,.29 if rare else .12)
-	v.draw_rect(r,Color("050e1b"))
-	v.draw_rect(r.grow(-1),tint.darkened(.12 if rare else .44),false,2.)
-	v.draw_rect(r.grow(-3),bg)
-	var inner=r.grow(-4)
-	v.draw_rect(Rect2(inner.position,Vector2(inner.size.x,2)),Color(tint.lightened(.5),.35))
+	var radius=clampi(roundi(r.size.x*.16),4,10)
+	K.box(v,r,K.DEEP,Color(tint,.9 if rare else .72),radius,2 if rare else 1)
+	if r.size.x<14:return
+	var inner=r.grow(-3)
+	K.box(v,inner,K.DEEP.lerp(tint,.14 if rare else .065),Color(tint,.32),radius-2)
+	K.diamond(v,Vector2(r.get_center().x,r.end.y-1),minf(3.,r.size.x*.06),tint)
 	if not rare:return
-	# A lacquered face, stepped facets and gold inlay underneath the sprite.
-	var unit=inner.size.x/8.
-	var metal=Color("ffdc91").lerp(tint,.28)
-	for i in 4:
-		var width=inner.size.x-i*unit*2.
-		v.draw_rect(Rect2(inner.position+Vector2(i*unit,i*unit),Vector2(width,unit)),Color(tint,.13+.05*i))
-		v.draw_rect(Rect2(inner.position+Vector2(i*unit,(7-i)*unit),Vector2(width,unit)),Color("05082055"))
-	for x in [r.position.x+2,r.end.x-5]:
-		for y in [r.position.y+2,r.end.y-5]:
-			v.draw_rect(Rect2(x,y,3,3),metal)
-			v.draw_rect(Rect2(x+1,y,2,1),Color.WHITE)
+	K.glow(v,inner,Color(tint,.24))
 	var phase=Time.get_ticks_msec()*.00042+r.position.x*.002+r.position.y*.004
-	shimmer(v,r.get_center(),inner.size,Color(tint,.4),phase)
-	rim(v,r,tint,phase)
-
-func rim(v,r,tint,phase):
-	var track=r.grow(-2)
-	var corners=[track.position,Vector2(track.end.x,track.position.y),track.end,Vector2(track.position.x,track.end.y)]
-	for i in 2:
-		for j in range(8,-1,-1):
-			var t=fposmod(phase*4.+i*2.-j*.078,4.)
-			var side=int(t)
-			var p=corners[side].lerp(corners[(side+1)%4],t-side).round()
-			var f=1.-j*.11
-			v.draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(tint,.28*f))
-			v.draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),Color(tint.lightened(f*f),f))
-			if j==0:
-				v.draw_rect(Rect2(p-Vector2(1,4),Vector2(2,8)),Color("ffefbbda"))
-				v.draw_rect(Rect2(p-Vector2(4,1),Vector2(8,2)),Color.WHITE)
+	shimmer(v,r.get_center(),inner.size,Color(tint,.32),phase)
 
 const GLOW = ["60ffff","ffbe38","ff537b"]
 const MATS = ["ff3974","51cafa","ffd455","b789ff","ffcd59","5beafb"]

@@ -1,8 +1,9 @@
 extends "res://tools/CanhSac/economy.gd"
 
-const INK=Color("163535")
-const TEA=Color("765127")
-const GOLD=Color("f1cb81")
+const K=preload("res://hero/khoi_am.gd")
+
+const INK=K.TEXT
+const GOLD=K.GOLD
 const PAGE_SIZE=16
 const TABS=["Hàng bán","Bán đồ","Mua lại","Yêu thích","Ấp trứng","Khảm ngọc","Tủ đồ","Linh điền"]
 var preview
@@ -222,6 +223,7 @@ func command(g,id):
 			if mode==1:
 				if g.gear.kit.take(a.it):
 					g.coins+=a.amount
+					g.receive_item("Xu",a.amount)
 					d.sales[str(a.it.x)]=int(d.sales.get(str(a.it.x),0))+1
 					d.back.push_front([a.it.x,a.it.y,a.amount])
 					if d.back.size()>10:d.back.pop_back()
@@ -235,6 +237,7 @@ func command(g,id):
 				else:
 					pay(g,unit,fee)
 					d.back.remove_at(selected)
+					g.receive_item(a.name)
 					note="Đã mua lại · "+a.name
 					commit(g)
 			else:note=trade(g,a.key,qty,method)
@@ -246,9 +249,7 @@ func can_deal(g,a):
 
 func label(h,x,y,msg,size,color,width,font=null):
 	if not font:font=h.bold
-	var n=font.get_string_size(msg,0,-1,size).x
-	if n>width:size=maxi(11,floori(size*width/n))
-	h.draw_string(font,Vector2(x-width*.5,y),msg,HORIZONTAL_ALIGNMENT_CENTER,width,size,color)
+	h.fit(x,y,msg,width,size,color,1,font)
 
 func grade(a):
 	if a.effect=="arm":return int(a.slot)
@@ -260,7 +261,7 @@ func icon(h,a,x,y,size):
 	var g=h.g
 	var rank=grade(a)
 	if a.effect=="sell":rank=g.gear.kit.quality_rank(a.it.x,rank)
-	var quality=Color(g.gear.kit.tiers[rank-1].color)
+	var quality=K.rarity(rank)
 	var c=quality
 	if a.effect=="coat":c=Color(COATS[a.n])
 	var pt=Vector2(x,y)
@@ -271,7 +272,7 @@ func icon(h,a,x,y,size):
 	var ink=rules.tint(id)
 	if a.effect=="mount":ink*=Rides.coat_tint(a.n,g.hero.wardrobe)
 	symbol(h,h.pack.tiles,a,pt,size*rules.zoom(id),c,ink)
-	if a.icon=="mount" and rank>=4:h.pack.tiles.rim(h,box,quality,Time.get_ticks_msec()*.00042)
+	if a.icon=="mount" and rank>=4:h.pack.tiles.shimmer(h,pt,box.size,Color(quality,.45),Time.get_ticks_msec()*.00042)
 
 # Separate enamel and gold frame. Paint it in UI space so each inlay stays
 # crisp in the shop, favourites and the data editor, even when tinted.
@@ -279,9 +280,9 @@ func portrait(h,i,pt,size,quality,ink):
 	var side=mounts.get_width()/4
 	var src=Rect2(i%4*side,i/4*side,side,side)
 	var gem=Rides.Fx.TINT[i]
-	var dark=Color("302329")
-	var light=Color("ffedac")
-	var bronze=Color("a06734")
+	var dark=K.DEEP
+	var light=K.SELECT
+	var bronze=K.BRASS
 	var r=size*.5
 	h.draw_set_transform(pt,0.,Vector2.ONE*r/36.)
 	var edge=PackedVector2Array([Vector2(-30,-37),Vector2(30,-37),Vector2(37,-30),Vector2(37,30),Vector2(30,37),Vector2(-30,37),Vector2(-37,30),Vector2(-37,-30),Vector2(-30,-37)])
@@ -372,9 +373,8 @@ func paint(h):
 	page=selected/PAGE_SIZE
 	var a=list[selected] if list else null
 	token=a.key if a else ""
-	h.draw_rect(Rect2(0,0,1440,810),Color("04131ec4"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(61,34,1318,742),.69)
-	h.draw_rect(Rect2(69,42,1302,726),Color("967946"),false,1.)
 	h.tx(102,100,"Vân Các",38,GOLD,0,h.serif)
 	h.tx(303,95,"Ngày %d   ·   %02d:%02d"%[d.day+1,23-int(g.cultivation.played/60.)%24,59-int(g.cultivation.played)%60],17,h.JADE,0,h.bold)
 	for i in 3:
@@ -391,8 +391,8 @@ func paint(h):
 		var y=130+40*row
 		var sel=faction==i and mode==0
 		var hover=h.add(Rect2(84,y,238,39),"store_shop/"+str(i))
-		if sel or hover:h.box(84,y,238,39,1.,GOLD if sel else h.JADE,Color("236359"))
-		h.diamond(102,y+21,5,GOLD if sel else Color("537b75"))
+		if sel or hover:h.box(84,y,238,39,1.,GOLD if sel else h.JADE,K.LIT)
+		h.diamond(102,y+21,5,GOLD if sel else K.LINE)
 		label(h,209,y+26,"Hiệu ứng phi kiếm" if i==db.shops.size() else db.shops[i].name,17,GOLD if sel else h.IVORY,201)
 	for i in TABS.size():h.button(349+124*i,139,119,TABS[i],"store_tab/"+str(i),mode==i,44)
 	if mode>=4:
@@ -408,7 +408,7 @@ func paint(h):
 	var tailoring=mode==0 and faction==6
 	if tailoring and not compare:
 		for i in 4:h.button(341+i*166,191,160,VanY.GROUPS[i],"store_group/"+str(i),collection==i,38)
-	h.box(337,235 if tailoring else 188,669,491 if tailoring else 538,1.,GOLD,Color("e2d3af"))
+	h.box(337,235 if tailoring else 188,669,491 if tailoring else 538,1.,K.LINE,K.DEEP)
 	if not a:label(h,667,431,["","Không có trang bị để bán","Chưa bán món nào","Chọn một món rồi bấm Yêu thích"][mode],20,INK,590)
 	for j in range(page*PAGE_SIZE,mini((page+1)*PAGE_SIZE,list.size())):
 		if compare:break
@@ -422,22 +422,25 @@ func paint(h):
 		var sel=selected==j
 		var sale=row.effect=="sell"
 		var blocked="" if sale else lock(g,row)
-		h.box(x,y,159,height,1.,INK if sel else Color("b79e72"),Color("fff4d7") if sel or hover else Color("eddfbf"))
+		h.box(x,y,159,height,1.,K.SELECT if sel else K.LINE,K.LIT if sel or hover else K.CARD)
 		if sel or hover:
-			h.draw_rect(box.grow(-3),Color("20806f"),false,2.)
-			h.ink.corners(h,box.grow(-4),INK,8.)
+			h.draw_rect(box.grow(-3),K.BRASS,false,2.)
+			h.ink.corners(h,box.grow(-6),K.SELECT,6.)
 		icon(h,row,x+79,y+(29 if tailoring else 33),44 if tailoring else 47)
-		if blocked:h.diamond(x+19,y+19,6,Color("a0553d"))
-		if d.fav.has(row.key):h.tx(x+140,y+23,"★",16,Color("ad5b20"),1)
-		label(h,x+79,y+height-29,row.name,16,INK,148)
+		if blocked:h.diamond(x+19,y+19,6,K.BAD)
+		if d.fav.has(row.key):h.tx(x+140,y+23,"★",16,K.GOLD,1)
+		var lines=K.card_lines(h.bold,row.name,147,12)
+		for line in lines.size():
+			var baseline=y+height+(-29 if lines.size()==1 else -39+line*14)
+			label(h,x+79,baseline,lines[line],16 if lines.size()==1 else 14,INK,147)
 		var text=str(row.amount)+" Xu" if sale else ("Đang dùng" if active(g,row) else "Đã có") if owned(g,row) else "Thưởng thủ lĩnh" if row.key=="mount169" else str(price(g,row))+" "+currency(row)
-		label(h,x+79,y+height-9,text,15,TEA,147)
+		label(h,x+79,y+height-9,text,15,GOLD,147)
 	if page>0 and not compare:h.button(354,664,120,"Trước","store_pick/"+str((page-1)*PAGE_SIZE))
 	if (page+1)*PAGE_SIZE<list.size() and not compare:h.button(869,664,120,"Sau","store_pick/"+str((page+1)*PAGE_SIZE))
 	label(h,671,693,"Trang %d / %d"%[page+1,maxi(1,ceili(float(list.size())/PAGE_SIZE))],17,INK,240)
 	if a:details(h,a)
 	if a and VanY.group(a) and compare:
-		h.box(337,188,669,538,1.,GOLD,Color("0b202c"))
+		h.box(337,188,669,538,1.,GOLD,K.DEEP)
 		var pic=VanY.picture(a.n if a.slot=="vesture" else -a.n)
 		var size=pic.get_size()
 		if a.slot=="vesture":
@@ -482,7 +485,7 @@ func flight_gallery(h,list,a):
 		var hot=h.add(rect,"store_pick/"+str(j))
 		var tint=g.boutique.COLORS[row.n]
 		var sel=selected==j
-		h.box(x,584,127,139,1.,tint if sel or hot else Color("48636a"),Color("0a1e2c").lerp(tint,.22 if sel else .06))
+		h.box(x,584,127,139,1.,tint if sel or hot else K.LINE,K.DEEP.lerp(tint,.22 if sel else .06))
 		if sel:h.ink.corners(h,rect.grow(-4),GOLD,8.)
 		icon(h,row,x+63,627,66)
 		label(h,x+63,683,row.name,18,tint,117)
@@ -499,14 +502,14 @@ func details(h,a):
 	var riding=a.effect=="mount"
 	var extra=extra_text(g,a,d)
 	if a.effect=="trail":
-		h.box(1021,189,330,326,.94,GOLD,Color("102c37"))
+		h.box(1021,189,330,326,.94,GOLD,K.CARD)
 		label(h,x,236,a.name,25,g.boutique.COLORS[a.n],300,h.serif)
 		icon(h,a,x,325,126)
 		label(h,x,419,a.desc,17,h.IVORY,310)
 		if mode==3:h.button(1060,463,249,"Xem thử khi bay","store_flight/"+str(a.n),true,38)
 		else:label(h,x,488,"Space  ·  Ngự kiếm từ Trúc Cơ",16,h.JADE,300)
 	elif riding:
-		h.box(1021,189,330,335,.94,GOLD,Color("102c37"))
+		h.box(1021,189,330,335,.94,GOLD,K.CARD)
 		label(h,x,217,a.name,22,GOLD,308,h.serif)
 		mannequin(h,a,Vector2(1071,216))
 		label(h,x,414,a.desc,16,h.JADE,309)
@@ -515,7 +518,7 @@ func details(h,a):
 		h.button(1114,442,142,"Tự xoay","store_rotate/0",fitting_angle<0,36)
 		h.button(1265,442,54,">","store_rotate/1",false,36)
 	elif fitting:
-		h.box(1021,189,330,335,.94,GOLD,Color("102c37"))
+		h.box(1021,189,330,335,.94,GOLD,K.CARD)
 		label(h,x,218,a.name,23,GOLD,308,h.serif)
 		mannequin(h,a,Vector2(1055,211))
 		h.button(1032,447,54,"<","store_rotate/-1",false,34)
@@ -537,7 +540,7 @@ func details(h,a):
 		if a.effect=="revive":text=reason if reason else "Đã có %d / 3"%d.get("revive",0)
 		if a.effect=="bid" and d.auction.has(a.key):text="Đã giữ %d %s · hết ngày %d"%[d.auction[a.key].get("paid",d.auction[a.key].price),d.auction[a.key].get("unit","Hạ"),d.auction[a.key].end]
 	if riding and not reason:
-		text="Y · Cưỡi / xuống thú" if active(g,a) and owned(g,a) else "Chọn để sử dụng" if owned(g,a) else "Mua một lần · Sở hữu vĩnh viễn"
+		text="Cưỡi / xuống thú"+g.shortcuts.hint("mount") if active(g,a) and owned(g,a) else "Chọn để sử dụng" if owned(g,a) else "Mua một lần · Sở hữu vĩnh viễn"
 	if not fitting:label(h,x,504 if riding else 447,text,17,Color("ffa78f") if reason else GOLD,315)
 	if a.effect in ["flowers","ore","pills","seeds","stones","cores","qi","gear","chest","deposit","withdraw","gem"]:
 		h.button(1042,472,60,"−","store_qty/-1")

@@ -1,13 +1,15 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 const ATLAS=preload("res://hero/rift_atlas.png")
 const PICTURES={"cave":0,"forge":1,"scroll":2,"garden":3,"pet":4,"exp":5}
 const ACCENTS=["71e7ff","ffab67","d9acff","86efb0","a5c6ff","ffdb8b"]
-const INK=Color("091b2b")
-const LINE=Color("406678")
-const MUTED=Color("b6d1db")
-const WARN=Color("ffab86")
-const SKY=Color("84d9fa")
+const INK=K.DEEP
+const LINE=K.LINE
+const MUTED=K.DIM
+const WARN=K.WARN
+const SKY=K.MP
 
 static func picture(h,key,r,thumb=false):
 	var i=PICTURES[key]
@@ -15,7 +17,7 @@ static func picture(h,key,r,thumb=false):
 	if thumb:
 		src.position.x+=171
 		src.size.x=418
-	h.draw_rect(r.grow(3),Color("040c1c"))
+	h.draw_rect(r.grow(3),K.DEEP)
 	h.draw_texture_rect_region(ATLAS,r,src)
 	h.draw_rect(r.grow(1),Color(ACCENTS[i]),false,2)
 	if not thumb:h.ink.corners(h,r.grow(3),h.GOLD,12)
@@ -87,28 +89,165 @@ static func draw(h,rift):
 	if rift.active:return battle(h,rift)
 	var daily=rift.daily
 	var d=daily.state(h.g)
-	h.draw_rect(Rect2(0,0,1440,810),Color("020c18d3"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(102,49,1236,712),.75)
-	var tabs={"exp":"Linh Cảnh EXP","runs":"Phó bản ngày","day":"Việc ngày","event":"Kỳ ngộ","bonds":"Nhân duyên","mail":"Thư (%d)"%d.mail.size()}
-	var x=138
-	for key in tabs:
-		h.button(x,84,162,tabs[key],"rift_"+key,daily.page==key,48)
-		x+=173
+	var tabs={"overview":"Hoạt động","day":"Điểm danh","tasks":"Nhiệm vụ","runs":"Phó bản ngày","exp":"Linh Cảnh EXP","bonds":"Nhân duyên"}
+	var active=daily.page
+	if active in ["sect","bounty","boss"]:active="tasks"
+	if active=="overview":
+		h.draw_texture_rect(h.Icons.texture("activities"),Rect2(140,79,52,52),false)
+		h.tx(211,119,"HOẠT ĐỘNG",33,h.GOLD)
+		h.tx(1147,115,"Điểm danh  %d/30     ·     Thể lực  %d/%d"%[daily.signed_days(d),d.energy,daily.CAP],21,h.JADE,2)
+	else:
+		var x=138
+		for key in tabs:
+			h.button(x,84,162,tabs[key],"rift_"+key,active==key,48)
+			x+=173
 	h.button(1180,84,120,"Đóng","close",false,48)
 	h.draw_rect(Rect2(138,148,1162,2),Color("8a7960"))
 	match daily.page:
+		"overview":overview(h,daily,d)
 		"runs":runs(h,daily,d)
 		"exp":training(h,rift)
 		"day":day(h,daily,d)
+		"tasks","sect","bounty","boss":tasks(h,daily,d)
 		"event":event(h,daily,d)
+		"quiz":quiz(h,daily,d)
 		"bonds":bonds(h,daily,d)
-		"mail":mail(h,daily,d)
-	if daily.page not in ["exp","runs"]:
-		h.box(138,654,1162,76,.98,LINE,INK)
-		var hint="Quà gửi qua thư  ·  Thư chưa nhận được giữ qua ngày."
-		if daily.page=="bonds":hint="Mỗi người nhận 1 quà mỗi ngày  ·  Đủ 3 quà mở nhiệm vụ  ·  Quét nhanh không tính."
-		h.tx(167,700,rift.note if rift.note else hint,21,h.JADE)
-		if daily.page=="mail" and d.mail:h.button(1025,667,247,"Nhận tất cả","rift_collect",true,49)
+		"errand":errand(h,daily,d)
+	if daily.page in ["exp","runs"]:return
+	var tips={
+		"overview":"Hoạt động ngày làm mới lúc 05:00 giờ Việt Nam. Vật phẩm nhận được ghi trong kênh Hệ thống.",
+		"day":"Tích đủ 30 lần sẽ mở vòng mới. Nghỉ một ngày vẫn giữ số lần đã điểm danh.",
+		"bonds":"Mỗi người nhận một quà mỗi ngày. Đủ 3 quà sẽ mở nhiệm vụ riêng. Quét nhanh không tính.",
+		"errand":"Ủy thác vẫn tiếp tục khi thoát game. Khi trở lại, bạn tự nhận nguyên liệu đã hoàn thành.",
+		"quiz":"Hoàn thành 15 câu để nhận thưởng. Số câu đúng quyết định số Xu và Linh Thạch.",
+		"event":"Mỗi ngày chỉ được chọn một phần quà khi gặp lão tu sĩ."}
+	var tip=tips.get(daily.page,"Quà nhiệm vụ tự cộng khi hoàn thành. Xem vật phẩm đã nhận trong kênh Hệ thống.")
+	h.box(138,654,1162,76,.96,LINE,INK)
+	h.fit(163,700,rift.note if rift.note else tip,959,20,h.JADE)
+	if daily.page!="overview":h.button(1142,670,134,"Quay lại","rift_overview",false,44)
+
+static func overview(h,daily,d):
+	var g=h.g
+	var done=d.signed>=d.day
+	var left=maxi(0,int(d.get("due",0))-int(Time.get_unix_time_from_system()))
+	var used=0
+	var total=0
+	for id in daily.RUNS:
+		used+=int(d.used.get(id,0))
+		total+=daily.RUNS[id].limit
+	var gifts=0
+	for record in d.get("bonds",{}).values():
+		if record.get("day","")>=d.day or record.get("count",0)>=3:gifts+=1
+	var sections=[
+		["garden","MỖI NGÀY",h.JADE,[
+			["day","Điểm danh","activities","Đã nhận hôm nay" if done else "Nhận quà ngày %d"%(int(d.count)%30+1),10],
+			["tasks","Nhiệm vụ","journal","Chính tuyến · Ngày · Tuần",1],
+			["quiz","Vấn đáp","arts","Đã trả lời %d/15 câu"%d.quiz,20]]],
+		["forge","THỬ LUYỆN",h.GOLD,[
+			["runs","Phó bản ngày","tower","Còn %d/%d lượt · %d thể lực"%[total-used,total,d.energy],16],
+			["exp","Linh Cảnh EXP","cultivation","Còn %d/2 lượt"%(2-int(g.rift.ledger(g).used)),1],
+			["boss","Săn boss tuần","fire","Đã hạ %d/3 boss"%d.bosses,30]]],
+		["scroll","CƠ DUYÊN",Color("dac2ff"),[
+			["bonds","Nhân duyên","tab6","Còn %d người có thể tặng quà"%(daily.Affinity.CAST.size()-gifts),20],
+			["event","Kỳ ngộ","wood",["Chưa gặp lão tu sĩ","Chọn quà của lão tu sĩ","Đã nhận quà"][int(d.encounter)],15],
+			["errand","Ủy thác Nguyên Anh","meditate","Cần đạt Nguyên Anh" if g.cultivation.realm<8 else ("Còn %02d:%02d"%[left/60,left%60] if left else ("Đã hoàn thành" if d.get("sent","")>=d.day else "Sẵn sàng phái đi")),1]]]]
+	for i in sections.size():
+		var group=sections[i]
+		var x=138+392*i
+		var tint=group[2]
+		h.box(x,170,378,466,.96,tint,INK)
+		picture(h,group[0],Rect2(x+13,183,352,128))
+		h.draw_rect(Rect2(x+13,266,352,45),Color(K.DEEP,.87))
+		h.tx(x+29,297,group[1],25,tint)
+		for j in 3:
+			var row=group[3][j]
+			var y=325+j*101
+			var rect=Rect2(x+14,y,350,92)
+			var hot=h.add(rect,"rift_"+row[0])
+			var ready=(row[0]=="day" and not done and g.lv>=10) or (row[0]=="event" and d.encounter==1)
+			h.ink.action(h,rect,hot,ready)
+			h.draw_texture_rect(h.Icons.texture(row[2]),Rect2(x+30,y+23,46,46),false)
+			h.fit(x+94,y+36,row[1],229,23,h.GOLD if ready or hot else h.IVORY)
+			h.fit(x+94,y+67,"Mở ở cấp %d"%row[4] if g.lv<row[4] else row[3],241,18,WARN if g.lv<row[4] else tint)
+			h.tx(x+342,y+53,"›",28,tint,1)
+
+static func tasks(h,daily,d):
+	var g=h.g
+	var current=h.quest_info()
+	var tracking="Đang theo dõi" if not current[0].begins_with("CHÍNH TUYẾN") else "Chính tuyến"
+	var rows=[
+		["tasks",tracking,"Hành trình nhân vật",1],
+		["sect","Ngày · Sư môn","%d/10 vòng"%[int(d.kills)/3],15],
+		["bounty","Ngày · Truy nã","%d/5 tinh anh"%d.elites,20],
+		["boss","Tuần · Săn boss","%d/3 boss"%d.bosses,30],
+		["bonds","Nhân duyên","Nhiệm vụ của từng NPC",20]]
+	for i in rows.size():
+		var row=rows[i]
+		var y=172+i*95
+		var rect=Rect2(138,y,318,84)
+		var hot=h.add(rect,"rift_"+row[0])
+		var chosen=row[0]==daily.page
+		h.ink.action(h,rect,hot,chosen)
+		h.tx(162,y+35,row[1],23,h.GOLD if chosen else h.IVORY)
+		h.tx(162,y+64,"Mở ở cấp %d"%row[3] if g.lv<row[3] else row[2],18,MUTED)
+		if chosen:h.diamond(456,y+42,7,h.GOLD)
+	var title=""
+	var goal=""
+	var reward=""
+	var count=0
+	var cap=0
+	var level=1
+	var art="garden"
+	var header="NHIỆM VỤ NGÀY    ·    LÀM MỚI 05:00"
+	match daily.page:
+		"tasks":
+			header=current[0].trim_suffix(".0")
+			title=current[1][0]
+			goal=current[1][1]
+			art="exp"
+		"sect":
+			title="Sư môn"
+			goal="Hạ 3 quái dã ngoại mỗi vòng. Hoàn thành 10 vòng để nhận thêm rương Sư môn."
+			count=int(d.kills)
+			cap=30
+			level=15
+			reward="Mỗi vòng nhận 1 Linh Thảo và 5 Xu × số vòng. Rương cuối có 2 Đá cường hóa và 1 Tụ Khí Đan."
+		"bounty":
+			title="Truy nã"
+			goal="Hạ tinh anh dã ngoại. Mỗi ngày nhận thưởng cho 5 mục tiêu đầu tiên."
+			count=int(d.elites)
+			cap=5
+			level=20
+			art="cave"
+			reward="Mỗi tinh anh tặng 1 Linh Thạch và 1 Quặng Sao."
+			var bonus=daily.bounty(g,g.cultivation.realm)
+			if bonus:reward+=" Thưởng tối đa %d Xu tùy cảnh giới và điều kiện nhận thưởng."%bonus
+		"boss":
+			title="Săn boss khu vực"
+			header="NHIỆM VỤ TUẦN    ·    LÀM MỚI 05:00 THỨ HAI"
+			goal="Hạ boss ngoài bản đồ. Mỗi tuần nhận thưởng cho 3 trận thắng đầu tiên."
+			count=int(d.bosses)
+			cap=3
+			level=30
+			art="forge"
+			reward="Mỗi lần hạ boss nhận 3 Linh Thạch và 1 Đá cường hóa."
+	h.box(477,172,823,464,.98,LINE,INK)
+	picture(h,art,Rect2(492,187,344,150))
+	h.fit(861,226,header,418,19,h.JADE)
+	h.wrap(861,271,title,407,2,26,h.GOLD)
+	if cap:
+		h.tx(861,322,"Mở ở cấp %d"%level if g.lv<level else ("Đã hoàn thành" if count>=cap else "Tiến độ   %d / %d"%[count,cap]),21,WARN if g.lv<level else SKY)
+		h.bar(494,354,786,8,count/float(cap),h.JADE)
+	h.tx(507,406,"MỤC TIÊU",21,SKY)
+	h.wrap(507,445,goal,758,3,21)
+	if cap:
+		h.tx(507,535,"PHẦN THƯỞNG",21,h.GOLD)
+		h.wrap(507,570,reward,755,2,21)
+	else:
+		h.button(507,540,333,"Mở nhật ký","journal",false,54)
+		h.button(867,540,396,"Theo nhiệm vụ","track_story",true,54)
 
 static func icon(h,key,x,y,accent):
 	h.ink.socket(h,Vector2(x,y),59,accent)
@@ -145,84 +284,127 @@ static func bonds(h,daily,d):
 		x+=392
 	h.box(138,535,1162,104,.98,LINE,INK)
 	icon(h,"meditate",200,587,SKY)
-	h.tx(255,577,"ỦY THÁC NGUYÊN ANH",23,SKY)
-	h.tx(255,613,"1 lần mỗi ngày  ·  1 giờ kể cả khi thoát  ·  "+daily.summary(daily.Affinity.MATERIALS),19,h.IVORY)
-	var left=int(d.get("due",0))-int(Time.get_unix_time_from_system())
-	if left>0:h.tx(1260,596,"Còn %02d:%02d"%[left/60,left%60],22,h.GOLD,2)
-	elif g.cultivation.realm<8:h.tx(1260,596,"Cần đạt Nguyên Anh",21,MUTED,2)
-	elif d.get("sent","")>=d.day:h.tx(1260,596,"Đã hoàn thành",21,h.JADE,2)
-	else:h.button(1027,562,235,"Phái đi","rift_dispatch",true,49)
+	h.tx(255,579,"ỦY THÁC NGUYÊN ANH",23,SKY)
+	h.tx(255,611,"Mỗi ngày một lần    ·    Tự thu thập nguyên liệu trong 1 giờ",19,h.IVORY)
+	h.button(1025,562,244,"Xem ủy thác","rift_errand",false,49)
+
+static func errand(h,daily,d):
+	var g=h.g
+	var left=maxi(0,int(d.get("due",0))-int(Time.get_unix_time_from_system()))
+	h.box(138,171,1162,466,.98,LINE,INK)
+	picture(h,"garden",Rect2(164,200,498,220))
+	h.tx(166,482,"ỦY THÁC NGUYÊN ANH",29,h.GOLD)
+	h.tx(166,527,"1 lần mỗi ngày    ·    Thời gian 1 giờ thực",21,MUTED)
+	h.tx(166,574,"Nguyên Anh thu thập nguyên liệu khi bạn vắng mặt.",20,h.IVORY)
+	h.tx(755,230,"NGUYÊN LIỆU NHẬN ĐƯỢC",23,h.JADE)
+	var x=756
+	for key in daily.Affinity.MATERIALS:
+		h.box(x,257,224,142,.98,LINE,K.CARD)
+		h.pack.tiles.resource_icon(h,Vector2(x+112,307),key,56)
+		h.tx(x+112,375,"%s ×%d"%[daily.NAMES[key],daily.Affinity.MATERIALS[key]],21,h.IVORY,1)
+		x+=244
+	if left>0:
+		h.tx(987,479,"Đang thu thập   ·   Còn %02d:%02d"%[left/60,left%60],23,h.GOLD,1)
+		h.bar(756,517,467,12,1.-left/float(daily.Affinity.SECONDS),h.JADE)
+	elif g.cultivation.realm<8:h.tx(987,494,"Cần đạt Nguyên Anh",24,WARN,1)
+	elif d.get("sent","")>=d.day:h.tx(987,494,"Đã nhận nguyên liệu hôm nay",23,h.JADE,1)
+	else:h.button(756,458,467,"Phái Nguyên Anh đi","rift_dispatch",true,57)
 
 static func day(h,daily,d):
-	var g=h.g
-	var n=int(d.count)%30+1
-	h.box(138,171,1162,180,.98,h.GOLD,INK)
-	icon(h,"journal",200,236,h.GOLD)
-	h.tx(255,219,"ĐIỂM DANH   ·   %d/30 ngày"%d.count,25,h.GOLD)
-	h.tx(255,258,"Ngày %d   ·   "%n+daily.summary(daily.gift(n)),19,h.IVORY)
+	var claimed=d.signed>=d.day
+	var count=daily.signed_days(d)
+	var n=count if claimed else count+1
+	h.box(138,171,1162,100,.98,h.GOLD,INK)
+	icon(h,"activities",194,220,h.GOLD)
+	h.tx(247,212,"ĐIỂM DANH   ·   %d/30 ngày"%count,26,h.GOLD)
+	h.fit(247,247,"Ngày %d   ·   "%n+daily.summary(daily.gift(n)),763,20)
+	if h.g.lv>=10 and not claimed:h.button(1044,196,226,"Điểm danh","rift_sign",true,51)
+	else:h.tx(1157,228,"Mở ở cấp 10" if h.g.lv<10 else "Đã nhận hôm nay",22,h.JADE,1)
 	for i in 30:
-		var x=255+i*25
-		var special=(i+1) in [7,14,21,30]
-		var c=h.GOLD if special else h.JADE
-		h.draw_rect(Rect2(x,281,20,10),c if i<d.count else Color("28465a"))
-		if special:h.tx(x+10,320,str(i+1),18,c,1)
-	if g.lv>=10 and d.signed<d.day:h.button(1044,229,218,"Điểm danh","rift_sign",true,51)
-	else:h.tx(1262,260,"Mở ở cấp 10" if g.lv<10 else "Đã điểm danh",21,h.JADE,2)
-	var progress="%d/10 vòng · %d/3 quái"%[int(d.kills)/3,int(d.kills)%3] if d.kills<30 else "Đủ 10 vòng"
-	var rows=[
-		["arts","SƯ MÔN","Hạ 3 quái dã ngoại mỗi vòng. Mở rương ở vòng 10.",15,progress,SKY],
-		["fire","TRUY NÃ","Tinh anh cùng cảnh giới · 1 Linh Thạch, 1 quặng và %d xu"%daily.bounty(g,g.cultivation.realm) if g.cultivation.realm>=10 else "Hạ tinh anh dã ngoại để nhận Linh Thạch và quặng.",20,"%d/5 tinh anh"%d.elites,WARN]]
-	for i in rows.size():
-		var row=rows[i]
-		var y=365+i*115
-		h.box(138,y,1162,102,.97,LINE,INK)
-		icon(h,row[0],200,y+51,row[5])
-		h.tx(255,y+41,row[1],23,row[5])
-		h.tx(255,y+77,row[2],21,h.IVORY)
-		h.tx(1260,y+60,"Mở ở cấp %d"%row[3] if g.lv<row[3] else row[4],22,MUTED if g.lv<row[3] else h.JADE,2)
-	h.tx(164,626,"Làm mới lúc 05:00 giờ Việt Nam   ·   Đủ 30 ngày sẽ bắt đầu vòng mới.",19,MUTED)
+		var x=138+i%6*105
+		var y=288+i/6*71
+		var special=(i+1) in daily.MILESTONES
+		var tint=h.GOLD if special else (h.JADE if i<count else MUTED)
+		var lit=i+1==n
+		h.box(x,y,97,63,.99,h.GOLD if lit else (tint if special else LINE),K.LIT if i<count else Color("362d29") if special else INK)
+		h.tx(x+9,y+21,"Ngày %d"%(i+1),16,tint)
+		h.pack.tiles.resource_icon(h,Vector2(x+24,y+42),"stones",26)
+		h.tx(x+43,y+49,"×1 +" if special else "×1",18,tint)
+		if i<count:h.tx(x+82,y+21,"✓",16,h.JADE,1)
+		if lit:h.ink.corners(h,Rect2(x,y,97,63),h.GOLD,7)
+	h.box(777,288,523,347,.98,LINE,INK)
+	h.tx(799,325,"Thưởng thêm theo mốc",23,h.GOLD,0,h.serif)
+	for i in daily.MILESTONES.size():
+		var milestone=daily.MILESTONES[i]
+		var y=338+i*73
+		var reached=count>=milestone
+		var items=daily.gift(milestone)
+		items.erase("stones")
+		h.draw_rect(Rect2(792,y,492,66),K.LIT if reached else K.BASE)
+		h.tx(807,y+25,"Ngày %d"%milestone,20,h.GOLD)
+		h.tx(1269,y+25,"Đã nhận" if reached else "Còn %d ngày"%(milestone-count),18,h.JADE if reached else MUTED,2)
+		var x=804
+		var end=1276
+		for key in items:
+			h.pack.tiles.resource_icon(h,Vector2(x+12,y+47),key,24)
+			var label="%s ×%d"%[daily.NAMES[key],items[key]]
+			var width=h.font.get_string_size(label,0,-1,h.text_size(17)).x
+			h.fit(x+28,y+53,label,end-x-28,17,h.IVORY)
+			x+=36+width
 
 static func mail(h,daily,d):
-	h.box(138,171,1162,468,.97,LINE,INK)
-	h.tx(172,212,"HÒM THƯ",26,h.GOLD)
-	h.tx(1260,211,"%d nguồn quà   ·   Vật phẩm cùng nguồn được cộng dồn"%d.mail.size(),19,MUTED,2)
-	if not d.mail:
-		icon(h,"activities",720,355,h.GOLD)
-		h.tx(720,445,"Chưa có thư",26,h.JADE,1)
-		h.tx(720,490,"Điểm danh hoặc hoàn thành hoạt động để nhận quà.",21,h.IVORY,1)
-	var y=230
-	var step=mini(56,394/maxi(1,d.mail.size()))
-	for source in d.mail:
-		h.draw_rect(Rect2(157,y,1123,step-3),Color("112e42"))
-		h.draw_rect(Rect2(157,y,4,step-3),h.JADE)
-		h.tx(178,y+step/2+5,source,19,h.GOLD)
-		h.tx(407,y+step/2+5,daily.summary(d.mail[source]),19,h.IVORY)
-		y+=step
+	var sources=d.mail.keys()
+	var pages=maxi(1,ceili(sources.size()/5.))
+	daily.mail_page=clampi(daily.mail_page,0,pages-1)
+	if not sources:
+		icon(h,"sys_4",720,339,h.GOLD)
+		h.tx(720,413,"Hòm thư trống",26,h.JADE,1)
+		h.tx(720,465,daily.mail_note if daily.mail_note else "Quà hoạt động được nhận ngay khi hoàn thành.",20,h.IVORY,1)
+		return
+	for i in 5:
+		var idx=daily.mail_page*5+i
+		if idx>=sources.size():break
+		var source=sources[idx]
+		var y=262+46*i
+		h.draw_rect(Rect2(350,y,740,42),K.BASE)
+		h.fit(361,y+27,source,183,18,h.GOLD)
+		h.fit(550,y+27,daily.summary(d.mail[source]),532,18)
+	if daily.mail_page>0:h.button(352,504,58,"‹","mail_back")
+	h.tx(459,530,"%d/%d"%[daily.mail_page+1,pages],19,MUTED,1)
+	if daily.mail_page<pages-1:h.button(506,504,58,"›","mail_next")
+	h.fit(582,531,daily.mail_note,292,17,WARN)
+	h.button(889,504,197,"Nhận tất cả","mail_collect",true)
 
 static func event(h,daily,d):
-	h.box(138,171,1162,103,.98,LINE,INK)
-	icon(h,"titles",200,222,h.GOLD)
-	h.tx(255,212,"SĂN BOSS KHU VỰC",23,h.GOLD)
-	h.tx(255,247,"Làm mới lúc 05:00 thứ Hai   ·   Mỗi trận thắng nhận 3 Linh Thạch và 1 đá rèn.",19,h.IVORY)
-	h.tx(1261,231,"Mở ở cấp 30" if h.g.lv<30 else "%d/3 tuần này"%d.bosses,21,h.JADE,2)
-	h.box(138,287,1162,121,.98,LINE,INK)
-	icon(h,"meditate",200,346,h.JADE)
-	h.tx(255,333,"KỲ NGỘ   ·   TÀN HỒN BÊN ĐƯỜNG",22,h.JADE)
+	h.box(138,171,1162,466,.98,LINE,INK)
+	picture(h,"cave",Rect2(162,198,492,216))
+	h.tx(164,472,"KỲ NGỘ   ·   TÀN HỒN BÊN ĐƯỜNG",26,h.GOLD)
+	h.wrap(164,518,"Từ cấp 15, săn quái dã ngoại để có cơ hội gặp lão tu sĩ mỗi ngày.",476,3,21,MUTED)
+	h.tx(970,265,"Lão tu sĩ",32,h.JADE,1)
 	if d.encounter==1:
-		h.tx(255,373,"“Ta còn một lò đan và mấy gốc thuốc. Con chọn gì?”",19,h.IVORY)
-		h.button(850,327,204,"Thảo ×6 · Hạt ×2","rift_herb")
-		h.button(1064,327,204,"Tụ Khí Đan ×1","rift_pill")
-	else:h.tx(255,373,"Lão tu sĩ đã rời đi." if d.encounter==2 else "Từ cấp 15, săn quái dã ngoại để gặp lão tu sĩ mỗi ngày.",20,h.IVORY)
-	h.box(138,421,1162,218,.98,LINE,INK)
-	h.tx(175,469,"VẤN ĐÁP TIÊN GIỚI",23,SKY)
-	h.tx(1260,469,"%d/15 câu   ·   Đúng %d"%[d.quiz,d.score],21,h.JADE,2)
+		h.tx(971,328,"“Ta còn một lò đan và mấy gốc thuốc.”",22,h.IVORY,1)
+		h.tx(971,367,"“Con muốn chọn gì?”",22,h.IVORY,1)
+		h.button(738,423,464,"Linh Thảo ×6   ·   Hạt giống ×2","rift_herb",false,55)
+		h.button(738,499,464,"Tụ Khí Đan ×1","rift_pill",false,55)
+	else:
+		h.tx(971,366,"Lão tu sĩ đã rời đi." if d.encounter==2 else "Chưa gặp lão tu sĩ hôm nay.",22,h.IVORY,1)
+		h.tx(971,435,"Đã nhận quà" if d.encounter==2 else "Tiếp tục săn quái dã ngoại",22,h.GOLD,1)
+
+static func quiz(h,daily,d):
+	h.box(138,171,1162,466,.98,LINE,INK)
+	icon(h,"arts",204,236,SKY)
+	h.tx(261,226,"VẤN ĐÁP TIÊN GIỚI",26,SKY)
+	h.tx(261,261,"Thưởng tối đa   ·   "+daily.summary(daily.quiz_reward(daily.QUESTIONS.size())),20,h.IVORY)
+	h.tx(1260,244,"%d/15 câu   ·   Đúng %d"%[d.quiz,d.score],22,h.JADE,2)
+	for i in daily.QUESTIONS.size():
+		h.draw_rect(Rect2(175+i*73,305,66,9),h.JADE if i<d.quiz else LINE)
 	if h.g.lv<20 or d.quiz>=daily.QUESTIONS.size():
-		h.tx(175,527,"Mở ở cấp 20" if h.g.lv<20 else "Đã hoàn thành · Quà gửi qua thư theo số câu đúng.",21,h.IVORY)
+		h.tx(720,440,"Mở ở cấp 20" if h.g.lv<20 else "Đã nhận   ·   "+daily.summary(daily.quiz_reward(d.score)),25,h.GOLD,1)
 		return
 	var q=daily.question(d)
-	h.tx(175,522,q[0],23,h.IVORY)
+	h.fit(720,415,"Câu %d    ·    "%(d.quiz+1)+q[0],1060,27,h.GOLD,1)
 	var ids=daily.choices(d)
-	for i in 3:h.button(174+i*369,554,349,q[1+int(ids[i].right(1))],"rift_"+ids[i],false,53)
+	for i in 3:h.button(174+i*369,495,349,q[1+int(ids[i].right(1))],"rift_"+ids[i],false,62)
 
 static func runs(h,daily,d):
 	var key=daily.selected
@@ -254,29 +436,29 @@ static func runs(h,daily,d):
 	h.box(480,399,820,78,.96,LINE,INK)
 	h.draw_rect(Rect2(481,413,4,50),accent)
 	h.tx(505,445,"MỤC TIÊU",22,accent)
-	h.tx(626,445,spec.goal,21,h.IVORY)
+	h.fit(626,445,spec.goal,648,21,h.IVORY)
 	h.box(480,491,820,145,.95,LINE,INK)
 	h.tx(505,524,"THƯỞNG TỐI ĐA",21,h.GOLD)
 	var bonus={}
 	var workshop=h.g.gear.treasury.workshop
 	workshop.parcel(h.g,d,key,bonus,true)
-	var mail="Nhận qua thư"
+	var reward_note="Nhận ngay"
 	if bonus:
 		var extra=bonus.keys()[0]
-		mail="+ %s ×%d"%[workshop.label(extra),bonus[extra]]
-	h.tx(1277,524,mail,16,h.JADE,2)
+		reward_note="+ %s ×%d"%[workshop.label(extra),bonus[extra]]
+	h.fit(1277,524,reward_note,180,16,h.JADE,2)
 	if key=="scroll":
 		h.button(688,498,404,"Tàn quyển %d/5  ·  Ghép bình EXP ×1,5"%d.get("pages",0),"rift_combine",d.get("pages",0)>=5,36)
 	if key=="pet":
 		h.button(688,498,404,"Dưỡng Thú Đan ×%d  ·  Cho ăn"%d.get("feed",0),"rift_feed",d.get("feed",0)>0,36)
 	var x=503
 	for item in spec.items:
-		h.box(x,541,247,74,.99,LINE,Color("113143"))
+		h.box(x,541,247,74,.99,LINE,K.CARD)
 		h.ink.socket(h,Vector2(x+39,578),48,accent)
 		if item in ["dust","pages"]:
 			h.draw_texture_rect(h.Icons.texture("metal" if item=="dust" else "journal"),Rect2(x+19,558,40,40),false)
 		else:h.pack.tiles.resource_icon(h,Vector2(x+39,578),"pills" if item=="feed" else item,40)
-		h.tx(x+79,572,daily.NAMES[item],21,h.IVORY)
+		h.fit(x+79,572,daily.NAMES[item],156,21,h.IVORY)
 		h.tx(x+79,599,"×%d"%spec.items[item],23,h.GOLD)
 		x+=263
 	h.box(138,650,1162,83,.99,LINE,INK)
@@ -285,7 +467,7 @@ static func runs(h,daily,d):
 	var msg="Vượt ải đúng giờ, không chết để mở quét nhanh."
 	if stars:msg="3 sao · Đã mở quét nhanh"
 	if stars and key=="garden":msg+=" · Kỷ lục %d/5 luống"%daily.best_plants(d)
-	h.tx(162,683,h.g.rift.note if h.g.rift.note else (why if why else msg),22,WARN if why and not h.g.rift.note else h.JADE)
+	h.fit(162,683,h.g.rift.note if h.g.rift.note else (why if why else msg),698,22,WARN if why and not h.g.rift.note else h.JADE)
 	h.tx(162,714,"Trừ lượt khi vào  ·  Rời giữa chừng mất thưởng  ·  Làm mới 05:00",19,MUTED)
 	if not why:
 		if stars:h.button(874,667,186,"Quét nhanh","rift_sweep",false,50)
@@ -311,7 +493,7 @@ static func training(h,r):
 		var name=g.cultivation.data.realms[4+i].name_vi.get_slice(" (",0)
 		h.button(157+i%5*227,438+i/5*48,218,("Khóa · " if 5+i>g.cultivation.realm else "")+name,"rift_tier"+str(5+i),r.tier==5+i,39)
 	h.box(138,554,1162,91,.96,LINE,INK)
-	h.tx(158,582,"BÌNH EXP   ·   Một bình mỗi lượt   ·   Đan Phường [F7]",20,h.JADE)
+	h.tx(158,582,"BÌNH EXP   ·   Một bình mỗi lượt   ·   Đan Phường"+g.shortcuts.hint("boutique"),20,h.JADE)
 	for i in 4:
 		h.button(157+i*284,594,274,r.LABEL[i]+("   ·   %d bình"%d.stock[i] if i else "   ·   Không dùng"),"rift_rate"+str(i),r.bottle==i,39)
 	h.box(138,658,1162,74,.97,LINE,INK)

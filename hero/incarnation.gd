@@ -67,6 +67,7 @@ func activate(g):
 		return
 	g.cancel_aim()
 	g.cancel_spell_target()
+	g.schools.matrix.casts.clear()
 	g.mounted=false
 	g.hero.mounted=false
 	g.flight_level=0

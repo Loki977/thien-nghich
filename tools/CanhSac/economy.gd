@@ -88,6 +88,7 @@ func state(g):
 func update(g):
 	var d=state(g)
 	var c=g.cultivation
+	var notify=d.day>=0 and not g.customizer.sandbox
 	var day=int(c.played/db.day_seconds)
 	# Legacy auctions store the day number on the old 24-minute clock.
 	if not d.has("day_seconds"):
@@ -116,6 +117,7 @@ func update(g):
 				note="Trả lại %d %s · NPC đã vượt giá"%[refund,b.get("unit","Hạ")]
 			d.auction.erase(key)
 		d.visitor=posmod(hash("merchant"+str(day)),100)<15 or posmod(hash("merchant"+str(day-1)),100)<15
+	var jade=d.jade
 	if g.lv>d.get("reward_lv",1):
 		d.jade+=(g.lv-int(d.get("reward_lv",1)))*3
 		d.reward_lv=g.lv
@@ -131,7 +133,10 @@ func update(g):
 	if c.realm>d.get("realm",4):
 		d.jade+=100*(c.realm-int(d.get("realm",4)))
 		d.realm=c.realm
-	if g.stage>=8:d.owned.mount164=true
+	if notify:g.receive_item("Ngọc",d.jade-jade)
+	if g.stage>=8 and not d.owned.has("mount164"):
+		d.owned.mount164=true
+		if notify:g.receive_item(index.mount164.name)
 	if capacity==0:capacity=int(g.gear.kit.rules.items.slots)
 	g.gear.kit.rules.items.slots=capacity+10*int(d.owned.has("bag"))+20*int(d.owned.has("vault"))+10*int(d.owned.has("mount165"))
 	g.gear.kit.rules.items.slots+=40*int(d.owned.has("ring195"))+30*int(d.owned.has("bag110"))
@@ -164,6 +169,7 @@ func tick(g):
 
 func reward(g,e):
 	var d=state(g)
+	var jade=d.jade
 	if g.z.field_id in g.Zones.JOURNEYS:
 		var quest=g.Zones.JOURNEYS[g.z.id]
 		var id="task"+str(g.z.id)
@@ -176,7 +182,9 @@ func reward(g,e):
 			d.merit+=quest[3]
 			g.show_text(g.p-Vector2(0,125),quest[0]+" · +30 Ngọc · +%d danh vọng"%quest[3],"ffe686")
 	if e.k!=6:return
-	if e.get("lives",-1)==0:d.owned.mount169=true
+	if e.get("lives",-1)==0 and not d.owned.has("mount169"):
+		d.owned.mount169=true
+		g.receive_item(index.mount169.name)
 	arts.reward(g,d,e)
 	var key="guardian"+str(g.z.field_id)
 	if not d.has(key):
@@ -189,9 +197,12 @@ func reward(g,e):
 		var token="bond"+str(id)
 		if not d.owned.has(token):
 			d.owned[token]=true
+			g.receive_item(index[token].name)
 			g.show_text(g.p-Vector2(0,85),index[token].name,"ffda6d")
 		else:d.merit+=25
 	g.cultivation.stones+=[3,12,80,400,1900][tier]
+	g.receive_item("Ngọc",d.jade-jade)
+	# cultivation.defeat already reports this kill's Linh Thạch.
 	d.merit+=30*(tier+1)
 
 func batch(g,recipe):
@@ -490,6 +501,11 @@ func trade(g,key,count,method=""):
 	if not repeat and not bid:d.stock[key]=int(d.stock.get(key,0))+count
 	d.rep[str(a.s)]=int(d.rep.get(str(a.s),0))+(due/100 if unit=="Xu" else due)
 	commit(g)
+	# Reselecting an owned cosmetic, paying for a service or placing a bid grants no new item.
+	if not repeat:
+		if kind in ["gear","arm","chest"]:g.receive_item(g.gear.treasury.item_name(g,item(g,a)),count)
+		elif kind in g.gear.treasury.CARGO:g.receive_item(g.gear.treasury.CARGO[kind],a.n*count)
+		elif kind in UNIQUE or kind in ["collar","exp_rift","revive","egg","gem","trial","stone","array"]:g.receive_item(a.name,count)
 	if receipt:return receipt
 	return "Đã đặt giá · kết phiên ngày %d"%(d.auction[key].end+1) if kind=="bid" else "Đã nhận · "+a.name
 

@@ -173,23 +173,28 @@ func enter_map():
 	start=p
 	elapsed=0.
 
-func available():
+func available(matrix_order=false):
 	if not owned():
 		g.say("Linh thú · Cấp %d và mở túi gấm"%g.gear.FEATURES.pet)
 		return false
 	if down>0. or stun>0.:
 		g.say("Linh thú đang %s   ·   %.1f giây"%["hồi sức" if down>0. else "choáng",maxf(down,stun)])
 		return false
-	return not locked() and not g.casting() and g.hp>0 and g.panel=="" and g.warp<0 and g.warp_t<=0.
-
-func can_cast():
-	if not available(): return false
-	if ready_in[index()]>0.:
-		g.say("%s   ·   Còn %.1f giây"%[ARTS[index()],ready_in[index()]])
+	if locked():
+		g.say("Linh thú đang thi triển")
 		return false
-	var a=spec(index())
+	var busy=g.sunder.busy() or g.formation.busy() if matrix_order else g.casting()
+	return not busy and g.hp>0 and g.panel=="" and g.warp<0 and g.warp_t<=0.
+
+func can_cast(matrix_slot=-1):
+	if not available(matrix_slot>=0): return false
+	var id=index() if matrix_slot<0 else matrix_slot+2*int(dragon)
+	if ready_in[id]>0.:
+		g.say("%s   ·   Còn %.1f giây"%[ARTS[id],ready_in[id]])
+		return false
+	var a=spec(id)
 	if not enough(a):return false
-	if index()==3 and health<=a.health_cost*.01:
+	if id==3 and health<=a.health_cost*.01:
 		g.say("Sơn Lâm cần trên %s%% máu linh thú."%a.health_cost)
 		return false
 	return true
@@ -249,10 +254,18 @@ func confirm(owner,cursor):
 	if not hit.valid: return
 	if g.knocked_down():return
 	g.aiming=null
+	execute_order(hit,slot)
+
+func execute_order(hit,order_slot,bonus_pct=0.):
+	slot=order_slot
 	foe=hit.enemy
 	focus=foe
 	var id=index()
 	cast_data=spec(id)
+	if bonus_pct>0.:
+		# Projectiles retain this cast's copy, never modify the cached pet skill.
+		cast_data=cast_data.duplicate()
+		cast_data.damage*=1.+bonus_pct*.01
 	g.qi-=cast_data.mp
 	ready_in[id]=cast_data.cool
 	start_action([&"volley",&"eclipse",&"slam",&"dive"][id],hit.point)

@@ -291,7 +291,7 @@ func draw_overlay(c):
 	c.draw_texture_rect(g.scene.glow,Rect2(120,502,1200,320),false,Color("061631",.96*reveal))
 	var y=658.+18.*(1.-reveal)
 	var title="LUYỆN KHÍ  ·  TẦNG 1" if breakthrough else "DẪN KHÍ NHẬP THỂ"
-	var subtitle="Khai mạch thành công" if breakthrough else "+30 linh khí    ·    Nhấn U để đột phá"
+	var subtitle="Khai mạch thành công" if breakthrough else "+30 linh khí    ·    Mở Tu luyện để đột phá"
 	for side in [-1.,1.]:
 		c.draw_line(Vector2(720.+side*234.,y-15),Vector2(720.+side*(234.+133.*reveal),y-15),Color(hue,reveal),2.)
 		halo(c,Vector2(720.+side*234.,y-15),32.,Color(hue,reveal))

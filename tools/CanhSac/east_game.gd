@@ -26,7 +26,10 @@ func near():
 		var distance=spot.distance_to(p)
 		if distance<72. and (not original or distance<original[0].distance_to(p)):
 			return [spot,"east",key,board.prompt(key)]
-	if market.g and not original:return market.near(p)
+	if market.g and (not original or original[1]=="talk"):
+		var seller=market.near(p)
+		if seller and (not original or p.distance_squared_to(seller[0])<p.distance_squared_to(original[0])):
+			return seller
 	return original
 
 func converse(i):
@@ -91,9 +94,6 @@ func _input(event):
 		if event.keycode==KEY_F8:boutique.shop.atelier.invoke(self,boutique.shop.state(self))
 		else:boutique.shop.arts.cast(self,boutique.shop.state(self),boutique.shop)
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F7 and panel in ["","boutique"] and not casting() and not law.locked() and not trial.active and warp<0 and not customizer.opened():
-		menu("boutique")
-		return
 	if panel=="east_board":
 		board.handle(event)
 		return
@@ -103,6 +103,16 @@ func _input(event):
 func cast(i,mouse=false,click_point=null):
 	if knocked_down():return
 	if incarnation.active():return super(i,mouse,click_point)
+	if i==0 and schools.matrix.active(self) and schools.matrix.casts.FORMS.has(schools.matrix.selected):
+		if mouse and click_point==null:click_point=scene.from_screen(get_local_mouse_position())
+		schools.matrix.casts.request(self,schools.matrix,"J",click_point)
+		return
+	if schools.matrix.active(self) and i in [1,2]:
+		if i==1:schools.matrix.casts.request(self,schools.matrix,"Q",click_point)
+		return
+	if schools.active(self) and i in [0,1,2]:
+		schools.cast(self,[-1,0,3][i],mouse,click_point)
+		return
 	if i==2:
 		if story.dao==1:path_arts.cast(self,26)
 		else:arts.request(26,gear.slots.find(26))

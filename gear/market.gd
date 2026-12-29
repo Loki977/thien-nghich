@@ -1,5 +1,7 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 var service=0
 const BAG_PAGE=54
 var bag_index=0
@@ -78,6 +80,7 @@ func run(h,cmd):
 		h.j.coins=g.coins
 		if k.sell(h.j,selected,1):
 			g.coins=h.j.coins
+			g.receive_item("Xu",k.sale_price(selected))
 			t.log_entry("Bán",t.item_name(g,selected))
 			h.pr.collect()
 			h.pr.refresh()
@@ -129,7 +132,7 @@ func draw(h):
 		for i in mini(BAG_PAGE,int(k.rules.items.slots)-start):
 			var r=Rect2(108+i%9*51,181+i/9*49,43,43)
 			if i>=shown.size():
-				h.frame(r,h.PANEL,Color("315064"),4)
+				h.frame(r,h.PANEL,K.LINE,4)
 				continue
 			var it=shown[i]
 			h.tile(it,r,"shop_pick"+str(i),it==selected,k.count(it))
@@ -173,7 +176,7 @@ func draw(h):
 		line+=1
 		var locked=g.cultivation.realm<r.realm
 		var rect=Rect2(636,y,557,59)
-		h.frame(rect,Color("102e38") if rect.has_point(h.mouse) else Color("0b2430"),Color("2c4c57"),4)
+		h.frame(rect,K.CARD if rect.has_point(h.mouse) else K.BASE,K.LINE,4)
 		var name=""
 		var tint=h.IVORY
 		var sub=""
@@ -220,7 +223,7 @@ func vault_panel(h):
 			var rect=Rect2((644 if side else 106)+(55 if side else 51)*(i%columns),191+i/columns*56,45,45)
 			var index=i if side else start+i
 			var cmd=("take" if side else "store")+str(index)
-			if index>=items.size():h.frame(rect,h.PANEL,Color("406071"),4)
+			if index>=items.size():h.frame(rect,h.PANEL,K.LINE,4)
 			else:
 				var it=items[index]
 				h.tile(it,rect,cmd,false,int(t.vault[it]) if side else h.k.count(it))

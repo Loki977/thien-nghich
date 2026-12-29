@@ -20,26 +20,26 @@ func capture(g):
 		g.pet.owned(),g.story.pos,g.relics.state(g).second,gear.learned.size(),g.pilgrimage.cleared,g.story.wins,g.story.ending,g.story.challenge,g.herbalist.step]
 	if signature==previous:return
 	previous=signature
-	if g.herbalist.step==5:offer("herbal","profile","Bách Thảo Kinh","Mở Hồ sơ rồi chọn Bách Thảo Kinh.","Dùng Dị khư đan trong Túi đồ → Vật tư để trừ dị chất.")
-	if g.initiation>=2:offer("breath","meditate","Dẫn khí","Nhấn N khi đứng yên để nhập định.","Tích linh khí và hồi phục HP, MP.")
-	if g.initiation>=3:offer("realm","cultivation","Đột phá","Nhấn U và chọn Đột phá khi đủ linh khí.","Tăng cảnh giới để mở vùng và chiêu thức mới.")
-	if g.stage==1:offer("gift","bag","Túi gấm","Nhấn B rồi E để mở túi gấm.","Nhận trang bị và vật phẩm khởi đầu.")
+	if g.herbalist.step==5:offer("herbal","character","Bách Thảo Kinh","Bấm chân dung, rồi bấm nhân vật để mở Hồ sơ.","Dùng Dị khư đan trong Túi đồ → Vật tư để trừ dị chất.")
+	if g.initiation>=2:offer("breath","meditate","Dẫn khí","Chọn Thiền khi đứng yên để nhập định.","Tích linh khí và hồi phục HP, MP.")
+	if g.initiation>=3:offer("realm","cultivation","Đột phá","Mở Tu luyện và chọn Đột phá khi đủ linh khí.","Tăng cảnh giới để mở vùng và chiêu thức mới.")
+	if g.stage==1:offer("gift","bag","Túi gấm","Mở Túi đồ rồi nhấn E để mở túi gấm.","Nhận trang bị và vật phẩm khởi đầu.")
 	if g.cultivation.realm>=g.RECALL_REALM:offer("recall","recall","Hồi thành","Nhấn Alt và đứng yên 4 giây. Bị đánh sẽ ngắt niệm.","Trở về khu an toàn gần nhất đã mở.")
-	if g.cultivation.realm>=5:offer("home","home","Gia viên Thanh Vân","Nhấn I để tìm đường về Gia viên.","Thu thập vật liệu và xây dựng công trình.")
-	if g.stage>=3:offer("farm","journal","Trồng Linh Thảo","F3 xem nhiệm vụ, E gieo hoặc hái tại luống.","Dùng Linh Thảo luyện thuốc cho hành trình.")
-	if g.initiation>=4:offer("brew","cultivation","Luyện đan","Nhấn U rồi chọn Đan phòng.","Chế thuốc hồi phục từ Linh Thảo.")
+	if g.cultivation.realm>=5:offer("home","home","Gia viên Thanh Vân","Chọn Gia viên để tìm đường về nhà.","Thu thập vật liệu và xây dựng công trình.")
+	if g.stage>=3:offer("farm","journal","Trồng Linh Thảo","Mở Nhật ký xem nhiệm vụ, E gieo hoặc hái tại luống.","Dùng Linh Thảo luyện thuốc cho hành trình.")
+	if g.initiation>=4:offer("brew","cultivation","Luyện đan","Mở Tu luyện rồi chọn Đan phòng.","Chế thuốc hồi phục từ Linh Thảo.")
 	if gear.tier>=2:
-		offer("arts","arts","Võ học","Nhấn L, chọn chiêu rồi gán vào ô 1–4.","Dùng phím số tương ứng để xuất chiêu.")
+		offer("arts","arts","Võ học","Mở Võ học, chọn chiêu rồi gán vào ô 1–4.","Dùng phím số tương ứng để xuất chiêu.")
 		offer("combat","cast1","Chiến đấu","Nhấn Q để tấn công, Shift để lướt.","Lướt để tránh đòn rồi phản công bằng Q.")
-		offer("tree","tree","Kỹ năng","Nhấn K để xem các nhánh kỹ năng.","Dùng điểm để tăng sức mạnh nhân vật.")
+		offer("tree","tree","Kỹ năng","Mở Kỹ năng để xem các nhánh kỹ năng.","Dùng điểm để tăng sức mạnh nhân vật.")
 	if g.pet.owned():offer("pet","pet_z","Linh thú","Nhấn Z hoặc X để ra lệnh cho linh thú.","Nhấn C để đổi hình dạng và bộ chiêu.")
-	if gear.feature("mount") and g.stage>=8:offer("mount","mount","Cưỡi thú","Nhấn Y trên mặt đất để lên hoặc xuống thú.","Di chuyển nhanh hơn giữa các khu vực.")
+	if gear.feature("mount") and g.stage>=8:offer("mount","mount","Cưỡi thú","Chọn Cưỡi trên mặt đất để lên hoặc xuống thú.","Di chuyển nhanh hơn giữa các khu vực.")
 	if gear.feature("relic"):offer("relic","artifacts","Pháp bảo","Mở Hồ sơ → Pháp khí để chọn pháp bảo.","Mỗi món còn có điều kiện cảnh giới riêng.")
-	if gear.feature("tower"):offer("tower","arts","Trấn Yêu Tháp","Nhấn F12 để so lực chiến và vượt ải.","Nhận tinh sa và ngọc để khảm vào 90 lỗ.")
+	if gear.feature("tower"):offer("tower","tower","Trấn Yêu Tháp","Mở Trấn Yêu để so lực chiến và vượt ải.","Nhận tinh sa và ngọc để khảm vào 90 lỗ.")
 	if g.cultivation.complete():offer("fly","fly","Ngự kiếm","Nhấn Space để bay thấp, bay cao và hạ kiếm.","Bay qua chướng ngại rồi hạ tại đất trống.")
 	if gear.treasury.unlocked:offer("vault","bag","Kho đồ","Nhấn P để tìm Thủ kho và gửi hoặc rút đồ.","Cất vật phẩm để dành chỗ trong túi.")
-	if gear.sets_open():offer("presets","journal","Bộ chiêu","Nhấn F3, chọn Bộ chiêu và lưu bộ hiện tại.","Đổi nhanh bốn chiêu và tư thế ngoài giao tranh.")
-	if g.pet.trained():offer("roles","journal","Vai trò linh thú","Trong F3, chọn Bộ chiêu rồi nhấn Thú.","Chọn tấn công, đỡ đòn hoặc hồi máu.")
+	if gear.sets_open():offer("presets","journal","Bộ chiêu","Mở Nhật ký, chọn Bộ chiêu và lưu bộ hiện tại.","Đổi nhanh bốn chiêu và tư thế ngoài giao tranh.")
+	if g.pet.trained():offer("roles","journal","Vai trò linh thú","Trong Nhật ký, chọn Bộ chiêu rồi nhấn Thú.","Chọn tấn công, đỡ đòn hoặc hồi máu.")
 	if gear.feature("relic") and g.relics.state(g).second:offer("second","artifacts","Ô pháp khí thứ hai","Mở Pháp khí và chọn ô thứ hai.","Trang bị cùng lúc hai pháp khí khác nhau.")
 	if gear.permitted(26):offer("ultimate","cast2",gear.art_name(26),"Nhấn R khi đủ MP và chiêu đã hồi.","Dùng tuyệt chiêu giữa giao tranh.")
 	for i in 2:
@@ -52,10 +52,10 @@ func capture(g):
 	for key in gear.learned:
 		var id=int(key)
 		if id<400 and id not in [18,26] and gear.permitted(id):
-			offer(id,"arts",gear.art_name(id),"Nhấn L để xem và gán chiêu mới.","Đổi bộ chiêu theo vũ khí đang dùng.")
+			offer(id,"arts",gear.art_name(id),"Mở Võ học để xem và gán chiêu mới.","Đổi bộ chiêu theo vũ khí đang dùng.")
 	var unlocked=g.ui.atlas.unlocks(g)
 	if initialized and (unlocked & ~maps):
-		pending.append(["map","Vùng mới","Nhấn M để xem bản đồ và đường đi.","Trận ở Bờ Đông Vân Khê đưa bạn tới vùng đã mở."])
+		pending.append(["map","Vùng mới","Chọn Bản đồ để xem bản đồ và đường đi.","Trận ở Bờ Đông Vân Khê đưa bạn tới vùng đã mở."])
 	maps|=unlocked
 	initialized=true
 
@@ -101,15 +101,19 @@ func draw(h):
 	var arrow=Vector2(center.x,edge+dir*(8.+pulse*7.+enter*18.))
 	var origin=Vector2(clampf(center.x-204.,14.,1018.),edge+dir*(44.+enter*20.)-(0. if below else 108.))
 	if center.x<430. and below:
-		# Vân Khê's left stack is drawn at 1:1, the other maps at ui_scale.
-		origin.x=344. if g.z.field_id==0 else 307.
+		origin.x=380.
 		if center.y<400.:origin.y=minf(origin.y,222.)
 		if tip[0]=="pet_z":origin.y=175.
 		if tip[0]=="fly":origin.x=435.
 	elif center.x>1060.:
 		origin.x=656.
-	if not below and center.x<400.:origin.y=minf(495.,origin.y)
-	if center.x<origin.x or center.x>origin.x+408.:
+	if not below:origin.y=minf(495.,origin.y)
+	var show_arrow=below or (center.x<385. and g.customizer.system_unread==0)
+	if h.interact_area.has_area() and Rect2(origin,Vector2(408,108)).intersects(h.interact_area.grow(10.)):
+		origin.x=1018. if h.interact_area.get_center().x<=720. else 14.
+		origin.y=453.
+		show_arrow=false
+	if show_arrow and (center.x<origin.x or center.x>origin.x+408.):
 		var end_x=clampf(center.x,origin.x,origin.x+408.)
 		var end_y=clampf(arrow.y+dir*35.,origin.y+12.,origin.y+96.)
 		var bend=arrow.y+dir*26.
@@ -117,17 +121,18 @@ func draw(h):
 		h.draw_polyline(path,h.INK,4.,true)
 		h.draw_polyline(path,h.GOLD,1.5,true)
 	h.draw_texture_rect(g.scene.glow,rect.grow(19.+pulse*9.),false,Color(1.,.69,.18,.3+.14*pulse))
-	h.draw_rect(rect.grow(3.+pulse*2.),Color(h.GOLD,.85),false,2.)
-	for scale_factor in [1.3,1.]:
+	h.K.box(h,rect.grow(3.+pulse*2.),Color.TRANSPARENT,Color(h.GOLD,.85),9,2)
+	for scale_factor in ([1.3,1.] if show_arrow else []):
 		var points=PackedVector2Array()
 		for v in [Vector2(0,0),Vector2(-13,15),Vector2(-5,14),Vector2(-5,24),Vector2(5,24),Vector2(5,14),Vector2(13,15)]:
 			points.append(arrow+v*Vector2(1,dir)*scale_factor)
 		h.draw_colored_polygon(points,h.INK if scale_factor>1. else h.GOLD)
 	var x=origin.x
 	var y=origin.y
+	h.numbers.reserved.append(Rect2(origin,Vector2(408,108)).grow(4.))
 	h.box(x,y,408,108,.97,h.GOLD)
-	h.tx(x+18,y+29,"Vừa mở  ·  "+tip[1],21,h.GOLD,0,h.bold)
-	h.tx(x+18,y+60,tip[2],17,h.IVORY)
-	h.tx(x+18,y+84,tip[3],16,h.JADE)
+	h.fit(x+18,y+29,"Vừa mở  ·  "+tip[1],331,21,h.GOLD,0,h.bold)
+	h.fit(x+18,y+60,tip[2],372,17,h.IVORY)
+	h.fit(x+18,y+84,tip[3],372,16,h.JADE)
 	h.button(x+360,y+8,38,"×","tip_done",false,30)
 	h.draw_rect(Rect2(x+12,y+99,384*(1.-elapsed/7.),2),h.GOLD)

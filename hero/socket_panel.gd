@@ -1,13 +1,15 @@
 extends RefCounted
 
+const K=preload("res://hero/khoi_am.gd")
+
 # Chín trang, mỗi trang ứng với một mốc 10 lỗ. Túi chỉ hiện đúng loại của lỗ.
-const GOLD=Color("f4d08b")
-const JADE=Color("93f1da")
-const WHITE=Color("fff5dd")
-const DIM=Color("c0c5bc")
-const ALERT=Color("ffab92")
-const RIM=Color("95754b")
-const INK=Color("0c2022")
+const GOLD=K.GOLD
+const JADE=K.SPD
+const WHITE=K.TEXT
+const DIM=K.DIM
+const ALERT=K.WARN
+const RIM=K.LINE
+const INK=K.BASE
 const PAGE_SIZE=18
 var slot=0
 var page=0
@@ -78,7 +80,7 @@ func act(g,cmd):
 			else:confirm=n
 
 func bronze(h,rect):
-	h.draw_rect(rect.grow(5),Color("090f14"))
+	h.draw_rect(rect.grow(5),K.BASE)
 	h.draw_rect(rect.grow(3),Color("73512f"),false,2.)
 	h.draw_rect(rect.grow(1),GOLD,false,1.)
 	h.draw_rect(rect,Color(INK,.97))
@@ -112,9 +114,9 @@ func draw(h):
 	var g=h.g
 	var t=g.tower
 	var d=t.state(g)
-	h.draw_rect(Rect2(0,0,1440,810),Color("030916cd"))
+	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(74,45,1292,720))
-	h.draw_rect(Rect2(84,54,1272,73),Color("0f2325eb"))
+	h.draw_rect(Rect2(84,54,1272,73),Color(K.LIT,.44))
 	h.tx(111,103,"Khảm ngọc",34,GOLD,0,h.serif)
 	h.tx(344,99,"Cấp %d   ·   Lực chiến %d"%[g.lv,g.gear.journey.total],18,WHITE)
 	h.tx(658,99,"%d mảnh   ·   %d tinh sa"%[d.shards,d.dust],18,JADE)
@@ -139,12 +141,12 @@ func draw_ring(h,t,d):
 	var mid=Vector2(387,386)
 	h.draw_set_transform(mid,0.,Vector2(1.,.76))
 	for i in range(8,0,-1):
-		h.draw_circle(Vector2.ZERO,28*i,Color("31776c16"))
+		h.draw_circle(Vector2.ZERO,28*i,Color(K.BRASS,.09))
 	for j in 9:
 		var axis=Vector2.from_angle(j*TAU/9.-PI*.5)
 		var wing=axis.orthogonal()*33.
 		var point=axis*187.
-		var fill=Color("2f695d") if d.slots.has(str(current*10+j)) else Color("223936")
+		var fill=K.LIT if d.slots.has(str(current*10+j)) else K.CARD
 		h.draw_colored_polygon([axis*68,axis*123+wing,point,axis*123-wing],fill)
 		h.draw_polyline([axis*68,axis*123+wing,point,axis*123-wing,axis*68],Color(RIM,.65),1.,true)
 	for r in [95,102,129,163,173,211,217]:
@@ -164,8 +166,8 @@ func draw_ring(h,t,d):
 		var open_slot=t.slot_level(index)<=g.lv
 		var gem=d.slots.get(str(index))
 		var c=GOLD if center else JADE
-		var rim=t.panel.color(g,gem) if gem else (RIM if open_slot else Color("415055"))
-		var fill=Color("143e37") if gem else (Color("0b1b1d") if open_slot else Color("151d22"))
+		var rim=t.panel.color(g,gem) if gem else (RIM if open_slot else K.LINE)
+		var fill=K.LIT if gem else (K.DEEP if open_slot else K.BASE)
 		bezel(h,r,GOLD if selected else (c if over else rim),fill.lightened(.08) if selected else fill,selected)
 		if center:h.tx(p.x,p.y-26,"Lỗ chính",18,GOLD,1,h.bold)
 		var y=p.y+9 if center else p.y
@@ -227,7 +229,7 @@ func draw_bag(h,t,d):
 	for cell in PAGE_SIZE:
 		var r=Rect2(712+cell%6*100,310+cell/6*73,92,67)
 		var k=cell+page*PAGE_SIZE
-		h.draw_rect(r,Color("081718"))
+		h.draw_rect(r,K.DEEP)
 		h.draw_rect(r,Color(RIM,.5),false,1.)
 		if k>=ids.size():continue
 		var id=ids[k]
@@ -242,7 +244,7 @@ func draw_bag(h,t,d):
 		h.tx(p.x+41,p.y-11,"×%d"%gem.get("qty",1),13,WHITE,2)
 		h.tx(p.x,p.y+23,t.label(gem),15,WHITE,1)
 	if is_empty:
-		h.draw_rect(Rect2(745,359,524,110),Color("0d202ef5"))
+		h.draw_rect(Rect2(745,359,524,110),Color(K.DEEP,.96))
 		h.tx(1007,394,"Boss mỗi 10 tầng tặng ngọc đặc biệt" if main else "Mỗi lần vượt ải tặng một ngọc thường",18,WHITE,1)
 		h.button(891,409,232,"Càn quét","tower_sweep",true)
 	if picked in ids:

@@ -100,6 +100,9 @@ func run():
 	check(not t.vault.has(boss),"last chest")
 	# Compare projected combat stats against actually wearing each gear family.
 	var pr=g.gear
+	g.lv=pr.FEATURES.pet
+	k.pet.count=1
+	pr.open_arts()
 	for id in k.rules.items.catalog:
 		var dest=k.slot_for(id)
 		var original=k.worn(dest)
@@ -108,20 +111,32 @@ func run():
 		var cp=pr.journey.total
 		var hp=g.hp
 		var mp=g.qi
+		var bar=k.bars[0].duplicate()
+		var slots=pr.slots.duplicate()
+		var weapon=g.hero.weapon
+		var receipts=g.customizer.system_messages.duplicate()
 		var projected=pr.compare(trial)
 		check(k.worn(dest)==original and hp==g.hp and mp==g.qi and pr.stats==baseline and cp==pr.journey.total,"hover unchanged")
+		check(g.hero.weapon==weapon and k.bars[0]==bar and pr.slots==slots and g.customizer.system_messages==receipts,"hover preserves skills and messages")
 		k.set_worn(dest,trial)
 		pr.refresh()
 		check(projected.values==pr.stats and cp+projected.delta==pr.journey.total,"gear comparison")
 		k.set_worn(dest,original)
 		pr.refresh()
 	g.coins=100000
-	g.lv=15
+	g.lv=21
+	g.cultivation.realm=7
+	g.story.dao=0
+	pr.open_arts()
 	g.points=14
 	h.run("page0")
 	for i in 4:
 		var id=[100,101,114,115][i]
-		check(id in h.canopy.PAGES[0],"merged skill")
+		if i%2==0:
+			k.set_worn(0,Vector2i(0 if i==0 else 7,k.pack(2,g.lv)))
+			pr.refresh()
+			h.run("branch"+str(i/2))
+		check(id in h.canopy.entries(h),"weapon branch")
 		h.run("skill"+str(id))
 		var before_sp=g.points
 		h.run("learn_sp")

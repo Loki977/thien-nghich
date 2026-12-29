@@ -315,10 +315,11 @@ func defeat(e):
 	e.lives=0
 	e.hp=0
 	super(e)
-	if first:say("Đã nhận Vân Linh  ·  F7 → Thú Viên → Chọn")
+	if first:say("Đã nhận Vân Linh  ·  Cửa hàng → Thú Viên → Chọn")
 
 func hurt(n,source=null):
 	if customizer.god or panel=="death":return false
+	if iframe>0 and dash>0 and n>0 and schools.active(self):schools.avoided(self)
 	if iframe>0 and dash>0 and story.dao==0 and source is Dictionary and source.get("k",0)==6:
 		path_arts.counter_until=clock+3.
 		say("Né chuẩn · Phản kiếm trong 3 giây")
@@ -402,7 +403,7 @@ func move_player(dt):
 
 func learn(i):
 	if i==1:
-		say("L  ·  "+gear.art_name(26)+" [R]")
+		say("Võ học  ·  "+gear.art_name(26)+" [R]")
 		return
 	super(i)
 
