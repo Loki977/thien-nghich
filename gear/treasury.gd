@@ -102,6 +102,8 @@ func log_entry(source,what):
 
 func item_name(g,it):
 	if Vm.piece(it.x):return Vm.title(it.x-Vm.FIRST)
+	var info=g.gear.kit.rolls.row(it)
+	if info and info.name!="":return info.name
 	if it.x==6:return CHESTS[it.y%10-1]
 	if it.y and not g.gear.kit.potion(it.x):
 		var id="%d/%d"%[it.x,it.y%10]
@@ -124,8 +126,13 @@ func change(g,key,n):
 	elif key in data.materials:materials[key]=value
 	else:owner(g,key).set(key,value)
 
-func grant(g,it,source,n=1,notify=true):
+func grant(g,it,source,n=1,notify=true,existing=false):
 	var k=g.gear.kit
+	if not existing and k.ItemRolls.eligible(it):
+		if n>1:
+			for j in n-1:grant(g,it,source,1,notify)
+			n=1
+		it=k.new_item(it,g.cultivation.realm)
 	if Vm.piece(it.x) and not collection.has(it.x):
 		collection.append(it.x)
 		g.gear.refresh()
@@ -135,7 +142,7 @@ func grant(g,it,source,n=1,notify=true):
 			g.say("Đủ 6 món Vô Miện   ·   Nhấn [0] hóa thân Thần Chủ")
 	var label=item_name(g,it)
 	if it.x!=6 and not k.potion(it.x):label+=" · "+k.tiers[it.y%10-1].name
-	if not k.add(it,n):
+	if not k.receive(it,n):
 		g.gear.journey.pending.append([it.x,it.y,n])
 		label+=" (chờ nhận)"
 	elif notify:g.received(item_name(g,it),n,"aeeaff")
@@ -242,7 +249,8 @@ func convert(g):
 func assemble(g,kind,quality):
 	var n=band(g)
 	if kind not in TYPES or quality not in range(4) or shards_at(n)<COSTS[quality]:return ""
-	var it=Vector2i(kind,g.gear.kit.pack(quality+3,maxi(1,n*10)))
+	var k=g.gear.kit
+	var it=k.new_item(Vector2i(kind,k.pack(quality+3,maxi(1,n*10))),mini(g.cultivation.realm,k.ItemRolls.from_level(maxi(1,n*10))),false,maxi(1,n*10))
 	fragments[str(n)]=shards_at(n)-COSTS[quality]
 	return grant(g,it,"Ghép Mảnh Linh Khí")
 
@@ -281,16 +289,19 @@ func hunt(g,e):
 				if rewards.size()>=2:break
 				extra[1]=1
 				rewards.append(extra)
+		# Keep the Vô Miện rolls independent of consumable drops.
+		if e.stock_loot:
+			g.pills+=3
+			g.receive_item(CARGO.pills,3)
 		g.field_loot.scatter(g,e,rewards)
 		return
 	if e.k==6 and e.stock_loot:
 		var key="ice" if e.species==g.Zones.TWIN else "feather"
 		rewards=[[key,1,5],["soul",1,4],["gather",2,4],["pills",3,2]]
 		rewards.append_array(boss_prizes(g))
-		for i in 3:
-			var rank=rng.randi_range(4,6) if i==0 else rng.randi_range(2,4)
-			var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
-			rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
+		var rank=rng.randi_range(4,6)
+		var it=k.loot.upgrade(k.rules.items.catalog,rank-1)
+		rewards.append([[it.x,k.pack(rank,g.lv)],1,rank])
 	elif e.k!=6:
 		var key="fur"
 		if e.species in [15,18,19,20]:key="bone"
@@ -338,6 +349,7 @@ func open(g,it):
 		if pity>=8:
 			var prize=k.loot.upgrade(k.rules.items.catalog,4)
 			prize.y=k.pack(5,k.level_of(it.y))
+			prize=k.new_item(prize,k.rolls.chest_realm(k.level_of(it.y)))
 			drops.append([prize,1,item_name(g,prize)])
 			names.append(grant(g,prize,"Bảo đảm rương thứ 8"))
 			rare=true
@@ -367,9 +379,16 @@ func product(g,r):
 
 func price(g,r):
 	if r.key!="gear":return maxi(int(r.price),int(r.get("sell",0))+1)
-	return maxi(int(r.price),g.gear.kit.sale_price(product(g,r))*4)
+	var value=g.gear.kit.sale_price(product(g,r))
+	if g.lv>100:value=value/100*g.lv
+	return maxi(int(r.price),value*4)
 
-func trade(g,index,sell=false):
+func gold_price(g,r):
+	return g.boutique.shop.gold_price(price(g,r))
+
+func trade(g,index,sell=false,unit="Vàng khóa"):
+	var shop=g.boutique.shop
+	if index<0 or index>=data.offers.size() or not unit in shop.GOLD_UNITS:return "Giao dịch không hợp lệ."
 	var r=data.offers[index]
 	var label=item_name(g,product(g,r)) if r.key=="gear" else r.name
 	if sell:
@@ -385,13 +404,13 @@ func trade(g,index,sell=false):
 		if r.has("cost"):
 			for key in r.cost:
 				if count(g,key)<required(key,r.cost[key]):return "Thiếu "+data.materials[key][0]
-		elif g.coins<price(g,r):return "Không đủ xu."
+		elif shop.wallet(g,unit)<gold_price(g,r):return "Không đủ "+unit+"."
 		if r.key=="gear":
-			if not g.gear.kit.add(product(g,r)):return "Túi đã đầy."
+			if not g.gear.kit.add_new(product(g,r),1,g.cultivation.realm):return "Túi đã đầy."
 		else:change(g,r.key,1)
 		if r.has("cost"):
 			for key in r.cost:change(g,key,-required(key,r.cost[key]))
-		else:g.coins-=price(g,r)
+		else:shop.pay(g,unit,gold_price(g,r))
 		g.receive_item(label)
 	log_entry("Bán" if sell else "Vạn Bảo Các",label)
 	g.gear.refresh()

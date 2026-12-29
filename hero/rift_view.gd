@@ -3,8 +3,8 @@ extends RefCounted
 const K=preload("res://hero/khoi_am.gd")
 
 const ATLAS=preload("res://hero/rift_atlas.png")
-const PICTURES={"cave":0,"forge":1,"scroll":2,"garden":3,"pet":4,"exp":5}
-const ACCENTS=["71e7ff","ffab67","d9acff","86efb0","a5c6ff","ffdb8b"]
+const PICTURES={"cave":0,"forge":1,"scroll":2,"garden":3,"pet":4,"exp":5,"coins":6}
+const ACCENTS=["71e7ff","ffab67","d9acff","86efb0","a5c6ff","ffdb8b","ffca54"]
 const INK=K.DEEP
 const LINE=K.LINE
 const MUTED=K.DIM
@@ -13,16 +13,27 @@ const SKY=K.MP
 
 static func picture(h,key,r,thumb=false):
 	var i=PICTURES[key]
-	var src=Rect2(i%2*768+4,i/2*340+5,760,329)
+	var panel=1 if key=="coins" else i
+	var src=Rect2(panel%2*768+4,panel/2*340+5,760,329)
 	if thumb:
 		src.position.x+=171
 		src.size.x=418
 	h.draw_rect(r.grow(3),K.DEEP)
 	h.draw_texture_rect_region(ATLAS,r,src)
+	if key=="coins":
+		h.draw_rect(r,Color("411c1966"))
+		var coins=preload("res://hero/rift_coins.gd")
+		if not thumb:
+			for side in [-1,1]:
+				var at=r.get_center()+Vector2(side*r.size.x*.29,r.size.y*.09)
+				h.draw_texture_rect_region(coins.sprite(false).texture,Rect2(at-Vector2.ONE*63.,Vector2.ONE*126.),Rect2(3*64,0,64,64))
+		var span=Vector2.ONE*r.size.y
+		h.draw_texture_rect_region(coins.sprite(true).texture,Rect2(r.get_center()-span*.5,span),Rect2(0,0,64,64))
 	h.draw_rect(r.grow(1),Color(ACCENTS[i]),false,2)
 	if not thumb:h.ink.corners(h,r.grow(3),h.GOLD,12)
 
 const GOALS={
+	"coins":["Săn Tiền Tinh","Hạ Kim Tiền Vương mỗi đợt"],
 	"cave":["Hạ hết quái mỗi đợt","Mở rương để tiếp tục"],
 	"forge":["Hạ Thợ Rèn","Phá giáp rồi đánh ×3 sát thương"],
 	"scroll":["Hạ thủ vệ rồi giải ấn","Bấm sai mất 5 giây"],
@@ -32,7 +43,7 @@ const GOALS={
 
 static func objective(h,r):
 	var lines=GOALS[r.run]
-	h.tx(1127,118,"MỤC TIÊU PHÓ BẢN",17,h.JADE)
+	h.tx(1127,118,"MỤC TIÊU  ·  "+r.daily.MODES[r.daily.difficulty].name,17,h.JADE)
 	h.tx(1127,150,lines[0],21,h.GOLD)
 	h.tx(1127,181,lines[1],18,h.IVORY)
 
@@ -48,7 +59,7 @@ static func battle(h,r):
 	h.tx(471,139,spec.name,20,accent)
 	h.tx(648,139,"%02d:%02d"%[seconds/60,seconds%60],22,WARN if seconds<=30 else h.GOLD)
 	h.tx(733,139,"Đợt %d/%d"%[r.waves,spec.waves],19,h.IVORY)
-	var extra="%d/%d"%[r.points,r.POINTS] if not r.run else "%d quái"%h.g.foes.size()
+	var extra="%d/%d"%[r.points,r.target()] if not r.run else "%d quái"%h.g.foes.size()
 	if id=="garden":
 		extra="%d luống"%r.plants()
 		h.numbers.reserved.append(Rect2(549,167,342,37))
@@ -406,6 +417,18 @@ static func quiz(h,daily,d):
 	var ids=daily.choices(d)
 	for i in 3:h.button(174+i*369,495,349,q[1+int(ids[i].right(1))],"rift_"+ids[i],false,62)
 
+static func modes(h,daily,x,y,width):
+	for i in daily.MODES.size():
+		var mode=daily.MODES[i]
+		var locked=h.g.cultivation.realm<mode.realm
+		var chosen=i==daily.difficulty
+		var rect=Rect2(x+width*i,y,width-9,58)
+		h.ink.action(h,rect,h.add(rect,"rift_mode_"+str(i)),chosen)
+		var cx=rect.get_center().x
+		h.tx(cx,y+24,mode.name,20,h.GOLD if chosen else h.IVORY,1)
+		h.fit(cx,y+46,("Khóa · " if locked else "")+daily.requirement(h.g,i),width-18,17,WARN if locked else h.JADE,1)
+		if chosen:h.diamond(rect.position.x+16,y+29,5,h.GOLD)
+
 static func runs(h,daily,d):
 	var key=daily.selected
 	var spec=daily.RUNS[key]
@@ -414,34 +437,34 @@ static func runs(h,daily,d):
 	for id in daily.RUNS:
 		var row=daily.RUNS[id]
 		var chosen=id==key
-		var rect=Rect2(138,y,318,76)
+		var rect=Rect2(138,y,318,63)
 		var hot=h.add(rect,"rift_pick_"+id)
 		var count=row.limit-int(d.used.get(id,0))
 		var locked=h.g.lv<row.level
 		h.ink.action(h,rect,hot,chosen)
-		picture(h,id,Rect2(151,y+7,84,62),true)
-		h.tx(249,y+33,row.name,23,h.GOLD if chosen else h.IVORY)
-		h.tx(249,y+62,"Cấp %d"%row.level,19,WARN if locked else SKY)
-		h.tx(438,y+62,"Khóa" if locked else "%d/%d lượt"%[count,row.limit],19,h.JADE if count and not locked else WARN,2)
-		if chosen:h.diamond(456,y+42,7,h.GOLD)
-		y+=84
-	picture(h,key,Rect2(483,175,468,204))
-	h.box(971,172,329,210,.96,accent,INK)
-	h.tx(995,213,spec.name.to_upper(),29,accent)
-	h.draw_rect(Rect2(994,229,279,2),Color(accent,.43))
-	var lines=[["Điều kiện","Cấp %d"%spec.level,SKY],["Giới hạn","%d phút"%int(spec.seconds/60),h.GOLD],["Số đợt",str(spec.waves),h.IVORY],["Thể lực","-%d / lượt"%daily.COST,WARN]]
+		picture(h,id,Rect2(151,y+7,73,49),true)
+		h.tx(239,y+26,row.name,21,h.GOLD if chosen else h.IVORY)
+		h.tx(239,y+51,"Cấp %d"%row.level,18,WARN if locked else SKY)
+		h.tx(438,y+51,"Khóa" if locked else "%d/%d lượt"%[count,row.limit],18,h.JADE if count and not locked else WARN,2)
+		if chosen:h.diamond(456,y+32,7,h.GOLD)
+		y+=70
+	picture(h,key,Rect2(483,175,468,174))
+	h.box(971,172,329,180,.96,accent,INK)
+	h.fit(995,208,spec.name.to_upper(),280,26,accent)
+	h.draw_rect(Rect2(994,220,279,2),Color(accent,.43))
+	var lines=[["Điều kiện","Cấp %d"%spec.level,SKY],["Giới hạn","%d phút"%int(spec.seconds/60),h.GOLD],["Quái","%d đợt × %d"%[spec.waves,h.g.rift.wave_size(key)],h.IVORY],["Thể lực","-%d / lượt"%daily.cost() if daily.cost() else "Miễn phí",WARN]]
 	for i in lines.size():
-		h.tx(995,262+i*32,lines[i][0],21,MUTED)
-		h.tx(1275,262+i*32,lines[i][1],22,lines[i][2],2)
-	h.box(480,399,820,78,.96,LINE,INK)
-	h.draw_rect(Rect2(481,413,4,50),accent)
-	h.tx(505,445,"MỤC TIÊU",22,accent)
-	h.fit(626,445,spec.goal,648,21,h.IVORY)
+		h.tx(995,249+i*28,lines[i][0],20,MUTED)
+		h.tx(1275,249+i*28,lines[i][1],20,lines[i][2],2)
+	h.box(480,363,820,50,.96,LINE,INK)
+	h.tx(501,395,"MỤC TIÊU",20,accent)
+	h.fit(615,395,spec.goal,664,20,h.IVORY)
+	modes(h,daily,480,423,207)
 	h.box(480,491,820,145,.95,LINE,INK)
 	h.tx(505,524,"THƯỞNG TỐI ĐA",21,h.GOLD)
 	var bonus={}
 	var workshop=h.g.gear.treasury.workshop
-	workshop.parcel(h.g,d,key,bonus,true)
+	if key!="coins":workshop.parcel(h.g,d,key,bonus,true)
 	var reward_note="Nhận ngay"
 	if bonus:
 		var extra=bonus.keys()[0]
@@ -452,23 +475,24 @@ static func runs(h,daily,d):
 	if key=="pet":
 		h.button(688,498,404,"Dưỡng Thú Đan ×%d  ·  Cho ăn"%d.get("feed",0),"rift_feed",d.get("feed",0)>0,36)
 	var x=503
-	for item in spec.items:
+	var prizes=daily.rewards(key)
+	for item in prizes:
 		h.box(x,541,247,74,.99,LINE,K.CARD)
 		h.ink.socket(h,Vector2(x+39,578),48,accent)
 		if item in ["dust","pages"]:
 			h.draw_texture_rect(h.Icons.texture("metal" if item=="dust" else "journal"),Rect2(x+19,558,40,40),false)
 		else:h.pack.tiles.resource_icon(h,Vector2(x+39,578),"pills" if item=="feed" else item,40)
 		h.fit(x+79,572,daily.NAMES[item],156,21,h.IVORY)
-		h.tx(x+79,599,"×%d"%spec.items[item],23,h.GOLD)
+		h.tx(x+79,599,"×%d"%prizes[item],23,h.GOLD)
 		x+=263
 	h.box(138,650,1162,83,.99,LINE,INK)
-	var stars=d.stars.has(key)
+	var stars=d.stars.has(daily.record_key(key))
 	var why=daily.reason(h.g,d)
-	var msg="Vượt ải đúng giờ, không chết để mở quét nhanh."
+	var msg="Vượt ải ở độ khó này để mở quét nhanh."
 	if stars:msg="3 sao · Đã mở quét nhanh"
 	if stars and key=="garden":msg+=" · Kỷ lục %d/5 luống"%daily.best_plants(d)
 	h.fit(162,683,h.g.rift.note if h.g.rift.note else (why if why else msg),698,22,WARN if why and not h.g.rift.note else h.JADE)
-	h.tx(162,714,"Trừ lượt khi vào  ·  Rời giữa chừng mất thưởng  ·  Làm mới 05:00",19,MUTED)
+	h.tx(162,714,"Các độ khó dùng chung lượt  ·  Rời giữa chừng mất thưởng  ·  Làm mới 05:00",18,MUTED)
 	if not why:
 		if stars:h.button(874,667,186,"Quét nhanh","rift_sweep",false,50)
 		h.button(1080,667,194,"Vào ải","rift_enter",true,50)
@@ -484,19 +508,18 @@ static func training(h,r):
 	h.box(615,172,685,202,.96,LINE,INK)
 	h.tx(642,218,"LINH CẢNH TU LUYỆN",30,h.GOLD)
 	h.tx(1270,216,"Còn %d/2 lượt"%(2-int(d.used)),23,h.JADE,2)
-	h.tx(642,264,"10 phút   ·   12 đợt   ·   Quái thường 1 điểm, tinh anh 3 điểm",21,h.IVORY)
+	h.tx(642,264,"10 phút   ·   12 đợt   ·   Mỗi đợt %d quái, gồm %d tinh anh"%[r.wave_size(""),r.elites("")],21,h.IVORY)
 	h.tx(642,309,"Quỹ thưởng   %d EXP"%r.reward(g),25,SKY)
 	h.tx(642,348,"Thực nhận theo điểm, giới hạn cảnh giới và dị chất.",20,MUTED)
 	h.box(138,392,1162,150,.94,LINE,INK)
-	h.tx(158,426,"CHỌN CẢNH GIỚI",21,h.GOLD)
-	for i in 10:
-		var name=g.cultivation.data.realms[4+i].name_vi.get_slice(" (",0)
-		h.button(157+i%5*227,438+i/5*48,218,("Khóa · " if 5+i>g.cultivation.realm else "")+name,"rift_tier"+str(5+i),r.tier==5+i,39)
+	h.tx(158,429,"CHỌN ĐỘ KHÓ",21,h.GOLD)
+	h.tx(1270,429,"Quái thường +1  ·  Tinh anh +3  ·  Tối đa %d điểm"%r.target(),20,h.IVORY,2)
+	modes(h,r.daily,157,452,284)
 	h.box(138,554,1162,91,.96,LINE,INK)
 	h.tx(158,582,"BÌNH EXP   ·   Một bình mỗi lượt   ·   Đan Phường"+g.shortcuts.hint("boutique"),20,h.JADE)
 	for i in 4:
 		h.button(157+i*284,594,274,r.LABEL[i]+("   ·   %d bình"%d.stock[i] if i else "   ·   Không dùng"),"rift_rate"+str(i),r.bottle==i,39)
 	h.box(138,658,1162,74,.97,LINE,INK)
-	h.tx(160,688,r.note if r.note else (why if why else "Sẵn sàng nhập cảnh"),21,WARN if why and not r.note else h.JADE)
+	h.fit(160,688,r.note if r.note else (why if why else "Sẵn sàng nhập cảnh"),835,21,WARN if why and not r.note else h.JADE)
 	h.tx(160,714,"Trừ lượt và bình khi vào. Rời ải nhận theo điểm, thoát game mất thưởng.",19,MUTED)
 	if not why:h.button(1025,670,250,"Vào bí cảnh","rift_start",true,49)

@@ -10,9 +10,11 @@ var group=0
 var book=0
 var selected=Vector2i(-1,0)
 var selling=false
+var paid=false
 var shown=[]
 
 func reset():
+	paid=false
 	bag_index=0
 	service=0
 	page=0
@@ -40,7 +42,10 @@ func run(h,cmd):
 		book=0
 		return
 	if service!=21 and (cmd in ["one","all","page1","page2","page3"]):return
-	if service!=22 and (cmd.begins_with("pay") or cmd.begins_with("buy") or cmd=="sell"):return
+	if service!=22 and (cmd.begins_with("pay") or cmd.begins_with("buy") or cmd in ["sell","wallet"]):return
+	if cmd=="wallet":
+		paid=not paid
+		return
 	if cmd.begins_with("group"):
 		group=int(cmd.right(1))
 		book=0
@@ -88,7 +93,7 @@ func run(h,cmd):
 			h.report("Đã bán   ·   +%d xu"%k.sale_price(selected))
 			selected=Vector2i(-1,0)
 	elif cmd.begins_with("buy") or cmd.begins_with("pay"):
-		h.report(t.trade(g,int(cmd.substr(3)),cmd.begins_with("pay")))
+		h.report(t.trade(g,int(cmd.substr(3)),cmd.begins_with("pay"),"Vàng nạp" if paid else "Vàng khóa"))
 		if page>0:selected=Vector2i(-1,0)
 	selling=false
 
@@ -150,7 +155,11 @@ func draw(h):
 		if selected.x==6 and selected.y%10==6:help="Thiên phẩm trở lên trong tối đa %d rương nữa."%(8-t.pity)
 		h.tx(333,640,help,14,h.DIM)
 	h.tx(637,140,"Vạn Bảo Các" if service==22 else "Sổ hành trang",25,h.GOLD,0)
-	h.tx(1193,139,"%d xu    ·    %d Linh Thạch"%[g.coins,g.cultivation.stones],17,h.TEAL,2)
+	if service==22:
+		var unit="Vàng nạp" if paid else "Vàng khóa"
+		h.tx(971,139,"%d Xu"%g.coins,16,h.TEAL,2)
+		h.btn(986,111,204,38,"%s   %d   ⇄"%[unit,g.boutique.shop.wallet(g,unit)],"shop_wallet",paid)
+	else:h.tx(1193,139,"%d xu    ·    %d Linh Thạch"%[g.coins,g.cultivation.stones],17,h.TEAL,2)
 	if service==0:
 		h.btn(636,157,265,38,"Tìm Tô Cẩm  [O]","shop_merchant")
 		h.btn(912,157,279,38,"Tìm Lục An  [P]","shop_keeper")
@@ -185,7 +194,7 @@ func draw(h):
 			h.tile(it,Rect2(652,y+14,31,31),"")
 			tint=Color(k.tiers[int(r.rank)-1].color).lightened(.24)
 			name=t.item_name(g,it)
-			sub=k.tiers[int(r.rank)-1].name+"   ·   Cấp %d"%k.level_of(it.y)
+			sub=k.tiers[int(r.rank)-1].name+"   ·   Cấp %d"%clampi(g.lv,k.ItemRolls.minimum(g.cultivation.realm),g.season.realm_cap(g.cultivation.realm))
 		else:
 			name=r.name
 			tint=Color({"seeds":"badf69","flowers":"58eab2","pills":"ff7466","ore":"8abcff","cores":"d784ef","gather":"68f4ce","stones":"80d7ff","blood":"ff5475"}[r.key])
@@ -196,7 +205,20 @@ func draw(h):
 			for key in r.cost:parts.append("%s %d/%d"%[t.data.materials[key][0],t.count(g,key),t.required(key,r.cost[key])])
 			sub="  ·  ".join(parts)
 		if r.key=="gear" and rect.has_point(h.mouse) and h.mouse.x<920:
-			h.hovered=t.product(g,r)
+			# The shop sells a range. Only the next purchase rolls a concrete item.
+			h.hovered=Vector2i(-1,0)
+			var realm=g.cultivation.realm
+			var grade=int(r.rank)
+			var span=k.ItemRolls.bounds(k,r.id,realm,grade)
+			var secondary=k.ItemRolls.side_bounds(k,k.slot_for(r.id),realm,grade)
+			var rate=k.ItemRolls.percent_range(realm,grade)
+			var stat=k.rules.items.stats[k.base(r.id)]
+			h.tip_tint=tint
+			h.tip=[name+"   ·   "+g.cultivation.data.realms[realm-1].name_vi,
+				"%s   %s – %s"%[h.pr.LABELS[stat],str(span.x),str(span.y)],
+				"%s   %d – %d"%[h.pr.LABELS[k.ItemRolls.secondary(k.slot_for(r.id))],secondary.x,secondary.y],
+				"%d dòng   ·   Biên chuẩn %.2f%% – %.2f%%"%[k.ItemRolls.COUNT[grade-1],rate.x*.01,rate.y*.01],
+				"Hệ và thuộc tính được chọn ngẫu nhiên khi nhận."]
 		h.tx(701,y+24,name,17,tint,0)
 		h.tx(701,y+45,sub,12 if sub.length()>42 else 13,h.DIM,0)
 		if rect.has_point(h.mouse) and h.mouse.x<920 and h.tip.is_empty():
@@ -205,7 +227,7 @@ func draw(h):
 			if r.key=="gather":info="Dùng để nhận %d linh khí."%t.gather_qi(g)
 			h.tip=[info]
 		if r.has("sell") and r.sell>0:h.btn(922,y+10,100,39,"Bán +%d"%r.sell,"shop_pay"+str(i))
-		var text="Đổi" if group==2 else "Mua %d xu"%t.price(g,r)
+		var text="Đổi" if group==2 else "%d %s"%[t.gold_price(g,r),"Vàng nạp" if paid else "Vàng khóa"]
 		if locked:text=g.cultivation.data.realms[int(r.realm)-1].name_vi
 		h.btn(1030,y+10,153,39,text,"shop_buy"+str(i),not locked,not locked)
 	h.tx(916,674,"Tên cảnh giới trên nút cho biết khi nào món hàng mở bán.",14,h.DIM)

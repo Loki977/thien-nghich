@@ -1,6 +1,7 @@
 extends "res://shock/school_fx.gd"
 
 const Art=preload("res://gear/matrix_icons.gd")
+const Ink=preload("res://shock/spirit_ink.gd")
 const Combat=preload("res://hero/matrix_combat.gd")
 const Weapons=preload("res://hero/school_weapons.gd")
 const AZURE=Color("42bcff")
@@ -8,6 +9,7 @@ const MAGMA=Color("ff742c")
 const AMETHYST=Color("bd81ff")
 const WHITE=Color("f7ffff")
 var detail=2
+var qi=preload("res://shock/qi_flow.gd").new()
 var figures={}
 
 func _glints(h,p,r,phase,z,c,alpha,n=14):
@@ -73,8 +75,9 @@ func _dragon(h,head,d,z,length,t,a):
 	for i in range(3,35,2):
 		var v=path[i+1].direction_to(path[i-1])
 		var scale=z*sin(i*PI/36.)
-		_facet(h,path[i],v*9.*scale,7.*scale,AZURE.lightened(.46),a)
-		_facet(h,path[i]+v.orthogonal()*10.*scale,(-v+v.orthogonal())*7.*scale,3.*scale,IVORY,a)
+		Ink.paint(h,"scale",path[i],Vector2(19.,23.)*scale,v.angle()+PI*.5,a,AZURE.lightened(.41))
+		Ink.paint(h,"arc",path[i]+v.orthogonal()*10.*scale,Vector2(13.,21.)*scale,v.angle()+.5,a,IVORY)
+		if i%6==1:qi.glimmer(path[i],Vector2(23.,15.)*scale,v.angle(),Color("ffb448"),a*.84,2)
 	_light(h,head,57.*z,AZURE,a*.95)
 	h.draw_set_transform(head,d.angle(),Vector2(1.,-1. if d.x<0. else 1.)*z)
 	h.draw_texture_rect(_figure("dragon"),Rect2(-51,-55,94,94),false,Color(1.,1.,1.,a))
@@ -280,15 +283,17 @@ func _martial_marks(h,c,foot,scale):
 	if c.breath>0:
 		var dir=g.scene.screen_vector(g.face).normalized()
 		var hand=foot+Vector2.UP*39.*scale
+		qi.paint(h,"thuong.passive",hand+dir*34.*scale,dir,scale,g.clock,0.,smoothstep(0.,.27,c.breath_left),false,true)
 		for i in c.breath:
 			var t=g.clock*5.+i*1.64
 			var q=hand+dir*(18.+i*14.)*scale+dir.orthogonal()*sin(t)*11.*scale
-			_facet(h,q,dir.rotated(.52)*8.*scale,4.*scale,AZURE,.94)
+			Ink.paint(h,"scale",q,Vector2(11.,18.)*scale,dir.angle()+.76,.92,qi.palette("thuong.passive")[4 if i==c.breath-1 else 1])
 			_light(h,q,13.*scale,AZURE,.8)
 	if c.stone_left>0.:
+		qi.paint(h,"P2",foot+Vector2.UP*46.*scale,Vector2.UP,scale,.5-c.stone_left,1.-c.stone_left*2.)
 		for side in [-1.,1.]:
 			var q=foot+Vector2(side*16.,-49.)*scale
-			_facet(h,q,Vector2(9.*side,9.)*scale,10.*scale,Color("9cacc4"),smoothstep(0.,.25,c.stone_left))
+			Ink.paint(h,"scale",q,Vector2(23.,21.)*scale,-side*.61,smoothstep(0.,.25,c.stone_left),Color("dcb985"))
 	if c.marks.is_empty():return
 	var gravity=c.has_passive(g,g.schools.matrix,"chuy.passive")
 	for state in c.marks.values():
@@ -300,8 +305,8 @@ func _martial_marks(h,c,foot,scale):
 		if bleed:
 			var u=1.-clampf((state.bleed.next-g.clock)*2.,0.,1.)
 			var drop=q+Vector2.UP*(102.-u*u*44.)*z
-			_facet(h,drop,Vector2.UP*12.*z,6.*z,Color("c41249"),1.-u*.7)
-			h.draw_circle(drop+Vector2.DOWN*4.*z,4.3*z,Color("99112f"),true,-1.,true)
+			qi.paint(h,"song_chuy.passive",drop,Vector2.DOWN,z*.8,g.clock,u,.81)
+			Ink.paint(h,"petal",drop,Vector2(12.,20.)*z,-.71,1.-u*.7,Color("ec1a47"))
 		if state.get("stun",0.)<=g.clock:continue
 		var top=q-Vector2.DOWN*86.*z
 		_arc(h,top,Vector2(29.,10.)*z,g.clock*3.,5.8,2.*z,IVORY,.86)
@@ -312,7 +317,7 @@ func _martial_marks(h,c,foot,scale):
 			_facet(h,spark,Vector2.RIGHT*6.*z,2.*z,IVORY,1.)
 		if gravity:
 			var beat=sin(g.clock*TAU*2.)
-			_arc(h,q,Vector2(39.,13.)*z*(1.+.09*beat),g.clock*2.,TAU,5.*z,MAGMA,.91)
+			qi.paint(h,"chuy.passive",q,Vector2.DOWN,z,g.clock,0.,.82,false,true)
 			for i in 3:
 				var point=q+Vector2(24.*(i-1),-22.+beat*4.)*z
-				h.draw_polygon([point+Vector2(-5,-3)*z,point+Vector2(5,-3)*z,point+Vector2(0,6)*z],[IVORY,IVORY,MAGMA])
+				Ink.paint(h,"scale",point,Vector2(11.,16.)*z,.18*(i-1),.8,MAGMA)

@@ -50,6 +50,7 @@ func start():
 	shop.update(g)
 	var d=shop.state(g)
 	d.merit=100000
+	d.locked_gold=100000
 	var a=shop.atelier
 	assert(shop.trade(g,"egg1",1).contains("ấp"))
 	assert(shop.trade(g,"egg2",1).contains("ấp"))

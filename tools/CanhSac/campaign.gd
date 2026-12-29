@@ -190,9 +190,7 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 	super.add_foe(k,pos,species,pack,elite)
 	var e=foes.back()
 	if rift.active:
-		var rank=rift.tier
-		var foe_level=lv if rift.run else clampi(lv,(rank-5)*10+1,(rank-4)*10)
-		field_stats(e,foe_level,rank,elite,k)
+		field_stats(e,lv,rift.tier,elite,k)
 		rift.scale_wave(e)
 	elif z.forest and k==6:
 		scale_stats(e,z,k,pos,pack,elite)

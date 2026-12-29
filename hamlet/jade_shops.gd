@@ -20,6 +20,8 @@ const COUNTER=Rect2(435,176,570,246)
 var store
 var browsing=false
 var message=""
+var method=0
+var pending=""
 var foot=Vector2.ZERO
 var target=Vector2.ZERO
 
@@ -50,6 +52,8 @@ func enter(g,at):
 		foot=Vector2(720,670)
 		target=foot
 		browsing=false
+		method=0
+		pending=""
 		message=""
 		g.scene.region.village.meadow.panel.hide()
 		g.boutique.shop.update(g)
@@ -60,6 +64,8 @@ func enter(g,at):
 func leave(g):
 	if browsing:
 		browsing=false
+		method=0
+		pending=""
 		message=""
 	else:
 		store=null
@@ -80,11 +86,27 @@ func handle(g,event):
 	if EXIT.has_point(at):
 		leave(g)
 	elif browsing:
+		var shop=g.boutique.shop
+		for i in 2:
+			if method_rect(i).has_point(at):
+				method=i
+				pending=""
+				message=""
+				return
 		for i in store[4].size():
 			if item_rect(i).has_point(at):
 				var key=store[4][i]
-				var shop=g.boutique.shop
-				message=shop.trade(g,key,1).replace(shop.index[key].name,title(shop,i))
+				var a=shop.index[key]
+				shop.update(g)
+				var unit=shop.currency(a,shop.GOLD_UNITS[method])
+				var cost=shop.price(g,a)
+				var signature=str([key,unit,cost,shop.state(g).revision])
+				if cost>0 and pending!=signature and not shop.lock(g,a) and shop.wallet(g,unit)>=cost:
+					pending=signature
+					message="Bấm lại để xác nhận · %s · %d %s"%[title(shop,i),cost,unit]
+					return
+				pending=""
+				message=shop.trade(g,key,1,unit).replace(a.name,title(shop,i))
 				break
 	elif COUNTER.has_point(at):browsing=true
 	elif at.y>721 and absf(at.x-720)<135.:leave(g)
@@ -95,6 +117,9 @@ func title(shop,i):
 
 func item_rect(i):
 	return Rect2(798,156+i*101,588,93)
+
+func method_rect(i):
+	return Rect2(948+221*i,103,217,43)
 
 func paint(h):
 	var g=h.g
@@ -132,21 +157,25 @@ func catalogue(h):
 	var g=h.g
 	var shop=g.boutique.shop
 	h.box(764,92,656,665,.98,h.GOLD)
-	h.tx(800,133,"Chọn món để mua",21,h.GOLD,0,h.bold)
-	h.tx(1218,133,"%d Xu   ·   %d Ngọc"%[g.coins,shop.wallet(g,"Ngọc")],18,h.JADE,1,h.bold)
+	h.fit(870,132,"%d Xu"%g.coins,140,18,h.JADE,1,h.bold)
+	for i in 2:
+		var unit=shop.GOLD_UNITS[i]
+		var button=method_rect(i)
+		K.button(h,button,method==i,button.has_point(h.over))
+		h.fit(button.get_center().x,132,"%d %s"%[shop.wallet(g,unit),unit],199,18,K.DARK if method==i else h.IVORY,1,h.bold)
 	for i in store[4].size():
 		var a=shop.index[store[4][i]]
 		var r=item_rect(i)
 		var y=r.position.y
-		var price=shop.quote(g,a,1)
+		var price=shop.quote(g,a,1,shop.currency(a,shop.GOLD_UNITS[method]))
 		var reason=shop.lock(g,a)
 		var hot=r.has_point(h.over)
 		h.box(798,y,588,93,.94,h.GOLD if hot else h.EDGE,K.CARD if hot else h.INK)
 		shop.icon(h,a,846,y+46,62)
-		h.tx(891,y+36,title(shop,i),21,h.IVORY,0,h.bold)
-		h.tx(891,y+67,reason if reason else a.desc,16,h.GOLD if reason else h.JADE)
-		h.tx(1305,y+36,"%d %s"%[price[1],price[0]] if price[1] else ("Gỡ" if shop.active(g,a) else "Trang bị"),19,h.GOLD,1,h.bold)
-	h.tx(1092,716,message if message else "“Khách quan cứ thong thả chọn.”",20,h.GOLD,1,h.bold)
+		h.fit(891,y+36,title(shop,i),295,21,h.IVORY,0,h.bold)
+		h.fit(891,y+67,reason if reason else a.desc,475,16,h.GOLD if reason else h.JADE)
+		h.fit(1286,y+36,"%d %s"%[price[1],price[0]] if price[1] else ("Gỡ" if shop.active(g,a) else "Trang bị"),182,19,h.GOLD,1,h.bold)
+	h.fit(1092,716,message if message else "Chọn ví rồi bấm vào món muốn mua.",600,20,h.GOLD,1,h.bold)
 
 func wood(h,x,y,w,d,color):
 	var r=Rect2(x,y,w,d)

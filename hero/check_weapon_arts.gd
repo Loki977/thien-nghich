@@ -249,6 +249,8 @@ func verify(g):
 	s.waits.fill(0.)
 	if live:
 		g.menu("tree")
+		await shot(g)
+		click(g,"sch:old")
 		await shot(g,"vohoc")
 		click(g,"sch:form:P")
 		await shot(g,"vohoc-than")
@@ -326,5 +328,8 @@ func verify(g):
 	await verify_audio(g,mob,pos)
 	s.restore({})
 	check(not s.active(g) and s.trained==[1,0,0,0,0],"old save fallback")
+	g.music.shutdown()
+	g.scene.river.stop()
+	await create_timer(.26).timeout
 	print("WEAPON_ARTS checks=",total," errors=",errors," rendered=",live)
 	quit(int(errors>0))

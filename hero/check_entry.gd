@@ -145,15 +145,19 @@ func run():
 	g.stage=2
 	pr.starter()
 	assert(g.cultivation.next_title()=="Luyện Khí")
-	for i in [1,5,6,7,8]:
-		g.cultivation.realm=i
-		assert(g.titles.realm_word(g.cultivation)=={1:"Nhân",5:"Khí",6:"Cơ",7:"Đan",8:"Anh"}[i])
+	assert(g.titles.phase(g.cultivation)=="")
+	g.cultivation.realm=5
+	for n in range(1,14):
+		g.cultivation.step=n
+		assert(g.titles.phase(g.cultivation)==g.cultivation.data.minor[mini(3,(n-1)/3)])
+	g.cultivation.step=1
 	g.cultivation.realm=1
-	assert(g.titles.realm_ink(5)==Color.WHITE)
 	assert(g.titles.realm_ink(6)!=g.titles.realm_ink(7))
-	for n in [1,31,61,91,121]:
-		assert(g.titles.level_ink(n)==g.titles.level_ink(n+29))
-		assert(g.titles.level_ink(n)!=g.titles.level_ink(n+30))
+	assert(g.titles.realm_ink(17)==g.titles.realm_ink(45))
+	for n in range(10,151,10):
+		assert(g.titles.level_ink(n)!=g.titles.level_ink(n-1))
+		assert(g.titles.level_ink(n)==g.titles.level_ink(n+9))
+	assert(g.titles.level_ink(150)==g.titles.level_ink(999))
 	assert(g.ui.font==load("res://hero/WorkSans-Regular.ttf"))
 	var old=kit.worn(0)
 	var best=Vector2i(0,kit.pack(5,1))
@@ -232,8 +236,9 @@ func run():
 	assert(current_scene.identity.is_empty() and current_scene.save_path==expected)
 	DirAccess.remove_absolute(expected.get_base_dir().path_join("audio.cfg"))
 	DirAccess.remove_absolute(expected.get_base_dir())
+	current_scene.test=true
 	print("ENTRY_PASS")
-	quit()
+	await current_scene.close_game()
 
 func shot(key):
 	if not "shots" in OS.get_cmdline_user_args() or DisplayServer.get_name()=="headless":return

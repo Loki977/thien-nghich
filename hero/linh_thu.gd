@@ -129,7 +129,7 @@ func nurse():
 
 func power():
 	var rank=g.gear.kit.pet
-	return (g.gear.stats.pet_atk+rank.level*1.1+rank.stars*2.)*(1.12 if role==0 and trained() else 1.)
+	return (g.gear.stats.pet_atk+rank.level*1.1+rank.stars*2.)*(1.12 if role==0 and trained() else 1.)*(1.12 if g.hunts.has("gift_realm_11") and g.clock<g.herbalist.combat_until else 1.)
 func index(): return slot+2*int(dragon)
 func radius(): return spec(index()).radius
 func distance(a,b): return ((a-b)/PLANE).length()
@@ -256,16 +256,17 @@ func confirm(owner,cursor):
 	g.aiming=null
 	execute_order(hit,slot)
 
-func execute_order(hit,order_slot,bonus_pct=0.):
+func execute_order(hit,order_slot,bonus_pct=0.,matrix_order=false):
 	slot=order_slot
 	foe=hit.enemy
 	focus=foe
 	var id=index()
 	cast_data=spec(id)
-	if bonus_pct>0.:
+	if bonus_pct>0. or matrix_order:
 		# Projectiles retain this cast's copy, never modify the cached pet skill.
 		cast_data=cast_data.duplicate()
-		cast_data.damage*=1.+bonus_pct*.01
+		if bonus_pct>0.:cast_data.damage*=1.+bonus_pct*.01
+		if matrix_order:cast_data.element_foley=true
 	g.qi-=cast_data.mp
 	ready_in[id]=cast_data.cool
 	start_action([&"volley",&"eclipse",&"slam",&"dive"][id],hit.point)
@@ -276,9 +277,10 @@ func execute_order(hit,order_slot,bonus_pct=0.):
 	if id==3:
 		daze_length=cast_data.daze
 		health-=cast_data.health_cost*.01
-		g.music.play("ascend",-4.,.65)
-		g.music.play("thunder",-7.,.66)
-	else: g.music.play("cast",-6.,.93 if id!=2 else .58)
+		if not matrix_order:
+			g.music.play("ascend",-4.,.65)
+			g.music.play("thunder",-7.,.66)
+	elif not matrix_order:g.music.play("cast",-6.,.93 if id!=2 else .58)
 	g.mouse_attack=false
 	g.title_t=0.
 	g.note_t=0.
@@ -382,13 +384,16 @@ func launch(at,enemy,fan,amount,size):
 	var duration=clampf(.23+d/850.,.27,.84)
 	bolts.append({"from":from,"h":altitude-2.,"to":at,"foe":enemy,"side":fan,
 		"age":0.,"life":duration,"damage":amount,"radius":size,"spec":cast_data})
-	g.music.play("blink",-14.,1.28+fan*.08)
+	if cast_data.get("element_foley",false):
+		g.schools.matrix.casts.sfx.layer(g,"pierce",-13.,from,1.2+fan*.08)
+	else:g.music.play("blink",-14.,1.28+fan*.08)
 
-func burst(at,rad,kind):
+func burst(at,rad,kind,layered=false):
 	hits.append({"point":at,"radius":rad,"kind":kind,"age":0.})
 	if kind==&"bite": g.burst(at,12,"ff7644",rad*1.74)
 	else: particles.emit(kind,at,6.,Color.WHITE)
-	g.music.play("break",-11.,1.32 if rad<110. else .78)
+	if layered:g.schools.matrix.casts.sfx.pet_impact(g,kind,at)
+	else:g.music.play("break",-11.,1.32 if rad<110. else .78)
 
 func tick_bolts(dt):
 	for b in bolts.duplicate():
@@ -396,7 +401,7 @@ func tick_bolts(dt):
 		if b.foe!=null and b.foe in g.foes: b.to=b.foe.p
 		if b.age<b.life: continue
 		bolts.erase(b)
-		burst(b.to,b.radius,&"orb")
+		burst(b.to,b.radius,&"orb",b.spec.get("element_foley",false))
 		g.strike(b.to,b.radius,b.damage,Vector2.ZERO,-2,-1,b.to,null,b.spec)
 
 func track(dt):
@@ -412,8 +417,11 @@ func ground_hit(drill):
 	g.strike(center,rad*1.28,power()*cast_data.damage,Vector2.ZERO,-2,-1,center,scar.outline,cast_data)
 	g.shake=21. if drill else 16.
 	g.hitstop=.064 if drill else .045
-	g.music.play("rupture",-1.,.84 if drill else 1.07)
-	g.music.play("break",-5.,.79)
+	if cast_data.get("element_foley",false):
+		g.schools.matrix.casts.sfx.pet_impact(g,&"dive" if drill else &"slam",center)
+	else:
+		g.music.play("rupture",-1.,.84 if drill else 1.07)
+		g.music.play("break",-5.,.79)
 	particles.emit(&"dive" if drill else &"slam",center,3.,Color.WHITE)
 
 func frame_weight():
@@ -503,9 +511,9 @@ func act(dt):
 			altitude=hover()+sin(t/end*PI)*13.
 			if fired==0 and t>=.82:
 				fired=1
-				burst(center,cast_data.radius,&"moon")
+				burst(center,cast_data.radius,&"moon",cast_data.get("element_foley",false))
 				g.strike(center,cast_data.radius,power()*cast_data.damage,Vector2.ZERO,-2,-1,center,null,cast_data)
-				g.music.play("judgment",-9.,1.7)
+				if not cast_data.get("element_foley",false):g.music.play("judgment",-9.,1.7)
 				g.shake=7.
 		&"slam":
 			end=SLAM+.65
@@ -520,10 +528,12 @@ func act(dt):
 			fly_arc(t)
 			if t>=1.64 and fired==0:
 				fired=1
-				g.music.play("roar",-5.,1.13)
+				if cast_data.get("element_foley",false):g.schools.matrix.casts.sfx.layer(g,"dragon",-9.,p,.94)
+				else:g.music.play("roar",-5.,1.13)
 			if t>=2.36 and fired==1:
 				fired=2
-				g.music.play("judgment",-4.,1.28)
+				if cast_data.get("element_foley",false):g.schools.matrix.casts.sfx.layer(g,"gust",-8.,p,1.41)
+				else:g.music.play("judgment",-4.,1.28)
 			if t>=DIVE:
 				ground_hit(true)
 				stun=cast_data.daze

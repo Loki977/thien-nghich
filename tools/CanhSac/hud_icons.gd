@@ -3,6 +3,7 @@ extends RefCounted
 # Original 64-unit silhouettes. Each path is a layer of lacquer, enamel or gilt.
 # Keep large negative spaces at the 24 px tab size. Shapes are rasterised once.
 const ART={
+	"welfare":["ffca78","red","M9 26H55V56H9Z","gold","M5 18H59V30H5ZM28 18H36V56H28Z","red","M32 20Q0 18 13 5Q25 0 32 20Q40 0 52 5Q63 18 32 20Z","pearl","M32 11L39 20L32 29L25 20Z"],
 	"tower":["ffbf75","red","M15 56V26H49V56Z","gold","M32 1L39 10L53 16H11L25 10ZM9 29L20 21H44L55 29ZM4 43L17 34H47L60 43ZM5 55H59V61H5Z","pearl","M28 16H36V22H28ZM28 29H36V36H28Z","ink","M27 45H37V56H27Z"],
 	"titles":["ffce73","gold","M4 16L21 26L32 6L43 26L60 16L53 48H11ZM12 51H52V57H12Z","red","M32 23L40 34L32 44L24 34Z","pearl","M32 27L35 33L30 34Z"],
 	"activities":["ffdc91","red","M9 10H55V55H9Z","gold","M6 8H58V17H6ZM6 51H58V58H6Z","pearl","M17 4H23V13H17ZM41 4H47V13H41Z","gold","M32 18L37 28L48 30L40 37L42 48L32 42L22 48L24 37L16 30L27 28Z"],
@@ -74,8 +75,10 @@ static func texture(id):
 	return textures[id]
 
 static func tile(h,rect,id,label,active=false,notice=false):
-	var key=h.g.shortcuts.label(id)
 	var hot=h.add(rect,id)
+	var group=id.begins_with("group:")
+	id=id.trim_prefix("group:")
+	var key="" if group else h.g.shortcuts.label(id)
 	var lit=active or hot
 	var center=rect.get_center().round()
 	var p=center-Vector2(-4 if key else 0,10)

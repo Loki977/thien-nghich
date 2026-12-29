@@ -1,7 +1,9 @@
 extends Node2D
 
 const COLORS=["6ce7ff","51ffb0","427bff","bb69ff","ff3d70","ffbf36","fff4cd"]
-const GAP=1.16
+var gap=1.16
+var total_weight=0.
+var destination=0
 const STRIKE=7.45
 var g
 var active=false
@@ -24,7 +26,34 @@ var protection=1.
 var failed=false
 
 func burden(c):
-	return .32+.065*int(c.trial_spec()[3])
+	var profile=c.trial_spec()
+	var rank=clampi(int(profile[4])-6,0,39)
+	return minf(.91,.32+.065*int(profile[3])+.006*rank)
+
+func weight(wave):
+	if wave==waves-1:return 1.45+.01*destination
+	if (wave+destination)%3==0:return 1.22
+	return .85
+
+func prepare(profile):
+	spec=profile
+	destination=int(spec[4])
+	waves=int(spec[2])
+	gap=1.16-.008*(destination-6)
+	total_weight=0.
+	for i in waves:total_weight+=weight(i)
+	finish=STRIKE+waves*gap+2.
+
+func first_reward():
+	var t=g.gear.treasury
+	var key="trial_reward_"+str(destination)
+	if destination!=g.cultivation.realm or key in t.claimed:return
+	var k=g.gear.kit
+	var grade=clampi(3+int(destination>=9)+int(destination>=13)+int(destination>=25)+int(destination>=36),3,7)
+	var pool=k.rules.items.catalog
+	var id=pool[k.loot.rng.randi_range(0,pool.size()-1)]
+	t.claimed.append(key)
+	t.grant(g,Vector2i(id,k.pack(grade,g.lv)),"Vượt kiếp · "+g.cultivation.title())
 
 func setup(game):
 	g=game
@@ -74,6 +103,7 @@ func begin():
 		protection=.75 if d.guard_pill==6 else .8
 		d.guard_pill=0
 	var lab=g.gear.treasury.workshop
+	protection*=1.-.05*clampi(int(g.hunts.get("trial_mercy_"+str(g.cultivation.realm),0)),0,5)
 	protection*=1.-lab.effect("mind")
 	lab.counters.erase("mind")
 	if lab.effect("thunder"):protection*=.75
@@ -91,9 +121,7 @@ func begin():
 	body.model.equip(g.gear.kit)
 	body.model.female=g.hero.female
 	body.model.song_hanh=g.hero.song_hanh
-	spec=g.cultivation.trial_spec()
-	waves=int(spec[2])
-	finish=STRIKE+waves*GAP+2.
+	prepare(g.cultivation.trial_spec())
 	age=0.
 	last=-1
 	bolts.clear()
@@ -101,20 +129,21 @@ func begin():
 	tick(0.)
 
 func tick(dt):
+	if not active:return
 	var prev=age
 	age+=minf(dt,.1)
 	if prev<3.5 and age>=3.5:g.music.play("thunder",-9.,.58)
 	if prev<6. and age>=6.:g.music.play("decree",-5.,.74)
-	var wave=floori((age-STRIKE)/GAP)
-	var since=age-STRIKE-maxi(0,wave)*GAP
+	var wave=floori((age-STRIKE)/gap)
+	var since=age-STRIKE-maxi(0,wave)*gap
 	var tier=int(spec[3])
-	tint=Color(COLORS[mini(6,tier+maxi(0,wave)/3)])
+	tint=Color(COLORS[mini(6,tier+maxi(0,wave)/3)]).lerp(Color(COLORS[destination%7]),.28)
 	if not failed and wave>=0 and wave<waves and wave!=last:
 		last=wave
-		g.music.play("thunder",-4.,1.-.04*tier)
+		g.music.play("thunder",-5.+weight(wave),1.-.04*tier-.045*weight(wave))
 		g.music.play("judgment",-10.,1.25)
 		generate(wave)
-		strain+=protection*g.maxhp()*burden(g.cultivation)/waves
+		strain+=protection*g.maxhp()*burden(g.cultivation)*weight(wave)/total_weight
 		if strain>=g.hp:
 			failed=true
 			finish=age+2.
@@ -134,14 +163,19 @@ func tick(dt):
 		g.music.set_process(true)
 		if failed:
 			g.hp=1.
-			g.say("Độ kiếp thất bại   ·   Linh khí và đan được giữ lại")
+			var key="trial_mercy_"+str(g.cultivation.realm)
+			g.hunts[key]=mini(5,int(g.hunts.get(key,0))+1)
+			g.say("Giữ linh khí và đan · Lần sau giảm %d%% sát thương sét"%(5*g.hunts[key]))
+			g.save_state()
 			g.ui.queue_redraw()
 			return
+		g.hunts.erase("trial_mercy_"+str(g.cultivation.realm))
 		g.cultivation.ascend(g)
+		first_reward()
 		g.hp=g.maxhp()
 		g.qi=g.maxqi()
 		g.music.play("ring",-4.)
-		g.say("Vượt kiếp thành công   ·   "+g.cultivation.title())
+		g.say("Vượt kiếp thành công   ·   "+g.cultivation.title()+("   ·   Phúc lợi → Quà trưởng thành" if destination<=13 else ""))
 		g.save_state()
 		g.ui.queue_redraw()
 		return
@@ -164,7 +198,7 @@ func tick(dt):
 
 func generate(wave):
 	var rng=RandomNumberGenerator.new()
-	rng.seed=439+wave*971
+	rng.seed=439+wave*971+destination*47
 	bolts.clear()
 	for i in 9:
 		var start=Vector2(720.+(i-4)*124.+rng.randf_range(-48,48),-10.)
@@ -246,17 +280,17 @@ func draw_front():
 		v.draw_polyline(path,Color(tint,.16),9.,true)
 		v.draw_polyline(path,Color(tint,.81),1.8,true)
 	if last>=0:
-		var elapsed=age-STRIKE-last*GAP
+		var elapsed=age-STRIKE-last*gap
 		for i in bolts.size():
 			var f=elapsed-abs(i-4)*.053
 			if f<0. or f>.73:continue
 			var a=1.-smoothstep(.12,.73,f)
 			var path=bolts[i]
-			var w=(8.4+int(spec[3])*1.4+last*.34)*(2.65 if i==4 else (.98 if i%2 else .52))
+			var w=(6.2+int(spec[3])*1.1+last*.26)*sqrt(weight(last))*(2.65 if i==4 else (.98 if i%2 else .52))
 			for mul in [6.,3.,1.5]:
 				v.draw_polyline(path,Color(tint,a*.77/mul),w*mul,true)
 			v.draw_polyline(path,Color(tint,a),w,true)
-			v.draw_polyline(path,Color(Color.WHITE,a),w*.59,true)
+			v.draw_polyline(path,Color(Color.WHITE,a),w*.31,true)
 			for j in [9,19,25]:
 				var p=path[j]
 				var d=1. if (i+j)%2 else -1.
@@ -284,4 +318,13 @@ func draw_front():
 		v.draw_rect(Rect2(536,739,368,7),Color("0a1022"))
 		v.draw_rect(Rect2(536,739,368*clampf((g.hp-strain)/g.maxhp(),0.,1.),7),Color("ffd377"))
 		g.ui.tx(720,679,text,36,Color("ffe5a2"),1,g.ui.serif,v)
-		g.ui.tx(720,717,g.cultivation.next_title()+"   ·   Đợt %d / %d"%[maxi(1,last+1),waves],21,Color.WHITE,1,g.ui.bold,v)
+		var next=last+1
+		var line=g.cultivation.next_title()+"   ·   Đợt %d / %d"%[mini(next+1,waves),waves]
+		if not done and next<waves:
+			var countdown=maxf(0.,STRIKE+next*gap-age)
+			var blow="Lôi kiếp cuối" if next==waves-1 else ("Trọng lôi" if weight(next)>1. else "Thiên lôi")
+			line+="   ·   %s sau %.1f s"%[blow,countdown]
+			var impending=protection*burden(g.cultivation)*weight(next)/total_weight
+			var remaining=clampf((g.hp-strain)/g.maxhp(),0.,1.)
+			v.draw_rect(Rect2(536+368*maxf(0.,remaining-impending),739,368*minf(impending,remaining),7),Color("fc633d").lerp(tint,.36+.3*sin(age*16.)))
+		g.ui.tx(720,717,line,21,Color.WHITE,1,g.ui.bold,v)

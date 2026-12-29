@@ -338,7 +338,13 @@ func trial_spec():
 	var spec=data.trials[0]
 	for row in data.trials:
 		if realm+1>=row[0]:spec=row
-	return spec
+	var target=realm+1
+	var result=spec.duplicate()
+	# Preserve each named trial's wave count, then add a second surge on
+	# later transitions within the same family.
+	result[2]=int(spec[2])+mini(2,(target-int(spec[0]))/4)
+	result.append(target)
+	return result
 
 func story_gate(g):
 	if realm>=10 and realm<=14 and not g.pilgrimage.won(realm):return "Hoàn thành "+g.pilgrimage.title(realm)+" · Nhật ký"

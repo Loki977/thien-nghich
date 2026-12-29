@@ -25,9 +25,12 @@ func run():
 	g.stage=10
 	g.cultivation.realm=6
 	g.gear.open_arts()
+	g.boutique.shop.update(g)
+	var wallet=g.boutique.shop.state(g)
+	var locked=wallet.locked_gold
 	t.trade(g,2)
 	t.trade(g,2,true)
-	check(g.flowers==0 and g.coins==9980,"spread")
+	check(g.flowers==0 and g.coins==10004 and wallet.locked_gold==locked-1,"spread")
 	g.stage=5
 	g.initiation=4
 	g.flowers=1
@@ -43,7 +46,9 @@ func run():
 	check(t.count(g,"soul")==2 and k.count(Vector2i(0,6))==0,"no partial debit")
 	for key in t.data.materials:t.change(g,key,10)
 	t.trade(g,last)
-	check(t.count(g,"soul")==2 and k.count(Vector2i(0,6))==1,"trade")
+	var purchased=k.bag.filter(func(it):return it.x==0 and it.y%10==6)
+	check(t.count(g,"soul")==2 and purchased.size()==1,"trade")
+	if purchased.is_empty():quit(1);return
 	var sword=Vector2i(0,k.pack(6,1,true)+12000)
 	k.add(sword,3)
 	t.move_stack(g,sword,true,2)
@@ -51,8 +56,8 @@ func run():
 	check(k.count(sword)==2 and t.vault[sword]==1,"stack and boost")
 	for i in 59:t.vault[Vector2i(1,k.pack(2,i+1))]=1
 	check(t.vault.size()==60,"vault setup")
-	t.move_stack(g,Vector2i(0,6),true,1)
-	check(k.count(Vector2i(0,6))==1,"full vault")
+	t.move_stack(g,purchased[0],true,1)
+	check(k.count(purchased[0])==1,"full vault")
 	var boss=Vector2i(6,6)
 	k.add(boss,30)
 	for i in 20:k.add(Vector2i(2,k.pack(3,i+1)))

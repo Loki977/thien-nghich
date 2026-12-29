@@ -23,6 +23,19 @@ func restore(rows):
 
 func scatter(g,e,rewards):
 	if rewards.is_empty():return
+	# Roll before the drop is saved. Walking away or loading a save cannot reroll it.
+	var kit=g.gear.kit
+	var realm=e.get("realm",g.Zones.REALM.get(g.z.field_id,g.cultivation.realm))
+	if e.has("kiep"):realm=g.Zones.Kiep.REALM
+	var split=[]
+	for reward in rewards:
+		var key=reward[0]
+		if key is Array and kit.ItemRolls.eligible(Vector2i(key[0],key[1])):
+			for j in int(reward[1]):
+				var it=kit.new_item(Vector2i(key[0],key[1]),realm,true)
+				split.append([[it.x,it.y],1,reward[2]])
+		else:split.append(reward)
+	rewards=split
 	var rng=g.gear.kit.loot.rng
 	var spin=rng.randf_range(0.,TAU)
 	var owner=g.contributions.owner(e)
@@ -103,7 +116,7 @@ func pickup(g):
 			names.append(LABELS[-int(key[0])-1]+" ×%d"%d.n)
 			t.log_entry(d.source,names.back())
 		elif key is Array:
-			names.append(t.grant(g,Vector2i(int(key[0]),int(key[1])),d.source,d.n))
+			names.append(t.grant(g,Vector2i(int(key[0]),int(key[1])),d.source,d.n,true,true))
 		else:
 			var name
 			if key.begins_with("mat_"):
@@ -152,10 +165,11 @@ func draw(w):
 	for pack in g.packs:
 		if not available(g,pack) or g.p.distance_squared_to(pack.center)>920.*920.:continue
 		var p=w.pin(pack.center)
+		var zoom=w.region.pixel_scale(pack.center)
 		var y=-12.+sin(g.clock*2.)*1.7
-		var center=p+Vector2(0,y)
-		tiles.shimmer(w,center,Vector2.ONE*44.,Color("71eca0ba"),g.clock*.65)
-		tiles.resource_icon(w,center,"pills",25.)
+		var center=p+Vector2(0,y*zoom)
+		tiles.shimmer(w,center,Vector2.ONE*44.*zoom,Color("71eca0ba"),g.clock*.65)
+		tiles.resource_icon(w,center,"pills",25.*zoom)
 	for d in items:
 		if d.zone!=g.z.field_id or d.age<0.:continue
 		var to=w.pin(d.at)
@@ -175,8 +189,10 @@ func draw(w):
 		if rank>=4 and g.settings.detail>0:
 			tiles.shimmer(w,p,Vector2.ONE*size*1.94,Color(tint,.75),beat*.22)
 		if reserved:
-			w.draw_string_outline(g.ui.font,p+Vector2(-22,-size*.6),"Đã giữ",0,-1,13,3,Color("0d1022"))
-			w.draw_string(g.ui.font,p+Vector2(-22,-size*.6),"Đã giữ",0,-1,13,tint)
+			var anchor=p+Vector2(-22*k,-size*.6)
+			var label_size=maxi(8,roundi(13*k))
+			w.draw_string_outline(g.ui.font,anchor,"Đã giữ",0,-1,label_size,maxi(1,roundi(3*k)),Color("0d1022"))
+			w.draw_string(g.ui.font,anchor,"Đã giữ",0,-1,label_size,tint)
 		var key=d.payload
 		if key is Array and key[0]>=0:
 			tiles.draw_item(w,int(key[0]),int(key[1])%10,Rect2(p-Vector2.ONE*size*.5,Vector2.ONE*size))

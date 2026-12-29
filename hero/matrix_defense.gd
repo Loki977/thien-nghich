@@ -55,14 +55,14 @@ func absorb(g:Variant,n:float,source:Variant)->float:
 	if n>0. and reactive and m.selected=="phi_kiem" and not m.cooldowns.has("phi_kiem.passive") and c.has_passive(g,m,"phi_kiem.passive"):
 		m.cooldowns["phi_kiem.passive"]=m.spec("phi_kiem.passive").cool
 		c.add_flash("phi_kiem.passive",g.p,dir,.24)
-		g.music.weapon_fx.play(g.music,"metal",-11.,true,1.27)
+		c.sfx.passive(g,"phi_kiem.passive")
 		return 0.
 	if guard and directed and dir.dot(guard.dir)>=cos(deg_to_rad(65.))-.00001:
 		var blocked:float=minf(n,roundf(n*guard.spec.reduce*.01))
 		if blocked>0.:
 			n-=blocked
 			c.add_flash("parry",g.p,dir,.34,guard.spec.tint)
-			g.music.weapon_fx.play(g.music,"metal",-9.,true)
+			if c.sfx.ready(g,"parry",.065):c.sfx.layer(g,"guard",-9.,g.p)
 			g.shake=maxf(g.shake,1.6)
 			if reactive and c.eligible(g,source):
 				var ult:Dictionary=m.spec("dao_khien.ult")
@@ -80,16 +80,16 @@ func absorb(g:Variant,n:float,source:Variant)->float:
 	n-=spent
 	c.add_flash("ripple",g.p,dir,.37,shield.spec.tint)
 	if shield.hp>0.:
-		g.music.weapon_fx.play(g.music,"chime_edge",-15.,true)
+		if c.sfx.ready(g,"ripple",.09):c.sfx.layer(g,"glint",-16.,null,.86)
 		return n
 	var old:Dictionary=shield
 	shield={}
 	old.end="damage"
 	c.add_flash("shards",g.p,dir,.42,old.spec.tint)
-	g.music.weapon_fx.play(g.music,"ice",-10.,true)
+	c.sfx.layer(g,"break",-10.)
 	if reactive and c.has_passive(g,m,"chuong.passive"):
 		c.queue_extra(g,"chuong.passive",{"origin":g.p,"dir":dir,"cast_id":old.cast_id},null,m.spec("chuong.passive"),g.path_arts.power(g))
-		g.music.weapon_fx.play(g.music,"temple",-10.,false,1.34)
+		c.sfx.passive(g,"chuong.passive")
 	return n
 
 func rescue(g:Variant,n:float)->bool:
@@ -103,13 +103,13 @@ func rescue(g:Variant,n:float)->bool:
 	m.casts.lock=maxf(m.casts.lock,rise)
 	g.hero.begin(&"recover",rise,g.face)
 	m.casts.add_flash("P10",g.p,Vector2.UP,1.22,m.spec("P10").tint)
-	g.music.weapon_fx.play(g.music,"pulse",-8.)
+	m.casts.sfx.passive(g,"P10")
 	return true
 
 func tick(g:Variant,dt:float)->void:
 	var m:Variant=g.schools.matrix
 	var next:bool=exposed(g,m)
-	if next and not low:g.music.weapon_fx.play(g.music,"pulse",-16.)
+	if next and not low:m.casts.sfx.passive(g,"dao_khien.passive")
 	low=next
 	if guard:
 		guard.left-=dt
@@ -125,9 +125,10 @@ func tick(g:Variant,dt:float)->void:
 	if rise>0.:
 		var last:float=rise
 		rise=maxf(0.,rise-dt)
-		if last>.5 and rise<=.5:g.music.weapon_fx.play(g.music,"temple",-11.,true)
+		if last>.5 and rise<=.5:m.casts.sfx.layer(g,"gong",-13.,null,1.19)
 		if rise<.000001:
 			rise=0.
+			m.casts.sfx.layer(g,"blast",-10.)
 			var a:Dictionary=m.spec("P10")
 			for foe in g.schools.ordered(g,g.p,a.radius):
 				if not m.casts.eligible(g,foe) or not g.z.can_walk(g.p,foe.p):continue

@@ -1,7 +1,6 @@
 extends RefCounted
 const COLORS=[Color("4efce0"),Color("75baff"),Color("ff8972"),Color("ffe277"),Color("ce93ff")]
 const NAMES=["Bích Thủy","Lam Sương","Hồng Liên","Kim Quang","Tử Hà"]
-const PRICE=300
 var samples=[]
 var last_zone
 var message="Mua một lần, đổi màu miễn phí."
@@ -14,17 +13,7 @@ func active(g):
 
 func select_color(g,i):
 	if g.panel!="boutique" or i<0 or i>=COLORS.size():return
-	if not owned(g,i):
-		if g.coins<PRICE:
-			message="Thiếu %d Xu để mua %s."%[PRICE-g.coins,NAMES[i]]
-			return
-		g.coins-=PRICE
-		g.hunts.trail_mask=int(g.hunts.get("trail_mask",0)) | (1<<i)
-		g.gear.journey.coins=g.coins
-	g.hunts.trail_color=-1 if active(g)==i else i
-	message="Đã tắt vệt sáng." if active(g)<0 else "Đang dùng "+NAMES[i]
-	samples.clear()
-	g.save_state()
+	message=shop.trade(g,"light"+str(i),1,shop.method)
 
 var shop=preload("res://tools/CanhSac/exchange.gd").new()
 

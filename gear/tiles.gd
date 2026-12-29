@@ -20,7 +20,7 @@ func art(index):
 func item(id,rank):
 	if Vm.piece(id):
 		if not divine:
-			var sheet=Image.load_from_file("res://gear/vo_mien.svg")
+			var sheet=preload("res://gear/vo_mien.svg").get_image()
 			for i in Vm.SIZE:
 				divine.append(ImageTexture.create_from_image(sheet.get_region(Rect2i(i*96,0,96,96))))
 		return divine[id-Vm.FIRST]
@@ -61,12 +61,25 @@ func tile(v,r: Rect2,tint: Color,grade: int,enhanced=false):
 	K.box(v,r,K.DEEP,Color(tint,.9 if rare else .72),radius,2 if rare else 1)
 	if r.size.x<14:return
 	var inner=r.grow(-3)
-	K.box(v,inner,K.DEEP.lerp(tint,.14 if rare else .065),Color(tint,.32),radius-2)
+	K.box(v,inner,K.DEEP.lerp(tint,.12+.042*(grade-3) if rare else .065),Color(tint,.32),radius-2)
 	K.diamond(v,Vector2(r.get_center().x,r.end.y-1),minf(3.,r.size.x*.06),tint)
 	if not rare:return
 	K.glow(v,inner,Color(tint,.24))
 	var phase=Time.get_ticks_msec()*.00042+r.position.x*.002+r.position.y*.004
-	shimmer(v,r.get_center(),inner.size,Color(tint,.32),phase)
+	shimmer(v,r.get_center(),inner.size,Color(tint,.27+.035*(grade-4)),phase)
+	if grade<4 or r.size.x<28:return
+	# A rounded orbit keeps the head of the glint on the bezel at every size.
+	var size=r.size*.5-Vector2.ONE
+	var t=phase*(.76+.06*grade)*TAU
+	for i in 11:
+		var dir=Vector2.from_angle(t-i*.037)
+		var offset=dir*(size-Vector2.ONE*(radius-1))/maxf(absf(dir.x),absf(dir.y))+dir*(radius-1)
+		var p=r.get_center()+offset
+		var fade=1.-i/11.
+		v.draw_circle(p,(1.+grade*.24)*fade,Color(tint.lightened(.68*fade),.92*fade))
+		if i==0:
+			v.draw_circle(p,grade*.82,Color(tint,.32))
+			K.diamond(v,p,grade*.59,tint.lightened(.85))
 
 const GLOW = ["60ffff","ffbe38","ff537b"]
 const MATS = ["ff3974","51cafa","ffd455","b789ff","ffcd59","5beafb"]

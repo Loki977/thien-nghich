@@ -1,25 +1,32 @@
 # Thiên Nghịch · Kỹ năng theo vũ khí
 
-**Giai đoạn 4 · Đợt 3.** Kiếm, Cung, Thương, Song chủy, Chùy, Đao khiên, Chuông, Phất trần và Phi kiếm đã dùng được trong chiến đấu. Mục 2 ghi lại kiến trúc lúc khảo sát ở giai đoạn 1. Các hệ số ở mục 5–7 vẫn đang trong giai đoạn chơi thử.
+**Giai đoạn 4 · Đợt 4.** Cả 12 vũ khí đã dùng được trong chiến đấu. Mục 2 ghi lại kiến trúc lúc khảo sát ở giai đoạn 1. Các hệ số ở mục 5–7 vẫn đang trong giai đoạn chơi thử.
+
+[Hiệu ứng HD‑2D của 55 kỹ năng](superpowers/specs/2026-12-29-vfx-55-ky-nang.md) ghi rõ lớp, màu, nhịp, texture và sáu trường điều chỉnh trong Đồ Giám. Bảng K dùng biểu tượng tĩnh. Hiệu ứng động chỉ phát trong trận.
+
+[Âm thanh 55 kỹ năng](am_thanh_ky_nang.md) mô tả nhịp phát theo hoạt ảnh và va chạm, kênh âm lượng, nguồn âm và cách kiểm tra bản phối trong Godot.
 
 ## Ghi chú cho phiên sau
 
-**Mốc 29/12/2026** · Đã xong đợt 3 với 9/12 vũ khí và 44/55 kỹ năng. Tiếp tục **giai đoạn 4, đợt 4** theo [thiết kế chiến đấu](#5-vũ-khí) và [mô tả hiệu ứng](#11-chi-tiết-hiệu-ứng). Mục tiêu là 12/12 vũ khí và 55/55 kỹ năng. Không tính chuỗi J vào số 55.
+**Đã thực hiện ghi chú 16:55 ngày 29/12/2026** · Hoàn tất đợt 4 với 12/12 vũ khí và 55/55 kỹ năng. Gợi ý mới của Phất trần là P3/P5. Bộ đã lưu vẫn giữ nguyên, kể cả bộ P3/P7.
 
-1. Hoàn thiện J, hai chủ động và một nội tại cho **Quạt, Bảo ấn, Trận kỳ** thuộc Tu Thần. Dùng lại ID và biểu tượng đang có. Thêm **P5 Lôi Ấn** và **P6 Thiêu Đốt**. Khi P5 hoạt động, kiểm tra gợi ý Phất trần trở về P3/P5 và cập nhật bài thử đang chờ P3/P7. Giữ bộ đã lưu và các phím hiện có.
-2. Kiểm tra P5 chỉ thử một lần mỗi hành động, cháy lan một lần và không tự lan tiếp. Tách giảm thủ của Bảo ấn khỏi S7. Địch đứng trên biên hai ô Cửu Cung chỉ trúng một ô mỗi nhịp. Khi hai trận giao nhau, Trận Nhãn chỉ cộng một lần.
-3. Đối chiếu [ảnh vũ khí](../ảnh/vũ%20khí/) và [ảnh động tác](../ảnh/mới/). Dùng nét linh lực HD-2D mềm, có chiều sâu, đổi bề rộng và độ sáng theo chuyển động. Tách từng vật thể sau khi chiếu lên màn hình, kể cả khi giảm chi tiết. Giữ phong cách thủy mặc của Phất trần.
-4. Mở rộng [kiểm thử ma trận](../hero/check_weapon_matrix.gd). Chạy với `-- test offline`, kiểm tra cả vùng bấm và Đồ Giám. Đợt 3 đã qua kiểm tra 13 kiếm đồng thời ở cả mức chi tiết cao và thấp. Mốc so sánh trên Intel Iris Xe, Full HD, HUD bật, 60 khung mỗi cảnh là 59,2 FPS khi đứng yên, 44,5/48,2 khi dùng F và 43,0/48,1 khi nối Q–F, lần lượt cho Phất trần/Phi kiếm. Đây là bài đo cảnh hiệu ứng, chưa mô phỏng toàn bộ AI.
+- [Trận địa](../hero/matrix_fields.gd) dùng cùng tọa độ cho va chạm và [hiệu ứng](../shock/field_fx.gd). Cửu Cung xét tâm địch, tính biên trái và trên. Trận Nhãn kiểm tra vị trí ở mỗi nhịp, kể cả khi hai trận giao nhau.
+- Lôi Ấn thử một lần khi hành động trực tiếp trúng đích. Lửa gốc lan tối đa một lần. Giảm thủ của Trấn Sơn Hà độc lập với Phá Giáp. Các hiệu ứng này dừng khi địch về gốc.
+- Tiếp theo là cân bằng theo thực chiến. Các giá trị thử cho Quạt, Bảo ấn và Trận kỳ nằm ở mục 7. Chạy [kiểm thử ma trận](../hero/check_weapon_matrix.gd) với `-- test offline fields hd` để kiểm tra vùng bấm và lưu ảnh đợt 4.
 
-Mở **Kỹ năng → Vũ khí** rồi chọn loại, chọn ô và bấm vào tên chiêu để xem minh họa động. Chọn **Gắn vào ô** để sửa bản nháp. **Gợi ý** chỉ điền chỗ trống. **Áp dụng** lưu bộ và chuyển thanh chiêu. Có thể xem cả hai đạo. Muốn quay lại, mở **Võ học cũ** và chọn hệ đã học hoặc **Dùng lại bí kíp**. Giữ phím hiện có, thao tác trên bảng dùng chuột. Đoạn hướng dẫn chính tuyến 7 vẫn mở trang cũ.
+**Số đo đợt 3.** Mốc so sánh trên Intel Iris Xe, Full HD, HUD bật, 60 khung mỗi cảnh là 59,2 FPS khi đứng yên, 44,5/48,2 khi dùng F và 43,0/48,1 khi nối Q–F, lần lượt cho Phất trần/Phi kiếm. Đây là bài đo cảnh hiệu ứng, chưa mô phỏng toàn bộ AI.
 
-**Phạm vi chơi được.** Đã có 44 trong 55 kỹ năng, cộng chín chuỗi đánh thường J. Có 28 chiêu độc quyền, gồm ba chiêu của mỗi vũ khí và thêm lựa chọn thứ ba cho hai ô chủ động của Cung. Các ô chung dùng được Lướt Ảnh, Cương Khí, Tụ Linh, Chấn Địa, Phược Linh, Hồi Xuân, Phá Giáp, Linh Thú, Tâm Nhãn, Thiết Cốt, Hút Linh, Phá Băng, Tụ Khí, Liên Kích, Phá Địch và Bất Khuất theo bảng tương hợp. Ba vũ khí còn lại dùng J theo trang bị. Chiêu ghi *Chỉ xem trước* có thể xếp vào bộ, chưa có tác dụng chiến đấu.
+Nhấn **K** để xem kỹ năng của vũ khí đang dùng. Vũ khí đó đứng đầu cột trái. Các hàng xám không nhận thao tác. Giữa bảng là đòn thường, các chiêu riêng và 18 kỹ năng chung. Hình tròn là chủ động, hình thoi là bị động. Rê chuột để xem chi tiết, bấm để ghim. Rời chuột khỏi biểu tượng sẽ hiện lại chiêu đã chọn. Đoạn hướng dẫn chính tuyến 7 vẫn mở trang học riêng.
+
+Để chuyển vũ khí chiến đấu, vào **Túi đồ → Trang bị → Đổi kiểu đánh**. Chọn một trong sáu kiểu của đạo đang tu khi đủ điều kiện. Thao tác này đổi đòn thường và bộ chiêu, giữ nguyên trang bị. Khi dùng võ học cũ, bảng K tìm kiểu tương ứng. Nếu đang dùng bí kíp, bảng đối chiếu vũ khí đang đeo. Khi tháo vũ khí, bảng ẩn các nút học và xếp chiêu.
+
+**Phạm vi chơi được.** 37 kỹ năng độc quyền, 8 chủ động chung và 10 nội tại chung. Mỗi vũ khí có chuỗi J riêng, tính ngoài 55 kỹ năng. Cung có ba lựa chọn cho hai ô chủ động.
 
 **Thao tác.** J đánh thường, Q và F dùng chiêu độc quyền, 1 và 2 dùng chiêu chung. Giữ Ctrl khi dùng chiêu để ngắm theo chuột. Bấm chuột phải khi đang lấy đà để hủy. Thanh chiêu cho biết thời gian hồi, số tầng Kiếm Tâm, Long Tức, thời gian còn lại của Tụ Linh, độ bền khiên, lực đã đỡ và lượt Bất Khuất. Lướt Ảnh dùng hồi riêng và khóa Shift đến cuối cú lướt.
 
-- [Danh mục](../data/weapon_matrix.json) dùng ID cố định. [Bộ kỹ năng](../hero/weapon_matrix.gd) kiểm tra điều kiện, lưu riêng từng vũ khí trong `weapon_matrix` v1 và giữ nguyên hai khối cũ. [Bộ điều phối](../hero/matrix_cast.gd) kiểm tra lại mục tiêu và tính chi phí một lần lúc phát. [Chiến đấu](../hero/matrix_combat.gd) quét đoạn bay, xét lại từng nhịp và chỉ cộng tầng khi xác nhận trúng. Mỗi địch được xét tối đa một lần mỗi nhịp. Khi boss rút về, đòn đang rơi bỏ qua boss đó ở các nhịp còn lại.
+- [Danh mục](../data/weapon_matrix.json) dùng ID cố định. [Bộ kỹ năng](../hero/weapon_matrix.gd) kiểm tra điều kiện, lưu riêng từng vũ khí trong `weapon_matrix` v3 và giữ nguyên hai khối cũ. [Bộ điều phối](../hero/matrix_cast.gd) kiểm tra lại mục tiêu và tính chi phí một lần lúc phát. [Chiến đấu](../hero/matrix_combat.gd) quét đoạn bay, xét lại từng nhịp và chỉ cộng tầng khi xác nhận trúng. Mỗi địch được xét tối đa một lần mỗi nhịp. Khi boss rút về, đòn đang rơi bỏ qua boss đó ở các nhịp còn lại.
 - [Hiệu ứng chiến đấu](../shock/matrix_fx.gd) chiếu vùng trúng lên địa hình, vẽ dải sáng cong, hạt và hình kiếm, tên có chuyển sắc. Giảm chi tiết làm thưa hạt và vũ khí trang trí, giữ nguyên các mốc tính sát thương. Kiếm và Mưa Tên dùng hệ Kim, Đại Băng Tiễn hệ Thủy, Bão Đạn hệ Hỏa. Tam Trảm hất quái thường 0,52 giây. Đại Băng Tiễn tính lúc tan băng từ đầu động tác, mặc định ở giây 2. Phá Giáp dùng mức cao hơn khi trùng lộ điểm yếu và nhường cơ chế ×3 khi giáp đã vỡ.
-- [Bảng chọn và HUD](../gear/matrix_view.gd) dùng chung [67 hình vector](../gear/matrix_icons.gd) với Đồ Giám. Hình được vẽ bằng mã SVG trong dự án, dùng ID làm khóa, tạo texture 192 × 192 có mipmap khi cần và giữ lại để dùng tiếp. [Minh họa động](../gear/matrix_preview.gd) sử dụng đồng hồ riêng của bảng, không chi phối thế giới hay sát thương.
+- [Bảng chọn và HUD](../gear/matrix_view.gd) dùng chung [67 hình vector](../gear/matrix_icons.gd) với Đồ Giám. Hình được vẽ bằng mã SVG trong dự án, dùng ID làm khóa, tạo texture 192 × 192 có mipmap khi cần và giữ lại để dùng tiếp. Bảng chi tiết hiện điều kiện, cơ chế và thay đổi chỉ số khi nâng bậc.
 - [Kiểm thử](../hero/check_weapon_matrix.gd) chạy với `--path . --script hero/check_weapon_matrix.gd -- test offline`. Chạy có hiển thị để kiểm tra vùng bấm và 55 lựa chọn. Thêm `shots` để lưu khung hình vào thư mục tạm, `wards` để chỉ lưu đợt phòng thủ, `perf` để so sánh 60 khung mỗi cảnh khi đứng yên, dùng F của từng bộ gợi ý với HUD bật. Kết hợp `perf short stress` để đo riêng đợt phòng thủ, gồm cả lượt dùng liên tiếp S2, Q và F. Thêm `ink` để chuyển sang đợt 3, chụp các nhịp kéo, quét, truy đích, cắm trận và đo cả Q nối F. Bài này điều khiển thời gian kỹ năng riêng, không đo toàn bộ mô phỏng AI. Xem thêm [Đồ Giám](../tools/CanhSac/DO_GIAM.md).
 
 [Trải nghiệm](#1-trải-nghiệm) · [Kiến trúc hiện tại](#2-kiến-trúc-hiện-tại) · [Trang bị](#3-trang-bị) · [Ma trận](#4-ma-trận) · [Vũ khí](#5-vũ-khí) · [Chiêu chung](#6-chiêu-chung) · [Chiến đấu](#7-chiến-đấu) · [Dữ liệu](#8-dữ-liệu) · [Mỹ thuật](#9-mỹ-thuật) · [Nghiệm thu](#10-nghiệm-thu) · [Chi tiết hiệu ứng](#11-chi-tiết-hiệu-ứng)
@@ -33,7 +40,7 @@ Chọn vũ khí để quyết định cách đánh thường và chiêu sở tr�
 | Tu Tiên | Kiếm, Thương, Cung, Song chủy, Chùy, Đao khiên | Công từ `g.power()` |
 | Tu Thần | Phất trần, Phi kiếm, Quạt, Bảo ấn, Trận kỳ, Chuông | `path_arts.power(g)`, 55% Công và 45% Thuật |
 
-**Đề xuất cho người chơi.** Mở **K → Vũ khí**, chọn một bộ, xem cách đánh J và bảy ô chiêu. Thử ngoài giao tranh, lưu riêng theo vũ khí và chuyển lại bộ trước nếu muốn. **K → Võ học cũ** vẫn có cả cây 11 vũ khí và lựa chọn trở về bộ bí kíp ban đầu. **L** vẫn mở sách và phép nhập môn. Mỗi lần chỉ vận hành một bộ vũ khí.
+**Xếp chiêu.** Mở **K → Xếp chiêu** để xem đòn đánh thường và bảy ô của vũ khí hiện tại. **K → Võ học cũ** vẫn có cây 11 vũ khí và lựa chọn trở về bí kíp. **L** mở sách và phép nhập môn. Mỗi lần chỉ vận hành một bộ vũ khí.
 
 | Chọn nhanh | Vai trò | Chiêu độc quyền để chọn | Nội tại | Xem chi tiết |
 | --- | --- | --- | --- | --- |
@@ -100,7 +107,7 @@ Nguồn thiết kế là **Ma trận skill vũ khí tu tiên (1).xlsx**. Các h�
 
 **Cung chọn hai trong ba.** Cấp 5 mở Đại Băng Tiễn. Cấp 15 thêm Mưa Tên vào F nếu trống. Cấp 30 mở Bão Đạn và hiện nút thay thế, không tự lấy mất chiêu đang dùng. Ba cặp hợp lệ là Băng + Mưa, Băng + Bão, Mưa + Bão. Khi chỉ chọn Bão thì Q để trống. P4 chỉ hữu ích với mục tiêu đóng băng, nên báo nhẹ nếu bộ thiếu nguồn băng.
 
-**Học và mở ô.** Đề xuất tách điều kiện sử dụng khỏi cấp ghi trên thẻ. Giữ cổng chọn đạo, Luyện Khí (`realm ≥ 5`), `stage ≥ 2` và vũ khí đã mặc. Cấp xét bằng `min(lv, season.cap(g))`. Riêng tuyệt kỹ cần thêm `stage ≥ 10` như F cũ. Mưa Tên dùng mốc cấp 15 dù ở F. Hiện từng điều kiện chưa đạt. S8 còn cần thú hợp lệ. Đến lúc mở bộ, nhận luôn quyền chọn những chiêu chung đã đủ cấp. Việc lên cấp sớm không bỏ qua nhiệm vụ.
+**Học và mở ô.** Cần chọn đạo, đạt Luyện Khí, tới chính tuyến 2 và đeo vũ khí. Cấp hiệu lực là giá trị nhỏ hơn giữa cấp nhân vật và giới hạn cảnh giới. Tuyệt kỹ còn cần chính tuyến 10. Mưa Tên mở ở cấp 15. Linh Thú cần thú đã nhận. Chiêu chung chưa học không thể gắn, không được thêm vào gợi ý và không có hiệu lực trong trận.
 
 | Cấp hiệu lực | Nội dung có thể mở nếu đủ điều kiện khác |
 | --- | --- |
@@ -109,11 +116,15 @@ Nguồn thiết kế là **Ma trận skill vũ khí tu tiên (1).xlsx**. Các h�
 | 20–29 | Nội tại vũ khí ở 20. Hoàn tất tám chiêu chung chủ động ở 25. |
 | 30–35 | Tuyệt kỹ ở 30, P10 ở 35. Các cấp sau vẫn tăng sức mạnh qua Công, Thuật và trang bị. |
 
-Bản thử dùng **một bậc cho mỗi ID mới**, tự mở khi đủ điều kiện, phí học thử bằng 0. Chưa bán sách, tiêu điểm hoặc thay ngân sách xu. Bốn bậc `trained` cũ giữ nguyên. Nếu thêm bậc sau khi cân bằng, tách bậc khỏi ô để chiêu đổi vị trí không mất tiến độ. Đây là lựa chọn thử nghiệm do Excel chưa quy định chi phí hay tăng bậc.
+**Chiêu riêng tự mở.** Hàng trên có đòn đánh thường, chiêu chính cấp 5, nội tại cấp 20 và tuyệt kỹ cấp 30. Cung có thêm Mưa Tên cấp 15. Các chiêu này giữ nguyên thông số cơ bản, tự mở khi đủ điều kiện và không tốn điểm.
+
+**Kỹ năng chung có bốn bậc.** Mỗi lần học hoặc nâng một bậc tốn 1 điểm kỹ năng. Các kỹ năng độc lập và dùng chung tiến độ cho mọi vũ khí. Bậc đầu theo cấp ghi trong Đồ Giám. Mỗi bậc sau yêu cầu thêm 10 cấp. Ví dụ Tâm Nhãn cần cấp 4, 14, 24 và 34.
+
+Đồ Giám giữ thông số ở bậc 4. Hồi chiêu cơ bản của kỹ năng chung từ bậc 1 đến 4 lần lượt bằng 115%, 110%, 105%, 100% giá trị đó. Chiêu không có hồi dùng 85%, 90%, 95%, 100% cho một chỉ số chính hiển thị trong bảng. Các hệ số khác giữ nguyên.
 
 ### Luồng trên màn hình
 
-- **K → Vũ khí.** Cột trái hiện hai nhóm 6, có thể xem trước nhóm khác đạo. Giữa hiển thị vũ khí, J, bốn ô chủ động, ba ô bị động. Cột phải hiện mô tả, thời điểm trúng, MP, hồi thực, điều kiện còn thiếu. Chọn ô để lọc chiêu hợp lệ. Nút **Gợi ý** điền các ô trống theo ma trận, bỏ qua chiêu khóa. Chỉ **Áp dụng** mới thay đổi bộ đang dùng. Esc bỏ bản nháp. Dùng vùng bấm cùng hình chữ nhật với vùng vẽ trong `school_view`.
+- **K → Xếp chiêu.** Cột giữa hiển thị đòn đánh thường, bốn ô chủ động và ba ô bị động của vũ khí hiện tại. Cột phải hiện mô tả, thời điểm trúng, MP, hồi thực và điều kiện học. Chọn ô để lọc chiêu. **Gắn vào ô** sửa bản nháp. **Gợi ý** chỉ điền ô trống bằng chiêu đã mở. **Áp dụng** lưu và kích hoạt bộ hiện tại. Esc bỏ bản nháp.
 - **K → Võ học cũ.** Cho xem cây 11 hệ nguyên trạng và nút quay lại bí kíp. Đánh dấu rõ bộ đang dùng. Mở xem không đổi bộ. **L** vẫn cho học và sắp sách. Nếu cần thi triển chiêu cũ khi đang dùng bộ mới, dẫn về nút đổi bộ. Giữ trang nhiệm vụ `stage == 7`, phím 1–4 trong bảng học và cách vào từ sách.
 - **HUD bộ mới.** Hiển thị J · Q · 1 · 2 · F · Shift · H và hàng nhỏ theo dõi ba nội tại. Ẩn thước tích Q +35% của hệ cũ. Giữ cụm phép 5–9 và thú Z/X/C. R, V, 3, 4 không gọi ngầm kỹ năng bộ khác khi đang chiến đấu bằng bộ mới. H ghi **Dùng đan** để phân biệt S6 Hồi Xuân. Shift giữ số lượt Ảnh Bộ. S1 có hồi riêng, khóa thi triển chồng cùng lúc và không cộng nối thời gian bất tử.
 - **Ngắm và hủy.** Nhấn một lần dùng ngay theo hướng hoặc mục tiêu gần hợp lệ. Với chiêu chỉ điểm, Ctrl cùng phím lấy điểm con trỏ theo cơ chế có sẵn. Với chiêu đặt vùng, bấm biểu tượng để ngắm và xác nhận bằng chuột trái, chuột phải hoặc Esc hủy. Bấm lên HUD không phát đòn vào thế giới. Nhả Q kiểu cũ chỉ xử lý ở CQ cũ. Khóa lặp phím và chặn hai đầu vào cùng khung. Hóa thân, cảnh bắt buộc, hộp thoại và bảng đang mở được nhận phím trước.
@@ -242,7 +253,7 @@ J điểm đất bằng ấn nhỏ. Dùng choáng gần để giữ địch dư�
 | ID | Kỹ năng | Cấp | Hồi | Tác dụng theo bảng | Cách xử lý |
 | --- | --- | --- | --- | --- | --- |
 | `bao_an.main` | **Phiên Thiên Ấn** | 5 | 11s | Ấn phóng to đè xuống, choáng 2s | Tung rồi khóa điểm, bóng co tới 0,9 giây mới xét trúng một lần. Choáng sau khi đè. |
-| `bao_an.ult` | **Trấn Sơn Hà** | 30 | 32s | Trấn cả màn, giảm thủ địch | Núi chạm lúc 1,8 giây. Đề xuất giảm thủ thường trong 5 giây sau hit. Hai vòng chữ là dư âm. Giữ riêng hiệu ứng S7. |
+| `bao_an.ult` | **Trấn Sơn Hà** | 30 | 32s | Trấn cả màn, giảm thủ địch | Núi chạm lúc 1,8 giây. Giảm 25% phòng thủ trong 5 giây sau khi trúng. Hai vòng chữ là dư âm. Giữ riêng hiệu ứng S7. |
 | `bao_an.passive` | **Uy Áp** | 20 | – | Địch gần bị giảm tốc đánh | Kiểm tra địch ở gần bằng vòng trên mặt đất. Ra khỏi vòng trả tốc độ đánh, không kéo dài mốc ra đòn đang báo hoặc tác động lịch boss. |
 
 ### Trận kỳ · S3 + S5
@@ -251,7 +262,7 @@ J phóng phù từ đầu cờ theo hướng. Dựng trận để khống chế 
 
 | ID | Kỹ năng | Cấp | Hồi | Tác dụng theo bảng | Cách xử lý |
 | --- | --- | --- | --- | --- | --- |
-| `tran_ky.main` | **Khốn Tiên Trận** | 5 | 12s | Vùng trói chân, làm chậm | Bốn cờ tạo một vùng tồn tại từ 0,8 đến 3,8 giây. Đề xuất trói một lần khi chạm, sau đó làm chậm trong vùng. Ra vào lại không trói lần hai. |
+| `tran_ky.main` | **Khốn Tiên Trận** | 5 | 12s | Vùng trói chân, làm chậm | Bốn cờ tạo một vùng tồn tại từ 0,8 đến 3,8 giây. Trói một lần trong 1 giây khi chạm, làm chậm 35% trong vùng. Ra vào lại không trói lần hai. |
 | `tran_ky.ult` | **Cửu Cung Lôi Trận** | 30 | 30s | Sét đánh luân phiên 9 ô | Thứ tự 9 ô từ trái sang phải, trên xuống dưới theo mặt phẳng đã khóa. Đánh lúc 0,8 + 0,2 × i với i từ 0 đến 8. Giây 2,8 đánh toàn lưới một lần. |
 | `tran_ky.passive` | **Trận Nhãn** | 20 | – | Đứng trong trận tăng sát thương 15% | Chủ đứng trong bất kỳ trận đang hoạt động của mình được +15%. Hai trận giao nhau vẫn chỉ một lần. Xét lại tại từng nhịp. |
 
@@ -289,7 +300,7 @@ J phát hai tiếng ngắn rồi ngân thành vành sóng. Đón đòn vào khi�
 | P3 | **Hút Linh** | 9 | – | Hồi máu bằng 4% sát thương | Thêm 4% vào lần tính hút máu trên HP thực mất. Không hút từ sát thương vượt máu, đòn hụt, phản đòn hay thú. |
 | P4 | **Phá Băng** | 11 | – | Đánh địch đóng băng +30% | Nhân 1,30 nếu mục tiêu đã đóng băng trước nhịp này. Chậm, bị trói và choáng không tính là đóng băng. |
 | P5 | **Lôi Ấn** | 14 | – | 12% phóng sét lan 3 địch | Mỗi hành động trực tiếp có một lần thử 12% tại hit hợp lệ đầu. Tối đa ba địch khác nhau, cách 0,08 giây mỗi bước. Không quay lại đích cũ. |
-| P6 | **Thiêu Đốt** | 17 | – | Đòn đánh có thể gây cháy | Đề xuất thử 15% tại hit trực tiếp đầu của hành động, đốt 3 giây. Dùng chung một trạng thái cháy với Quạt, giữ nguồn mạnh hơn và làm mới hạn. |
+| P6 | **Thiêu Đốt** | 17 | – | Đòn đánh có thể gây cháy | Thử 15% tại hit trực tiếp đầu của hành động, đốt 3 giây. Dùng chung một trạng thái cháy với Quạt, giữ nguồn mạnh hơn và làm mới hạn. |
 | P7 | **Tụ Khí** | 21 | – | Giảm hồi chiêu 10% | Cộng 0,10 vào haste khi tính hồi bốn ô chủ động mới rồi qua hàm giảm hồi của game một lần. Không tác động J, Shift, đan, thú hay hồi nội tại. |
 | P8 | **Liên Kích** | 24 | – | 15% đánh thêm một đòn | Đề xuất thử một lần với mỗi J trúng. Sau 0,1 giây đánh phụ vào cùng địch nếu còn sống trong tầm, không tăng combo và không thử thêm lần nữa. |
 | P9 | **Phá Địch** | 27 | – | Sát thương lên boss +15% | Nhân 1,15 đúng một lần khi nạn nhân được game nhận diện là boss. Không áp với tinh anh chỉ vì có danh hiệu. |
@@ -351,6 +362,12 @@ Excel chưa ấn định MP, hệ số sát thương cơ bản và nhiều bán 
 | Thanh Phong Tảo Trần | 44 | 580% | Dài 900, nửa rộng 174, tối đa 12 địch | Sóng từ 0,50 đến 1,20. Đẩy 138 và xóa đạn thường được đánh dấu khi quét qua |
 | Ngự Kiếm Truy Hồn | 15 | 190% mỗi địch | Tầm 460, 4 đích riêng | Phát 0,30. Nhịp 0,60 / 0,90 / 1,20 / 1,50. Mỗi kiếm dùng ¼ hệ số tổng 760% |
 | Thiên Kiếm Trận | 50 | 880% chia 20/20/25/35% | Tầm 460, bán kính 172, 12 địch mỗi nhịp | Cắm từng kiếm từ 0,10 đến 0,80. Xoáy 1,00 / 1,60 / 2,20 / 2,80 |
+| Liệt Hỏa Phiến | 16 | 245% và cháy theo P6 | Nón 110°, bán kính 225, 6 địch | 0,35–1,00. Phong Hỏa lan tối đa 150 sau 0,30 giây |
+| Phượng Hoàng Vũ | 46 | 690% | Dài 900, nửa rộng 101, 12 địch | Chốt 0,80. Bay 1,00–2,50. Vệt lửa chỉ để hiển thị |
+| Phiên Thiên Ấn | 22 | 335% | Tầm 410, bán kính 99, 6 địch | Tung 0,30, trấn 0,90. Choáng 2 giây |
+| Trấn Sơn Hà | 50 | 600% | Bán kính 560 quanh điểm phát, 12 địch | 1,80. Giảm 25% thủ trong 5 giây, nhường trạng thái vỡ giáp |
+| Khốn Tiên Trận | 20 | Khống chế | Tầm 420, bán kính 114 | 0,80–3,80. Trói 1 giây, giảm 35% tốc chạy trong trận |
+| Cửu Cung Lôi Trận | 48 | 800% chia 38/62% | Tầm 460, nửa cạnh 190, 12 địch mỗi nhịp | 0,80–2,40 mỗi 0,20 giây một ô. 2,80 toàn trận |
 | S1 / S2 / S3 / S4 | 8 / 18 / 16 / 14 | Theo tác dụng, không thêm sát thương | Lướt tối đa 145, hai phép tự thân, dậm bán kính 145 | 0,10 / 0,20 / 0,50 / 0,25 |
 | S5 / S6 / S7 / S8 | 12 / 22 / 14 / theo thú | Theo tác dụng | 420 / tự thân / 420 / theo thú | 0,30 / 1,00 / 0,20 / 0,60 |
 
@@ -410,7 +427,8 @@ Giữ nguyên khối `loadout` và `weapon_school` v1. Thêm khối tùy chọn 
 ```json
 {
   "weapon_matrix": {
-    "version": 1,
+    "version": 3,
+    "ranks": {"P1": 4, "S3": 2, "S5": 1, "P4": 1},
     "mode": "matrix",
     "selected": "cung",
     "builds": {
@@ -426,6 +444,7 @@ Giữ nguyên khối `loadout` và `weapon_school` v1. Thêm khối tùy chọn 
 }
 ```
 
+- **Chuyển sang v3.** Chỉ lưu bậc của kỹ năng chung đã học. Bản v1 giữ sức mạnh gốc cho chiêu chung trong các bộ đã lưu. Bản v2 giữ bậc đã học và tính bậc 1 cho chiêu chung đã gắn mà chưa có bậc ghi riêng. Mỗi chiêu riêng có bậc ghi trong v2 được hoàn 1 điểm cho mỗi bậc cao hơn bậc 1. Bản v3 không cộng lại các điểm đó.
 - **Thiếu khối mới** thì dùng đúng lựa chọn cũ. Có `weapon_school.form` hợp lệ và đang đủ điều kiện thì dùng `school`, còn lại dùng `classic` và giữ nguyên tiến độ cũ. Chỉ mời dùng bộ mới khi người chơi chủ động mở trang. Không ghi đè chỉ vì đọc hồ sơ. Nếu có chỉ dấu phiên bản mới hơn khả năng đọc thì không cho lưu đè.
 - **Khôi phục** sau khi có đạo, cảnh giới, trang bị, giới hạn cấp và dữ liệu cũ. Xác thực kiểu, ID, số ô và trùng lặp trong bản tạm. Giữ bản hợp lệ gần nhất nếu thay thất bại. Ô chưa đủ cấp tạm khóa. Không quy đổi theo tên hoặc theo chỉ số mảng. Tự suy ra nội tại độc quyền từ vũ khí.
 - **Lưu theo ID**, kể cả S1–S8 khi chuyển vị trí, hồi nội tại như Linh Kiếm Hộ Chủ và lượt P10 đã dùng. Trừ `max(0, now − saved)` đúng một lần khi tải, kẹp từ 0 tới hồi hợp lệ. P10 đã dùng chờ một lần xác nhận kết thúc trận an toàn trong game. Không lưu Node, mục tiêu, tàn ảnh, đạn đang bay, tích đánh, khiên hay hiệu ứng tạm.
@@ -477,13 +496,15 @@ Bảng chia tiêu chí theo từng đợt. Giai đoạn 2 kiểm tra khung, dữ
 | 1 · Đã triển khai | Thương, Song chủy, Chùy | S4, P2, P3, P9 | 27/55 |
 | 2 · Đã triển khai | Đao khiên, Chuông | S2, S6, P10 | 36/55 |
 | 3 · Đã triển khai | Phất trần, Phi kiếm | S8, P7 | 44/55 |
-| 4 · Trạng thái và trận địa | Quạt, Bảo ấn, Trận kỳ | P5, P6 | 55/55 |
+| 4 · Đã triển khai | Quạt, Bảo ấn, Trận kỳ | P5, P6 | 55/55 |
 
 Đợt 1 dùng Kim cho Thương, Song chủy và Thổ cho Chùy. J của Thương giữ nhịp T, nhát ba quét ngang. Hệ số ba đòn J thử nghiệm lần lượt là 78/78/132% cho Song chủy và 132/132/210% cho Chùy. Ảnh Sát lấy lưng theo hướng chạy của địch, khi đứng yên coi địch đang đối mặt người đánh. Nếu thiếu điểm đáp thì hủy trước khi trả phí. Thiên Trụy chỉ nâng hình nhân vật, vẫn nhận sát thương và phải đáp trên đất hợp lệ.
 
 Đợt 2 thử hệ Kim cho hai tuyệt kỹ. J của Đao khiên dùng 89/104/162% Công. J của Chuông dùng 84/94/142% lực hỗn hợp Tu Thần. Hộ Chủ giảm thêm 20% khi dưới 30% HP, giữ trần giảm thương của trang bị. [Phòng thủ](../hero/matrix_defense.gd) xử lý đỡ, khiên, đẩy lùi và cứu mạng. Khi bị ngắt, các vành âm đã phát tiếp tục lan. Hồi Xuân kiểm tra HP cả khi bắt đầu và khi phát. Bất Khuất giữ 1 HP, hồi thế 0,8 giây và đẩy quái gần sau khi đứng dậy. Lượt đã dùng nằm trong bản lưu. Chỉ hồi sau 5 giây an toàn trong game, ngoài trận cốt truyện và bí cảnh.
 
-Đợt 3 dùng lực hỗn hợp Tu Thần. J Phất trần thử 88/98/148%, J Phi kiếm thử 92/98/154%. Các số thử có thể điều chỉnh theo kết quả chơi. Bảng gợi ý Phất trần tạm ưu tiên P3 và P7 khi P5 chưa mở. Bộ đã lưu giữ nguyên. Muốn dùng Linh Thú, gắn S8 vào ô chung, chọn lệnh Z hoặc X trong bảng rồi áp dụng. Phí và hồi của thú vẫn tính theo dạng hiện tại. Khi hủy trước mốc 0,60 cả hai đồng hồ đều giữ nguyên.
+Đợt 3 dùng lực hỗn hợp Tu Thần. J Phất trần thử 88/98/148%, J Phi kiếm thử 92/98/154%. Các số thử có thể điều chỉnh theo kết quả chơi. Bộ đã lưu giữ nguyên. Muốn dùng Linh Thú, gắn S8 vào ô chung, chọn lệnh Z hoặc X trong bảng rồi áp dụng. Phí và hồi của thú vẫn tính theo dạng hiện tại. Khi hủy trước mốc 0,60 cả hai đồng hồ đều giữ nguyên.
+
+Đợt 4 dùng lực hỗn hợp cho J Quạt 88/98/143%, Bảo ấn 110/115/168% và Trận kỳ 91/99/148%. Uy Áp giảm 20% tốc đánh của quái thường trong bán kính 114, giữ nguyên thời gian báo đòn. Đứng trong trận hưởng 15% sát thương, HUD hiển thị mức cộng đang dùng. Sát thương cháy mỗi giây lấy 15% lực, làm mới thời hạn 3 giây và giữ nguồn mạnh hơn.
 
 [VFX đợt 3](../shock/immortal_fx.gd) dùng dải mực đổi bề rộng theo nét quét và [hình vector dùng lại](../shock/spirit_ink.gd) cho tơ, sen, lá tre và khuyên kiếm. Bốn kiếm truy đích chỉ thay mục tiêu đã chết. Tám kiếm trận được đặt trước khi tính khoảng cách hiển thị với kiếm truy đích và kiếm hộ thân. Mức chi tiết thấp giảm số dải phụ và hạt, giữ nguyên số kiếm và nhịp trúng.
 

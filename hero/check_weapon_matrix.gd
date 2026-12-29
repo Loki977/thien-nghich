@@ -14,6 +14,8 @@ func verify(g):
 	await process_frame
 	g.set_process(false)
 	g.set_physics_process(false)
+	# Synthetic clicks and hover events must be independent of the desktop pointer.
+	g.set_process_input(false)
 	if "hd" in OS.get_cmdline_user_args():
 		root.borderless=true
 		root.size=Vector2i(1920,1080)
@@ -40,6 +42,21 @@ func verify(g):
 	var s=g.schools
 	var m=s.matrix
 	check(m.forms.size()==12 and m.skills.size()==55 and m.invalid.is_empty(),"catalog size "+m.error+str(m.invalid))
+	if not "sfx" in m.casts:
+		check(false,"missing layered sound director")
+		quit(1)
+		return
+	var audio=m.casts.sfx
+	check(audio.prepare(),"load PCM skill bank")
+	for id in m.skills:
+		var entries=audio.PASSIVES if m.skills[id].role=="passive" else audio.MOVES
+		check(entries.has(id),"audio profile "+id)
+	for code in m.forms:check(audio.MOVES.has(code+".j"),"normal attacks "+code)
+	for sounds in audio.MOVES.values():
+		for key in sounds:check(key=="" or audio.clips.has(key),"missing layer "+key)
+	for spec in audio.PASSIVES.values():check(audio.clips.has(spec[0]),"missing passive sound "+spec[0])
+	check_flow(m)
+	check_mastery(g,m)
 	if errors:
 		quit(1)
 		return
@@ -90,10 +107,10 @@ func verify(g):
 		quit(1)
 		return
 	var ready=m.skills.keys().filter(func(id):return m.casts.implemented(id))
-	check(ready.size()==44,"44 combat skills")
+	check(ready.size()==55,"55 combat skills")
 	for id in ["phat_tran.main","phat_tran.ult","phat_tran.passive","phi_kiem.main","phi_kiem.ult","phi_kiem.passive","S8","P7"]:
 		check(id in ready,"4.3 "+id)
-	for id in ["thuong","song_chuy","chuy","dao_khien","chuong","phi_kiem"]:
+	for id in m.forms:
 		for skill in m.forms[id].exclusive+[m.forms[id].passive]+m.forms[id].recommended+m.forms[id].passives:
 			check(skill in ready,"playable preset "+skill)
 	if errors:
@@ -114,15 +131,29 @@ func verify(g):
 	check(s.apply(g,"K","classic") and s.active_mode(g)=="classic","return to classic")
 	var api=preload("res://codex_rules.gd").service()
 	check(api.rows.has("skill/matrix/cung.rain/1"),"editor row")
+	var flow=m.casts.fx.qi
+	var test_style={"fx_particles":17,"fx_speed":1.32,"fx_size":1.13,"fx_light":.88,"fx_time":.78,"tint":"ef2967"}
+	var rain_row="skill/matrix/cung.rain/1"
+	check(api.validate({rain_row:test_style})=="","tune glow, time, flow, size, color and count")
+	for field in test_style:
+		check(api.validate({rain_row:{field:-1}})!="","reject invalid FX "+field)
+	for id in m.skills:
+		var row=api.rows["skill/matrix/"+id+"/1"].fields
+		check(row.has_all(test_style.keys()) and row.size()<=16,"VFX fields fit editor "+id)
 	check(api.validate({"skill/matrix/S7/1":{"cool":-1}})!="","invalid cooldown")
 	var store=preload("res://codex_rules.gd")
 	var edits=store.edits
+	store.edits={rain_row:test_style}
+	check(flow.palette("S8",false)==flow.COLORS.thunder and flow.palette("S8",true)==flow.COLORS.fire,"animal and dragon colors")
+	var tuned=flow.style("cung.rain")
+	check(tuned.particles==17 and tuned.speed==1.32 and tuned.size==1.13 and tuned.brightness==.88 and tuned.duration==.78 and flow.palette("cung.rain")[2].to_html(false)=="ef2967","editor drives the actual style")
+	check(m.spec("cung.rain").pulses==m.skills["cung.rain"].pulses and not m.spec("cung.rain").has("fx_time"),"visual duration does not reschedule hits")
 	store.edits={"skill/matrix/cung.rain/1":{"mp":19,"cool":13.}}
 	check(m.spec("cung.rain").mp==19 and m.spec("cung.rain").cool==13. and s.data.skills.C2.cd==10,"independent overrides")
 	store.edits=edits
 	check(api.rows.keys().filter(func(k):return k.begins_with("skill/matrix/")).size()==55,"editor size")
 	var invalid=snapshot.duplicate(true)
-	invalid.version=2
+	invalid.version=4
 	check(m.supports_profile({}) and m.supports_profile({"version":7,"weapon_matrix":snapshot}),"supported profiles")
 	for profile in [{"version":8},{"version":"unknown"},{"weapon_matrix":invalid},{"weapon_matrix":[]},{"weapon_matrix":null}]:
 		check(not m.supports_profile(profile),"block incompatible profile at login")
@@ -156,14 +187,126 @@ func verify(g):
 	var path=g.save_path
 	g.save_path=OS.get_environment("TEMP").path_join("tn-missing-%d-%d/slot.json"%[OS.get_process_id(),Time.get_ticks_usec()])
 	g.test=false
+	var points=g.points
+	g.points=5
+	m.ranks.erase("P1")
+	check(not m.train(g,"kiem","P1") and g.points==5 and not m.ranks.has("P1"),"rollback first point on save failure")
+	m.ranks["P1"]=2
+	check(not m.train(g,"kiem","P1") and g.points==5 and m.rank("P1")==2,"rollback rank and point on save failure")
+	m.ranks["P1"]=4
+	g.points=points
 	check(not m.apply_build(g,"kiem",m.builds.kiem) and previous==m.snapshot(s),"rollback on write failure")
 	g.test=true
 	g.save_path=path
 	if DisplayServer.get_name()!="headless":
 		g.note_t=0.
 		g.menu("tree")
+		await frame(g)
+		check(art.code=="kiem" and has_button(g,"sch:mx:weapon:kiem") and not has_button(g,"sch:mx:weapon:cung"),"initial equipped tree")
+		if errors:
+			quit(1)
+			return
+		var worn_type=g.gear.kit.types[0]
+		g.gear.kit.types[0]=7
+		await frame(g)
+		check(art.code=="thuong" and not has_button(g,"sch:mx:weapon:kiem"),"follow physical gear without an active build")
+		g.gear.kit.types[0]=worn_type
+		await frame(g)
+		check(not has_button(g,"sch:mx:switch") and not has_button(g,"sch:mx:equip:") and has_button(g,"sch:mx:inspect:kiem.main"),"skill page only shows current weapon")
+		art.press(g,"switch")
+		art.press(g,"equip:cung")
+		check(not m.enabled and art.code=="kiem","no switch through legacy skill actions")
+		g.menu("bag")
+		await frame(g,"gear")
+		await bag_click(g,"tab10")
+		await frame(g,"styles")
+		check(not g.ui.pack.targets.any(func(t):return t[1]=="style:tran_ky"),"hide other path in equipment")
+		await bag_click(g,"style:cung")
+		g.menu("tree")
+		await frame(g)
+		check(art.code=="cung" and m.active(g) and art.overview,"equipment changes current tree")
+		var grade=g.gear.kit.gear[0]
+		g.gear.kit.gear[0]=0
+		await frame(g,"unarmed")
+		check(art.code=="" and not has_button(g,"sch:mx:") and m.selected=="cung","disarmed clears actions, keeps build")
+		g.gear.kit.gear[0]=grade
+		await frame(g)
+		check(art.code=="cung" and art.overview,"tree returns on re-equip")
+		var trained=m.ranks
+		m.ranks={"P1":3,"S2":2}
+		g.points=5
+		g.lv=34
+		await frame(g)
+		await click(g,"sch:mx:inspect:cung.main")
+		check(not has_button(g,"sch:mx:train:") and not m.requirements(g,"cung","cung.rain"),"automatic weapon skills do not consume points")
+		await click(g,"sch:mx:inspect:P1")
+		g.lv=33
+		await frame(g)
+		check(not has_button(g,"sch:mx:train:P1") and m.rank("P1")==3,"P1 rank four requires level 34")
+		g.lv=34
+		await frame(g)
+		await click(g,"sch:mx:train:P1")
+		await click(g,"sch:mx:inspect:S1")
+		await frame(g,"learn")
+		await click(g,"sch:mx:train:S1")
+		check(g.points==3 and m.rank("P1")==4 and m.rank("S1")==1,"learn and improve shared skills from tree")
+		await click(g,"sch:mx:inspect:cung.rain")
 		await frame(g,"menu")
+		await hover(g,"sch:mx:inspect:P4","hover")
+		check(art.display_id=="P4" and art.focus_id=="cung.rain","hover shows details without changing selection")
+		await hover(g,"")
+		check(art.display_id=="cung.rain","leaving restores selection")
+		m.ranks=trained
+		g.lv=101
+		g.points=points
+		var initial=m.snapshot(s)
+		var seen={}
+		for code in m.forms:
+			g.story.dao=int(m.forms[code].dao)
+			check(m.apply_build(g,code,m.draft_for(g,code)),"equip "+code)
+			await frame(g,"other" if code=="tran_ky" else ("blade" if code=="kiem" else ""))
+			check(art.code==code and m.selected==code and art.overview,"automatically show equipped "+code)
+			check(not has_button(g,"sch:mx:switch") and not has_button(g,"sch:mx:equip:"),"no chooser on skill page")
+			var rows=0
+			var cells={}
+			for button in g.ui.layers.hitboxes(g.ui.buttons):
+				check(not button[0].intersects(Rect2(46,221,226,462)),"inactive area has no action "+button[1])
+				if button[1].begins_with("sch:mx:weapon:"):
+					rows+=1
+					check(button[1]=="sch:mx:weapon:"+code and button[0].get_center().y<200,"equipped first "+code)
+				if not button[1].begins_with("sch:mx:inspect:"):continue
+				var skill=button[1].get_slice(":",3)
+				for rect in cells.values():check(not rect.intersects(button[0]),"tree overlap "+skill)
+				cells[skill]=button[0]
+			check(rows==1 and cells.size()==19+m.weapon_path(code).size(),"only current weapon clickable "+code)
+			for skill in cells:
+				if seen.has(skill):continue
+				await click(g,"sch:mx:inspect:"+skill)
+				check(art.focus_id==skill and art.display_id==skill,"inspect "+skill)
+				if skill.ends_with(".j"):
+					check(not has_button(g,"sch:mx:train:"),"basic attack has no cost")
+					if code=="kiem":await frame(g,"basic")
+					continue
+				var desc=art.description(g,skill,m.spec(skill))
+				check(art.description_lines(desc,350,17).size()<=4 and art.description_lines(desc,390,16).size()<=3,"description fits "+skill)
+				seen[skill]=true
+		g.story.dao=0
+		check(m.apply_build(g,initial.selected,m.draft_for(g,initial.selected)),"restore weapon")
+		await frame(g)
+		check(seen.size()==55 and art.grey_icons.size()==12,"all trees and inactive icons")
+		check(m.snapshot(s)==initial,"inspecting does not equip")
 		await click(g,"sch:mx:weapon:cung")
+		await click(g,"sch:mx:inspect:cung.rain")
+		await click(g,"sch:mx:configure")
+		check(art.code=="cung" and art.focus_id=="cung.rain","carry selection into configuration")
+		await hover(g,"sch:mx:pick:cung.ult")
+		check(art.display_id=="cung.ult" and art.focus_id=="cung.rain","temporary details in editor")
+		await hover(g,"sch:mx:slot:4")
+		check(art.display_id=="cung.passive" and art.focus_id=="cung.rain","temporary passive details")
+		await hover(g,"")
+		check(art.display_id=="cung.rain" and m.snapshot(s)==initial,"editor restores pinned skill")
+		await click(g,"sch:mx:grid")
+		await click(g,"sch:mx:configure")
 		await click(g,"sch:mx:slot:1")
 		await click(g,"sch:mx:pick:cung.main")
 		await click(g,"sch:mx:put")
@@ -182,6 +325,8 @@ func verify(g):
 		g.menu("tree")
 		check(not m.casts.busy(),"menu cancels before release")
 		await frame(g)
+		check(art.overview and art.code=="cung" and has_button(g,"sch:mx:inspect:cung.main"),"reopen equipped tree")
+		await click(g,"sch:mx:configure")
 		await click(g,"sch:mx:slot:5")
 		await frame(g,"passive")
 		await click(g,"sch:mx:slot:2")
@@ -189,37 +334,123 @@ func verify(g):
 		await click(g,"sch:mx:clear")
 		await click(g,"sch:mx:suggest")
 		check(g.ui.school_view.matrix_view.draft.shared==["S3","S5"],"fill an empty slot")
-		await click(g,"sch:mx:weapon:tran_ky")
-		await frame(g,"locked")
-		check(m.selected=="cung","preview does not switch")
-		await test_previews(g,m,art)
+		check(not has_button(g,"sch:mx:weapon:kiem") and not has_button(g,"sch:mx:weapon:tran_ky"),"editor locks inactive weapons")
+		var pinned=art.focus_id
+		art.press(g,"weapon:kiem")
+		art.press(g,"inspect:kiem.main")
+		art.press(g,"equip:kiem")
+		check(m.selected=="cung" and art.code=="cung" and art.focus_id==pinned,"ignore stale row and equip actions")
+		await test_details(g,m,art)
 		await click(g,"sch:old")
 		await click(g,"sch:classic")
 		check(s.active_mode(g)=="classic","legacy switch via mouse")
 		await click(g,"sch:close")
 	await test_cast(g)
 	test_save(g)
+	g.music.shutdown()
+	g.scene.river.stop()
+	await create_timer(.26).timeout
 	print("MATRIX errors=",errors)
 	quit(int(errors>0))
 
-func test_previews(g,m,art):
+func check_mastery(g,m):
+	if not m.has_method("train"):
+		check(false,"missing skill mastery")
+		return
+	var points=g.points
+	g.points=3
+	var kit=g.gear.kit
+	var item=kit.types[0]
+	check(m.current_weapon(g)=="kiem","default blade")
+	g.schools.form="C"
+	check(m.current_weapon(g)=="cung","legacy combat takes precedence over gear")
+	g.schools.form="N"
+	check(m.current_weapon(g)=="","no false match for unsupported legacy weapon")
+	g.schools.form=""
+	kit.types[0]=7
+	check(m.current_weapon(g)=="thuong" and not m.train(g,"kiem","kiem.main") and not m.train(g,"kiem","P1"),"weapon swap locks old training")
+	kit.types[0]=item
+	var grade=kit.gear[0]
+	kit.gear[0]=0
+	check(m.current_weapon(g)=="" and not m.train(g,"kiem","kiem.main") and g.points==3,"disarmed blocks training")
+	kit.gear[0]=grade
+	check(m.spec("kiem.main").cool==m.spec("kiem.main",4).cool and m.spec("P1").bonus_pct<m.spec("P1",4).bonus_pct,"only common skills scale")
+	for code in m.forms:
+		g.story.dao=int(m.forms[code].dao)
+		check(not m.forms[code].j_style.begins_with("J "),"description without key "+code)
+		for id in m.weapon_path(code):
+			g.lv=int(m.spec(id).level)-1
+			check(not m.requirements(g,code,id).is_empty(),"locked until level "+id)
+			g.lv+=1
+			check(m.requirements(g,code,id).is_empty() and not m.train(g,code,id),"free at level "+id)
+	g.story.dao=0
+	g.lv=35
+	check(g.points==3 and m.ranks.is_empty(),"no points spent on automatic skills")
+	var b=m.suggest(g,"kiem",m.empty_build())
+	check(b.exclusive==["kiem.main","kiem.ult"] and b.shared==["",""] and b.passives==["",""],"suggest only learned skills")
+	b.shared[0]="S1"
+	check(not m.apply_build(g,"kiem",b),"cannot equip unlearned common skill")
+	g.points=5
+	g.lv=7
+	check(not m.train(g,"kiem","S2") and g.points==5,"first rank minimum level")
+	for step in 4:
+		g.lv=8+10*step
+		check(m.train(g,"kiem","S2") and m.rank("S2")==step+1,"learn without prior skill and rank up")
+		check(not m.train(g,"kiem","S2") and g.points==4-step,"next rank limited by level")
+	g.lv=101
+	check(m.train(g,"kiem","P1") and not m.train(g,"kiem","P1") and m.rank("P1")==1,"point limit")
+	var snap=m.snapshot(g.schools)
+	check(m.restore(JSON.parse_string(JSON.stringify(snap)))==0,"current profile has no refund")
+	check(m.rank("S2")==4 and m.rank("P1")==1 and m.rank("S1")==0 and not m.requirements(g,"cung","P1"),"shared ranks persist independently")
+	var legacy={"version":1,"builds":{"kiem":{"exclusive":["kiem.main","kiem.ult"],"shared":["S2","S1"],"passives":["P1","P7"]}}}
+	check(m.restore(legacy)==0 and m.rank("P7")==4 and m.rank("S5")==0,"old build preserves equipped common skills")
+	legacy.version=2
+	legacy.ranks={"kiem.main":3,"P1":2,"S4":4}
+	check(m.restore(legacy)==2 and m.rank("P1")==2 and m.rank("P7")==1 and m.rank("S4")==4,"convert paid ranks and refund weapon points")
+	check(m.restore(m.snapshot(g.schools))==0 and not m.ranks.has("kiem.main"),"refund only once")
+	m.restore({})
+	g.points=points
+	for id in m.shared_ids(true)+m.shared_ids(false):m.ranks[id]=m.MAX_RANK
+
+func check_flow(m):
+	var flow=m.casts.fx.qi
+	check(flow.styles.size()==55,"one style per matrix skill")
+	check(flow.envelope(1.)==Vector3.ZERO and flow.envelope(.71).x==0. and flow.envelope(.71).z>0.,"staggered decay")
+	for id in m.skills:
+		check(flow.styles.has(id),"style "+id)
+		if not flow.styles.has(id):continue
+		var style=flow.styles[id]
+		var palette=flow.COLORS[style.band]
+		check(palette.size()==5 and palette[0].get_luminance()>palette[2].get_luminance() and palette[2].get_luminance()>palette[3].get_luminance(),"color range "+id)
+		check(style.speed>0. and style.size>0. and style.brightness>0. and style.duration>0.,"positive VFX controls "+id)
+		check(flow.count(style,0,0)>=3 and flow.count(style,0,0)<flow.count(style,3,2),"particle budget "+id)
+	var ult=flow.styles["kiem.ult"]
+	for level in 4:
+		var limits=[[.8,1.2],[1.2,2.],[2.,3.],[3.,4.]][level]
+		var seconds=flow.span(ult,level)
+		check(seconds>=limits[0] and seconds<=limits[1],"ultimate length "+str(level))
+	for realm in [1,5,6,7,8,9,10,11,12,13,45]:
+		check(flow.tier(realm)==(0 if realm<7 else (1 if realm<9 else (2 if realm<12 else 3))),"realm "+str(realm))
+
+func test_details(g,m,art):
 	var before=m.snapshot(g.schools)
+	var dao=g.story.dao
 	var seen={}
 	for code in m.forms:
-		await click(g,"sch:mx:weapon:"+code)
+		g.story.dao=int(m.forms[code].dao)
+		m.selected=code
+		await frame(g)
+		if art.overview:await click(g,"sch:mx:configure")
 		for i in ([0,2,4,5] if code=="kiem" else [0,4]):
 			await click(g,"sch:mx:slot:"+str(i))
 			for id in art.choices(m):
 				await click(g,"sch:mx:pick:"+id)
-				check(art.preview.last_id==id,"preview "+id)
+				check(art.display_id==id and art.focus_id==id,"skill details %s selected %s shown %s pointer %s"%[id,art.focus_id,art.display_id,g.ui.school_view.cursor])
 				seen[id]=true
-				if id in ["chuong.ult","dao_khien.main","phat_tran.ult","phi_kiem.ult","phi_kiem.main","phat_tran.main"]:
-					art.preview.started-=731
-					await frame(g,id+"-preview")
-				if id=="quat.ult":
-					art.preview.started-=875
-					await frame(g,"phoenix")
-	check(seen.size()==55 and m.snapshot(g.schools)==before,"55 previews without changes")
+	g.story.dao=dao
+	m.selected=before.selected
+	await frame(g)
+	check(seen.size()==55 and m.snapshot(g.schools)==before,"55 skill details without changes")
 
 func frame(g,label=""):
 	g.scene.refresh(.016)
@@ -228,11 +459,36 @@ func frame(g,label=""):
 	var flags=OS.get_cmdline_user_args()
 	var defense_shot=label.ends_with("-preview") or label in ["guard","gather","crescent","spring","bubble","bell","resonance","mantra","strike","rebirth","dao_khien-j","chuong-j"]
 	var ink_shot=label.begins_with("phat_tran") or label.begins_with("phi_kiem") or label in ["silk","cocoon","ink","lotus","seek","turn","array","fall","rice","jade","pet","haste","duet","rising"]
-	if label!="" and ("shots" in flags or (defense_shot and "wards" in flags) or (ink_shot and "ink" in flags)):
+	var grid_shot="grid" in flags and label in ["menu","bow","hover","gear","styles","blade","basic","learn","unarmed","other"]
+	if label!="" and ("shots" in flags or grid_shot or (defense_shot and "wards" in flags) or (ink_shot and "ink" in flags) or ("fields" in flags and label.begins_with("field-"))):
 		var path=OS.get_environment("TEMP")+"/tn-matrix-"+label+".png"
 		var img=root.get_texture().get_image()
 		if "hd" in flags:check(img.get_size()==Vector2i(1920,1080),"full HD frame "+label)
 		check(img.save_png(path)==OK,"screen "+label)
+
+func bag_click(g,id):
+	for b in g.ui.pack.targets:
+		if b[1]==id:
+			check(g.ui.press(b[0].get_center()*g.ui.pack.SCALE),"bag click "+id)
+			await frame(g)
+			return
+	check(false,"missing bag action "+id)
+
+func has_button(g,prefix):
+	for b in g.ui.layers.hitboxes(g.ui.buttons):
+		if b[1].begins_with(prefix):return true
+	return false
+
+func hover(g,id,label=""):
+	var motion=InputEventMouseMotion.new()
+	if id!="":
+		for b in g.ui.layers.hitboxes(g.ui.buttons):
+			if b[1]==id:
+				motion.position=g.get_global_transform_with_canvas()*b[0].get_center()
+				break
+		check(motion.position!=Vector2.ZERO,"hover target "+id)
+	g._input(motion)
+	await frame(g,label)
 
 func click(g,id):
 	for b in g.ui.layers.hitboxes(g.ui.buttons):
@@ -268,13 +524,22 @@ func test_cast(g):
 	c.tick(g,m,.1)
 	c.cancel()
 	check(not c.busy() and m.cooldowns.is_empty() and g.qi==100,"cancel before release")
+	check(c.fx.qi.traces.is_empty(),"cancel leaves no colored wake")
 	await process_frame
 	check(c.request(g,m,"F",g.p) and not c.request(g,m,"F",g.p),"one input")
 	c.tick(g,m,.2)
 	var rain=c.events.front()
+	check(c.fx.qi.traces.size()==1 and c.fx.qi.traces[0].id=="cung.rain","single decorative wake at release")
 	check(g.qi==78 and m.cooldowns.has("cung.rain") and mob.hp==before,"pay once at release")
 	c.tick(g,m,3.)
 	check(rain.hits==3 and mob.hp<before and not c.busy() and g.qi==78,"catch up all pulses once")
+	c.clear()
+	check(c.fx.qi.traces.is_empty(),"visual reset")
+	c.fx.qi.release(g,{"id":"cung.rain","age":.2,"origin":g.p,"spec":rain.spec,"dir":Vector2.RIGHT})
+	m.enabled=false
+	m.tick(g,.01)
+	check(c.fx.qi.traces.is_empty(),"disabled skill set drops residual light")
+	m.enabled=true
 	await phase_three(g,m,mob)
 	g.qi=old
 
@@ -327,7 +592,7 @@ func action(g,m,key,aim=null):
 	await process_frame
 	var c=m.casts
 	if not c.request(g,m,key,aim):
-		check(false,"start "+m.selected+" "+key)
+		check(false,"start %s %s lock=%s cooldown=%s" % [m.selected,key,c.lock,g.cooldown[0]])
 		return {"hits":-1,"seen":{},"source":0.,"spec":{},"paid":false,"origin":g.p,"at":g.p}
 	return c.pending
 
@@ -357,7 +622,15 @@ func phase_three(g,m,mob):
 		check(not cut.paid and cut.hits==0,"anticipation")
 		advance(g,.24,fps)
 		check(cut.hits==6 and c.stacks==2,"two sweeps "+str(fps))
-		if fps==60:await picture(g,"sword")
+		if fps==60:
+			if DisplayServer.get_name()!="headless" and "flow" in OS.get_cmdline_user_args():
+				var realm=g.cultivation.realm
+				for stage in [5,7,9,12]:
+					g.cultivation.realm=stage
+					await picture(g,"tier-"+str(stage))
+					check(c.fx.qi.rank==c.fx.qi.tier(stage) and cut.hits==6,"visual realm "+str(stage))
+				g.cultivation.realm=realm
+			await picture(g,"sword")
 		advance(g,.26,fps)
 		check(cut.hits==9 and c.stacks==3 and int(g.qi)==988,"three sweeps "+str(fps))
 		check(c.lift(mob.a,g.clock)>0.,"launch")
@@ -380,6 +653,10 @@ func phase_three(g,m,mob):
 	check(c.extras.size()==1,"fifth pulse queues one wave")
 	advance(g,.7)
 	check(c.extras.is_empty() and c.stacks==1,"secondary cannot proc")
+	if "flow" in OS.get_cmdline_user_args():
+		await picture(g,"sword-after")
+		advance(g,1.)
+		check(c.fx.qi.traces.is_empty() and ult.hits==18,"afterglow expires without a hit")
 	if DisplayServer.get_name()!="headless":
 		await frame(g)
 		check(is_equal_approx(camera.lens_zoom,camera.zoom) and camera.target_zoom==original_zoom,"restore lens")
@@ -496,6 +773,7 @@ func phase_three(g,m,mob):
 	await wave_one(g,m,targets)
 	await wave_two(g,m,targets)
 	await wave_three(g,m,targets)
+	await wave_four(g,m,targets)
 	if DisplayServer.get_name()!="headless" and "perf" in OS.get_cmdline_user_args():await profile_fx(g,m)
 	setup_fight(g,m,"cung")
 	print("M3 complete")
@@ -670,13 +948,13 @@ func boundaries(g,m,targets):
 	var female=g.hero.female
 	var muted=g.music.muted
 	var original=targets.map(func(unit):return unit.p)
-	var cues=g.music.weapon_fx.last
+	var cues=c.sfx.last
 	cues.clear()
 	g.music.muted=true
 	for i in 3:
 		targets[i].p=g.p+Vector2(-905.,100.*i)
 		targets[i].a.position=targets[i].p
-	for code in ["kiem","cung","thuong","song_chuy","chuy","dao_khien","chuong","phat_tran","phi_kiem"]:
+	for code in m.forms:
 		for direction in 8:
 			setup_fight(g,m,code)
 			g.hero.female=bool(direction%2)
@@ -703,11 +981,22 @@ func boundaries(g,m,targets):
 	mob.a.position=mob.p
 	var ice=await action(g,m,"Q",mob.p)
 	advance(g,.49)
-	var release_cue=cues.get("ice",-1)
+	check(cues.has("pluck") and not cues.has("freeze"),"arrow in flight, no false ice contact")
+	check(not c.impacts.any(func(hit):return hit.id=="cung.passive"),"no eye before impact")
 	await picture(g,"arrow")
 	advance(g,.26)
 	check(ice.hits==1,"ranged contact")
-	check(release_cue>=0 and cues.get("ice",-1)!=release_cue,"ice release and impact cues")
+	var eye=c.impacts.filter(func(hit):return hit.id=="cung.passive")
+	var far=ice.range_bonus>0. and g.schools.dist(ice.origin,mob.p)>ice.spec.reach*.58
+	check(eye.size()==int(far) and (not far or eye[0].at==mob.p),"eagle eye follows the distant hit")
+	check(cues.has("freeze"),"freeze on contact")
+	cues.clear()
+	setup_fight(g,m,"cung")
+	mob.story_id=1
+	var protected_shot=await action(g,m,"Q",mob.p)
+	advance(g,.8)
+	check(protected_shot.hits==1 and cues.has("stake") and not cues.has("freeze"),"arrow strikes without freezing an immune target")
+	mob.erase("story_id")
 	cues.clear()
 	mob.p=original[0]
 	mob.a.position=mob.p
@@ -717,7 +1006,8 @@ func boundaries(g,m,targets):
 	mob.p=p+Vector2.LEFT*500.
 	advance(g,.8)
 	check(stub.hits==1 and c.stacks==1,"recheck arc each pulse")
-	check(cues.has("sword") and cues.has("sword_hit"),"swing and sword contact cues")
+	check(cues.has("slice") and cues.has("edge"),"swing and sword contact cues")
+	check(not cues.has("ring"),"missed third slash has no hit resonance")
 	g.music.mix.effects=volume
 	g.music.muted=muted
 	for i in 3:
@@ -819,6 +1109,7 @@ func test_save(g):
 	m.restore({})
 	g.load_state()
 	check(m.enabled and m.selected=="cung" and m.resolve_slot("F")=="cung.rain","disk round trip")
+	check(m.ranks.size()==18 and m.rank("S1")==4,"training on disk")
 	check(m.encounter.spent_P10,"spent Bất Khuất on disk")
 	check(m.cooldowns.get("phi_kiem.passive",0.)>0.,"guard cooldown on disk")
 	g.test=true
@@ -996,7 +1287,7 @@ func wave_three(g,m,units):
 	var attack=g.gear.stats.crit
 	g.gear.stats.crit=0.
 	var before=g.p
-	for code in ["phat_tran","phi_kiem"]:
+	for code in ["phat_tran","phi_kiem","quat","bao_an","tran_ky"]:
 		setup_fight(g,m,code)
 		if DisplayServer.get_name()!="headless":
 			# advance() simulates combat time only. The last J and the first
@@ -1014,6 +1305,7 @@ func wave_three(g,m,units):
 		for i in 3:
 			var j=await action(g,m,"J",mob.p)
 			advance(g,j.spec.release+.014)
+			if code=="tran_ky":advance(g,.08)
 			if code=="phi_kiem":
 				check(j.hits==0,"no damage before blade reaches lane")
 				advance(g,j.spec.lock*.37)
@@ -1022,7 +1314,8 @@ func wave_three(g,m,units):
 			check(j.spec.combo==(i+1)%3 and j.hits>0,"combo "+code+str(i))
 	setup_fight(g,m,"phat_tran")
 	var b=m.builds.phat_tran
-	check(b.passives==["P3","P7"],"working fallback until lightning")
+	check(b.passives==["P3","P5"],"whisk recommends lightning")
+	b.passives[1]="P7"
 	var speed=g.gear.cooldown_factor()
 	check(is_equal_approx(m.active_factor(g,m.selected,b),g.gear.journey.remaining(g.gear.stats.haste+.1,g.gear.kit.canopy.cdr_cap)),"P7 one cap")
 	var basic=c.basic(g,m).lock
@@ -1195,7 +1488,11 @@ func wave_three(g,m,units):
 	g.iframe=0.
 	var original=g.relics.cooldown.duplicate()
 	for slot in 2:g.relics.cooldown[g.relics.equipped(g,slot)]=g.clock+20.
+	# This hit must reach the sword. The campaign rolls evasion before absorption.
+	var evasion=g.gear.stats.evasion
+	g.gear.stats.evasion=0.
 	g.hurt(250.,mob)
+	g.gear.stats.evasion=evasion
 	check(m.cooldowns.get("phi_kiem.passive",0.)==10. and g.hp==g.maxhp(),"guard first hit")
 	advance(g,.09)
 	await picture(g,"jade")
@@ -1207,6 +1504,135 @@ func wave_three(g,m,units):
 	g.gear.stats.crit=attack
 	check(before==g.p,"no caster displacement")
 	print("M4.3 complete")
+
+func wave_four(g,m,units):
+	var c=m.casts
+	var mob=units[0]
+	var start=units.map(func(t):return t.p)
+	var origin=g.p
+	for i in units.size():
+		units[i].p=origin+Vector2.RIGHT*(72.+100.*i)
+		units[i].a.position=units[i].p
+		units[i].returning=i>2
+	var store=preload("res://codex_rules.gd")
+	var saved=store.edits
+	store.edits=saved.duplicate(true)
+	store.edits["skill/matrix/P5/1"]={"chance_pct":100}
+	store.edits["skill/matrix/P6/1"]={"chance_pct":100}
+	store.edits["skill/matrix/P8/1"]={"chance_pct":100}
+	setup_fight(g,m,"quat")
+	units[1].p=origin+Vector2(80.,80.)*c.PLANE+Vector2.LEFT*60.
+	units[2].p=origin+Vector2(-84.,80.)*c.PLANE
+	var wave=await action(g,m,"Q",mob.p)
+	advance(g,.65)
+	check(wave.hits==1 and c.tag(mob).has("burn"),"single moving flame front")
+	await picture(g,"field-fire")
+	advance(g,.35)
+	check(c.tag(units[1]).has("burn") and not c.tag(units[2]).has("burn"),"nearest fire jump")
+	var fire=c.tag(mob).burn
+	var amount=fire.amount
+	var tick=fire.next
+	c.ignite(g,mob,amount*.5,3.,150.)
+	advance(g,.6)
+	check(fire.amount==amount and fire.next==tick+1. and not c.tag(units[2]).has("burn"),"refresh keeps tick, no second spread")
+	advance(g,2.8)
+	check(not c.marks,"burn expires")
+	for i in 3:
+		units[i].p=origin+Vector2.RIGHT*(72.+100.*i)
+		units[i].a.position=units[i].p
+	for fps in [30,60,90]:
+		setup_fight(g,m,"quat")
+		var bird=await action(g,m,"F",mob.p)
+		advance(g,.99,fps)
+		check(bird.hits==0,"egg harmless")
+		advance(g,.43,fps)
+		if fps==60:await picture(g,"field-phoenix")
+		advance(g,2.6,fps)
+		check(bird.hits==3 and bird.seen.size()==1,"phoenix only passes once")
+		setup_fight(g,m,"bao_an")
+		var seal=await action(g,m,"Q",mob.p)
+		advance(g,.83,fps)
+		if fps==60:await picture(g,"field-seal")
+		check(not seal.hits and c.pressure(g) and c.attack_rate(g,mob,c.pressure(g))<1. and c.attack_rate(g,units[1],c.pressure(g))==1.,"pressure radius")
+		var aura=c.pressure(g)
+		check(c.attack_rate(g,{"k":6},aura)==1. and c.attack_rate(g,{"k":4,"wind":.3},aura)==1.,"no slowing boss or windup")
+		advance(g,.1,fps)
+		check(seal.hits==1 and c.tag(mob).get("stun",0.)>g.clock+1.9,"seal lands once")
+		setup_fight(g,m,"tran_ky")
+		var trap=await action(g,m,"Q",mob.p)
+		advance(g,.84,fps)
+		var expiry=c.tag(mob).get("root",0.)
+		check(expiry>g.clock and c.trap_rate(g,mob)<1.,"trap on entry")
+		mob.p=origin-Vector2.RIGHT*250.
+		advance(g,.1,fps)
+		check(c.trap_rate(g,mob)==1.,"no slow outside")
+		mob.p=trap.at
+		var grid=await action(g,m,"F",mob.p)
+		advance(g,.9,fps)
+		check(c.tag(mob).get("root",0.)<=expiry and c.Fields.eye(c.events,g.p),"no second root, active overlap")
+		check(c.Fields.cell(grid,c.Fields.location(grid,1.,1.))==4 and c.Fields.cell(grid,c.Fields.location(grid,3.,2.))==-1,"half-open edges")
+		if fps==60 and DisplayServer.get_name()!="headless":
+			await picture(g,"field-overlap")
+			check(c.fx.flag_slots.size()==13 and c.fx.blades_clear,"four plus nine projected flags")
+			var quality=g.settings.detail
+			g.settings.detail=0
+			await frame(g)
+			check(c.fx.flag_slots.size()==13 and c.fx.blades_clear,"low detail keeps all flags")
+			g.settings.detail=quality
+		var before=mob.hp
+		advance(g,.93,fps)
+		check(grid.hits==2 and c.tag(mob).has("burn") and not c.tag(units[1]).has("burn"),"first hit P6 only")
+		var boosted=before-mob.hp
+		g.p=origin-Vector2.RIGHT*270.
+		advance(g,.87,fps)
+		before=mob.hp
+		advance(g,.19,fps)
+		g.p=origin
+		check(absf(boosted-(before-mob.hp)*.38/.62*1.15)<3.,"Trận Nhãn once in overlap, lost outside")
+		if fps==60:await picture(g,"field-storm")
+		check(grid.hits==4 and not c.Fields.eye(c.events,g.p),"one cell and one finish per target")
+	setup_fight(g,m,"bao_an")
+	c.mark(g,mob,"expose",3.,.3)
+	var peak=await action(g,m,"F")
+	advance(g,1.72)
+	if DisplayServer.get_name()!="headless":await picture(g,"field-mountain")
+	check(not peak.hits and not c.tag(mob).has("seal_def"),"wait for mountain")
+	advance(g,.16)
+	check(peak.hits==3 and c.tag(mob).has("seal_def") and c.tag(mob).bonus==.3,"independent S7 and defense")
+	advance(g,1.5)
+	check(c.tag(mob).seal_def>g.clock and c.tag(mob).expose<g.clock,"independent expiry")
+	setup_fight(g,m,"tran_ky")
+	var original=m.builds.tran_ky.passives
+	m.builds.tran_ky.passives=["P5","P6"]
+	var storm=await action(g,m,"F",mob.p)
+	advance(g,1.61)
+	check(c.extras.size()==1,"P5 first hit")
+	var chain=c.extras.front()
+	advance(g,.081)
+	check(chain.hits==1,"first bolt")
+	advance(g,.17)
+	check(chain.hits==3 and chain.seen[0].size()==3 and not c.extras,"three unique lightning targets")
+	advance(g,1.01,1)
+	check(storm.hits==4 and not c.extras,"multi pulse catch-up without re-roll")
+	c.forget(mob)
+	check(not c.tag(mob),"retreat clears burn")
+	setup_fight(g,m,"tran_ky")
+	m.builds.tran_ky.passives=["P5","P8"]
+	var talisman=await action(g,m,"J",mob.p)
+	advance(g,.22)
+	check(talisman.hits==1 and c.extras.size()==2,"J triggers P5 and P8")
+	advance(g,.25)
+	check(not c.extras and c.impacts.filter(func(f):return f.id=="P5").size()==3,"echoes do not re-trigger P5")
+	g.hp=0
+	c.tick(g,m,.01)
+	check(not c.busy(),"death clears all fields")
+	m.builds.tran_ky.passives=original
+	store.edits=saved
+	for i in units.size():
+		units[i].p=start[i]
+		units[i].a.position=start[i]
+		units[i].returning=false
+	print("M4.4 complete")
 
 func verify_pet(g,m,mob):
 	var pet=g.pet

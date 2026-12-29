@@ -81,6 +81,8 @@ func _ready():
 	banks["kiep_bone"]=synth("kiep_bone",0.,.53)
 	banks["kiep_pierce"]=synth("kiep_pierce",0.,.32)
 	weapon_fx.prepare(banks)
+	if not preload("res://shock/skill_audio.gd").prepare():
+		push_error("Không nạp được âm thanh kỹ năng trong audio/skill_foley.wav")
 
 func synth(key,hz,duration):
 	var out=AudioStreamWAV.new()

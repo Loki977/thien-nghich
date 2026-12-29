@@ -1,7 +1,6 @@
 extends "res://hero/matrix_combat.gd"
 
 var pending=null
-var events=[]
 var lock=0.
 var serial=0
 var last_frame=-1
@@ -39,6 +38,7 @@ func crest_height()->float:
 
 func cancel():
 	if pending!=null:
+		sfx.cancel()
 		events.erase(pending)
 		pending=null
 		lock=0.
@@ -46,6 +46,7 @@ func cancel():
 func clear():
 	pending=null
 	events.clear()
+	fx.qi.traces.clear()
 	lock=0.
 	reset_effects()
 
@@ -142,15 +143,14 @@ func request(g,m,key,point=null):
 	if id.begins_with("chuy."):style=&"rise" if id=="chuy.ult" or a.get("combo",0)==2 else &"cut"
 	if id=="dao_khien.j":style=[&"rise",&"thrust",&"cut"][a.combo]
 	if id.begins_with("chuong."):style=&"summon"
-	if id=="phat_tran.ult":style=&"spin"
+	if id in ["phat_tran.ult","quat.ult"]:style=&"spin"
+	if id=="quat.j":style=[&"spin",&"thrust",&"rise"][a.combo]
+	if id=="quat.main" or id.begins_with("bao_an."):style=&"rise"
 	if id=="phat_tran.main":style=&"rise"
 	if id=="phat_tran.j":style=[&"rise",&"cut",&"spin"][a.combo]
 	if id=="S1":style=&"dash"
 	g.hero.begin(style,a.lock,g.face)
-	if id in ["cung.main","kiem.ult"]:g.music.weapon_fx.play(g.music,"chime_edge",-17.)
-	if id in ["dao_khien.ult","chuong.ult","S6"]:g.music.weapon_fx.play(g.music,"wind",-14.,true,.76)
-	if id in ["phi_kiem.main","phi_kiem.ult","S8"]:g.music.weapon_fx.play(g.music,"chime_edge",-15.,true,1.25)
-	if id.begins_with("phat_tran."):g.music.weapon_fx.play(g.music,"wind",-14.,true,.85)
+	sfx.gather(g,pending)
 	return true
 
 func allowed(g,a):
@@ -204,6 +204,7 @@ func commit(g,m,e):
 		g.face=(e.dir*PLANE).normalized()
 		g.hero.begin(&"thrust",.28,g.face)
 	e.paid=true
+	fx.qi.release(g,e)
 	pending=null
 	if e.key=="J":
 		g.cooldown[0]=maxf(0.,a.lock-a.release)
@@ -211,13 +212,11 @@ func commit(g,m,e):
 		g.combo_t=.8
 	else:
 		m.cooldowns[e.id]=a.cool*m.active_factor(g,m.selected,m.builds[m.selected])
-		if e.id=="S8":g.pet.execute_order({"point":e.at,"enemy":e.target},e.pet_order,a.bonus_pct)
+		if e.id=="S8":g.pet.execute_order({"point":e.at,"enemy":e.target},e.pet_order,a.bonus_pct,true)
 		else:g.qi-=a.mp
 		if e.key=="Q":g.story.event(g,"skill")
 	g.schools.recent=5.
-	if a.target not in ["fan","line"] and e.id not in ["chuong.j","chuong.ult","S8"]:
-		var cue={"S1":"wind","S3":"chime_edge","S5":"metal","S6":"chime_edge","S7":"metal","kiem.ult":"chime_edge","cung.main":"ice","dao_khien.main":"metal","chuong.main":"temple"}.get(e.id,"wind")
-		g.music.weapon_fx.play(g.music,cue,-12.,e.id.ends_with(".ult"))
+	sfx.release(g,e)
 	return true
 
 func travel_step(g,e):
@@ -254,11 +253,13 @@ func tick(g,m,dt):
 		g.hero.step(dt,Vector2.ZERO,g.face,g.scene)
 		lock=maxf(0.,lock-dt)
 	update_effects(g,dt)
+	fx.qi.advance(dt)
 	defense.tick(g,dt)
+	# Keep overlapping formations on the same clock, independent of cast order.
+	for e in events:e.age+=dt
 	for e in events.duplicate():
 		if not events.has(e):continue
 		var a=e.spec
-		e.age+=dt
 		if e.id.begins_with("cung.") and e.age<a.release:
 			g.hero.bow_draw=smoothstep(0.,a.release,e.age)
 		if not e.paid:
@@ -281,7 +282,7 @@ func tick(g,m,dt):
 			var planted=mini(8,floori((e.age+.000001)*10.))
 			if planted>e.get("planted",0):
 				e.planted=planted
-				g.music.weapon_fx.play(g.music,"metal",-17.,true,.85+.055*planted)
+				sfx.layer(g,"stake",-15.,e.at,.85+.055*planted)
 			if e.age>=1. and e.age<2.8:g.shake=maxf(g.shake,.65)
 		if e.id in ["song_chuy.main","song_chuy.ult"] and e.pulse<a.pulses.size():
 			if not eligible(g,e.target) or e.get("retreated",{}).has(e.target.a.get_instance_id()):
@@ -295,6 +296,14 @@ func tick(g,m,dt):
 				continue
 			dash_step(g,e)
 		if a.target=="shot":projectile(g,e)
+		if e.id=="tran_ky.main":bind_field(g,e)
+		if e.id=="quat.ult" and e.age>=a.pulses[0]:
+			var progress=clampf((e.age-a.pulses[0])/a.flight,0.,1.)
+			if progress>e.travel and e.seen.get(0,{}).size()<a.limit:
+				var hits=e.hits
+				thrust(g,e,0,e.origin.lerp(e.at,e.travel),e.origin.lerp(e.at,progress))
+				if hits<e.hits:g.shake=maxf(g.shake,3.)
+			e.travel=progress
 		while e.pulse<a.pulses.size() and e.age+.000001>=a.pulses[e.pulse]:
 			if e.get("silenced",false):break
 			var i=e.pulse
@@ -304,15 +313,18 @@ func tick(g,m,dt):
 			if e.id=="chuy.ult" and i==0:g.hero.begin(&"cut",.34,g.face)
 			if e.id=="phi_kiem.main":
 				seek_hit(g,e,i)
-			elif e.id not in ["phat_tran.ult","S8"]:
-				if e.id=="phi_kiem.ult":
-					g.music.weapon_fx.play(g.music,"sword",-13.,true,.92+i*.1)
-					if i==3:g.shake=maxf(g.shake,3.6)
-				pulse(g,e,i)
+			else:
+				sfx.pulse(g,e,i)
+				if e.id=="phi_kiem.ult" and i==3:g.shake=maxf(g.shake,3.6)
+				if e.id not in ["phat_tran.ult","S8"]:pulse(g,e,i)
 			if not events.has(e):break
-		if e.id in ["chuong.j","chuong.ult"] and events.has(e):
+		if e.id in ["chuong.j","chuong.ult","quat.main"] and events.has(e):
 			for i in e.pulse:sweep(g,e,i,e.age-a.pulses[i])
-		if e.stop or e.age+.000001>=a.visual_end:events.erase(e)
+	for e in events.duplicate():
+		if e.stop or e.age+.000001>=e.spec.visual_end:events.erase(e)
+	var inside=m.selected=="tran_ky" and Fields.eye(events,g.p) and has_passive(g,m,"tran_ky.passive")
+	if inside and not sfx.in_eye:sfx.passive(g,"tran_ky.passive")
+	sfx.in_eye=inside
 
 func purify_one(g):
 	if g.warp>=0 or g.warp_t>0.:return
@@ -321,7 +333,7 @@ func purify_one(g):
 	elif g.slow_end>g.clock:g.slow_end=g.clock
 	else:return
 	add_flash("phat_tran.passive",g.p,Vector2.UP,.83)
-	g.music.weapon_fx.play(g.music,"chime_edge",-10.,true,1.12)
+	sfx.passive(g,"phat_tran.passive")
 
 # Reserve by actor, keeping missed and already struck targets out of the pool.
 func spare_foe(g,e):
@@ -358,7 +370,7 @@ func seek_hit(g,e,i):
 	if s.foe==null:return
 	if s.foe.hp<=0.:retarget_sword(g,e,s)
 	if not eligible(g,s.foe) or g.schools.dist(e.origin,s.foe.p)>e.spec.reach+s.foe.get("body_radius",0.) or not g.z.can_walk(e.origin,s.foe.p):return
-	g.music.weapon_fx.play(g.music,"sword",-14.,true,1.+.07*i)
+	sfx.pulse(g,e,i)
 	contact(g,e,i,s.foe,e.source*e.spec.damage*e.spec.weights[i])
 
 func retarget_sword(g,e,s):
@@ -406,5 +418,6 @@ func dispel(g,shot,dt):
 		var time=clampf(-rel/drift,0.,span) if absf(drift)>.0001 else 0.
 		if absf(rel+time*drift)>6. or absf((v+speed*time).cross(e.dir))>a.radius:continue
 		add_flash("scatter",p+speed*time*PLANE,e.dir,.32)
+		if sfx.ready(g,"scatter",.13):sfx.layer(g,"silk",-15.,p,1.4)
 		return true
 	return false

@@ -2,6 +2,7 @@ extends Node2D
 # Native 256 x 192 pixel stage, pivot at (128,136). The feet, sleeves, hair
 # and weapon have separate pivots so turns and attacks keep their footing.
 var model
+var matrix_game
 var pixel_actor=preload("res://tools/CanhSac/Pixel/actor.gd").new()
 var meditation_preview=false
 var cinematic_time=-1.
@@ -810,6 +811,11 @@ func _draw():
 		return
 	if model.lift>.1: flying_blade()
 	if not separate_ring or model.realm>=7:celestial(false)
+	if matrix_game and matrix_game.panel=="":
+		var casts=matrix_game.schools.matrix.casts
+		if (casts.pending!=null or casts.fx.qi.traces) and matrix_game.schools.matrix.active(matrix_game):
+			draw_set_transform(Vector2.ZERO)
+			casts.fx.qi.behind(self,matrix_game,casts)
 	pixel_actor.paint(self)
 	if has_halo and not behind:draw_dao(d)
 

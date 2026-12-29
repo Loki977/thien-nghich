@@ -169,7 +169,7 @@ func draw(h):
 	background(v)
 	v.tx(64,79,"Thần thuật" if h.g.story.dao==1 else "Võ học",34,GOLD,0,v.serif)
 	h.tx(250,74,h.g.hero_name()+"     /     "+h.g.cultivation.title(),17,PAPER,0,270)
-	h.btn(530,46,157,40,"Hệ vũ khí","school")
+	h.btn(530,46,157,40,"Ma trận kỹ năng","school")
 	h.tx(1038,74,"%d xu     ·     %d Điểm kỹ năng"%[h.g.coins,h.g.points],16,GOLD,2,330)
 	h.btn(1060,46,96,40,"Túi đồ","bag")
 	h.btn(1165,46,61,40,"×","close")
