@@ -60,11 +60,13 @@ Tệp patch là JSON UTF-8. Mỗi ID xuất hiện một lần. Đối tượng 
 ]
 ```
 
-## F7 · Kỹ năng Vân Trì và linh thú
+## F7 · Kỹ năng Vân Trì, linh thú và vũ khí
 
 Chọn chủ thể, chiêu rồi bậc. Ô vàng đánh dấu giá trị đã chỉnh. “Giá trị gốc” nạp lại mặc định để xem trước, “Lưu bậc này” mới ghi vào game. Lưu trước khi đổi chiêu, bậc hoặc cấp. F8 cho phép hoàn tác. Khi chạy từ dự án, đợi khoảng một giây rồi tung chiêu mới. Hồi chiêu đang đếm vẫn tiếp tục.
 
 - Vân Trì dùng bậc võ học hoặc thuần thục vũ khí. J, Q, F (400), V (401) có một mốc. R dùng chung ID 26 với Vạn Kiếm trong sổ võ học.
+- Vũ khí có 55 mục tại `skill/matrix/<ID>/1`. Bậc 1 là bản ghi duy nhất của mỗi chiêu. Cấp học là điều kiện mở khóa. Thay đổi ở đây tách biệt với chiêu cũ trùng tên. Đợt 3 giai đoạn 4 đã mở Kiếm, Cung, Thương, Song chủy, Chùy, Đao khiên, Chuông, Phất trần, Phi kiếm và S1–S8, P1–P4, P7–P10. Với Ngự Kiếm Truy Hồn, mỗi kiếm dùng ¼ hệ số tổng, mỗi địch chỉ trúng một kiếm. S8 và P7 dùng `bonus_pct`. Chỉnh phí và hồi của lệnh thú tại `skill/pet`, hồi riêng của S8 tại `skill/matrix/S8/1`. Chỉnh giới hạn Long Tức bằng `max_stacks`, xuyên thủ nhịp kết Bách Long Phá Quân bằng `pierce_pct`. Các chiêu ghi *Chỉ xem trước* chỉ có dữ liệu và minh họa.
+- Bất Động Thuẫn dùng `reduce` cho phần đỡ và `damage` cho hệ số phản trên lượng đã đỡ. Kim Cương Trảm dùng `bonus_pct` cho trần tích theo Công và `hold` cho thời gian giữ tích. Hộ Chủ dùng `reduce` với trần giảm thương chung. Đông Hoàng Chung và Cương Khí dùng `shield_pct` và `hold` riêng. Giữ lớp còn nhiều HP hơn. Phạn Âm Chấn dùng `push` cho mỗi vành và `stun_time` cho vành cuối. Dư Âm chỉ kích hoạt khi khiên vỡ vì sát thương. Hồi Xuân dùng `heal`. Bất Khuất dùng `radius` và `push` cho lần hồi thế.
 - Pet dùng sao. Cấp 0 trên giao diện là mặc định cho mọi cấp trong bậc sao. Chọn một cấp cụ thể để ghi đè riêng từng thuộc tính. Đặt lại cấp đó sẽ dùng giá trị chung theo sao. MP lấy từ Vân Trì, mặc định bằng 0, kể cả đòn tự động.
 - Sát thương là hệ số, tính theo sức mạnh tương ứng. Ví dụ 2.25 là 225%. Ảnh Kiếm chia tổng sát thương cho số kiếm, Tinh Vũ tính từng viên đạn. Tầm và bán kính theo đơn vị thế giới, thời gian theo giây. Hồi chiêu cơ bản còn chịu điều chỉnh của trang bị hoặc thiên phú nếu có.
 - Màu và số hạt áp dụng khi đánh trúng. Choáng, mù và chậm bổ sung có nửa thời lượng với tinh anh, không áp dụng cho boss và mục tiêu cốt truyện. Chiêu hỗ trợ chỉ hiện thuộc tính tương ứng.
@@ -74,6 +76,8 @@ Các lệnh đầu đọc dữ liệu. Hai lệnh set ghi thay đổi.
 ```powershell
 .\game-data.cmd list "Tinh Vũ"
 .\game-data.cmd get skill/main/24/2
+.\game-data.cmd get skill/matrix/cung.rain/1
+.\game-data.cmd get skill/matrix/S7/1
 .\game-data.cmd get skill/pet/0/1/8
 .\game-data.cmd set skill/main/24/2 damage 5.5
 .\game-data.cmd set skill/pet/0/1/8 hits 7

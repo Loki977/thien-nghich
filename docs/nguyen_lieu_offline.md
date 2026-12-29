@@ -33,7 +33,7 @@ Chạy Godot với `--rendering-method gl_compatibility --path . --script hero/c
 | Linh Thạch Động, Luyện Khí Phường | Một vật phẩm đặc biệt hoặc bốn khoáng mỗi lượt |
 | Dược Viên, Thú Cốc | Ba thảo dược hoặc ba nguyên liệu yêu thú mỗi lượt |
 
-Quà phó bản chốt phẩm lúc hoàn thành hoặc quét, gửi chung thư với quà cũ. Tàng Kinh Các giữ quà tàn quyển. Sơn Quy chỉ tính nguyên liệu khi hạ dạng thứ hai. Kiếp Chủ giữ cơ chế riêng của bộ Vô Miện. Quái có mã nhiệm vụ và mục tiêu tắt thưởng mặc định không cấp nguyên liệu mới.
+Quà phó bản chốt phẩm và cộng trực tiếp vào kho lúc hoàn thành hoặc quét. Tàng Kinh Các giữ quà tàn quyển. Sơn Quy chỉ tính nguyên liệu khi hạ dạng thứ hai. Kiếp Chủ giữ cơ chế riêng của bộ Vô Miện. Quái có mã nhiệm vụ và mục tiêu tắt thưởng mặc định không cấp nguyên liệu mới.
 
 ## Đan và trang bị
 
@@ -101,7 +101,7 @@ Bất Diệt Đan thuộc nhóm hồi phục phẩm 9. Dùng trước trận đ�
 
 Mỗi lượt mô phỏng có 45 hồ sơ, gồm năm hạt giống 837–841 cho mỗi mốc từ cấp 10 đến 90. Mỗi hồ sơ giữ nguyên cấp, bắt đầu với 0 xu, có các bậc lò và lửa trước mốc đang thử. Nhân vật Độ Kiếp có sẵn sáu phôi cấp 80 +15. Không tính thời gian kiếm phôi.
 
-Mỗi ngày giả định hạ 30 quái gồm năm tinh anh cùng cảnh giới, bán trang bị rơi, thu sáu thảo dược và sáu khoáng, điểm danh, quét đủ các ải đã mở ba sao và nhận thư. Bot giữ nguyên liệu dự trữ, bán phần dư, nâng lò và lửa, thử luyện mỗi nhóm đan thường một lần rồi rèn tối đa một món. Mô phỏng dùng hàm kinh tế trong game, không đo thời gian đi đường, xác suất thắng trận hay chi phí chơi từ cấp 1.
+Mỗi ngày giả định hạ 30 quái gồm năm tinh anh cùng cảnh giới, bán trang bị rơi, thu sáu thảo dược và sáu khoáng, điểm danh và quét đủ các ải đã mở ba sao. Bot giữ nguyên liệu dự trữ, bán phần dư, nâng lò và lửa, thử luyện mỗi nhóm đan thường một lần rồi rèn tối đa một món. Mô phỏng dùng hàm kinh tế trong game, không đo thời gian đi đường, xác suất thắng trận hay chi phí chơi từ cấp 1.
 
 Mỗi tinh anh trong năm lượt Truy nã đầu ngày cho thêm xu theo cảnh giới thấp hơn giữa nhân vật và mục tiêu. Thưởng từ Luyện Hư đến Độ Kiếp lần lượt là 60, 140, 400 và 1.000 xu. Giữ nguyên giá bán lại và phí rèn.
 

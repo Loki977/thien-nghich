@@ -21,10 +21,13 @@ Game hiện chạy ngoại tuyến. Tên máy chủ dùng để phân biệt cá
 | F10 | Tại Thôn Vọng Hải, Thành Ngọc Kinh và bản thử Thôn Vân Khê, chỉnh mật độ cỏ, sức gió, giờ chiếu sáng và mức đồ họa |
 | J, K, B | Đánh thường, kỹ năng, túi đồ và mặc nhanh |
 | N, U | Ngồi thiền, mở bảng tu luyện và đột phá |
-| M, I | Bản đồ, gia viên và tông môn |
-| F3, F5, F7 | Sổ hành trình, danh hiệu, cửa hàng |
-| F12 → Hoạt động | [Phó bản ngày, việc ngày, kỳ ngộ, nhân duyên, ủy thác và thư offline](docs/hoat_dong_offline.md) |
-| Esc | Đóng bảng hoặc mở tùy chọn |
+| M, Y | Bản đồ, cưỡi thú |
+| F3, F7, F12 | Nhật ký, cửa hàng, Trấn Yêu |
+| Hoạt động | [Điểm danh, nhiệm vụ, thử luyện và cơ duyên](docs/hoat_dong_offline.md) |
+| Enter → Hệ thống | Xem 100 thông báo vật phẩm gần nhất trong phiên. Có thể bấm thông báo ở góc dưới bên trái để mở ngay. |
+| Esc | Đóng bảng hoặc mở Tùy chọn, gồm Điều khiển và Thư |
+
+Trong **Tùy chọn → Điều khiển**, chọn một trong 16 chức năng rồi nhấn phím mới. Delete hoặc Backspace bỏ gán, Esc hủy thao tác. Máy lưu theo nhân vật và giữ riêng các phím di chuyển, chiến đấu và hệ thống. Mặc định dùng chuột để mở Danh hiệu, Nhật nguyệt, Gia viên, Pháp khí và Hoạt động. Vào **Túi đồ → Linh thú** để xem chỉ số, trang bị và nuôi thú.
 
 Một số chức năng mở theo tiến độ. Một giờ thực tương ứng một ngày trong game. Dẫn khí lần đầu kéo dài 8,33–30 giây thực theo linh căn. Thời gian kể trong đoạn dẫn khí chỉ mang ý nghĩa cốt truyện.
 
@@ -126,6 +129,8 @@ Mặc định tiêu hao 8 MP một lần, tầm 410, hồi cơ sở 2 giây. M�
 - Chỉ phát triển nhánh 2.5D. Giữ boss ngoài dã ngoại, tuyến tán tu lập tông và tiến trình Phàm Nhân → Luyện Khí → Trúc Cơ. Đừng khôi phục nhiệm vụ gánh nước hoặc các cảnh giới khởi đầu đã bỏ.
 
 ## Tìm đúng nơi sửa
+
+Xem [ghi chú cho phiên sau về kỹ năng vũ khí](docs/he_thong_ky_nang_vu_khi.md#ghi-chú-cho-phiên-sau) để tiếp tục từ đợt gần nhất, tra ma trận chiêu, hiệu ứng và kiểm thử.
 
 | Phần việc | Mã nguồn và dữ liệu |
 | --- | --- |
@@ -358,7 +363,7 @@ Chỉ áp dụng cho `field_id == 0`. Các thông số sau phục vụ thử ngh
 
 - **Cảnh và ánh sáng.** [khe_grove.gd](hamlet/khe_grove.gd) kế thừa `sea_meadow.gd`, dùng hạt giống cố định rồi trả trạng thái ngẫu nhiên. Viền hoa thấp, đá và cờ ngọc dẫn mắt về lối đi. Nắng ấm, bóng lam, nước ngọc và điểm san hô tách các lớp cảnh. Hòa vệt nắng với bóng mây, làm mờ mái che người chơi. Dùng F10 thử giờ sáng và gió độc lập với đồng hồ game.
 - **Tỷ lệ.** `zones.gd` đặt zoom mặc định 0,81 thay cho 1,04. [vankhe.gd](hamlet/vankhe.gd) dùng độ lệch 77 thay cho 111 để thấy thêm cảnh quanh nhân vật. Mốc thử ban đầu 8–9% chiều cao khung hình nay là 6,4–7,2% sau yêu cầu giảm 20%. Dùng chung phép chiếu cho NPC, linh thú, tọa kỵ và chiêu, giữ nguyên phạm vi tương tác. Đám đông trang trí có hệ số riêng trong `tools/CanhSac/Cho/crowd.gd`.
-- **HUD.** [khe_hud.gd](hamlet/khe_hud.gd) dùng khung logic 1440×810. Hồ sơ, HP/MP và nhiệm vụ bên trái, bản đồ và công cụ bên phải, thao tác ở đáy. Giữ số, biểu tượng, tên và phím khi trỏ. Theo `game-ui-ux` và tài liệu `color-expert`, dùng nền xanh mực `#0C2630` / `#164849`, chữ ngà `#FFF5DA`, hành động vàng `#FFDA8F`, gợi ý ngọc `#A9EFDA`. Sáu cặp chữ trên nền đặc đạt 7,62–14,47∶1. Khi thay màu, kiểm tra thêm trên nền cảnh thực có độ trong suốt.
+- **HUD.** [khe_hud.gd](hamlet/khe_hud.gd) dùng khung logic 1440×810. Bên trái lần lượt là hồ sơ với hai thanh HP/MP, linh thú khi xuất trận và nhiệm vụ. Bản đồ và công cụ ở bên phải, thao tác ở đáy. Nút chức năng chỉ hiện phím đã gán. Theo `game-ui-ux` và tài liệu `color-expert`, dùng nền xanh mực `#0C2630` / `#164849`, chữ ngà `#FFF5DA`, hành động vàng `#FFDA8F`, gợi ý ngọc `#A9EFDA`. Sáu cặp chữ trên nền đặc đạt 7,62–14,47∶1. Khi thay màu, kiểm tra thêm trên nền cảnh thực có độ trong suốt.
 - **Nhãn.** Ưu tiên NPC đang trỏ, sau đó NPC gần nhất trong 166 đơn vị, mở đến 330 cho mục tiêu nhiệm vụ. Chỉ hiện tối đa một nhãn từ danh sách NPC, né HUD và người chơi. Khi đã có nút E, bỏ nhãn lặp của cùng NPC. Nhân vật có dấu ngọc và hiện danh hiệu khi trỏ, nhường chỗ cho lời nhắc tương tác.
 
 ### Bàn giao bản thử Vân Khê
@@ -443,7 +448,7 @@ $godot = (Resolve-Path "../Luminara-tools/godot/*console.exe").Path
 
 Từ cấp 10, xuống thú rồi vào **F7 → Thú Viên → chọn thú đã sở hữu → Chọn → Xác nhận**. Đóng bảng và bấm **Y**. Bảy thú mới thay toàn bộ dáng cũ trên các bản đồ, giữ ID 163–169, quyền sở hữu và giá. Mỗi loài có chân dung riêng trong khung viền vàng. Thân thú còn 70% so với đợt trước, người cưỡi giữ nguyên tỉ lệ. Trên Hải Kình và Tử Loan, nhân vật ngồi khoanh chân theo tám hướng. Năm loài chạy vẫn cưỡi như trước.
 
-Đã kiểm tra trong Godot ở Vân Khê với HUD bật, gồm F7, hồ sơ thử, tư thế yên, cánh, dấu chân, hạt sáng và âm thanh. Đồ Giám giữ mã chỉnh cũ và hiển thị thú mới. Xem [nguồn chân dung, bảng đối chiếu, cách dựng và kiểm thử](art/song_hanh/README.md#tọa-kỵ-linh-thú-và-thương). Tiếp theo trong lộ trình là NPC ở khu an toàn. Phần khớp gối khi chạy còn ở mục 10. Tối ưu sau lượt chơi thực tế, nâng cấp bản đồ sau cùng.
+Đã kiểm tra trong Godot ở Vân Khê với HUD bật, gồm F7, hồ sơ thử, tư thế yên, cánh, dấu chân, hạt sáng và âm thanh. Đồ Giám giữ mã chỉnh cũ và hiển thị thú mới. Xem [nguồn chân dung, bảng đối chiếu, cách dựng và kiểm thử](art/song_hanh/README.md#tọa-kỵ-linh-thú-và-thương). NPC ở khu an toàn dùng khung Song Hành. Xem [32 mẫu nhân vật](tools/CanhSac/Cho/DanVanKhe.png). Phần khớp gối khi chạy còn ở mục 10. Tối ưu sau lượt chơi thực tế, nâng cấp bản đồ sau cùng.
 
 ### Bàn giao ngoại trang Vân Y
 

@@ -4,18 +4,24 @@
 
 ## Cách chơi
 
-Mở **F12 → Hoạt động** hoặc bấm biểu tượng thư trên HUD. [Xem cách chọn phó bản](kiem_thu_offline/pho_ban.png). Số trong ngoặc là số nguồn quà đang chờ nhận. Chọn **Thư → Nhận tất cả** để chuyển quà vào nhân vật. Quà cùng nguồn cộng dồn qua ngày. Từng nhân vật có lịch riêng.
+Bấm **Hoạt động** trên HUD. Mỗi thẻ mở một trang riêng. Dùng **Quay lại** để về danh sách.
+
+- **Mỗi ngày** gồm Điểm danh, Nhiệm vụ và Vấn đáp. Trang Nhiệm vụ tách việc đang theo dõi, Sư môn, Truy nã và Săn boss tuần.
+- **Thử luyện** gồm Phó bản ngày, Linh Cảnh EXP và Săn boss tuần.
+- **Cơ duyên** gồm Nhân duyên, Kỳ ngộ và Ủy thác Nguyên Anh.
+
+Mỗi nhân vật có lịch riêng. Quà cộng trực tiếp khi nhận hoặc hoàn thành. Xem tên vật phẩm tại **Enter → Hệ thống**. Quà còn trong thư từ bản lưu trước vẫn nhận được tại **Esc → Thư → Nhận tất cả**.
 
 | Cấp | Mục | Điều kiện và quyền lợi |
 |---|---|---|
-| 10 | Việc ngày | Điểm danh 30 ngày, nghỉ không mất chuỗi. Mốc 7, 14, 21, 30 thêm đá rèn và Tụ Khí Đan. Ngày 30 thêm 10 Tinh Phách Thú. |
-| 15 | Việc ngày | Mỗi 3 quái dã ngoại hoàn thành 1 vòng Sư môn. Vòng 10 có rương. |
+| 10 | Điểm danh | Mỗi lần nhận 1 Linh Thạch. Mốc 7, 14, 21, 30 thêm 3 Đá cường hóa và 2 Tụ Khí Đan. Ngày 30 thêm 10 Tinh Phách Thú. Nghỉ không mất tiến độ. Sau 30 lần bắt đầu vòng mới. |
+| 15 | Sư môn | Mỗi 3 quái dã ngoại hoàn thành 1 vòng Sư môn. Vòng 10 có rương. |
 | 15 | Kỳ ngộ | Gặp lão tu sĩ sau 4–25 lần hạ quái trong ngày. Chọn thuốc và hạt hoặc đan trước khi sang ngày mới. |
-| 20 | Việc ngày | Tối đa 5 tinh anh dã ngoại tính vào truy nã. |
-| 20 | Kỳ ngộ | Vấn đáp gồm 15 câu, có thể làm tiếp trong ngày. Hoàn thành nhận 10 Xu và 1 Linh Thạch, mỗi câu đúng thêm 5 Xu, mỗi 5 câu đúng thêm 1 Linh Thạch. |
+| 20 | Truy nã | Tối đa 5 tinh anh dã ngoại tính vào truy nã. |
+| 20 | Vấn đáp | Gồm 15 câu, có thể làm tiếp trong ngày. Hoàn thành nhận 10 Xu và 1 Linh Thạch, mỗi câu đúng thêm 5 Xu, mỗi 5 câu đúng thêm 1 Linh Thạch. |
 | 20 | Nhân duyên | Tặng quà cho từng người một lần mỗi ngày. Ba ngày tặng quà mở nhiệm vụ riêng. |
-| 30 | Kỳ ngộ | Ba lần hạ boss khu vực đầu tiên trong tuần có thêm thưởng. Hai dạng rùa tính chung một trận. |
-| Nguyên Anh | Nhân duyên | Phái Nguyên Anh đi ủy thác một lần mỗi ngày. Sau một giờ thực, nhận 2 Quặng và 4 Linh Thảo qua thư, kể cả khi đã thoát game. |
+| 30 | Săn boss tuần | Ba lần hạ boss khu vực đầu tiên trong tuần có thêm thưởng. Hai dạng rùa tính chung một trận. |
+| Nguyên Anh | Ủy thác Nguyên Anh | Phái Nguyên Anh đi ủy thác một lần mỗi ngày. Sau một giờ thực, tự nhận 2 Quặng Sao và 4 Linh Thảo. Nếu đang ngoại tuyến, quà cộng khi vào lại. |
 
 Ngày mới bắt đầu lúc 05:00 giờ Việt Nam, tuần mới bắt đầu vào thứ Hai cùng giờ. Dùng lịch của `hero/season.gd` và cách chia tuần của `hero/main_story.gd`. Đồng hồ máy có thể bị đổi. Lùi giờ không cấp lại lượt đã dùng. Không thể chống chỉnh đồng hồ tuyệt đối khi chơi đơn. [Tài liệu Time của Godot](https://docs.godotengine.org/en/stable/classes/class_time.html) mô tả giới hạn này.
 
@@ -46,7 +52,7 @@ Ba câu chuyện, chi phí tặng quà, số ngày, thưởng và thời gian �
 Tám lượt dùng đúng 120 thể lực. Tổng giới hạn thời gian của các lượt là 29 phút. Khi nhận đủ thưởng tối đa, riêng năm ải cho 8 Linh Thạch, 4 đá rèn, 6 quặng, 2 tàn quyển, 4 Tẩy Linh Sa, 3 Tụ Khí Đan, 10 Linh Thảo, 2 hạt, 3 Tinh Phách Thú, 5 Yêu Đan và 1 Dưỡng Thú Đan.
 
 - **Luyện Khí Phường** có thanh máu và giáp cho Thợ Rèn. Giáp chiếm 32% HP tối đa. Đòn phá giáp tính sát thương thường. Boss choáng 5–7 giây và chịu sát thương gấp ba trong thời gian này. [Xem trận đánh](kiem_thu_offline/tho_ren.png).
-- **Tàng Kinh Các** dùng biểu tượng kèm tên từng ấn. Sau khi nhận thư, ghép 5 tàn quyển lấy 1 bình EXP ×1,5 trong trang chọn ải. [Xem cách giải ấn](kiem_thu_offline/giai_an.png).
+- **Tàng Kinh Các** dùng biểu tượng kèm tên từng ấn. Ghép 5 tàn quyển lấy 1 bình EXP ×1,5 trong trang chọn ải. [Xem cách giải ấn](kiem_thu_offline/giai_an.png).
 - **Dược Viên** có hai thú nhắm vào vườn mỗi đợt. Mỗi bốn đòn trúng mất một luống. Bản lưu cũ giữ kỷ lục theo số luống quy đổi từ thời gian.
 - **Thú Cốc** có nút cho ăn ngay ở trang chọn ải. Chọn thú đã ấp tại F7 trước. Mỗi đan tăng tối đa 25 EXP, trần 1.000. Nếu chưa chọn thú hoặc thú đã đầy EXP, người chơi giữ lại đan.
 
@@ -105,7 +111,7 @@ Dùng Godot 4.7.2 tại thư mục gốc với mẫu lệnh `godot --headless --
 
 | Script trong `hero/` | Đối số thêm | Nội dung |
 |---|---|---|
-| `check_daily.gd` | | Năm ải, hết lượt, thua, quét, nhận quà, ghi lỗi, tải lại, giao ngày và tuần, hảo cảm, ủy thác, cho ăn và ghép tàn quyển |
+| `check_daily.gd` | | Năm ải, hết lượt, thua, quét, quà trực tiếp, mốc ngày 30, thư cũ, hoàn tác khi ghi lỗi, tải lại, giao ngày và tuần, hảo cảm, ủy thác, cho ăn và ghép tàn quyển |
 | `check_daily_balance.gd` | `series` | 45 lượt ở ba phẩm trang bị |
 | `check_tiers.gd` | | Chỉ số, đan hồi, cường hóa, đổi mức và biên cảnh giới |
 | `check_boss_balance.gd` | `early weak` hoặc `early strong` | Ba boss đầu với phẩm 1 hoặc 3 |
@@ -119,6 +125,6 @@ Dùng Godot 4.7.2 tại thư mục gốc với mẫu lệnh `godot --headless --
 | `check_rift.gd`, `check_hunt.gd`, `check_slash.gd` | | Linh Cảnh EXP, bãi quái và 480 tình huống đòn chém |
 | `check_pixel_ui.gd` | | Thay `--headless` bằng `--rendering-method gl_compatibility --disable-vsync` để thử nút và ghi ảnh vào thư mục tạm |
 
-[Xem chữ và khung danh hiệu F5](kiem_thu_offline/danh_hieu.png). Hình dáng, họa tiết và vị trí gốc lấy từ `hero/ranks.png`. Bản pixel dùng chung cho nhân vật và xem trước.
+[Xem chữ và khung danh hiệu](kiem_thu_offline/danh_hieu.png). Hình dáng, họa tiết và vị trí gốc lấy từ `hero/ranks.png`. Bản pixel dùng chung cho nhân vật và xem trước.
 
 Tham khảo cách phân vùng HUD và tổ chức atlas từ [Game HUD](https://github.com/threejsassets/game-hud) và [Pixel Art Studio](https://github.com/MingfengHong/pixel-art-studio). Game dùng giao diện Godot sẵn có và tài nguyên cục bộ. Không cần cài thêm plugin để chạy.
