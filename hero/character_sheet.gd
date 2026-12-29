@@ -18,8 +18,9 @@ func draw(h) -> void:
 		tip = "Mở hồ sơ  ·  Danh hiệu và ngoại trang"
 	_power(h, tip)
 	_stats(h)
-	_action(h, 1196, "Túi đồ", "bag", "sheet_bag", false)
-	_action(h, 1535, "Mặc nhanh", "robe", "sheet_quick", true)
+	_action(h, 1196, "Danh hiệu", "titles", "sheet_titles", false)
+	_action(h, 1416, "Túi đồ", "bag", "sheet_bag", false)
+	_action(h, 1636, "Mặc nhanh", "robe", "sheet_quick", true)
 	UI.edge(h, SHEET)
 	h.hud_transform = previous
 	h.draw_set_transform_matrix(previous)
@@ -156,11 +157,13 @@ func _stats(h) -> void:
 		UI.text(h, Vector2(x, 882), value, 21, tint, UI.strong(), 1, 76)
 
 func _action(h, x: int, label: String, icon: String, id: String, primary: bool) -> void:
-	var rect := Rect2(x, 948, 307, 62)
-	UI.box(h, Rect2(x, 951, 307, 62), Color("21171599"), Color.TRANSPARENT, 11)
+	var rect := Rect2(x, 948, 206, 62)
+	UI.box(h, Rect2(x, 951, 206, 62), Color("21171599"), Color.TRANSPARENT, 11)
 	UI.button(h, rect, primary, h.add(rect, id))
 	var tint := UI.DARK if primary else UI.TEXT
 	var half := UI.strong().get_string_size(label, 0, -1, 23).x*.5
 	var center := rect.get_center() - Vector2(0, 1)
-	UI.glyph(h, icon, center-Vector2(half+6, 0), 29, tint, 4.)
-	UI.text(h, center+Vector2(20, 0), label, 23, tint, UI.heavy() if primary else UI.strong(), 1, 243, 0. if primary else .58)
+	var point := center-Vector2(half+6, 0)
+	if icon=="titles":h.draw_texture_rect(h.Icons.texture(icon),Rect2(point-Vector2(16,16),Vector2(32,32)),false)
+	else:UI.glyph(h, icon, point, 29, tint, 4.)
+	UI.text(h, center+Vector2(20, 0), label, 23, tint, UI.heavy() if primary else UI.strong(), 1, 150, 0. if primary else .58)

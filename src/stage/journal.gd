@@ -13,14 +13,14 @@ func temper_cap(realm:int)->int:
 
 # Local inventory stacks share a code. Keep the counter when swapping bags or awakening.
 func temper_key(item:Vector2i)->String:
-	return "temper_%d_%d_%d"%[item.x,item.y%1000,item.y/2000]
+	return "temper_%d_%d_%d"%[item.x,item.y/40000*40000+item.y%1000,item.y%40000/2000]
 
 func attempts_left(item:Vector2i)->int:
-	var level=item.y/2000
+	var level=item.y%40000/2000
 	return maxi(1,LIMIT[level]-int(state.get(temper_key(item),0))) if level in range(15) else 0
 
 func odds(item:Vector2i)->int:
-	var level=item.y/2000
+	var level=item.y%40000/2000
 	if level not in range(15):return 0
 	return 100 if attempts_left(item)==1 else mini(100,RATE[level]+5*int(state.get(temper_key(item),0)))
 
@@ -28,7 +28,7 @@ func transfer_slot(k,item:Vector2i,realm:int)->int:
 	if not k.count(item) or item.x==6 or k.potion(item.x) or not k.access("temper"):return -1
 	var dest:int=k.slot_for(item.x)
 	if dest not in range(k.gear.size()) or not k.gear[dest]:return -1
-	if k.level_of(item.y)>k.hero_level or item.y/2000>temper_cap(realm) or item.y/2000<=k.boost[dest]:return -1
+	if k.level_of(item.y)>k.hero_level or item.y%40000/2000>temper_cap(realm) or item.y%40000/2000<=k.boost[dest]:return -1
 	return dest
 
 func multiplier(lv:int)->float:
@@ -56,17 +56,17 @@ func lines(k,item: Vector2i) -> Array:
 	var slot: int = k.slot_for(item.x)
 	var owner: int = k.weapon_class(item.x) if slot==0 else -1
 	var branch: int = 3 if slot>=6 else (owner if owner>=0 and item.x!=36 else k.class_id)
-	var lines=cfg.unlocks[branch].slice(0,item.y/10000,1,true)
-	var scale=upgrade_scale(item.y/2000)
+	var lines=cfg.unlocks[branch].slice(0,item.y%40000/10000,1,true)
+	var scale=upgrade_scale(item.y%40000/2000)
 	for line in lines:line[1]=roundi(line[1]*scale)
 	return lines
 
 func eligible(k,item: Vector2i) -> bool:
-	return item.x>=0 and item.x!=6 and not k.potion(item.x) and item.y>0 and item.y/2000<cfg.chances.size()
+	return item.x>=0 and item.x!=6 and not k.potion(item.x) and item.y>0 and item.y%40000/2000<cfg.chances.size()
 
 # -1 invalid, 0 attempted, 1 upgraded. Only split a stack with room for the result.
 func enhance(k,item:Vector2i,slot:int,realm:int,wallet)->int:
-	var level=item.y/2000
+	var level=item.y%40000/2000
 	var fee=5*(level+1)
 	if not k.access("temper") or not eligible(k,item) or level>=temper_cap(realm):return -1
 	if state.stones<1 or wallet.coins<fee:return -1
@@ -107,7 +107,7 @@ func progress(g,id: int) -> int:
 		var item: Vector2i = k.worn(i) if worn else k.bag[i-k.gear.size()]
 		if not item.y or k.potion(item.x) or item.x==6:
 			continue
-		if (key=="set" and item.y/2000>=5) or key=="q%d"%(item.y%10):
+		if (key=="set" and item.y%40000/2000>=5) or key=="q%d"%(item.y%10):
 			total += 1 if worn else k.count(item)
 	return total
 

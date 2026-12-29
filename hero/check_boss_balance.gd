@@ -32,6 +32,13 @@ func verify(g):
 		g.ui.lessons.pending.clear()
 		var level=config[1]
 		Bot.equip(g,level,quality())
+		if "rolled" in OS.get_cmdline_user_args():
+			var k=g.gear.kit
+			k.rolls.rng.seed=256+level
+			for slot in k.types.size():k.set_worn(slot,k.new_item(k.worn(slot),g.cultivation.realm))
+			g.gear.refresh()
+			g.hp=g.maxhp()
+			g.qi=g.maxqi()
 		if "endgear" in OS.get_cmdline_user_args():
 			var kit=g.gear.kit
 			kit.boost.fill(kit.journal.temper_cap(g.cultivation.realm))

@@ -76,13 +76,9 @@ func change(g,action,i,slot=0):
 		"jade","gold","card","premium":
 			var card=action in ["card","premium"]
 			if not card and owns(d,i):return "Đã sở hữu"
-			var price=50 if card else a[6]
-			var unit="Ngọc"
-			if action in ["gold","premium"]:
-				unit="Vàng"
-				price=ceili(price*.5)
-			if shop.wallet(g,unit)<price:return "Không đủ "+unit
-			shop.pay(g,unit,price)
+			var price=shop.gold_price(50 if card else a[6],"Ngọc")
+			var unit=shop.PAID if action in ["gold","premium"] else shop.LOCKED
+			if not shop.pay(g,unit,price):return "Không đủ "+unit
 			if card:m.cards+=1
 			else:d.mask=int(d.mask)|(1<<i)
 		_:return ""

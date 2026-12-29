@@ -147,7 +147,8 @@ func place_popup(center: Vector2, size: Vector2, area: Rect2, occupied: Array[Re
 
 func damage_layout(e: Dictionary,occupied: Array[Rect2]) -> Dictionary:
 	var anchor: Vector2 = game.scene.pin(e.p)-game.cam
-	anchor.y -= e.height*game.scene.region.pixel_scale(e.p)
+	var zoom:float=game.scene.region.pixel_scale(e.p)
+	anchor.y -= e.height*zoom
 	var viewport := get_viewport_rect().size
 	if not Rect2(Vector2.ZERO,viewport).grow(60.).has_point(anchor):return {}
 	var t := clampf(e.t/e.life,0.,1.)
@@ -156,10 +157,10 @@ func damage_layout(e: Dictionary,occupied: Array[Rect2]) -> Dictionary:
 	var label := "" if evaded else "-"+str(e.amount)
 	var fade := 1.-smoothstep(.68,1.,t)
 	var pop := .6+.72*(1.-pow(1.-minf(1.,t/.14),3.))-.39*smoothstep(.14,.33,t)
-	var size := (4.5 if crit else (2.55 if e.style=="normal" else 3.))*pop*(.42+.58*fade)
+	var size := (4.5 if crit else (2.55 if e.style=="normal" else 3.))*pop*(.42+.58*fade)*zoom
 	var dir: float = [0.,-1.,1.,-1.,1.][e.lane]
 	var height: float = [0.,14.,24.,85.,99.][e.lane]
-	var p := anchor+Vector2(dir*(135.+46.*sqrt(t)),-18.-height-112.*sqrt(t)+16.*t*t)
+	var p := anchor+Vector2(dir*(135.+46.*sqrt(t)),-18.-height-112.*sqrt(t)+16.*t*t)*zoom
 	var rise := .38*size if crit else 0.
 	var number_rect := Rect2()
 	if not evaded:
@@ -167,7 +168,7 @@ func damage_layout(e: Dictionary,occupied: Array[Rect2]) -> Dictionary:
 	var caption:Texture2D=bitmap(e.style) if crit or evaded else null
 	var caption_rect := Rect2()
 	if caption:
-		caption_rect.size=(caption.get_size()*(3. if evaded else 2.25)).round()
+		caption_rect.size=(caption.get_size()*(3. if evaded else 2.25)*zoom).round()
 	var total := Vector2(maxf(number_rect.size.x,caption_rect.size.x),number_rect.size.y+caption_rect.size.y)
 	var bottom := clampf(floorf(anchor.y-4.),total.y+8.,floorf(viewport.y*.8056))
 	var area := Rect2(8,8,viewport.x-16.,bottom-8.)

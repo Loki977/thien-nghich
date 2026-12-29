@@ -133,12 +133,17 @@ func listings(g):
 
 var method=""
 
+func offer_for(g,a,count=1):
+	if a.effect!="sell":return quote(g,a,count,method)
+	if mode==1:return ["Xu",a.amount]
+	return [currency(a,method),gold_price(a.amount)]
+
 func command(g,id):
 	if g.panel!="boutique":return
 	update(g)
 	var d=state(g)
 	var list=listings(g)
-	var a=list[selected] if selected<list.size() else null
+	var a=list[selected] if selected>=0 and selected<list.size() else null
 	if id.get_slice("/",0) in ["shop","tab","pick","group"]:
 		method=""
 		compare=false
@@ -148,6 +153,26 @@ func command(g,id):
 	note=""
 	var value=int(id.get_slice("/",1))
 	match id.get_slice("/",0):
+		"convert":
+			if d.jade<20:
+				note="Cần đủ 20 Ngọc để đổi."
+				return
+			if prev!="jade":
+				confirm="jade"
+				note="Bấm lại để đổi 20 Ngọc lấy 10 Vàng khóa."
+				return
+			d.jade-=20
+			d.locked_gold+=10
+			d.revision+=1
+			if not g.save_state():
+				d.jade+=20
+				d.locked_gold-=10
+				d.revision-=1
+				note="Chưa lưu được. Ngọc đã hoàn trả."
+				return
+			note="Đã đổi 20 Ngọc lấy 10 Vàng khóa."
+			g.receive_item(LOCKED,10)
+			return
 		"group":
 			collection=clampi(value,0,3)
 			selected=0
@@ -160,7 +185,8 @@ func command(g,id):
 			pose_id=clampi(value,0,FITTING.size()-1)
 			pose_start=Time.get_ticks_msec()*.001
 		"method":
-			method=["","Ngọc","Vàng"][value]
+			if a and mode!=1 and currency(a) in GOLD_UNITS and value in [0,1]:
+				method=GOLD_UNITS[value]
 			return
 		"slot":
 			atelier.slot=clampi(value,0,5)
@@ -216,7 +242,8 @@ func command(g,id):
 			if a.effect!="sell" and lock(g,a):
 				note=lock(g,a)
 				return
-			var signature=str([method,mode,a.key,qty,a.amount if a.effect=="sell" else price(g,a),d.day,d.revision])
+			var offer=offer_for(g,a,qty)
+			var signature=str([mode,a.key,qty,offer,d.day,d.revision])
 			if prev!=signature:
 				confirm=signature
 				return
@@ -230,9 +257,10 @@ func command(g,id):
 					note="Đã bán · "+a.name
 					commit(g)
 			elif mode==2:
-				var unit=method if method else "Xu"
-				var fee=ceili(a.amount/float({"Xu":1,"Ngọc":100,"Vàng":200}[unit]))
-				if wallet(g,unit)<fee:note="Thiếu "+unit
+				var unit=offer[0]
+				var fee=offer[1]
+				if unit not in GOLD_UNITS or fee<=0:note="Giao dịch không hợp lệ"
+				elif wallet(g,unit)<fee:note="Thiếu "+unit
 				elif not g.gear.kit.add(a.it):note="Hành trang đã đầy"
 				else:
 					pay(g,unit,fee)
@@ -266,12 +294,14 @@ func icon(h,a,x,y,size):
 	if a.effect=="coat":c=Color(COATS[a.n])
 	var pt=Vector2(x,y)
 	var box=Rect2(pt-Vector2.ONE*size*.5,Vector2.ONE*size)
-	if a.icon!="mount":h.pack.tiles.tile(h,box,quality,rank,a.effect=="sell" and a.it.y>=10000)
+	if a.icon!="mount":h.pack.tiles.tile(h,box,quality,rank,a.effect=="sell" and a.it.y%40000>=10000)
 	var rules=preload("res://codex_rules.gd")
 	var id="shop/"+a.key
 	var ink=rules.tint(id)
 	if a.effect=="mount":ink*=Rides.coat_tint(a.n,g.hero.wardrobe)
-	symbol(h,h.pack.tiles,a,pt,size*rules.zoom(id),c,ink)
+	if a.effect=="relic" and a.n in [111,112,113]:
+		preload("res://hero/gift_art.gd").jewel(h,pt,int(a.n)-98,size*.88*rules.zoom(id),size>=68,ink)
+	else:symbol(h,h.pack.tiles,a,pt,size*rules.zoom(id),c,ink)
 	if a.icon=="mount" and rank>=4:h.pack.tiles.shimmer(h,pt,box.size,Color(quality,.45),Time.get_ticks_msec()*.00042)
 
 # Separate enamel and gold frame. Paint it in UI space so each inlay stays
@@ -376,12 +406,16 @@ func paint(h):
 	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(61,34,1318,742),.69)
 	h.tx(102,100,"Vân Các",38,GOLD,0,h.serif)
-	h.tx(303,95,"Ngày %d   ·   %02d:%02d"%[d.day+1,23-int(g.cultivation.played/60.)%24,59-int(g.cultivation.played)%60],17,h.JADE,0,h.bold)
-	for i in 3:
-		var x=590+210*i
-		h.pack.tiles.resource_icon(h,Vector2(x,86),["coins","ice","marks"][i],35)
-		var unit=["Xu","Ngọc","Vàng"][i]
-		label(h,x+87,93,str(int(wallet(g,unit)))+" "+unit,18,GOLD,139)
+	var left=int(db.day_seconds)-int(g.cultivation.played)%int(db.day_seconds)
+	h.tx(303,95,"Ngày %d   ·   %02d:%02d"%[d.day+1,left/60,left%60],17,h.JADE,0,h.bold)
+	for i in 4:
+		var x=527+185*i
+		if i==1:
+			h.button(x,66,177,"Đổi 20 lấy 10" if confirm=="jade" else "%d Ngọc · Đổi"%d.jade,"store_convert/0",confirm=="jade",38)
+			continue
+		h.pack.tiles.resource_icon(h,Vector2(x,86),["coins","ice","marks","marks"][i],31)
+		var unit=["Xu","Ngọc",LOCKED,PAID][i]
+		label(h,x+99,93,"%d %s"%[wallet(g,unit),unit],17,h.JADE if unit==LOCKED else GOLD,154)
 	h.button(1280,63,67,"Đóng","",false,40)
 	# A display category, leaving merchant IDs, reputation and purchases intact.
 	var sections=range(db.shops.size())
@@ -433,7 +467,10 @@ func paint(h):
 		for line in lines.size():
 			var baseline=y+height+(-29 if lines.size()==1 else -39+line*14)
 			label(h,x+79,baseline,lines[line],16 if lines.size()==1 else 14,INK,147)
-		var text=str(row.amount)+" Xu" if sale else ("Đang dùng" if active(g,row) else "Đã có") if owned(g,row) else "Thưởng thủ lĩnh" if row.key=="mount169" else str(price(g,row))+" "+currency(row)
+		var offer=offer_for(g,row)
+		var text="%d %s"%[offer[1],offer[0]] if offer[1] else "Miễn phí"
+		if not sale and owned(g,row):text="Đang dùng" if active(g,row) else "Đã có"
+		elif row.key=="mount169":text="Thưởng thủ lĩnh"
 		label(h,x+79,y+height-9,text,15,GOLD,147)
 	if page>0 and not compare:h.button(354,664,120,"Trước","store_pick/"+str((page-1)*PAGE_SIZE))
 	if (page+1)*PAGE_SIZE<list.size() and not compare:h.button(869,664,120,"Sau","store_pick/"+str((page+1)*PAGE_SIZE))
@@ -456,7 +493,7 @@ func paint(h):
 		for i in FITTING.size():h.button(472+i*106,682,101,FITTING[i],"store_pose/"+str(i),pose_id==i,35)
 	var bank="Tiền Trang   ·   %d Trung    ·    %d Thượng    ·    %d Cực phẩm    ·    Tách đá để dùng Hạ tại các tiệm"%[d.bank.Trung,d.bank.Thượng,d.bank.Cực]
 	h.button(1080,730,252,"Pháp khí  ·  Thẻ đổi tên","artifacts",true,34)
-	label(h,582,754,note if note else bank if faction==4 and mode==0 else "Một ngày giao dịch = 60 phút chơi    ·    Đan độc %d · 100 giảm hiệu quả · 200 phản phệ    ·    100 Hạ = 1 Trung"%d.poison,16,h.JADE,955)
+	label(h,582,754,note if note else bank if faction==4 and mode==0 else "+%d Vàng khóa mỗi ngày giao dịch (60 phút chơi)   ·   +1 mỗi cấp   ·   Đan độc %d (100 giảm hiệu quả, 200 phản phệ)"%[DAILY_GOLD,d.poison],16,h.JADE,955)
 
 func flight_gallery(h,list,a):
 	var g=h.g
@@ -489,7 +526,7 @@ func flight_gallery(h,list,a):
 		if sel:h.ink.corners(h,rect.grow(-4),GOLD,8.)
 		icon(h,row,x+63,627,66)
 		label(h,x+63,683,row.name,18,tint,117)
-		var status="Đang dùng" if active(g,row) else "Đã sở hữu" if owned(g,row) else str(price(g,row))+" "+currency(row)
+		var status="Đang dùng" if active(g,row) else "Đã sở hữu" if owned(g,row) else str(price(g,row))+" "+currency(row,method)
 		label(h,x+63,708,status,16,GOLD if active(g,row) else h.IVORY,119)
 
 func details(h,a):
@@ -538,7 +575,10 @@ func details(h,a):
 	if not sale:
 		text=reason if reason else "Còn %d / %d hôm nay"%[a.limit-d.stock.get(a.key,0),a.limit] if a.limit else "Mua một lần" if a.effect in UNIQUE else "Dùng ngay"
 		if a.effect=="revive":text=reason if reason else "Đã có %d / 3"%d.get("revive",0)
-		if a.effect=="bid" and d.auction.has(a.key):text="Đã giữ %d %s · hết ngày %d"%[d.auction[a.key].get("paid",d.auction[a.key].price),d.auction[a.key].get("unit","Hạ"),d.auction[a.key].end]
+		if a.effect=="bid" and d.auction.has(a.key):
+			var held=d.auction[a.key]
+			text="Đã giữ %d %s · hết ngày %d"%[held.get("paid",held.price),bid_unit(held),held.end]
+			if not reason and bid_unit(held)!=currency(a,method):reason="Chọn "+bid_unit(held)
 	if riding and not reason:
 		text="Cưỡi / xuống thú"+g.shortcuts.hint("mount") if active(g,a) and owned(g,a) else "Chọn để sử dụng" if owned(g,a) else "Mua một lần · Sở hữu vĩnh viễn"
 	if not fitting:label(h,x,504 if riding else 447,text,17,Color("ffa78f") if reason else GOLD,315)
@@ -546,15 +586,15 @@ func details(h,a):
 		h.button(1042,472,60,"−","store_qty/-1")
 		h.button(1268,472,60,"+","store_qty/1")
 		label(h,x,499,"× "+str(qty),19,h.IVORY,140)
-	var offer=["Xu",a.amount] if sale else quote(g,a,qty,method)
-	if mode==2 and method:offer=[method,ceili(a.amount/(100. if method=="Ngọc" else 200.))]
+	var offer=offer_for(g,a,qty)
 	var amount=offer[1]
-	if amount and mode!=1 and offer[0] in ["Xu","Ngọc","Vàng"]:
-		var native="Xu" if sale else currency(a)
-		for i in 3:
-			var unit=["Xu","Ngọc","Vàng"][i]
-			if i>=["Xu","Ngọc","Vàng"].find(native):h.button(1032+104*i,619,98,unit,"store_method/"+str(i if unit!=native else 0),offer[0]==unit,29)
-	var amount_label="Thưởng thủ lĩnh" if not sale and a.key=="mount169" else "%d %s"%[amount,offer[0]]
+	if amount and offer[0] in GOLD_UNITS:
+		for i in 2:
+			var unit=GOLD_UNITS[i]
+			h.button(1032+158*i,617,148,unit,"store_method/"+str(i),offer[0]==unit,31)
+	var amount_label="%d %s"%[amount,offer[0]] if amount else "Miễn phí"
+	if a.key=="mount169":amount_label="Thưởng thủ lĩnh"
+	if a.effect=="bid" and d.auction.has(a.key):amount_label="Thêm "+amount_label if not reason else reason
 	if fitting and owned(g,a):amount_label="Đang mặc" if active(g,a) else "Đã sở hữu"
 	if riding and owned(g,a):amount_label="Đã sở hữu"
 	if a.effect=="trail" and owned(g,a):amount_label="Đang dùng" if active(g,a) else "Đã sở hữu"

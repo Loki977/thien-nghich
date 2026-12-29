@@ -26,7 +26,10 @@ const LABELS={"hp":"Máu","def":"Thủ","atk":"Công","skill":"Thuật","mana":"
 const PERCENT=["lifesteal","crit","evasion","haste","tempo","cast","mana_pct","vitality_pct","accuracy","crit_damage","crit_resist","crit_reduction","penetration","damage_reduction","control_resist","insight","training_speed","element_power"]
 const LIMITS={"evasion":.25,"accuracy":1.,"crit_resist":1.,"crit_reduction":.8,"penetration":.8,"damage_reduction":.65,"control_resist":.8}
 
+var notice=preload("res://gear/gear_notice.gd").new()
+
 func _init():
+	kit.acquired.connect(_on_acquired)
 	NAMES=preload("res://codex_rules.gd").names("gear/",BASE_NAMES)
 	for i in kit.rules.items.bonus.size():
 		var row=preload("res://codex_rules.gd").get_row("gear/"+str(i))
@@ -165,16 +168,17 @@ func open_arts():
 	refresh()
 
 func starter(notify=false):
-	kit.set_worn(0,Vector2i(0,kit.pack(2,1)+2000*clampi(g.weapon-1,0,15)))
+	kit.set_worn(0,kit.new_item(Vector2i(0,kit.pack(2,1)+2000*clampi(g.weapon-1,0,15)),1))
 	if notify:g.receive_item(treasury.item_name(g,kit.worn(0)))
 	kit.pet.count=1
 	for id in [2,4,8,11,12]:
-		treasury.grant(g,Vector2i(id,1),"Túi gấm",2 if id>10 else 1,notify)
+		treasury.grant(g,kit.new_item(Vector2i(id,1),mini(5,g.cultivation.realm)),"Túi gấm",2 if id>10 else 1,notify)
 	kit.journal.state.stones+=3
 	if notify:g.receive_item("Đá cường hóa",3)
 	open_arts()
 
 func refresh():
+	kit.rolls.realm=g.cultivation.realm
 	g.tree[1]=kit.rank(26)
 	g.hero.equip(kit)
 	old_cp=journey.total
@@ -293,7 +297,7 @@ func menu_notice(i):
 				var dest=kit.slot_for(item.x)
 				if dest<0 or (dest>=6 and not g.pet.owned()) or not kit.wearable(item):continue
 				var old=kit.worn(dest)
-				if old.y==0 or kit.gear_bonus(item.x,item.y%10,kit.level_of(item.y))>kit.gear_bonus(old.x,old.y%10,kit.level_of(old.y)):return true
+				if old.y==0 or kit.item_bonus(item)>kit.item_bonus(old):return true
 		3:
 			if g.points<=0:return false
 			for id in BOOK:
@@ -327,15 +331,25 @@ func quick_equip():
 	return changed
 
 func serialize():
+	kit.rolls.prune(g,kit,treasury,journey.pending)
 	var bag=[]
 	var worn=[]
 	for i in 9:
 		var item=kit.worn(i)
 		worn.append([item.x,item.y])
 	for item in kit.bag: bag.append([item.x,item.y,kit.count(item)])
-	return {"presets":presets,"learned":learned,"mp_wait":mp_wait,"treasury":treasury.record(),"dormant":dormant,"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
+	return {"rolls":kit.rolls.record(),"presets":presets,"learned":learned,"mp_wait":mp_wait,"treasury":treasury.record(),"dormant":dormant,"gear":worn,"bag":bag,"journal":kit.journal.state,"shards":kit.shards,"blood":kit.blood,"opened":kit.opened,"mastery":kit.mastery,"ranks":kit.ranks[0],"leaves":kit.leaves[0],"spent":journey.spent,"pity":kit.loot.pity,"rng":str(kit.loot.rng.state),"pending":journey.pending,"pet":[kit.pet.count,kit.pet.level,kit.pet.stars],"slots":slots,"stance":stance}
+
+func _on_acquired(item):
+	notice.offer(self,item)
 
 func restore(d):
+	notice.pending.clear()
+	notice.previous=-1
+	notice.delta=0
+	notice.elapsed=0.
+	kit.rolls.restore(d.get("rolls",{}))
+	kit.rolls.realm=g.cultivation.realm
 	if d.is_empty():
 		if g.stage>=2: starter()
 		refresh()
@@ -387,7 +401,7 @@ func restore(d):
 func collect():
 	for a in journey.pending.duplicate():
 		var item=Vector2i(a[0],a[1])
-		if kit.add(item,int(a[2])):
+		if kit.receive(item,int(a[2])):
 			journey.pending.erase(a)
 			g.received(treasury.item_name(g,item),int(a[2]),"aeeaff")
 

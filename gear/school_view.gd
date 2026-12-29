@@ -19,14 +19,17 @@ var code := ""
 var node := 0
 var matrix_view=preload("res://gear/matrix_view.gd").new()
 var page=""
+var cursor=null
 var _tiers := RegEx.create_from_string(r"(\d+(?:,\d+)?)/(\d+(?:,\d+)?)/(\d+(?:,\d+)?)/(\d+(?:,\d+)?)")
 
 func reset() -> void:
+	cursor=null
 	code = ""
 	node = 0
 	page=""
 	matrix_view.code=""
 	matrix_view.draft={}
+	matrix_view.overview=true
 
 func press(g, id: String) -> bool:
 	var action := id.trim_prefix("sch:")
@@ -34,8 +37,10 @@ func press(g, id: String) -> bool:
 		g.menu("")
 	elif action=="matrix" or action=="old":
 		page=action
-		matrix_view.code=""
+		matrix_view.overview=true
 	elif action.begins_with("mx:"):
+		# Keep the clicked skill pinned until the next pointer motion.
+		cursor=Vector2.INF
 		matrix_view.press(g,action.trim_prefix("mx:"))
 	elif action == "arts":
 		g.menu("arts")
@@ -52,8 +57,9 @@ func draw(h) -> void:
 	var g = h.g
 	var schools = g.schools
 	if page=="":
-		page="old" if g.panel=="school" or schools.active(g) else "matrix"
+		page="matrix"
 	if page=="matrix":
+		if cursor!=null:h.over=cursor
 		matrix_view.draw(h)
 		return
 	if code.is_empty():
@@ -70,7 +76,7 @@ func draw(h) -> void:
 	var using_set: String = "Võ học cũ" if schools.form.is_empty() else schools.data.forms[schools.form].item
 	if schools.matrix.active(g):using_set=schools.matrix.forms[schools.matrix.selected].name
 	K.text(h, Vector2(357, 61), "Đang dùng   ·   " + using_set, 17, K.SOFT, null, 0, 227)
-	h.button(602,40,128,"Vũ khí","sch:matrix")
+	h.button(602,40,128,"Ma trận","sch:matrix")
 	K.glyph(h, "lotus", Vector2(761, 60), 28, K.HINT)
 	K.text(h, Vector2(783, 61), "%d điểm kỹ năng" % g.points, 17, K.HINT, K.strong(), 0, 182)
 	h.pack.tiles.resource_icon(h, Vector2(996, 60), "coins", 28)

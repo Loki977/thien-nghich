@@ -1,4 +1,4 @@
-extends "res://shock/immortal_fx.gd"
+extends "res://shock/field_fx.gd"
 const JADE=Color("58ffe5")
 const GOLD=Color("ffbd49")
 const ICE=Color("80dcff")
@@ -41,7 +41,6 @@ func _seal(h,center,r,t,z,c,a,n):
 	var p=_pin(h,center)
 	var edge=PackedVector2Array()
 	var inner=PackedVector2Array()
-	var colors=PackedColorArray()
 	var stride=2 if n>=30 else 4
 	var count=n*stride
 	for i in count+1:
@@ -49,24 +48,26 @@ func _seal(h,center,r,t,z,c,a,n):
 		var q=_pin(h,center+Vector2.from_angle(angle)*PLANE*r)
 		edge.append(q)
 		inner.append(p.lerp(q,.88))
-		var wave=.5+.5*cos(3.*angle+2.*t)
-		colors.append(Color(c.lerp(IVORY,.62*wave),a*(.36+.64*wave)))
-	h.draw_polyline_colors(edge,colors,2.4*z,true)
-	h.draw_polyline_colors(inner,colors,1.2*z,true)
+	_tide(h,edge,4.8*z,c,a,t*4.,true)
+	_tide(h,inner,2.7*z,c.lerp(IVORY,.25),a,-t*6.,true)
+	_seal_turn(h,center,r,t,z,qi.palette("kiem.ult" if n!=18 else "cung.rain"),a)
 	for i in n:
 		var pos=p.lerp(edge[i*stride],.94)
 		var axis=pos.direction_to(p)
 		_facet(h,pos,axis*(7. if i%3==0 else 3.)*z,2.7*z,IVORY,a)
 		if i%3==0:_light(h,pos,14*z,c,a)
 
-func _burst(h,p,u,z,c,big=false):
+func _burst(h,p,u,z,c,big=false,crystals=true):
 	var fade=1.-smoothstep(.05,1.,u)
 	var radius=(1.-pow(1.-u,3))*(93. if big else 46.)*z
 	_light(h,p,radius*1.25+17.*z,c,.88*fade)
 	for i in (16 if big else 9):
 		var d=Vector2.from_angle(2.4*i+u*.42)
 		var tip=p+Vector2(1.,.77)*d*radius*(.63+.11*(i%5))+Vector2.DOWN*15.*z*u*u
-		_facet(h,tip,d*(14.-10.*u)*z,(1.+i%3)*z,c.lightened(.25),fade)
+		if crystals:
+			Ink.paint(h,"crystal",tip,Vector2(6.+i%3*3.,23.-13.*u)*z,d.angle()+1.63+u*(i%3-1),fade,c.lightened(.3))
+			if i%3==1:qi.glimmer(tip,Vector2(23.,9.)*z,d.angle(),c,fade,2)
+		else:_facet(h,tip,d*(14.-10.*u)*z,(1.+i%3)*z,c.lightened(.25),fade)
 		if i%3==0:_plume(h,p.lerp(tip,.17),tip,d.orthogonal()*z*7.,3.4*z,IVORY,fade)
 	_glints(h,p,radius,u*.32,z,c,fade,9)
 
@@ -74,7 +75,7 @@ func _slash(h,e,i,age,z):
 	var spin=e.spec.get("combo",-1)==0
 	var u=clampf((age+.115)/.36,0.,1.)
 	if u<=0. or u>=1.:return
-	var c=JADE if e.key!="J" else Color(e.spec.tint)
+	var c=qi.palette(e.id)[2] if e.key!="J" else Color(e.spec.tint)
 	var sign_dir=-1. if i==1 or e.spec.get("combo",0)==2 else 1.
 	var angle=e.dir.angle()
 	var total=TAU if spin else deg_to_rad(126.)
@@ -94,6 +95,7 @@ func _slash(h,e,i,age,z):
 		_silk(h,path,[18.,6.,2.6][j]*z*power,c if j!=1 else WHITE,fade*(1.-j*.16))
 		if j==0:
 			var tip=path[-1]
+			if e.key!="J":qi.paint(h,e.id,tip,path[-4].direction_to(tip),z*power,e.age,u,fade)
 			_light(h,tip,38.*z,c,fade*.9)
 			_glints(h,tip,34.*z,u,z,c,fade,9)
 			var grip=_pin(h,e.origin)+Vector2.UP*42.*z
@@ -107,6 +109,7 @@ func _flight(h,e,z):
 	var d=h.g.scene.screen_vector(e.dir*PLANE).normalized()
 	var n=d.orthogonal()
 	if e.id=="kiem.passive":
+		qi.paint(h,e.id,q,d,z,e.age,0.,.97,false,true)
 		if t<0.:
 			_blade(h,q+Vector2.UP*52.*z,Vector2.UP,.7*z,JADE,1.)
 			_light(h,q,46.*z,JADE,.8)
@@ -117,7 +120,7 @@ func _flight(h,e,z):
 		return
 	var ice=e.id=="cung.main"
 	var bright=e.spec.get("combo",-1)==0
-	if ice:c=ICE
+	if ice:c=qi.palette(e.id)[2]
 	if bright:c=IVORY
 	if t<0.:
 		var u=e.age/e.spec.release
@@ -134,7 +137,8 @@ func _flight(h,e,z):
 		_plume(h,q-d*length+n*19.*side*z,q,n*(side*14.+sin(t*19.)*5.)*z,(9. if ice else 5.)*z,c,.84-i*.15)
 	_arrow(h,q,d,z*(2.24 if ice else (1.38 if bright else 1.)),c,1.,false)
 	if ice:
-		_facet(h,q-d*z*16.,d*z*21.,11.*z,ICE,1.)
+		qi.paint(h,e.id,q,d,z,t,0.,.87,false,true)
+		Ink.paint(h,"crystal",q-d*16.*z,Vector2(26.,46.)*z,d.angle()+1.48,1.,c)
 		for j in [-1.,1.]:
 			_facet(h,q-d*z*30.+n*j*10.*z,(d-n*j*.39)*z*19.,5.2*z,JADE,.95)
 		_glints(h,q-d*49.*z,51.*z,t*3.,z,c,.78,14)
@@ -237,7 +241,8 @@ func _bombs(h,e,z):
 			var q=p+Vector2(48.*sin(u*PI)*(1. if i%2 else -1.),-326.*(1.-u*(.75+.25*u)))*z
 			_rim(h,at,r,i,6.27,2.6*z,GOLD,u)
 			_light(h,q,39.*z,FIRE,.9)
-			h.draw_circle(q,14.*z,INK,true,-1.,true)
+			Ink.paint(h,"lantern",q,Vector2(34.,43.)*z,.16*sin(dt*13.),1.)
+			qi.glimmer(q,Vector2(26.,33.)*z,.2,FIRE,.73)
 			for j in 3:_arc(h,q,Vector2(7.,14.)*z,j*2.+u*6.,2.4,4.*z,FIRE,1.)
 			_plume(h,q,q+Vector2(12,-31)*z,Vector2.LEFT*9.*z,5.*z,GOLD,1.)
 			_glints(h,q+Vector2(11,-29)*z,15.*z,u*2.,z,GOLD,.9,6)
@@ -270,6 +275,11 @@ func _status(h,state):
 		for side in [-1.,1.]:
 			var rim=Vector2.RIGHT*side*37.*z
 			var q=center+rim
+			for i in 3:
+				var crack=q+Vector2(-side*(3.+i*5.),34.-27.*i)*z
+				var size=Vector2(13.+i*4.,36.+13.*sin(i+side))*z
+				Ink.paint(h,"crystal",crack,size,.35*side+.11*i,.62*a,ICE if i else JADE)
+				qi.glimmer(crack,size*.86,.31*side,ICE,.59*a,2)
 			h.draw_polygon([base,q+Vector2.DOWN*27.*z,q+Vector2.UP*26.*z,top,center],
 				[Color(ICE,.68*a),Color(JADE,.38*a),Color(WHITE,.55*a),Color(ICE,.85*a),Color(ICE,.1*a)])
 			_facet(h,q,Vector2.UP*28.*z,3.1*z,ICE,a)
@@ -316,27 +326,94 @@ func _support(h,e,z):
 				_chain(h,q+Vector2(40.*i,7.)*z,q+Vector2(19.*i,-52.*u)*z,t,z,VIOLET,u,true)
 		else:_emblem(h,"S7",q+Vector2.UP*(175.-65.*u)*z,58.*z,u)
 
+# Pulse age comes from the same clock as the weapon. Only confirmed hits get
+# the sharp contact flash. Telegraphs never move the real field or target.
+func _cast_flow(h:Variant,e:Dictionary,z:float)->void:
+	if not qi.styles.has(e.id) or e.get("silenced",false):return
+	var g:Variant=h.g
+	var s:Variant=qi.style(e.id)
+	var ramp:Array=qi.palette(e.id,qi.dragon)
+	var dir:Vector2=g.scene.screen_vector(e.dir*PLANE).normalized()
+	var hand:=_pin(h,e.origin)+(Vector2.UP*39.+dir*24.)*z
+	var t:float=e.age
+	var dt:float=t-e.spec.release
+	if e.id=="S8":hand=_pin(h,g.pet.p)+Vector2.UP*21.*z
+	if not e.paid:
+		var u:float=clampf(t/e.spec.release,0.,.999)
+		var squeeze:=smoothstep(-minf(.16,e.spec.release*.45),0.,dt)
+		_light(h,hand,101.*z,ramp[3],.47*squeeze)
+		qi.paint(h,e.id,hand,dir,z,t,u,smoothstep(0.,.23,u),true)
+		return
+	var p:=hand
+	var duration:float=minf(.62,s.duration*.58)
+	var size:=.79
+	match e.id:
+		"kiem.main","dao_khien.ult","cung.main","phi_kiem.main","phat_tran.main","quat.ult":return
+		"thuong.main","S1":
+			p=_pin(h,g.p)+(Vector2.UP*38.+dir*25.)*z
+			duration=.2 if e.id=="S1" else .46
+		"thuong.ult":
+			if e.pulse<1:return
+			dt=t-e.spec.pulses[e.pulse-1]
+			p=hand.lerp(_pin(h,e.at)+Vector2.UP*38.*z,smoothstep(0.,.21 if e.pulse==9 else .12,dt))
+			size=.86 if e.pulse==9 else .48
+			duration=.6 if e.pulse==9 else .2
+		"song_chuy.main","song_chuy.ult","S5","S7":
+			if e.pulse<1:return
+			dt=t-e.spec.pulses[e.pulse-1]
+			p=_pin(h,e.at)+Vector2.UP*(92. if e.id=="S7" else 36.)*z
+			dir=dir.rotated(.89 if e.pulse%2 else -.78)
+			if e.id=="song_chuy.ult" and e.pulse<7:duration=.26
+		"quat.main","phat_tran.ult":
+			duration=e.spec.flight+.17
+			var dist:float=e.spec.radius if e.id=="quat.main" else e.spec.reach
+			p=_pin(h,e.origin+e.dir*PLANE*dist*minf(1.,dt/e.spec.flight))+Vector2.UP*31.*z
+			if e.id=="quat.main":dir=Vector2.UP
+		"S2","dao_khien.main","chuong.main","S3","S6":
+			p=_pin(h,g.p)+Vector2.UP*34.*z
+			if e.id=="dao_khien.main":p+=dir*46.*z
+			size=.98
+		"S8":size=1.04
+		_:
+			if e.pulse<1:return
+			var i:int=e.pulse-1
+			dt=t-e.spec.pulses[i]
+			if e.id=="tran_ky.ult" and i<9:
+				p=_pin(h,Grid.location(e,i%3+.5,floori(i/3.)+.5))
+			else:p=_pin(h,Combat.center(e,i))
+			if e.id=="chuong.ult":p.y-=115.*z
+			if e.id in ["cung.ult","tran_ky.ult"]:dir=Vector2.DOWN
+			size=1. if i==e.spec.pulses.size()-1 else .73
+	if dt<0. or dt>=duration:return
+	qi.paint(h,e.id,p,dir,z*size,t,dt/duration,.93)
+
 func draw_matrix(h,c):
 	var g=h.g
 	detail=g.settings.detail
+	qi.begin(h)
+	qi.wake(h)
 	var foot=_pin(h,g.p)
 	var scale=g.scene.region.pixel_scale(g.p)
 	_martial_marks(h,c,foot,scale)
 	_wards(h,c.defense,foot,scale)
 	_jade_flights(h,c,foot,scale)
+	_field_aura(h,c,foot,scale)
 	if c.buff_left>0.:
 		var alpha=smoothstep(0.,.35,c.buff_left)
-		_arc(h,foot,Vector2(34.,12.)*scale,g.clock*3.,5.8,3.5*scale,GOLD,alpha)
-		_glints(h,foot+Vector2.UP*38.*scale,51.*scale,g.clock*.46,scale,GOLD,alpha,10)
+		var mote=foot+Vector2(cos(g.clock*2.)*18.,-9.+sin(g.clock*2.)*6.)*scale
+		qi.paint(h,"S3",mote,Vector2.UP,scale*.61,g.clock,0.,.76*alpha,false,true)
+		_glints(h,foot+Vector2.UP*38.*scale,51.*scale,g.clock*.46,scale,GOLD,alpha,7)
 	if c.stacks>0:
 		var at=foot+Vector2.UP*94.*scale
 		_blade(h,at,Vector2.UP,.45*scale,JADE,.9)
 		for i in 5:
 			var q=at+Vector2.from_angle(-PI*.5+i*TAU/5.+g.clock*.62)*17.*scale
-			if i<c.stacks:_light(h,q,10.*scale,JADE,.95)
-			h.draw_circle(q,2.2*scale,WHITE if i<c.stacks else Color(JADE,.45),true,-1.,true)
+			if i<c.stacks:qi.glimmer(q,Vector2.ONE*10.*scale,0.,JADE,.98)
+			Ink.paint(h,"scale",q,Vector2(7.,9.)*scale,i*TAU/5.,1. if i<c.stacks else .46,IVORY if i<c.stacks else JADE)
+		qi.paint(h,"kiem.passive",at,Vector2.UP,scale*.63,g.clock,0.,.72,false,true)
 	for e in c.events:
 		var z=g.scene.region.pixel_scale(e.origin)
+		_cast_flow(h,e,z)
 		match e.id:
 			"kiem.main","kiem.j":
 				for i in e.spec.pulses.size():_slash(h,e,i,e.age-e.spec.pulses[i],z)
@@ -352,23 +429,42 @@ func draw_matrix(h,c):
 			"chuong.j","chuong.ult":_chime(h,e,z)
 			"phat_tran.j","phat_tran.main","phat_tran.ult":_whisk(h,e,z)
 			"phi_kiem.j","phi_kiem.main","phi_kiem.ult":pass
+			"quat.j","quat.main":_fan_flame(h,e,z)
+			"quat.ult":_phoenix(h,e,z)
+			"bao_an.j","bao_an.main":_jade_stamp(h,e,g.scene.region.pixel_scale(e.at))
+			"bao_an.ult":_mountain(h,e,z)
+			"tran_ky.j":_charm(h,e,z)
+			"tran_ky.main","tran_ky.ult":_formation(h,e,g.scene.region.pixel_scale(e.at))
 			"S8":_pet_order(h,e,z)
 			"S6":_spring(h,e,foot,scale)
 			_:_support(h,e,z)
-		if e.paid and e.range_bonus>0. and e.age-e.spec.release<.4 and g.schools.dist(e.origin,e.at)>e.spec.reach*.58:
-			_emblem(h,"cung.passive",_pin(h,e.at)+Vector2.UP*93.*z,42.*z,1.-(e.age-e.spec.release)/.4)
 	for e in c.extras:
 		if e.id=="kiem.passive":_flight(h,e,scale)
-		if e.id=="chuong.passive":_resound(h,e,0,e.age,scale)
+		if e.id=="chuong.passive":
+			_resound(h,e,0,e.age,scale)
+			qi.paint(h,e.id,_pin(h,e.origin),e.dir,scale,e.age,e.age/e.spec.flight)
 	for state in c.marks.values():
+		if state.has("burn") or state.has("seal_def"):_scorch(h,state)
 		if state.has("ice") or state.has("root") or state.has("expose") or state.has("launch"):_status(h,state)
 	var flares:Array=[]
+	var contacts:Array=[]
+	var sparks:Array=[]
 	for hit in c.impacts:
 		var z=g.scene.region.pixel_scale(hit.at)
 		var p=_pin(h,hit.at)+Vector2.UP*38.*z
 		var u=hit.age/hit.life
+		var dir=g.scene.screen_vector(hit.dir*PLANE).normalized()
+		if hit.id.ends_with(".j") and sparks.size()<(4 if detail else 2) and Volley.reserve(sparks,p,Vector2.UP,36.*z,28.*z):
+			preload("res://hero/weapon_filaments.gd").hit(h,p,dir,u,z,c.pose(hit.id.get_slice(".",0)))
+		var styled=qi.styles.has(hit.id)
+		if styled and hit.id not in ["P1","P3","P7","P9","P10","phat_tran.passive","quat.passive","cung.passive"]:
+			if contacts.size()<(6 if detail else 3) and Volley.reserve(contacts,p,Vector2.UP,42.*z,34.*z):
+				qi.paint(h,hit.id,p,dir,z*.74,hit.age,u,.95)
+			else:
+				qi.glimmer(p,Vector2(25.,12.)*z,dir.angle(),qi.palette(hit.id)[4],1.-u,1)
 		match hit.id:
 			"phat_tran.passive","phi_kiem.passive","P7","scatter":_spirit_flash(h,hit,u,scale,foot)
+			"P5","quat.passive":_jump_flash(h,hit,u,z,p)
 			"phat_tran.j","phat_tran.main","phat_tran.ult":
 				_ink_drops(h,p,Vector2.RIGHT.rotated(hit.dir.angle()-g.scene.region.yaw),u,z,1.-u,8)
 				Ink.paint(h,"seed",p,Vector2(42,66)*z,u,1.-u,Color("dfd2ff"))
@@ -385,14 +481,23 @@ func draw_matrix(h,c):
 					Ink.paint(h,"seed",p,Vector2(29,44)*z,1.2*u,1.-u,Color(hit.tint).lightened(.67))
 			"P3":
 				var q=p.lerp(foot+Vector2.UP*36.*scale,u)+Vector2.UP*32.*sin(u*PI)*scale
+				qi.paint(h,hit.id,q,p.direction_to(foot),z,hit.age,u)
 				_light(h,q,17.*z,Color("70ff93"),1.-u*.68)
 				_facet(h,q,Vector2.UP*6.*z,3.*z,Color("83ff96"),1.-u)
 			"P9":
 				var q=p+Vector2.UP*(108.+sin(u*TAU*2.)*7.)*z
-				h.draw_polygon([q+Vector2(-11,-6)*z,q+Vector2(11,-6)*z,q+Vector2(0,12)*z],[IVORY,RED,RED])
-			"P1":_emblem(h,"P1",p+Vector2.UP*66.*z,36.*z,1.-u)
+				qi.paint(h,"P9",q,Vector2.DOWN,z,hit.age,u)
+				for side in [-1.,1.]:
+					Ink.paint(h,"arc",q+Vector2.RIGHT*side*7.*z,Vector2(17.*side,23.)*z,.1*side,1.-u,ROSE)
+			"P1","cung.passive":
+				var eagle=hit.id=="cung.passive"
+				var eye=p+Vector2.UP*(55. if eagle else 66.)*z
+				qi.paint(h,hit.id,eye,dir,z if eagle else z*1.2,hit.age,u)
+				_emblem(h,hit.id,eye,(42. if eagle else 36.)*z,1.-u)
 			"P8":
 				_arc(h,p,Vector2.ONE*33.*z,hit.dir.angle()-2.+u,3.2,8.*z,ICE,.6*(1.-u))
 				_blade(h,p+hit.dir*16.*z,hit.dir,z,ICE,.6*(1.-u))
 			"P4":_burst(h,p,u,z,ICE,true)
-			_:_burst(h,p,u,z,Color(hit.tint),hit.id=="kiem.main" and detail>0)
+			_:
+				if not styled:_burst(h,p,u,z,Color(hit.tint),false,false)
+	qi.flush()

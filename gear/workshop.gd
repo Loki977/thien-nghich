@@ -210,9 +210,9 @@ func blueprint(g,t,slot):
 	var base=Vector2i.ZERO
 	if t==9:
 		for it in k.bag:
-			if it.x==kind and it.y%10==6 and it.y/2000==15 and k.level_of(it.y) in range(71,81):
+			if it.x==kind and it.y%10==6 and it.y%40000/2000==15 and k.level_of(it.y) in range(71,81):
 				base=it
-				out.y+=it.y/1000*1000
+				out.y+=it.y%40000/1000*1000
 				break
 	if t==9 and not base.y:out.y+=30000
 	var fee=maxi(20*t,k.sale_price(out)-k.sale_price(base)+5*t)
@@ -224,9 +224,10 @@ func forge(g,t,slot,outputs=[]):
 	var b=blueprint(g,t,slot)
 	if t==9 and not b.base.y:return "Cần phôi phẩm 6 cấp 71–80 +15 trong túi"
 	if not enough(b.cost) or g.coins<b.fee:return "Thiếu nguyên liệu hoặc xu"
-	if not k.fits(b.out) and not (b.base.y and k.count(b.base)==1):return "Túi đã đầy"
+	if k.bag.size()>=k.rules.items.slots and not (b.base.y and k.count(b.base)==1):return "Túi đã đầy"
 	if b.base.y:k.take(b.base)
-	k.add(b.out)
+	b.out=k.new_item(b.out,4+t)
+	k.receive(b.out)
 	pay(b.cost)
 	g.coins-=b.fee
 	var name=g.gear.treasury.item_name(g,b.out)

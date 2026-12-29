@@ -83,8 +83,11 @@ func run():
 		g.move_player(.033)
 	check(h.market.service==22 and g.panel=="bag","path to shop")
 	var before=g.coins
+	g.boutique.shop.update(g)
+	var wallet=g.boutique.shop.state(g)
+	var balance=wallet.locked_gold
 	h.market.run(h,"buy0")
-	check(g.coins==before-8,"buy at shop")
+	check(g.coins==before and wallet.locked_gold==balance-1,"buy at shop")
 	g.menu("")
 	g.cultivation.gather=5
 	t.refine(g,"gather")
@@ -116,19 +119,26 @@ func run():
 		g.hp=g.maxhp()
 		c.act(g,"advance")
 		check(g.trial.active,"trial %d"%r)
+		if r==5:check(g.trial.protection<=.95 and g.hunts.get("trial_mercy_5")==1,"retry protection")
 		while g.trial.active:g.trial.tick(.1)
-		check(c.realm==r+1 and c.step==1,"advance %d"%r)
+		check(c.realm==r+1 and c.step==1 and not g.hunts.has("trial_mercy_5"),"advance %d"%r)
 	c.step=c.limit()
 	check(c.realm==14 and not c.maximum() and c.foundation==0 and c.limit()==4,"Nhân Tiên opens the next path")
 	check_wilds()
 	g.change_zone(1)
 	var size=g.foes.size()
-	check(size==g.z.camps.reduce(func(n,camp):return n+camp[3],0)+1,"exact camp population and one guardian")
+	var camps=g.z.camps.reduce(func(n,camp):return n+camp[3],0)
+	check(size==camps and g.boss_remaining()>0,"camp population, reentry keeps cooldown")
+	g.hunts.boss_due["1"]=int(Time.get_unix_time_from_system())-1
+	g.tick_foes(.016)
+	check(g.foes.size()==camps+1 and g.guardian!=null and g.guardian.boss.species==g.Zones.MOUNTAIN,"fresh first form on expiry")
+	g.tick_foes(.016)
+	check(g.foes.size()==camps+1,"no duplicate guardian")
 	var enemy=g.foes[0]
 	g.defeat(enemy)
 	g.clock+=12.1
 	g.tick_foes(.016)
-	check(g.foes.size()==size,"respawn")
+	check(g.foes.size()==camps+1,"respawn")
 	g.xp=33
 	g.hp=1
 	g.iframe=0.
@@ -162,6 +172,7 @@ func check_wilds():
 	g.p=g.secret_pos
 	g.interact()
 	check(g.secret_pos==Vector2.ZERO,"secret claimed")
+	var opened=g.gear.kit.opened
 	var first=g.guardian.boss
 	check(first.species==g.Zones.MOUNTAIN and not g.z.path(g.p,first.p).is_empty(),"mountain guardian")
 	for n in 60:g.tick_foes(.04)
@@ -176,6 +187,7 @@ func check_wilds():
 	check(g.guardian.boss.species==g.Zones.TWIN,"second form")
 	g.defeat(g.guardian.boss)
 	check(g.boss_clear and g.marks==marks+1 and g.z.valid(g.loot_center),"clear reward")
+	check(g.gear.kit.opened==opened+1 and g.boss_remaining()>0,"one chest per kill")
 	g.p=g.loot_center
 	g.field_loot.tick(3.)
 	g.interact()

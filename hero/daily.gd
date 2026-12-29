@@ -10,7 +10,15 @@ var mail_page=0
 var mail_note=""
 const PAGES=["overview","day","tasks","sect","bounty","boss","quiz","event","bonds","errand","runs","exp"]
 const MILESTONES=[7,14,21,30]
+const MODES=[
+	{"name":"Thường","realm":5,"life":1.,"attack":1.,"exp":12,"coins":300},
+	{"name":"Khó","realm":8,"life":1.25,"attack":1.12,"exp":15,"coins":450},
+	{"name":"Ác mộng","realm":11,"life":1.55,"attack":1.24,"exp":18,"coins":600},
+	{"name":"Địa ngục","realm":14,"life":1.9,"attack":1.4,"exp":24,"coins":900}
+]
+var difficulty=0
 const RUNS={
+	"coins":{"life":.9,"attack":1.7,"name":"Kim Tiền Trận","level":16,"limit":2,"waves":4,"seconds":180,"goal":"Săn Tiền Tinh và Kim Tiền Vương chạy quanh trận.","items":{"coins":300}},
 	"cave":{"life":1.45,"attack":2.75,"name":"Linh Thạch Động","level":16,"limit":2,"waves":3,"seconds":180,"goal":"Hạ 3 đợt quái và mở rương sau mỗi đợt.","items":{"stones":4}},
 	"forge":{"life":1.65,"attack":2.85,"name":"Luyện Khí Phường","level":18,"limit":2,"waves":3,"seconds":240,"goal":"Diệt Khoáng Thú. Phá giáp Thợ Rèn để gây sát thương ×3.","items":{"forge":2,"ore":3}},
 	"scroll":{"life":2.0,"attack":3.65,"name":"Tàng Kinh Các","level":22,"limit":2,"waves":2,"seconds":180,"goal":"Hạ thủ vệ và bấm ấn theo thứ tự hiện trên màn hình.","items":{"pages":1,"dust":2,"gather":1}},
@@ -18,6 +26,33 @@ const RUNS={
 	"pet":{"life":1.55,"attack":3.65,"name":"Thú Cốc","level":28,"limit":1,"waves":4,"seconds":240,"goal":"Hạ 4 đợt yêu thú, mỗi đợt có 2 tinh anh.","items":{"shards":3,"cores":5,"feed":1}}
 }
 var selected="cave"
+
+func requirement(g,i):
+	return g.cultivation.data.realms[MODES[i].realm-1].name_vi
+
+func locked(g):
+	return g.cultivation.realm<MODES[difficulty].realm
+
+func cost():
+	return 0 if selected=="coins" else COST
+
+# Existing clears and garden records count for normal difficulty only.
+func record_key(key):
+	return key if difficulty==0 else "%s_%d"%[key,difficulty]
+
+func rewards(key,plants=5):
+	var items=RUNS[key].items.duplicate()
+	match key:
+		"coins":items.coins=MODES[difficulty].coins
+		"cave":items.stones+=difficulty
+		"forge":items.forge+=difficulty
+		"scroll":items.dust+=difficulty
+		"pet":items.shards+=difficulty
+		"garden":
+			items.flowers=2*plants+ceili(plants*difficulty*.5)
+			items.seeds=2 if plants>=4 else 1
+			if plants<3:items.erase("gather")
+	return items
 
 func state(g,now=int(Time.get_unix_time_from_system())):
 	if not g.hunts.has("daily"):
@@ -215,27 +250,25 @@ func reason(g,d):
 	var spec=RUNS[selected]
 	if g.lv<spec.level:return "Mở ở cấp %d"%spec.level
 	if not g.access_zone(1) or g.cultivation.realm<5:return "Cần mở Đồng Kim Diệp"
+	if locked(g):return "Cần đạt "+requirement(g,difficulty)
 	if g.z.field_id not in g.Zones.SAFE_AREAS:return "Hãy về khu an toàn trước"
 	if g.warp>=0 or g.warp_t>0 or g.hp<=0 or g.casting() or g.trial.active or g.law.locked():return "Chưa thể vào lúc này"
 	if d.used.get(selected,0)>=spec.limit:return "Đã hết lượt hôm nay"
-	if d.energy<COST:return "Không đủ thể lực phó bản"
+	if d.energy<cost():return "Không đủ thể lực phó bản"
 	return ""
 
 func best_plants(d):
 	# Saves from the timed version stored the number of surviving beds as time.
-	return int(d.get("best_plants",clampi(ceili(d.stars.get("garden",0.)/60.),0,5)))
+	return int(d.get(record_key("best_plants"),clampi(ceili(d.stars.get(record_key("garden"),0.)/60.),0,5)))
 
 func complete(d,key,left,plants,g,sweep=false):
-	var spec=RUNS[key]
-	var items=spec.items.duplicate()
 	if key=="garden":
 		if plants<=0:return {}
-		d.best_plants=maxi(plants,best_plants(d))
-		items.flowers=2*plants
-		items.seeds=2 if plants>=4 else 1
-		if plants<3:items.erase("gather")
-	d.stars[key]=maxf(left,d.stars.get(key,0.))
-	g.gear.treasury.workshop.parcel(g,d,key,items)
+		d[record_key("best_plants")]=maxi(plants,best_plants(d))
+	var items=rewards(key,plants)
+	var record=record_key(key)
+	d.stars[record]=maxf(left,d.stars.get(record,0.))
+	if key!="coins":g.gear.treasury.workshop.parcel(g,d,key,items)
 	if not sweep:grant(g,items)
 	return items
 
@@ -243,11 +276,12 @@ func enter(g,sweep):
 	var d=state(g)
 	var why=reason(g,d)
 	if why:return why
-	if sweep and not d.stars.has(selected):return "Cần đạt 3 sao trước"
+	var record=record_key(selected)
+	if sweep and not d.stars.has(record):return "Cần đạt 3 sao ở độ khó này"
 	var before=d.duplicate(true)
 	d.used[selected]=int(d.used.get(selected,0))+1
-	d.energy-=COST
-	var items=complete(d,selected,d.stars[selected],best_plants(d),g,true) if sweep else {}
+	d.energy-=cost()
+	var items=complete(d,selected,d.stars[record],best_plants(d),g,true) if sweep else {}
 	if not commit(g,d,before,items):return "Lưu thất bại · Chưa trừ lượt"
 	if sweep:return "Đã quét · Đã nhận thưởng"
 	return ""

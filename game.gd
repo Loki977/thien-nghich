@@ -294,15 +294,20 @@ func load_state():
 	cultivation.restore(data.get("cultivation",{}),int(Time.get_unix_time_from_system())-int(data.saved))
 	initiation=int(data.get("initiation",4 if stage>0 else (3 if cultivation.realm>1 else 0)))
 	law.restore(data.get("law",{}))
-	boutique.shop.update(self)
+	boutique.shop.prepare_inventory(self)
 	gear.restore(data.get("loadout",{}))
+	if hunts.has("gift_realm_10"):
+		var harvest=clampi(int((Time.get_unix_time_from_system()-data.saved)/60.),0,480)
+		cultivation.stones+=harvest
+		if harvest:receive_item("Linh Thạch · Động phủ",harvest)
+	boutique.shop.update(self)
 	schools.restore(data.get("weapon_school",{}),Time.get_unix_time_from_system()-data.saved)
 	season.restore(self,data.get("season",{}))
 	if data.has("season"):
 		var pct=45 if estate.state.sanctum>=5 else (35 if estate.state.sanctum>0 else 25)
 		season.offline_gain=season.training(self,cultivation.offline_exp_seconds,pct)
 	pet.restore(data.get("familiar",{}),Time.get_unix_time_from_system()-data.saved)
-	schools.matrix.restore(data.get("weapon_matrix",{}),Time.get_unix_time_from_system()-data.saved)
+	points+=schools.matrix.restore(data.get("weapon_matrix",{}),Time.get_unix_time_from_system()-data.saved)
 	if schools.matrix.read_only:say("Không thể lưu đè hồ sơ này. Hãy kiểm tra phiên bản dữ liệu.")
 	music.muted=data.get("muted",false)
 	apply_settings()
@@ -483,7 +488,7 @@ func change_zone(zone):
 	z=Zones.new()
 	lava_seconds=0.
 	revived_until=0.
-	z.setup(11 if rift.active else zone,prev)
+	z.setup(rift.terrain() if rift.active else zone,prev)
 	if rift.active:rift.prepare(z)
 	z.gaze=herbalist.intensity(zone)
 	mounted=false
@@ -584,8 +589,19 @@ func prepare_emissary():
 			emissary=preload("res://hero/emissary.gd").new(self,e)
 			break
 
+# The timer belongs to the whole encounter. Intermediate lives and story duels
+# have their own state machines and never set a field deadline.
+const BOSS_SECONDS={1:180,2:240,6:300,7:360,8:420,14:600}
+
+func boss_remaining():
+	var area=z.field_id
+	if rift.active or customizer.sandbox or area not in BOSS_SECONDS:return 0
+	if (area==1 and story.kind()=="boss" and story.count<1) or (area==2 and story.kind()=="raid" and not story.emissary_defeated):return 0
+	var due=int(hunts.get("boss_due",{}).get(str(area),0))
+	return maxi(0,ceili(due-Time.get_unix_time_from_system())) if due else 0
+
 func spawn_boss():
-	if rift.active:return
+	if rift.active or boss_remaining()>0:return
 	if z.forest and not boss_spawned and boss_unlocked(z.field_id):
 		boss_spawned=true
 		add_foe(6,Zones.Kiep.SITE*z.s)
@@ -1626,6 +1642,9 @@ func _input(event):
 		return
 	if panel=="bag" and stage!=1 and event is InputEventMouseButton and event.button_index==1:
 		if ui.pack.pointer(make_input_local(event).position,event.pressed):return
+	if event is InputEventMouseMotion and schools.viewing(self):
+		ui.school_view.cursor=make_input_local(event).position
+		ui.queue_redraw()
 	if event is InputEventMouseMotion and panel=="map" and ui.atlas.open:
 		ui.atlas.cursor=make_input_local(event).position
 	if event is InputEventMouseButton and event.pressed:
@@ -1955,7 +1974,8 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		if not echo and hit_amount>0. and e.stun<=0. and e.get("broken",0.)<=0. and roll_evasion(e.get("evasion",0.),e.p,154.+radius if e.k==6 else 97.,e.a,stats.accuracy):
 			if result!=null:result.special="evaded"
 			continue
-		herbalist.combat_until=clock+5.
+		enter_combat()
+		if hit_amount>0. and not echo:release_field()
 		var offense=stats
 		if skill_data.get("matrix_crit",0.)>0.:
 			offense=stats.duplicate()
@@ -1968,11 +1988,12 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 		if skill_data.get("matrix_pierce",0.)>0.:
 			penetration=minf(preload("res://gear/progress.gd").LIMITS.penetration,penetration+skill_data.matrix_pierce)
 		var defense=e.defense*maxf(0.,1.-penetration)*(.8 if boutique.shop.state(self).buffs.has("pierce") else 1.)
+		var mark=schools.matrix.casts.tag(e)
+		if mark.get("seal_def",0.)>clock and e.get("broken",0.)<=0.:defense*=1.-mark.reduction
 		var factor=combat_scale(gear.journey.total,e.rating,lv,e.level,cultivation.realm,e.realm,defense,e.resist)
 		factor*=1.-e.get("damage_reduction",0.)
 		if e.k==6 and e.species!=6 and in_domain(e):factor*=.85
 		if e.get("broken",0.)<=0.:
-			var mark=schools.matrix.casts.tag(e)
 			var exposed=.3 if e.get("exposed_until",0.)>clock else 0.
 			if mark.get("expose",0.)>clock:exposed=maxf(exposed,mark.bonus)
 			factor*=1.+exposed
@@ -2053,7 +2074,7 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 func kill_xp(e):return season.kill(self,e)
 
 func defeat(e):
-	if e not in foes or not access_zone(z.field_id if e.has("kiep") else z.id):return
+	if e not in foes or (not rift.active and not access_zone(z.field_id if e.has("kiep") else z.id)):return
 	if e.has("kiep"):
 		e.pack.alert=false
 		e.kiep.die(clock)
@@ -2137,9 +2158,12 @@ func finish_boss(at,enemy={}):
 		receive_item("Linh Thạch",8)
 		cultivation.energy+=480
 	boss_clear=true
+	if z.field_id in BOSS_SECONDS and not customizer.sandbox and not rift.active:
+		if not hunts.has("boss_due"):hunts.boss_due={}
+		hunts.boss_due[str(z.field_id)]=ceili(Time.get_unix_time_from_system())+BOSS_SECONDS[z.field_id]
 	season.active_left=0.
 	music.score.cue("win")
-	var prizes=gear.treasury.boss_prizes(self) if not enemy.has("kiep") and enemy.get("stock_loot",true) else []
+	var prizes=[]
 	marks+=1
 	ore+=3
 	coins+=70
@@ -2161,10 +2185,28 @@ func speed_stat():
 func defense_power():
 	return gear.stats.def*schools.matrix.bone_factor(self)*(1+gear.strength if gear.potion==22 else 1)
 
+var spirit_spent=false
+var field_spent=false
+
+func enter_combat():
+	if clock>=herbalist.combat_until:
+		spirit_spent=false
+		field_spent=false
+	herbalist.combat_until=clock+5.
+
+func release_field():
+	if field_spent or not hunts.has("gift_realm_12"):return
+	field_spent=true
+	for target in foes:
+		if target.k==6 or target.hp<=0 or target.get("elite",false):continue
+		if Rect2(0,0,1440,810).has_point(scene.pin(target.p)-cam):
+			target.stun=maxf(target.stun,1.5)
+			burst(target.p,9,"bc91ff",65.)
+
 func hurt(n,source=null):
 	if panel=="death":return
 	if iframe>0 or warp>=0 or (z.id==5 and not z.forest): return
-	herbalist.combat_until=clock+5.
+	enter_combat()
 	schools.matrix.safe_time=0.
 	interrupt_recall("Bị đánh trúng · Hồi thành gián đoạn")
 	mounted=false
@@ -2202,6 +2244,13 @@ func hurt(n,source=null):
 
 func check_player_death():
 	if hp<=0:
+		if hunts.has("gift_realm_8") and not spirit_spent and clock<herbalist.combat_until:
+			spirit_spent=true
+			hp=maxf(1.,maxhp()*.3)
+			iframe=2.
+			effect("pillar",p,1.07,"8dffdf",Vector2.ZERO,98)
+			say("Nguyên Anh hộ thể · Hồi 30% sinh lực")
+			return
 		if gear.treasury.workshop.revive(self):return
 		if incarnation.active():incarnation.finish(self)
 		if lair and lair.has("kiep") and (lair.kiep.raining() or lair.kiep.sweeping() or chain_scene()):
@@ -2393,7 +2442,13 @@ func patrol_velocity(e,dt):
 
 func tick_foes(dt,elapsed=0.):
 	cry_timer-=dt
-	if not boss_spawned and z.id in [1,2,6,7,8]:spawn_boss()
+	if not rift.active and z.field_id in BOSS_SECONDS:
+		if boss_clear and boss_remaining()==0 and not customizer.sandbox:
+			boss_spawned=false
+			boss_clear=false
+			estate.raid=false
+			lair=null
+		if not boss_spawned:spawn_boss()
 	var leader=rift.smith if rift.active else lair
 	for pack in packs:
 		if leader and leader.hp>0 and is_same(pack,leader.pack):
@@ -2447,6 +2502,7 @@ func tick_foes(dt,elapsed=0.):
 		var cell=Vector2i((e.p/96.).floor())
 		if not cells.has(cell):cells[cell]=[]
 		cells[cell].append(e)
+	var aura=schools.matrix.casts.pressure(self)
 	for e in nearby:
 		if e.has("kiep"):
 			# Keep long attacks on active gameplay time even when
@@ -2456,7 +2512,7 @@ func tick_foes(dt,elapsed=0.):
 			if panel=="death":return
 			continue
 		if e.species in [Zones.MOUNTAIN,Zones.TWIN]:continue
-		e.wait-=dt
+		e.wait-=dt*schools.matrix.casts.attack_rate(self,e,aura) if aura else dt
 		e.stun-=dt
 		var a=e.a
 		var boss=e.k==6
@@ -2539,6 +2595,7 @@ func tick_foes(dt,elapsed=0.):
 						move+=j.p.direction_to(e.p)*minf(175.,(96.-sqrt(gap))*3.5)
 		if e.get("chill_until",0.)>clock:move*=.55
 		elif e.get("school_slow",0.)>clock:move*=.75
+		if schools.matrix.selected=="tran_ky" and schools.matrix.casts.events:move*=schools.matrix.casts.trap_rate(self,e)
 		e.velocity=e.velocity.lerp(move,1.-exp(-dt*13.))
 		if e.wind>0. or e.stun>0. or e.get("school_root",0.)>clock or (binding!=null and binding.get("root",0.)>clock):e.velocity=Vector2.ZERO
 		var next=e.p+e.velocity*dt
@@ -2949,6 +3006,7 @@ func apply_settings():
 	if scene.region and z.settlement():scene.region.village.meadow.apply()
 	if scene.region and scene.region.grove:scene.region.grove.set_detail(int(settings.detail))
 	music.mix=settings
+	schools.matrix.casts.sfx.sync(music)
 	music.score.adjust(music.muted,settings.music,settings.effects)
 	if DisplayServer.get_name()!="headless" and (not test or OS.get_cmdline_user_args().has("estate")):
 		var win=get_window()

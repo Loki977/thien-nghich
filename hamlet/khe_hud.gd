@@ -8,9 +8,6 @@ const RIM=K.LINE
 const TEXT=K.TEXT
 const ACTION=K.GOLD
 const HINT=K.SPD
-const TOOLS=[
-	["boutique","Cửa hàng"],["artifacts","Pháp khí"],["bag","Túi đồ"],
-	["tree","Kỹ năng"],["pause","Tùy chọn"]]
 
 static func text(h,x,y,s,size=15,tint=TEXT,align=0):
 	h.tx(x,y+1,s,size+2,tint,align)
@@ -47,8 +44,8 @@ static func face(h,at,r,pet=false):
 	h.draw_circle(at+Vector2(0,3),r+4,Color("180e1199"),true,-1,true)
 	h.draw_circle(at,r+2,K.DEEP,true,-1,true)
 	h.draw_arc(at,r+1,0,TAU,96,K.BRASS,2,true)
-	h.draw_circle(at,r-6,Color("483947" if pet else "665347"),true,-1,true)
-	K.glow(h,Rect2(at-Vector2.ONE*(r-5),Vector2.ONE*(2*r-10)),Color("d2b0f677" if pet else "f7e2b855"))
+	h.draw_circle(at,r-6,Color("303030" if pet else "665347"),true,-1,true)
+	K.glow(h,Rect2(at-Vector2.ONE*(r-5),Vector2.ONE*(2*r-10)),Color("dedede77" if pet else "f7e2b855"))
 	var sheet
 	var mid=Vector2(.5,.53)
 	var half=Vector2(.53,.53)
@@ -59,9 +56,9 @@ static func face(h,at,r,pet=false):
 			mid=crop.get_center()/sheet.get_size()
 			half=crop.size*.5/sheet.get_size()
 		else:
-			sheet=preload("res://hero/kitten.gd").BODY
-			mid=Vector2(.31,.162)
-			half=Vector2(.178,.174)
+			sheet=preload("res://hero/kitten.gd").art("head")
+			mid=Vector2(.5,.5)
+			half=Vector2(.55,.55)
 	elif g.incarnation.active():
 		sheet=preload("res://art/kiep_chu/puppet.gd").BODY
 		mid=Vector2(221,99)/sheet.get_size()
@@ -85,6 +82,13 @@ static func profile(h,compact=false):
 	var hot=not compact and h.add(r,"character")
 	tray(h,r,.94,hot)
 	face(h,Vector2(119,111),61)
+	if g.hunts.has("gift_lv_40"):
+		var tint=[Color("ff9160"),Color("63ecff"),Color("ffda72")][clampi(int(g.hunts.get("guardian_seal",0)),0,2)]
+		for j in 8:
+			var a=j*PI*.25
+			h.draw_arc(Vector2(119,111),65,a+.06,a+.725,14,tint,2.3,true)
+			h.diamond(119+65*cos(a),111+65*sin(a),4,tint)
+		g.titles.spark(h,Vector2(119,111)+Vector2.from_angle(g.clock)*65,6,tint)
 	var lv="Cấp %d"%g.lv
 	var name_width=243-h.bold.get_string_size(lv,0,-1,22).x
 	if h.serif.get_string_size(g.hero_name(),0,-1,23).x>name_width:
@@ -152,19 +156,16 @@ static func status(h):
 		K.box(h,Rect2(36,y,397,37),K.DEEP,K.LINE)
 		K.text(h,Vector2(234,y+18),g.gear.NAMES[g.gear.potion]+"  %d s"%ceili(g.gear.potion_time),18,K.GOOD,h.bold,1,376)
 	h.hud_at()
-	var actions=[["cultivation","Tu luyện",false],["meditate","Thu công" if g.hero.meditating else "Thiền",g.hero.meditating]]
+	var actions=[["group:cultivation","Tu luyện",false],["boutique","Cửa hàng",false]]
+	if g.rift.active:actions.remove_at(0)
+	if g.hero.meditating:actions.append(["meditate","Thu công",true])
 	if g.stage>=8:actions.append(["mount","Xuống" if g.mounted else "Cưỡi",g.mounted])
-	if g.cultivation.realm>=5:actions.append(["home","Gia viên",false])
 	for i in actions.size():
 		var a=actions[i]
-		tile(h,Rect2(22+72*i,735,70,56),a[0],a[1],a[2],i==0 and g.gear.breakthrough_notice())
+		tile(h,Rect2(22+72*i,735,70,56),a[0],a[1],a[2],a[0]=="group:cultivation" and g.gear.breakthrough_notice())
 
 static func navigation(h):
 	var g=h.g
-	for i in TOOLS.size():
-		var a=TOOLS[i]
-		var alert=g.gear.menu_notice(i)
-		tile(h,Rect2(1060+72*i,17,70,56),a[0],a[1],false,alert)
 	h.hud_at(Vector2(40,4))
 	h.compass.paint(h,false)
 	h.hud_at()
@@ -196,7 +197,16 @@ static func quest(h,heading,q,compact=false):
 	var y=340 if compact else 370
 	if not g.pet.owned():y=212
 	if not compact and g.gear.potion_time>0:y+=46
-	h.hud_at(Vector2.ZERO,SCALE)
+	if not compact:
+		h.hud_at(Vector2.ZERO,SCALE)
+		var tab=Rect2(36,y,217,44)
+		var focus=h.add(tab,"group:journal")
+		K.box(h,tab,K.LIT if focus else K.BASE,K.BRASS,9)
+		K.glyph(h,"scroll",Vector2(61,y+22),25,ACTION,3.5)
+		K.text(h,Vector2(91,y+22),"Nhiệm vụ",22,ACTION,h.bold)
+		K.glyph(h,"right",Vector2(229,y+22),16,ACTION)
+		h.hud_at(Vector2(27,(y+52)*SCALE)-Vector2(36,y)*.66,.66)
+	else:h.hud_at(Vector2.ZERO,SCALE)
 	var frame=Rect2(36,y,402,155)
 	var journal=not compact and h.add(Rect2(41,y+4,60,60),"journal")
 	var hot=not compact and h.add(frame,"guide") and not journal
@@ -285,12 +295,11 @@ static func receipts(h,compact=false):
 static func sheet_hud(h):
 	var g=h.g
 	h.draw_rect(Rect2(0,0,1440,810),Color("24191340"))
+	var plate=h.plate_anchor()
+	var pad=minf(251.,h.player_labels().size.x*.5)
+	plate.x=clampf(plate.x,348.+pad,850.-pad)
+	h.nameplate(plate)
 	h.hud_at(Vector2.ZERO,SCALE)
-	# Keep the two lines between the left cards and the sheet, even at high zoom.
-	var plate=(g.boutique.anchor(g)/SCALE).clamp(Vector2(635,212),Vector2(962,904)).round()
-	K.glow(h,Rect2(plate-Vector2(179,96),Vector2(358,109)),Color("22161487"))
-	floating(h,plate-Vector2(0,61),g.cultivation.title(),20,ACTION,h.bold,354)
-	floating(h,plate-Vector2(0,24),g.hero_name(),30,h.JADE if g.gear.treasury.workshop.effect("glow") else TEXT,h.serif,354)
 	profile(h,true)
 	location(h,756)
 	for i in 6:
@@ -310,9 +319,9 @@ static func sheet_hud(h):
 	receipts(h,true)
 
 static func help(h):
-	var hot=h.add(Rect2(1266,751,158,43),"khe_help")
-	h.box(1266,751,158,43,.97,ACTION if hot else RIM,RAISED if hot else SURFACE)
-	text(h,1345,778,"Trợ giúp   [F1]",16,ACTION,1)
+	var hot=h.add(Rect2(1207,751,127,43),"khe_help")
+	h.box(1207,751,127,43,.97,ACTION if hot else RIM,RAISED if hot else SURFACE)
+	text(h,1270,778,"Trợ giúp [F1]",16,ACTION,1)
 	if hot:
 		h.box(1154,532,270,211,.98,RIM,SURFACE)
 		var rows=[["WASD","Di chuyển"],["E","Tương tác"],[h.g.shortcuts.label("guide"),"Theo nhiệm vụ"],["Cuộn","Thu phóng"],["F2","Đặt lại góc nhìn"],["F4","Ẩn giao diện"],["F10","Ánh sáng & cỏ"]]

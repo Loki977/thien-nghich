@@ -3,7 +3,7 @@ extends RefCounted
 # A private instance of trial terrain. Only the daily ledger and bottles persist.
 const SECONDS=600.
 const WAVES=12
-const POINTS=WAVES*7 # four ordinary targets and one elite worth three
+const Coins=preload("res://hero/rift_coins.gd")
 const RATE=[10,15,20,30]
 const LABEL=["×1","×1,5","×2","×3"]
 var daily=preload("res://hero/daily.gd").new()
@@ -23,6 +23,42 @@ var budget=0
 var origin=0
 var note=""
 
+# Each roster lists the melee types, ranged type and elite in spawn order.
+const ROSTERS={
+	"coins":[11,11,11,11],
+	"cave":[14,17,20,14],
+	"forge":[11,14,16,11],
+	"scroll":[5,10,5,20],
+	"garden":[19,11,17,19],
+	"pet":[12,7,9,15],
+	"":[4,13,8,13]
+}
+
+func wave_size(key):
+	if not key:return 10+2*daily.difficulty
+	return (7 if key=="coins" else 5)+daily.difficulty
+
+func elites(key):
+	if not key:return 2+daily.difficulty/2
+	return 2 if key=="pet" else 1
+
+func target():
+	return WAVES*(wave_size("")+2*elites(""))
+
+# Private copies use the terrain's own roads, water, sky and navigation.
+const GROUNDS={
+	"coins":[11,Vector2(438,193)],
+	"cave":[10,Vector2(449,220)],
+	"forge":[6,Vector2(208,261)],
+	"scroll":[13,Vector2(336,186)],
+	"garden":[9,Vector2(230,205)],
+	"pet":[2,Vector2(368,282)],
+	"":[12,Vector2(260,210)]
+}
+
+func terrain():
+	return GROUNDS[run][0]
+
 func ledger(g):
 	if not g.hunts.has("exp_rift"):g.hunts.exp_rift={"day":"","used":0,"stock":[0,0,0,0]}
 	var d=g.hunts.exp_rift
@@ -36,7 +72,7 @@ func reason(g):
 	if active:return "Đang trong bí cảnh"
 	if g.z.field_id not in g.Zones.SAFE_AREAS:return "Hãy về khu an toàn trước"
 	if g.lv>=g.season.MAX_LEVEL:return "Đã đạt cấp tối đa"
-	if g.cultivation.realm<tier:return "Chưa đạt cảnh giới"
+	if daily.locked(g):return "Cần đạt "+daily.requirement(g,daily.difficulty)
 	if g.lv==g.season.cap(g) and g.xp>=g.need()*3/2:return "EXP đã đầy · Đột phá trước khi vào"
 	var d=ledger(g)
 	if d.used>=2:return "Đã hết lượt hôm nay"
@@ -45,13 +81,11 @@ func reason(g):
 	return ""
 
 func reward(g):
-	# Lock the budget at entry. Reducing difficulty cannot increase income.
-	var gap=maxi(0,mini(g.cultivation.realm,14)-tier)
-	return roundi(g.need()*.12*RATE[bottle]/(10.*(1+gap)))
+	return roundi(g.need()*daily.MODES[daily.difficulty].exp*RATE[bottle]/1000.)
 
 func open(g):
 	if active or g.casting() or g.knocked_down() or g.warp>=0:return
-	tier=clampi(g.cultivation.realm,5,14)
+	daily.difficulty=0
 	bottle=0
 	daily.page="overview"
 	note=""
@@ -68,6 +102,9 @@ func command(g,action):
 	if action in daily.PAGES:
 		daily.page=action
 		return
+	if daily.page in ["runs","exp"] and action in ["mode_0","mode_1","mode_2","mode_3"]:
+		daily.difficulty=int(action.right(1))
+		return
 	if daily.page=="bonds" and action.begins_with("quest_"):
 		var key=action.trim_prefix("quest_")
 		if key in daily.Affinity.CAST and daily.state(g).get("bonds",{}).get(key,{}).get("count",0)>=3:
@@ -81,16 +118,13 @@ func command(g,action):
 		elif action in ["enter","sweep"]:
 			note=daily.enter(g,action=="sweep")
 			if note=="" and action=="enter":
-				tier=g.cultivation.realm
 				bottle=0
 				begin(g,daily.selected)
 		return
 	if daily.page!="exp":
 		note=daily.act(g,action)
 		return
-	if action.begins_with("tier"):
-		tier=clampi(int(action.substr(4)),5,14)
-	elif action.begins_with("rate"):
+	if action.begins_with("rate"):
 		bottle=clampi(int(action.substr(4)),0,3)
 	elif action=="start":
 		note=reason(g)
@@ -107,6 +141,7 @@ func command(g,action):
 
 func begin(g,key):
 	run=key
+	tier=g.cultivation.realm
 	vitality=100
 	seals.clear()
 	left=daily.RUNS[run].seconds if run else SECONDS
@@ -127,7 +162,9 @@ func prepare(z):
 	z.rocks.clear()
 	z.gates.clear()
 	z.portals.clear()
-	z.spawn=Vector2(z.nearest(z.xy(305,187)))*z.STEP
+	z.npcs.clear()
+	z.cache_pos=Vector2.ZERO
+	z.spawn=Vector2(z.nearest(GROUNDS[run][1]*z.s))*z.STEP
 	if run=="garden":
 		garden=z.spawn
 		z.spawn=Vector2(z.nearest(garden+Vector2(0,152)))*z.STEP
@@ -145,25 +182,34 @@ func damage_garden(g,e):
 
 func spawn(g):
 	waves+=1
-	var pack={"center":garden if run=="garden" else g.p,"radius":335.,"alert":true,"count":5}
+	var count=wave_size(run)
+	var pack={"center":garden if run=="garden" else g.p,"radius":410. if not run else 335.,"alert":true,"count":count}
 	g.packs.append(pack)
-	for j in 5:
+	if not run:delay=2.8-.35*daily.difficulty
+	for j in count:
+		var elite=j>=count-elites(run)
+		var ranged=run!="coins" and (j%5==2 or (run=="scroll" and j==0))
+		var species=ROSTERS[run][3 if elite else (2 if ranged else (waves+j)%2)]
 		var at=g.camp_spot(pack,j)
-		g.add_foe(5 if j==2 else 4,at,[4,11,13][(waves+j)%3],pack,j==4 or (run=="pet" and j==3))
+		g.add_foe(5 if ranged else 4,at,species,pack,elite)
+		var foe=g.foes.back()
+		if run=="coins":
+			foe.a.field_variant=Coins.sprite(elite)
+			foe.title="Kim Tiền Vương" if elite else "Tiền Tinh"
+			foe.speed*=1.5
 		if run=="garden" and j in [1,3]:
-			var raider=g.foes.back()
-			raider.crop_target=garden
-			raider.title="Thú phá vườn"
-			raider.wait=2.
-		if g.foes.back().has("smith"):
-			smith=g.foes.back()
+			foe.crop_target=garden
+			foe.title="Thú phá vườn"
+			foe.wait=2.
+		if foe.has("smith"):
+			smith=foe
 			g.packs.append(smith.pack)
-		g.burst(at,7,"8ef5e1",93.)
+		g.burst(at,5,"ffcf50" if run=="coins" else "8ef5e1",93.)
 
 # Apply the instance profile before Đồ Giám snapshots natural stats and applies overrides.
 func scale_wave(e):
-	if not run:return
-	var spec=daily.RUNS[run]
+	var spec=daily.RUNS.get(run,{"life":.8,"attack":.8})
+	var mode=daily.MODES[daily.difficulty]
 	var final_guard=run=="forge" and waves==spec.waves and e.elite
 	if run=="forge":e.title="Thợ Rèn" if final_guard else "Khoáng Thú"
 	if final_guard:
@@ -171,9 +217,9 @@ func scale_wave(e):
 		e.a.scale*=1.32
 		# Separate the last boss from the wave so retreat does not reset the other foes.
 		e.pack={"center":e.p,"radius":410.,"alert":true}
-	e.cap=roundi(e.cap*spec.life*(4.5 if final_guard else 1.))
+	e.cap=roundi(e.cap*spec.life*mode.life*(4.5 if final_guard else 1.))
 	e.hp=e.cap
-	e.damage=roundi(e.damage*spec.attack)
+	e.damage=roundi(e.damage*spec.attack*mode.attack)
 
 func defeated(g,e):
 	if is_same(e,smith):
@@ -186,7 +232,7 @@ func defeated(g,e):
 	g.burst(e.p,13,"f9cd73",126.)
 	if g.foes.is_empty():
 		g.packs.clear()
-		delay=1.6
+		delay=1.6 if run else .38
 		if run=="cave":seals=["chest"]
 		if run=="scroll":
 			seals=["Kim","Mộc","Thủy"]
@@ -205,10 +251,11 @@ func tick(g,elapsed):
 		if waves==daily.RUNS[run].waves and g.foes.is_empty():
 			finish(g,"Hoàn thành")
 			return
-	elif points>=POINTS or left<=0. or g.hp<=0:
-		finish(g,"Hoàn thành" if points>=POINTS else ("Hết giờ" if left<=0. else "Bại trận"))
+	elif points>=target() or left<=0. or g.hp<=0:
+		finish(g,"Hoàn thành" if points>=target() else ("Hết giờ" if left<=0. else "Bại trận"))
 		return
-	if g.foes.is_empty() and g.panel=="":
+	# EXP reinforcements arrive while the last few targets are still alive.
+	if g.panel=="" and (g.foes.is_empty() if run else waves<WAVES and g.foes.size()<=4):
 		delay-=elapsed
 		if delay<=0.:spawn(g)
 
@@ -231,16 +278,15 @@ func finish(g,title):
 		g.change_zone(origin)
 		g.customizer.receive(daily.RUNS[run].name+" · "+note)
 		run=""
-		tier=mini(tier,14)
 		seals.clear()
 		g.menu("exp_rift")
 		return
-	var amount=floori(budget*float(points)/POINTS)
+	var amount=floori(budget*float(points)/target())
 	if amount>0:g.season.gain_xp(g,amount)
 	var credited=g.xp-previous
 	for level in range(before,g.lv):credited+=g.season.need(level)
 	g.change_zone(origin)
-	note="%s · %d/%d điểm · Thực nhận %d EXP"%[title,points,POINTS,credited]
+	note="%s · %d/%d điểm · Thực nhận %d EXP"%[title,points,target(),credited]
 	g.customizer.receive("Linh Cảnh   ·   "+note)
 	g.menu("exp_rift")
 	bottle=0

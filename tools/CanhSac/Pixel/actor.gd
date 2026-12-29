@@ -206,6 +206,8 @@ func paint(p,base=Vector2.ZERO,rider_scale=1.):
 		if behind:School.paint(p,form,grip,tip,view)
 	paint_body(p,base,rider_scale)
 	if custom and not behind:School.paint(p,form,grip,tip,view)
+	elif not custom and form in ["K","T"]:
+		School.Filaments.inlay(p,form,grip,tip,heading(p.model.direction))
 
 func paint_body(p,base,rider_scale):
 	if p.model.song_hanh:

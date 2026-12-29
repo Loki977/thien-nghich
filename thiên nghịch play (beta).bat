@@ -7,7 +7,7 @@ if not exist "%godot%" (
   exit /b 1
 )
 set "need_import="
-for %%i in (gate dais loading ranks rift_atlas affinity_faces kitten white_dragon thien_nghich huyet_ma tu_than divine_arts divine_forms divine_graces quang_duc quang_duc_icon son_ha_do tien_van tung_co_01 dom_dom) do if not exist "%~dp0.godot\imported\%%i.png-*.ctex" set "need_import=1"
+for %%i in (gate dais loading ranks rift_atlas gift_jewels affinity_faces kitten white_dragon thien_nghich huyet_ma tu_than divine_arts divine_forms divine_graces quang_duc quang_duc_icon son_ha_do tien_van tung_co_01 dom_dom) do if not exist "%~dp0.godot\imported\%%i.png-*.ctex" set "need_import=1"
 if not exist "%~dp0.godot\imported\VT323-Regular.ttf-*.fontdata" set "need_import=1"
 if not exist "%~dp0.godot\imported\yao.png-*.ctex" set "need_import=1"
 for %%i in (thien_mon van_menh son_ha chien_tran) do if not exist "%~dp0.godot\imported\%%i.ogg-*.oggvorbisstr" set "need_import=1"

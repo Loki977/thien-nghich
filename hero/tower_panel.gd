@@ -11,6 +11,7 @@ const RIM=K.LINE
 const INK=K.BASE
 const TABS=["tower","sweep","sockets","milestones"]
 var view=preload("res://hero/tower_view.gd").new()
+var gifts=preload("res://hero/path_gifts.gd").new()
 var tab="tower"
 var floor_id=1
 var jewels=preload("res://hero/socket_panel.gd").new()
@@ -36,6 +37,7 @@ func select_tab(g,key):
 		g.menu("sockets")
 		return
 	tab=key
+	if tab=="milestones":gifts.open(g)
 	note=""
 
 func act(g,cmd):
@@ -48,7 +50,10 @@ func act(g,cmd):
 		return
 	var key=cmd.get_slice("/",0)
 	var n=int(cmd.get_slice("/",1))
-	if tab=="tower":
+	if tab=="milestones":
+		if cmd=="features":tab="features"
+		else:gifts.act(g,key,n)
+	elif tab=="tower":
 		match key:
 			"floor":floor_id=clampi(n,1,t.LAST)
 			"next":floor_id=mini(t.LAST,t.state(g).cleared+1)
@@ -62,8 +67,11 @@ func draw(h):
 	h.draw_rect(Rect2(0,0,1440,810),K.SHADE)
 	h.ink.landscape(h,Rect2(74,45,1292,720))
 	h.draw_rect(Rect2(84,54,1272,75),Color(K.LIT,.38))
-	h.tx(116,95,"Trấn Yêu Tháp",31,GOLD,0,h.serif)
-	h.tx(118,119,"Cấp %d   ·   %d/99"%[g.lv,t.state(g).cleared],16,JADE)
+	if tab=="milestones":
+		gifts.draw(h)
+		return
+	h.tx(116,95,"Trấn Yêu Tháp",29,GOLD,0,h.serif)
+	h.fit(118,119,"Cấp %d   ·   %d/99"%[g.lv,t.state(g).cleared],262,16,JADE)
 	h.button(394,70,164,"Hoạt động","rift_open",g.rift.daily.notice(g))
 	for i in TABS.size():
 		h.button(567+i*164,70,157,["Vượt ải","Càn quét","Khảm ngọc","Trưởng thành"][i],"tower_"+TABS[i],tab==TABS[i])
@@ -71,7 +79,7 @@ func draw(h):
 	match tab:
 		"tower":draw_tower(h)
 		"sweep":draw_sweep(h)
-		"milestones":milestones(h)
+		"features":milestones(h)
 
 func milestones(h):
 	var g=h.g

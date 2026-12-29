@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Filaments=preload("res://hero/weapon_filaments.gd")
 const Aura=preload("res://tools/CanhSac/Pixel/Astral/aura.gd")
 const Spirit=preload("res://shock/spirit_ink.gd")
 const INK=Color("161427")
@@ -120,47 +121,74 @@ static func paint(p:Variant,form:String,hand:Vector2,tip:Vector2,d:int)->void:
 	var axis:Vector2=Vector2(side*(.55+.45*absf(dir.x)),dir.y*.49)
 	var pulse:float=.72+sin(t*4.)*.16
 	match form:
+		"fan":
+			var rot:float=side*(.32+attack*(1.42 if m.action!=&"rise" else -.75)+dir.y*.33)
+			var spread:float=.48+.45*attack if m.action!=&"thrust" else .48-.29*attack
+			var q:=hand+Vector2.UP.rotated(rot)*14.
+			Filaments.wake(p,form,hand,q+Vector2.UP.rotated(rot)*19.,attack,side,t)
+			Spirit.paint(p,"vermillion" if attack>.1 else "frost",q,Vector2(62.*spread,53.),rot)
+			Aura.star(p,hand,3.,Color("ffcb70"),pulse)
+		"seal":
+			var q:=hand+Vector2(side*9.,-17.-attack*12.+sin(t*3.)*3.)
+			Filaments.wake(p,form,hand,q,attack,side,t)
+			Aura.light(p,q,24.,Color("67ff98"),pulse*.58)
+			Spirit.paint(p,"stamp",q,Vector2.ONE*(35.+attack*6.),.09*side*sin(t*2.))
+		"banner":
+			var rot:float=side*(.18+attack*1.17+.07*sin(t*3.)+dir.y*.21)
+			var q:=hand+Vector2(side*17.,-16.).rotated(rot)
+			Filaments.wake(p,form,hand,hand+Vector2.UP.rotated(rot)*52.,attack,side,t)
+			Spirit.paint(p,"standard",q,Vector2(side*(63.+5.*sin(t*6.)),80.),rot)
+			Aura.star(p,hand+Vector2.UP.rotated(rot)*49.,3.,Color("e3b9ff"),pulse)
 		"whisk":
 			var sweep:float=attack*(1.16 if m.action!=&"rise" else -.68)
 			var rot:float=side*(.43+sweep+.09*sin(t*2.5)+dir.y*.42)
 			var shaft:=Vector2.UP.rotated(rot)
-			var ring:=hand+shaft*25.
-			Spirit.paint(p,"wand",hand+shaft*11.,Vector2(10.,33.),rot)
+			var ring:=hand+shaft*27.
+			Filaments.wake(p,form,hand,ring+shaft*12.,attack,side,t)
+			Spirit.paint(p,"wand",hand+shaft*11.,Vector2(11.,36.),rot)
 			var trail:float=side*(.47+.21*sin(t*3.)-.43*attack*cos(PI*u))
 			for i in 2:
 				var lag:float=trail+side*i*(.13+.35*attack)
-				Spirit.paint(p,"tuft",ring+Vector2.DOWN.rotated(-lag)*19.,Vector2(side*21.,40.+5.*i),-lag,.92-i*.48)
+				Spirit.paint(p,"tuft",ring+Vector2.DOWN.rotated(-lag)*19.,Vector2(side*23.,45.+5.*i),-lag,.92-i*.48)
 			Aura.star(p,ring,4.1,Color("dfbaff"),pulse)
 		"jade_sword":
 			if m.action==&"thrust" and m.swing>0. and not p.portrait:return
 			var q:=hand+Vector2(-side*(31.+attack*7.),-18.+sin(t*2.9)*3.-9.*attack)
-			Aura.light(p,q,22.,Color("6fe3e1"),pulse*.48)
-			Spirit.paint(p,"jade",q,Vector2(22.,57.),side*(-.29+.13*sin(t*2.)-.27*attack))
+			Filaments.wake(p,form,hand,q+Vector2.UP*23.,attack,-side,t)
+			Aura.light(p,q,24.,Color("6fe3e1"),pulse*.55)
+			Spirit.paint(p,"jade",q,Vector2(24.,64.),side*(-.29+.13*sin(t*2.)-.27*attack))
 		"saber_guard":
 			var thrust:float=attack if m.action==&"thrust" else 0.
 			var swing:float=attack*(1. if m.action==&"cut" else -.43)
 			var edge:Vector2=Vector2(side*cos(-.98+swing*1.46),sin(-.98+swing*1.46)+dir.y*.38).normalized()
 			var grip:Vector2=hand+edge*18.
-			Spirit.paint(p,"saber",grip,Vector2(side*41.,51.),edge.angle()+PI*.5)
+			Filaments.wake(p,form,hand,grip+edge*26.,attack,side,t)
+			Spirit.paint(p,"saber",grip,Vector2(side*44.,56.),edge.angle()+PI*.5)
 			var shield:Vector2=hand+Vector2(-side*(16.-thrust*12.),4.-thrust*5.)+dir*thrust*10.
-			Spirit.paint(p,"buckler",shield,Vector2(27.-absf(dir.x)*5.,35.)*(1.+thrust*.19),side*(.13-.27*attack))
+			Spirit.paint(p,"buckler",shield,Vector2(30.-absf(dir.x)*5.,38.)*(1.+thrust*.19),side*(.13-.27*attack))
 			Aura.star(p,shield+Vector2.UP*3.,2.7+thrust*4.,Color("ffe79d"),pulse)
 		"bell":
 			var float_at:Vector2=hand+Vector2(side*(17.+5.*attack),-16.+cos(t*3.2)*2.5-attack*8.)
-			Aura.light(p,float_at,24.,Color("ffb74f"),pulse*.46)
-			Spirit.paint(p,"bell",float_at,Vector2.ONE*(36.+6.*attack),.13*sin(t*3.)+side*attack*.42)
+			Filaments.wake(p,form,hand,float_at,attack,side,t)
+			Aura.light(p,float_at,27.,Color("ffb74f"),pulse*.46)
+			Spirit.paint(p,"bell",float_at,Vector2.ONE*(40.+7.*attack),.13*sin(t*3.)+side*attack*.42)
 			Aura.star(p,float_at+Vector2.DOWN*13.,3.1,Color("fff2af"),pulse)
 		"daggers":
 			var forward=axis.normalized()
 			var swing=attack*(1. if m.action==&"rise" else -1.)
 			var offhand=hand+Vector2(-side*(17.-swing*6.),5.-9.*swing)
-			dagger(p,offhand,(-forward).rotated(side*(.82+swing)),.86)
-			dagger(p,hand,forward.rotated(side*(-.55+swing)),1.)
+			var back=(-forward).rotated(side*(.82+swing))
+			var front=forward.rotated(side*(-.55+swing))
+			Filaments.wake(p,form,offhand,offhand+back*26.,attack,-side,t)
+			Filaments.wake(p,form,hand,hand+front*30.,attack,side,t)
+			dagger(p,offhand,back,.98)
+			dagger(p,hand,front,1.14)
 		"hammer":
 			var windup=-1.16-.28*sin(t*1.8)
 			if m.swing>0.:windup=lerpf(-1.98,.64,smoothstep(.12,.56,u))-1.8*smoothstep(.63,1.,u)
 			var strike=Vector2(side*cos(windup),sin(windup)+dir.y*.36).normalized()
-			hammer(p,hand+strike*26.,strike,1.+.18*attack,1.)
+			Filaments.wake(p,form,hand,hand+strike*35.,attack,side,t)
+			hammer(p,hand+strike*29.,strike,1.13+.19*attack,1.)
 		"B","K","T":
 			var blade:Vector2=tip-hand
 			if blade.length()<1.:blade=Vector2(axis.x,.16+.26*dir.y)*62.
@@ -172,6 +200,7 @@ static func paint(p:Variant,form:String,hand:Vector2,tip:Vector2,d:int)->void:
 			Aura.light(p,apex,10.,color,.29*pulse)
 			Aura.silk(p,hand-blade.normalized()*length*.15,PI*.55,13.,1.17,t*6.,Color("be1a32"),Color("ffcf63"))
 		"ice_bow":
+			Filaments.wake(p,form,hand,hand+axis.normalized()*33.,attack,side,t)
 			ice_bow(p,hand,axis,side,m.bow_draw if m.swing>0. else 0.)
 		"C":
 			# Draw the string from the limb tips to the nock until release.
@@ -287,7 +316,7 @@ static func ice_bow(p:CanvasItem,hand:Vector2,axis:Vector2,side:float,draw:float
 	p.draw_set_transform(hand,angle,Vector2(side,1.))
 	var nock=Vector2(-10.-draw*21.,0.)
 	for sign_y in [-1.,1.]:
-		var bend=Vector2(-10.-draw*7.,sign_y*(34.-draw*4.))
+		var bend=Vector2(-10.-draw*7.,sign_y*(37.-draw*4.))
 		p.draw_line(bend,nock,Color("c7f7ff"),1.15,true)
 		var limb=PackedVector2Array([Vector2(0.,sign_y*3.),Vector2(3.,sign_y*10.),
 			Vector2(0.,sign_y*18.),bend+Vector2(-3.,-7.*sign_y),bend])
@@ -298,6 +327,7 @@ static func ice_bow(p:CanvasItem,hand:Vector2,axis:Vector2,side:float,draw:float
 			var d=Vector2(8.-i,sign_y*(11.-i))
 			p.draw_polygon([base,base+d*.5+Vector2(3,0),base+d,base+d*.5-Vector2(2,0)],
 				[Color("2872ce"),Color("82e7ff"),Color.WHITE,Color("538eff")])
+		Filaments.feather(p,bend,Vector2(0.,-sign_y),sign_y,12.,Color("2c99eb"),Color("d2a7ff"))
 		p.draw_circle(limb[1],2.6,Color("5bd9ff"),true,-1.,true)
 		p.draw_circle(limb[1],1.4,Color.WHITE,true,-1.,true)
 	if draw>0.:

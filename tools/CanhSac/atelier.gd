@@ -20,6 +20,8 @@ var picked=0
 var socket=0
 var shield=0.
 var shield_end=0.
+var apparition=0
+var summoned_at=-10.
 var nova=0
 var nova_next=0.
 var nova_at
@@ -291,6 +293,9 @@ func invoke(g,d):
 		113:
 			g.iframe=maxf(g.iframe,3.*scale)
 			g.hp=minf(g.maxhp(),g.hp+g.maxhp()*.25*scale)
+	if id in [111,112,113]:
+		apparition=id-98
+		summoned_at=g.clock
 	d.cool[key]=now+{107:30,108:45,109:600,111:60,112:90,113:120}[id]
 	g.burst(g.p,24,"ffdb83",152.)
 	g.say(relic_names[id])

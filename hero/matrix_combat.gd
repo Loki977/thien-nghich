@@ -2,12 +2,16 @@ extends RefCounted
 
 const PLANE=preload("res://foe_rules.gd").PLANE
 const FORMS={"kiem":"K","cung":"C","thuong":"T","song_chuy":"daggers","chuy":"hammer","dao_khien":"saber_guard","chuong":"bell",
-	"phat_tran":"whisk","phi_kiem":"jade_sword"}
+	"phat_tran":"whisk","phi_kiem":"jade_sword","quat":"fan","bao_an":"seal","tran_ky":"banner"}
 const READY=["kiem.main","kiem.ult","kiem.passive","cung.main","cung.rain","cung.ult","cung.passive",
 	"thuong.main","thuong.ult","thuong.passive","song_chuy.main","song_chuy.ult","song_chuy.passive",
 	"chuy.main","chuy.ult","chuy.passive","dao_khien.main","dao_khien.ult","dao_khien.passive",
 	"chuong.main","chuong.ult","chuong.passive","phat_tran.main","phat_tran.ult","phat_tran.passive",
-	"phi_kiem.main","phi_kiem.ult","phi_kiem.passive","S1","S2","S3","S4","S5","S6","S7","S8","P1","P2","P3","P4","P7","P8","P9","P10"]
+	"phi_kiem.main","phi_kiem.ult","phi_kiem.passive","quat.main","quat.ult","quat.passive",
+	"bao_an.main","bao_an.ult","bao_an.passive","tran_ky.main","tran_ky.ult","tran_ky.passive",
+	"S1","S2","S3","S4","S5","S6","S7","S8","P1","P2","P3","P4","P5","P6","P7","P8","P9","P10"]
+const Fields=preload("res://hero/matrix_fields.gd")
+var events=[]
 var defense=preload("res://hero/matrix_defense.gd").new()
 var breath=0
 var breath_left=0.
@@ -18,7 +22,7 @@ var extras=[]
 var stacks=0
 var buff_left=0.
 var buff_bonus=0.
-var last_sound=-1.
+var sfx=preload("res://shock/skill_audio.gd").new()
 
 func implemented(id):
 	return id in READY
@@ -37,7 +41,7 @@ func reset_effects():
 	stone_left=0.
 	buff_left=0.
 	buff_bonus=0.
-	last_sound=-1.
+	sfx.clear()
 
 func eligible(g,e):
 	if not g.schools.valid(g,e) or e.get("rebirth_until",0.)>g.clock:return false
@@ -62,8 +66,11 @@ func has_passive(g,m,id):
 	return (id==m.forms[m.selected].passive or id in b.passives) and implemented(id) and m.requirements(g,m.selected,id).is_empty()
 
 func basic(g,m):
-	var form=FORMS[m.selected]
 	var combo=(g.combo+1)%3 if g.combo_t>0. else 1
+	return basic_spec(g,m,m.selected,combo)
+
+func basic_spec(g,m,code,combo):
+	var form=FORMS[code]
 	var style=g.schools.BASIC.get(form)
 	var timing=.31
 	var power=[]
@@ -90,6 +97,18 @@ func basic(g,m):
 		style=["fan",r,r,110.,4]
 		timing=.36
 		power=[88.,98.,148.]
+	elif form=="fan":
+		style=["fan",[182.,130.,154.][combo], [182.,130.,154.][combo],110.,4]
+		timing=.34
+		power=[88.,98.,143.]
+	elif form=="seal":
+		style=["ground",310.,70. if combo==0 else 49.,0.,3]
+		timing=.42
+		power=[110.,115.,168.]
+	elif form=="banner":
+		style=["shot",370.,22.,0.,2 if combo==0 else 1]
+		timing=.36
+		power=[91.,99.,148.]
 	elif form=="jade_sword":
 		style=["line",305. if combo==0 else 264.,26.,0.,3]
 		timing=.36
@@ -100,9 +119,9 @@ func basic(g,m):
 	var wait=timing/(1.+g.gear.stats.tempo)*g.gear.cooldown_factor()
 	var release=(.16 if form=="jade_sword" else .42)*wait
 	return {"target":style[0],"reach":style[1],"radius":style[2],"limit":style[4],"combo":combo,
-		"damage":power[(combo+2)%3]*.01,"tint":m.forms[m.selected].tint,
+		"damage":power[(combo+2)%3]*.01,"tint":m.forms[code].tint,
 		"release":release,"pulses":[release],"weights":[1.],"lock":wait,"flight":style[1]/1220.,
-		"visual_end":wait if form=="jade_sword" else release+(style[1]/1220.+.12 if form=="C" else .3)}
+		"visual_end":wait if form=="jade_sword" else release+(style[1]/1220.+.12 if style[0]=="shot" else .3)}
 
 func capture(g,m,e):
 	var a=e.spec
@@ -122,7 +141,14 @@ func capture(g,m,e):
 		e.dragon=m.spec("thuong.passive")
 		e.pierced={}
 	if has_passive(g,m,"song_chuy.passive"):e.wound=m.spec("song_chuy.passive")
-	if g.schools.recent<=0. and has_passive(g,m,"P2"):stone_left=.5
+	if has_passive(g,m,"P5"):e.lightning=m.spec("P5")
+	if has_passive(g,m,"P6"):e.fire=m.spec("P6")
+	if e.id=="quat.main":e.flame=m.spec("P6",m.MAX_RANK)
+	if has_passive(g,m,"quat.passive"):e.spread=m.spec("quat.passive").reach
+	if has_passive(g,m,"tran_ky.passive"):e.eye=m.spec("tran_ky.passive").bonus_pct*.01
+	if g.schools.recent<=0. and has_passive(g,m,"P2"):
+		stone_left=.5
+		sfx.passive(g,"P2")
 
 func tag(e):
 	return marks.get(e.a.get_instance_id(),{}) if marks and is_instance_valid(e.a) else {}
@@ -142,7 +168,7 @@ func forget(foe):
 
 func mark(g,foe,kind,duration,bonus=0.):
 	if not eligible(g,foe) or (foe.has("kiep") and foe.kiep.raining()):return
-	if kind!="expose":
+	if kind not in ["expose","seal_def"]:
 		if foe.k==6 or foe.has("story_id"):return
 		duration*=(.5 if foe.elite else 1.)*g.BossRules.control_scale(foe)
 		if kind in ["ice","launch","stun"]:
@@ -155,12 +181,14 @@ func mark(g,foe,kind,duration,bonus=0.):
 	state.end=maxf(state.end,state[kind])
 	if kind=="launch":state.duration=duration
 	if kind=="expose":state.bonus=bonus
+	if kind=="seal_def":state.reduction=bonus
 
 func add_flash(id,pos,dir,life=.28,tint=""):
 	impacts.append({"id":id,"at":pos,"dir":dir,"age":0.,"life":life,"tint":tint})
 
 func bleed(g,foe,cast):
 	if not eligible(g,foe):return
+	sfx.passive(g,"song_chuy.passive",foe.p)
 	var key=foe.a.get_instance_id()
 	var state=marks.get_or_add(key,{"foe":foe,"end":0.})
 	var wound=state.get_or_add("bleed",{"next":g.clock+.5,"hits":0})
@@ -177,6 +205,64 @@ func tick_bleed(g,state):
 		if result.get("confirmed",false) and result.special=="":wound.hits+=1
 	if g.clock+.00001>=wound.until:state.erase("bleed")
 
+func ignite(g,foe,amount,hold,spread=0.):
+	if not eligible(g,foe):return
+	var state=marks.get_or_add(foe.a.get_instance_id(),{"foe":foe,"end":0.})
+	if not state.has("burn"):
+		state.burn={"next":g.clock+1.,"jump":g.clock+.3,"range":spread,"amount":amount}
+		sfx.passive(g,"P6",foe.p)
+	var fire=state.burn
+	fire.amount=maxf(fire.amount,amount)
+	fire.hold=hold
+	fire.until=g.clock+hold
+	state.end=maxf(state.end,fire.until)
+
+func neighbour(g,at,reach,skip,burning):
+	for foe in g.schools.ordered(g,at,reach):
+		if g.schools.dist(at,foe.p)>reach or not eligible(g,foe):continue
+		if skip.has(foe.a.get_instance_id()) or (burning and tag(foe).has("burn")):continue
+		if g.z.can_walk(at,foe.p):return foe
+	return null
+
+func tick_fire(g,state):
+	var fire=state.burn
+	var foe=state.foe
+	if fire.range>0. and fire.jump<=minf(g.clock,fire.until)+.00001 and eligible(g,foe):
+		var next=neighbour(g,foe.p,fire.range,{},true)
+		fire.range=0.
+		if next!=null:
+			ignite(g,next,fire.amount,fire.hold)
+			add_flash("quat.passive",next.p,next.p-foe.p,.31)
+			sfx.passive(g,"quat.passive",next.p)
+	while fire.next<=minf(g.clock,fire.until)+.00001 and eligible(g,foe):
+		fire.next+=1.
+		g.arts.hit(foe,fire.amount,-2,{"school":true,"echo":true,"sparks":0,"no_push":true,"tint":"ff692d"})
+	if g.clock+.00001>=fire.until:state.erase("burn")
+
+func chain_step(g,e):
+	while not e.stop and e.age+.00001>=.08*(e.hits+1):
+		var foe=e.target
+		if not eligible(g,foe) or not g.z.can_walk(e.origin,foe.p):return true
+		if e.hits>0 and g.schools.dist(e.origin,foe.p)>e.spec.reach:return true
+		var pos=foe.p
+		var before=e.hits
+		contact(g,e,0,foe,e.source*e.spec.damage)
+		if e.hits==before or e.hits>=3:return true
+		e.origin=pos
+		e.target=neighbour(g,pos,e.spec.reach,e.seen[0],false)
+		if e.target==null:return true
+	return e.stop
+
+func elemental_hit(g,e,foe):
+	if e.has("flame"):ignite(g,foe,e.base*e.flame.damage,e.flame.hold,e.get("spread",0.))
+	if not e.has("lightning") and not e.has("fire"):return
+	if e.get("rolled",false):return
+	e.rolled=true
+	if e.has("lightning") and randf()*100.<e.lightning.chance_pct:
+		queue_extra(g,"P5",e,foe,e.lightning,e.base)
+	if e.has("fire") and not e.has("flame") and randf()*100.<e.fire.chance_pct:
+		ignite(g,foe,e.base*e.fire.damage,e.fire.hold,e.get("spread",0.))
+
 func update_effects(g,dt):
 	buff_left=maxf(0.,buff_left-dt)
 	stone_left=maxf(0.,stone_left-dt)
@@ -187,16 +273,19 @@ func update_effects(g,dt):
 		if state==null:continue
 		if state.has("knock") and eligible(g,state.foe):defense.move_knock(g,state)
 		if state.has("bleed"):tick_bleed(g,state)
+		if state.has("burn"):tick_fire(g,state)
 		if state.has("ice") and state.ice<=g.clock:
 			state.erase("ice")
-			if eligible(g,state.foe):g.music.weapon_fx.play(g.music,"ice",-16.,true)
+			if eligible(g,state.foe) and sfx.ready(g,"thaw",.12):sfx.layer(g,"break",-16.,state.foe.p,1.14)
 		if state.end<=g.clock or not eligible(g,state.foe):marks.erase(key)
 	for hit in impacts.duplicate():
 		hit.age+=dt
 		if hit.age>=hit.life:impacts.erase(hit)
 	for e in extras.duplicate():
 		e.age+=dt
-		if e.id=="chuong.passive":
+		if e.id=="P5":
+			if chain_step(g,e):extras.erase(e)
+		elif e.id=="chuong.passive":
 			sweep(g,e,0,e.age)
 			if e.age>=e.spec.flight:extras.erase(e)
 		elif e.id=="parry":
@@ -234,43 +323,46 @@ func contact(g,e,i,foe,amount):
 	if gravity:amount*=1.+e.gravity
 	if direct and e.has("dragon"):amount*=1.+breath*e.dragon.bonus_pct*.01
 	if direct and foe.k==6:amount*=1.+e.boss_bonus
+	if direct and e.has("eye"):
+		var late=e.age-e.spec.pulses[i] if e.id=="tran_ky.ult" else 0.
+		if Fields.eye(events,g.p,late):amount*=1.+e.eye
 	if direct and e.range_bonus>0.:
 		amount*=1.+e.range_bonus*clampf(g.schools.dist(e.origin,pos)/e.spec.reach,0.,1.)
 	var result={}
 	var spec={"school":true,"steady":true,"no_push":true,"element_foley":true,"sparks":0,
-		"echo":e.id in ["parry","chuong.passive"],
-		"continuous":e.id in ["cung.ult","cung.rain","kiem.ult","thuong.ult","song_chuy.ult","song_chuy.main","thuong.main","phi_kiem.ult","phi_kiem.main","phat_tran.ult"],
+		"echo":e.id in ["parry","chuong.passive","P5"],
+		"continuous":e.id in ["cung.ult","cung.rain","kiem.ult","thuong.ult","song_chuy.ult","song_chuy.main","thuong.main","phi_kiem.ult","phi_kiem.main","phat_tran.ult","tran_ky.ult","quat.ult","quat.main"],
 		"forced_crit":e.id=="song_chuy.main","matrix_drain":e.get("drain",0.),
 		"matrix_pierce":e.spec.pierce_pct*.01 if e.id=="thuong.ult" and i==8 else 0.,
 		"tint":e.spec.tint,"result":result,"matrix_crit":e.get("crit",0.)}
 	g.arts.hit(foe,amount,-2,spec)
 	if not result.get("confirmed",false) or result.special!="":return result
 	e.hits+=1
-	add_flash("return" if e.id=="parry" else e.id,pos,e.dir,.28,e.spec.tint)
-	if g.clock-last_sound>=.065:
-		var sound="sword_hit" if e.id.begins_with("kiem") else "flesh"
-		if e.id=="cung.main" or frozen:sound="ice"
-		if e.id=="cung.ult":sound="fire"
-		if e.id.begins_with("thuong."):sound="metal"
-		if e.id.begins_with("chuy."):sound="stone"
-		if e.id.begins_with("song_chuy."):sound="sword_hit"
-		if e.id.begins_with("chuong."):sound="chime_edge"
-		if e.id.begins_with("phat_tran."):sound="wind"
-		if e.id.begins_with("phi_kiem."):sound="sword_hit"
-		if e.id.begins_with("dao_khien.") or e.id=="parry":sound="metal"
-		g.music.weapon_fx.play(g.music,sound,-11.,e.id.ends_with(".ult"))
-		last_sound=g.clock
+	add_flash("return" if e.id=="parry" else e.id,pos,pos-e.origin if e.id=="P5" else e.dir,.28,e.spec.tint)
+	if e.id!="cung.main":sfx.contact(g,e,i,pos)
 	if not direct:return result
-	if gravity:e.gravity_hits=e.get("gravity_hits",0)+1
+	if e.range_bonus>0. and not e.has("eye_flash") and g.schools.dist(e.origin,pos)>e.spec.reach*.58:
+		e.eye_flash=true
+		add_flash("cung.passive",pos,e.dir,.4)
+		sfx.passive(g,"cung.passive",pos)
+	elemental_hit(g,e,foe)
+	if e.id=="bao_an.ult":mark(g,foe,"seal_def",e.spec.hold,clampf(e.spec.bonus_pct*.01,0.,1.))
+	if gravity:
+		e.gravity_hits=e.get("gravity_hits",0)+1
+		sfx.passive(g,"chuy.passive",pos)
 	if foe.k==6 and e.boss_bonus>0. and not e.has("boss_mark"):
 		e.boss_mark=true
 		add_flash("P9",pos,e.dir,.55)
-	if result.get("drained",false):add_flash("P3",pos,e.dir,.34)
+		sfx.passive(g,"P9",pos)
+	if result.get("drained",false):
+		add_flash("P3",pos,e.dir,.34)
+		sfx.passive(g,"P3")
 	if result.critical and e.has("wound"):bleed(g,foe,e)
 	if e.has("dragon") and e.spec.target in ["line","dash"] and not e.pierced.has(key):
 		e.pierced[key]=true
 		breath=mini(int(e.dragon.max_stacks),breath+1)
 		breath_left=e.dragon.hold
+		sfx.passive(g,"thuong.passive")
 	if e.id=="chuong.ult":
 		var crossing=maxf(0.,g.schools.dist(e.origin,pos)-foe.get("body_radius",0.))*e.spec.flight/e.spec.radius
 		defense.push(g,foe,e.origin,e.spec.push,maxf(0.,e.age-e.spec.pulses[i]-crossing))
@@ -302,8 +394,12 @@ func contact(g,e,i,foe,amount):
 	if e.id in ["chuy.main","chuy.ult"] and i==0:
 		g.hitstop=maxf(g.hitstop,.2 if e.id=="chuy.ult" else .1)
 		g.shake=maxf(g.shake,8. if e.id=="chuy.ult" else 5.)
-	if frozen:add_flash("P4",pos,e.dir,.25)
-	if result.critical and e.crit>0.:add_flash("P1",g.p,e.dir,.2)
+	if frozen:
+		add_flash("P4",pos,e.dir,.25)
+		sfx.passive(g,"P4",pos)
+	if result.critical and e.crit>0.:
+		add_flash("P1",g.p,e.dir,.2)
+		sfx.passive(g,"P1")
 	if e.id=="kiem.main" and i==2:
 		mark(g,foe,"launch",e.spec.hold)
 		g.hitstop=maxf(g.hitstop,.08)
@@ -315,6 +411,7 @@ func contact(g,e,i,foe,amount):
 		if i==8:g.hitstop=maxf(g.hitstop,.1)
 	elif e.id=="cung.main":
 		mark(g,foe,"ice",maxf(.01,e.spec.hold-minf(e.spec.flight,e.age-e.spec.release)))
+		sfx.contact(g,e,i,pos,tag(foe).get("ice",0.)>g.clock)
 		g.hitstop=maxf(g.hitstop,.08)
 	if e.counted.has(i):return result
 	e.counted[i]=true
@@ -323,7 +420,7 @@ func contact(g,e,i,foe,amount):
 		stacks+=1
 		if stacks>=5:
 			stacks=0
-			g.music.weapon_fx.play(g.music,"chime_edge",-11.)
+			sfx.passive(g,"kiem.passive")
 			var wave=m.spec("kiem.passive")
 			wave.release=.3
 			wave.flight=.36
@@ -375,6 +472,7 @@ func dummy(g,e,reach):
 	var v=(g.board.location("wood")-e.origin)/PLANE
 	if v.length()<=reach and (e.spec.get("combo",-1)==0 and e.id=="kiem.j" or absf(e.dir.angle_to(v))<.36):
 		g.board.wood.hit(maxi(1,roundi(e.source*e.spec.damage)))
+		sfx.layer(g,"branch",-13.,g.board.location("wood"))
 		e.dummy=false
 
 static func center(e,i):
@@ -445,14 +543,67 @@ func release_cut(g,e):
 	e.share=defense.stored/maxi(1,victims.size())
 	defense.stored=0.
 	defense.remaining=0.
-	g.music.weapon_fx.play(g.music,"sword",-8.,true)
 	for foe in victims:contact(g,e,0,foe,e.source*e.spec.damage+e.share)
+
+func attack_rate(g,foe,aura):
+	if not aura or foe.k==6 or foe.has("story_id") or foe.wind>0.:return 1.
+	if g.schools.dist(g.p,foe.p)>aura.radius:return 1.
+	if g.clock-sfx.aura_at>.8:sfx.passive(g,"bao_an.passive")
+	sfx.aura_at=g.clock
+	return maxf(0.,1.-aura.bonus_pct*.01)
+
+func pressure(g):
+	var m=g.schools.matrix
+	if m.selected=="bao_an" and m.active(g) and g.hp>0 and not g.airborne() and not g.trial.active and not g.chain_scene() and has_passive(g,m,"bao_an.passive"):
+		return m.spec("bao_an.passive")
+	return {}
+
+func trap_rate(g,foe):
+	if foe.k==6 or foe.has("story_id") or not is_instance_valid(foe.a):return 1.
+	for e in events:
+		if e.id!="tran_ky.main" or e.get("retreated",{}).has(foe.a.get_instance_id()):continue
+		if Fields.contains(e,foe.p,e.age) and eligible(g,foe) and g.z.can_walk(e.at,foe.p):
+			return maxf(0.,1.-e.spec.bonus_pct*.01)
+	return 1.
+
+func bind_field(g,e):
+	if e.age<e.spec.pulses[0] or e.age>=e.spec.visual_end:return
+	for foe in g.schools.ordered(g,e.at,e.spec.radius):
+		if not eligible(g,foe) or not Fields.contains(e,foe.p,e.age) or not g.z.can_walk(e.at,foe.p):continue
+		var key=foe.a.get_instance_id()
+		if e.get_or_add("bound",{}).has(key) or e.get("retreated",{}).has(key):continue
+		e.bound[key]=true
+		mark(g,foe,"root",minf(e.spec.hold,e.spec.visual_end-e.age))
+		if tag(foe).get("root",0.)>g.clock and sfx.ready(g,"bind",.23):
+			sfx.layer(g,"rattle",-16.,foe.p,1.18,.25)
+
+func storm(g,e,i):
+	var a=e.spec
+	var final=i==9
+	g.shake=maxf(g.shake,5. if final else 1.3)
+	for foe in g.schools.ordered(g,e.at,a.radius*sqrt(2.)):
+		var cell=Fields.cell(e,foe.p)
+		if cell<0 or (not final and cell!=i) or not g.z.can_walk(e.at,foe.p):continue
+		contact(g,e,i,foe,e.source*a.damage*(.62 if final else .38))
+		if e.seen.get(i,{}).size()>=a.limit:break
 
 func pulse(g,e,i):
 	var a=e.spec
 	match e.id:
+		"tran_ky.ult":
+			storm(g,e,i)
+			return
+		"tran_ky.main":
+			return
+		"quat.main","quat.ult":
+			g.shake=maxf(g.shake,1.6)
+			return
+		"bao_an.j","bao_an.main","bao_an.ult":
+			if e.key=="J":dummy(g,e,a.reach)
+			else:
+				g.hitstop=maxf(g.hitstop,.2 if e.key=="F" else .12)
+				g.shake=maxf(g.shake,8. if e.key=="F" else 5.)
 		"phi_kiem.j":
-			g.music.weapon_fx.play(g.music,"sword",-13.)
 			return
 		"dao_khien.main","chuong.main","S2":
 			defense.start(g,e)
@@ -462,10 +613,8 @@ func pulse(g,e,i):
 			return
 		"chuong.j","chuong.ult":
 			if e.key=="J":
-				g.music.weapon_fx.play(g.music,"temple",-16.,false,[1.58,2.4,2.1][a.combo])
 				dummy(g,e,a.reach)
 			else:
-				g.music.weapon_fx.play(g.music,"temple",-12.+i*2.,true,1.12-i*.09)
 				g.shake=maxf(g.shake,2.+i*1.8)
 			return
 		"S6":
@@ -485,14 +634,12 @@ func pulse(g,e,i):
 			return
 	if a.target in ["shot","dash"]:return
 	if a.target=="line":
-		g.music.weapon_fx.play(g.music,"spear",-13.,i==8)
 		if e.key=="J":dummy(g,e,g.schools.dist(e.origin,e.at))
 		thrust(g,e,i,e.origin,e.at)
 		return
 	if a.target=="target":
 		if eligible(g,e.target) and g.schools.dist(g.p,e.target.p)<=a.get("radius",a.reach)+e.target.get("body_radius",0.) and g.z.can_walk(g.p,e.target.p):
 			e.at=e.target.p
-			g.music.weapon_fx.play(g.music,"sword",-15.,i==6)
 			contact(g,e,i,e.target,e.source*a.damage*a.weights[i])
 		return
 	var r=radius(e,i)
@@ -500,14 +647,7 @@ func pulse(g,e,i):
 	var at=e.origin if fan else center(e,i)
 	var list=g.schools.ordered(g,at,r)
 	if fan:
-		var swing="rock" if e.id=="chuy.j" else ("spear" if e.id=="thuong.j" else "sword")
-		if e.id=="phat_tran.j":swing="wind"
-		g.music.weapon_fx.play(g.music,swing,-12.,i==2 or a.get("combo",-1)==0)
 		dummy(g,e,r)
-	elif e.id=="cung.rain":g.music.weapon_fx.play(g.music,"wind",-14.)
-	elif e.id=="cung.ult":g.music.weapon_fx.play(g.music,"fire",-17.)
-	elif e.id=="kiem.ult":g.music.weapon_fx.play(g.music,"metal",-13.,i==5)
-	elif e.id in ["S4","chuy.main","chuy.ult"]:g.music.weapon_fx.play(g.music,"rock",-9.,i==0)
 	for foe in list:
 		if not eligible(g,foe):continue
 		if fan:
@@ -519,5 +659,5 @@ func pulse(g,e,i):
 		if e.id=="S4":
 			if a.stun_time>0.:mark(g,foe,"stun",a.stun_time)
 			continue
-		contact(g,e,i,foe,e.source*a.damage*a.weights[i])
+		contact(g,e,i,foe,e.source*a.damage*(a.weights[i] if a.has("weights") else 1.))
 		if e.seen.get(i,{}).size()>=a.limit:break

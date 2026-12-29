@@ -39,6 +39,7 @@ func verify(g):
 	await press(g,"rift_open")
 	var r=g.rift
 	var daily=r.daily
+	check("coins" in daily.RUNS,"coin dungeon available")
 	g.lv=9
 	await press(g,"rift_day")
 	r.command(g,"sign")
@@ -138,8 +139,11 @@ func verify(g):
 		await press(g,"rift_enter")
 		check(r.active and r.run==key,"enter "+key+" "+r.note)
 		if not r.active:break
+		if key in ["coins","forge"]:
+			g.scene.refresh(.016)
+			await picture(g,key)
 		for wave in daily.RUNS[key].waves:
-			check(g.foes.size()==5,"wave "+key)
+			check(g.foes.size()==(7 if key=="coins" else 5),"wave "+key)
 			var last=g.foes.back()
 			if key=="forge" and wave==2:
 				check(is_same(last,r.smith) and last.armor==last.max_armor and last.armor>0,"armored smith")
@@ -238,6 +242,11 @@ func verify(g):
 	daily.complete(d,"garden",30.,1,g)
 	check(d.stars.garden==273. and daily.best_plants(d)==5 and g.flowers==before+20 and g.seeds==seeds+5 and g.cultivation.gather==gather+1,"best preserved, actual rewards")
 	await offline_rewards(g)
+	g.music.shutdown()
+	g.scene.river.stop()
+	await create_timer(.26).timeout
+	g.queue_free()
+	await process_frame
 	print("DAILY errors=",errors)
 	quit(1 if errors else 0)
 

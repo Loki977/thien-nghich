@@ -411,6 +411,7 @@ func set_active(on):
 	if on and player.is_empty():
 		var painter=preload("res://hero/van_tri.gd").new()
 		painter.model=w.g.hero
+		painter.matrix_game=w.g
 		painter.separate_ring=true
 		painter.scale=Vector2.ONE*2.
 		var disk=preload("res://tools/CanhSac/Pixel/ground_seal.gd").new()

@@ -1,6 +1,19 @@
 extends RefCounted
 
 const Vm=preload("res://data/vo_mien.gd")
+const ItemRolls=preload("res://gear/item_rolls.gd")
+var rolls=ItemRolls.new()
+var serials=[0,0,0,0,0,0,0,0,0]
+signal acquired(item:Vector2i)
+
+func new_item(it:Vector2i,realm_id=0,variant=false,target_level=0)->Vector2i:
+	return rolls.make(self,it,realm_id,variant,target_level)
+
+func add_new(it:Vector2i,amount=1,realm_id=0)->bool:
+	if not ItemRolls.eligible(it):return receive(it,amount)
+	if amount<=0 or bag.size()+amount>rules.items.slots:return false
+	for n in amount:receive(new_item(it,realm_id))
+	return true
 
 const NAMES = ["BLADE","HOOD","ARMOR","PANTS","BOOTS","CHARM","CHEST","FIRE_SPEAR","COLLAR","HARNESS","TALISMAN","P_HP","P_MP","METAL","WOOD","WATER","FIRE","EARTH","DARK","LIGHT","P_POWER","P_SPEED","P_ARMOR","SUNBLADE","SKYBOOTS","MOONCOLLAR","STAFF","WAND","CROSS","BOW","SPEAR","DART","CANNON","AUR0","AUR1","AUR2","AUR3","AUR4","AUR5","AUR6","AUR7","AUR8","AUR9","AUR10","AUR11","AUR12","AUR13","AUR14","AUR15","AUR16","AUR17","AUR18","AUR19"]
 const ICONS = [4,5,6,7,8,9,10,16,17,18,19]
@@ -82,17 +95,21 @@ func pack(rank: int,lv: int,awake := false) -> int:
 	return rank+10*(clampi(lv,1,relic.max_level)-1)+1000*int(awake)
 
 func level_of(code: int) -> int:
+	if code>=ItemRolls.STRIDE:
+		var info=rolls.rows.get(str(code/ItemRolls.STRIDE))
+		if info!=null and info.level>100:return info.level
 	return 1+(code%1000)/10
 
 func worn(i: int) -> Vector2i:
-	return Vector2i(types[i],pack(gear[i],levels[i],revealed[i])+2000*boost[i] if gear[i] else 0)
+	return Vector2i(types[i],serials[i]*ItemRolls.STRIDE+pack(gear[i],levels[i],revealed[i])+2000*boost[i] if gear[i] else 0)
 
 func set_worn(i: int,item: Vector2i):
 	types[i] = item.x
 	gear[i] = item.y%10
 	levels[i] = level_of(item.y)
 	revealed[i] = item.y%2000>=1000
-	boost[i] = item.y/2000
+	serials[i]=item.y/ItemRolls.STRIDE
+	boost[i] = item.y%ItemRolls.STRIDE/2000
 
 func awaken(i: int) -> bool:
 	if i<0 or i>=gear.size() or gear[i]<relic.hidden_from or revealed[i] or blood<=0:
@@ -182,6 +199,12 @@ func gear_bonus(id: int,grade: int,level: int) -> float:
 	var slot:=base(id)
 	var rate:=1.+float(Vm.premium(slot))*.01 if Vm.piece(id) else 1.
 	return rules.items.bonus[slot]*factor(grade,level)*rate
+
+func item_bonus(item:Vector2i)->float:
+	var info=rolls.row(item)
+	var lv=level_of(item.y)
+	var value=gear_bonus(item.x,item.y%10,lv) if not info else info.bonus*(1.+.012*maxi(0,lv-info.original))
+	return value*journal.multiplier(item.y%ItemRolls.STRIDE/2000)
 
 func sale_price(item: Vector2i) -> int:
 	var quality := item.y%10
@@ -310,9 +333,12 @@ func stats(level := 1,equipped := true) -> Dictionary:
 	for i in gear.size():
 		if i<condition.size() and condition[i]<=0:continue
 		var id := base(types[i])
-		s[rules.items.stats[id]] += gear_bonus(types[i],gear[i],levels[i])*journal.multiplier(boost[i])
+		var item=worn(i)
+		s[rules.items.stats[id]] += item_bonus(item)
 		var el: int = rules.items.protection[id]
 		if i<6:
+			var info=rolls.row(item)
+			if info:el=info.element
 			s.resist[el] += gear[i]*rules.items.resist_per_rank
 	s.resist[7] = roundi((gear[1]+gear[4])*.5*rules.items.resist_per_rank)
 	s.resist[6] = gear[5]*rules.items.resist_per_rank
@@ -331,6 +357,12 @@ func add(item: Vector2i, amount := 1) -> bool:
 	if not bag.has(item):
 		bag.append(item)
 	extra[item] = total-1
+	return true
+
+# Swaps, warehouse moves and loading are not new acquisitions.
+func receive(item:Vector2i,amount:=1)->bool:
+	if not add(item,amount):return false
+	if item.x!=6 and not potion(item.x):acquired.emit(item)
 	return true
 
 func take(item: Vector2i,amount := 1) -> bool:
@@ -370,12 +402,19 @@ func open_many(item: Vector2i,amount: int,j) -> Dictionary:
 			rewards[flask] = rewards.get(flask,0)+1
 		opened += 1
 		shards += 1
+	var issued={}
 	for prize in rewards:
-		if prize.x>=0 and not add(prize,rewards[prize]):
-			j.pending.append([prize.x,prize.y,rewards[prize]])
-	return rewards
+		if ItemRolls.eligible(prize):
+			for n in rewards[prize]:issued[new_item(prize,rolls.chest_realm(level_of(item.y)),true)]=1
+		else:issued[prize]=rewards[prize]
+	for prize in issued:
+		if prize.x>=0 and not receive(prize,issued[prize]):
+			j.pending.append([prize.x,prize.y,issued[prize]])
+	return issued
 
 func wearable(item: Vector2i) -> bool:
+	var info=rolls.row(item)
+	if item.y>=ItemRolls.STRIDE and (not info or info.realm>rolls.realm):return false
 	if (slot_for(item.x)>=6 and not potion(item.x) and not access("pet")) or level_of(item.y)>hero_level or item.x==6 or potion(item.x) or not compatible(item.x) or (slot_for(item.x)==5 and cleared<canopy.pendant):
 		return false
 	var old := worn(slot_for(item.x))
@@ -455,9 +494,15 @@ func forge_fee() -> int:
 	if not code:
 		return 0
 	var price := sale_price(Vector2i(0,code))
+	if level_of(code)==100:price=price/100*forge_level()
 	for i in inputs:
 		price -= sale_price(bag[i])
 	return maxi(0,price)
+
+func forge_level() -> int:
+	var total=0
+	for i in inputs:total+=level_of(bag[i].y)
+	return total/inputs.size()
 
 func forge(j) -> bool:
 	if not access("forge"):
@@ -469,10 +514,11 @@ func forge(j) -> bool:
 	if bag.size()>=rules.items.slots and not parts.any(func(a):return parts.count(a)==count(a)):
 		return false
 	j.coins -= forge_fee()
-	result = loot.upgrade(rules.items.catalog,code-1)
+	var average=forge_level()
+	result = new_item(loot.upgrade(rules.items.catalog,code-1),mini(rolls.realm,ItemRolls.from_level(average)),true,average)
 	for part in parts:
 		take(part)
-	add(result)
+	receive(result)
 	journal.state.forge += 1
 	inputs = [-1,-1,-1]
 	return true
@@ -524,6 +570,8 @@ func change_class(id: int) -> bool:
 	var starter := Vector2i(int(progression.classes[id].starter),0)
 	var replacement := starter
 	for item in bag:
+		var info=rolls.row(item)
+		if info and info.realm>rolls.realm:continue
 		if weapon_class(item.x)==id and level_of(item.y)<=hero_level and factor(item.y%10,level_of(item.y))>factor(replacement.y%10,level_of(replacement.y)):
 			replacement = item
 	var present := replacement.y>0
@@ -561,7 +609,19 @@ func affixes(item: Vector2i) -> Dictionary:
 	var rank := item.y%10
 	var lv := level_of(item.y)
 	var trait_key: String = "penetration" if item.x==7 else TRAITS[slot]
-	var plus := item.y/2000
+	var plus := item.y%ItemRolls.STRIDE/2000
+	var info=rolls.row(item)
+	if info:
+		var gain=journal.multiplier(plus)
+		var lines=info.lines.duplicate()
+		var pool=ItemRolls.secondary(slot)
+		lines[pool]=roundf(info.side*gain)
+		if slot<6:lines["hp_regen" if pool=="hp" else "mp_regen"]=ItemRolls.recovery(slot,info.side)
+		if item.y%2000>=1000:
+			var secret=relic.secret[slot]
+			var amount=secret.value*sqrt(float(rank))*gain
+			lines[secret.key]=lines.get(secret.key,0.)+amount
+		return lines
 	out[trait_key]=rank*.005+plus*.002 if slot==4 else rank*.003+plus*.001
 	var scale: float = factor(rank,lv)*journal.multiplier(item.y/2000)
 	if item.y%2000>=1000:
@@ -645,6 +705,7 @@ func apply_progression(s: Dictionary,equipped := true,tree := true,pet_enabled :
 	s.mana_pct = 0.
 	s.lifesteal = 0.
 	for slot in (gear.size() if equipped else 0):
+		if serials[slot]>0 and ((slot<condition.size() and condition[slot]<=0) or (slot>=6 and (not pet_enabled or pet.count==0))):continue
 		var lines := affixes(worn(slot))
 		if boost[slot]>=5:
 			for line in journal.lines(self,worn(slot)):

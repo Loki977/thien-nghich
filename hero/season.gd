@@ -201,7 +201,7 @@ func gain_xp(g,amount):
 		g.qi=g.maxqi()
 		g.music.play("pick")
 		g.effect("pillar",g.p,1.07,"ffeb96",Vector2.ZERO,98)
-		g.say("Đột phá · Cấp %d"%g.lv)
+		g.say("Đột phá · Cấp %d"%g.lv+("   ·   Phúc lợi → Quà trưởng thành" if g.lv<=70 and g.lv%10==0 else ""))
 	if g.lv==MAX_LEVEL:g.xp=0
 	var credited=g.xp-previous
 	for i in range(level,g.lv):credited+=need(i)

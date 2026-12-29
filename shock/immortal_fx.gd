@@ -11,7 +11,7 @@ var blades_clear=true
 
 # Footprints in screen space, along both blade axes. Keep room for the guard,
 # not the translucent aura. A crossing changes the visible path, never damage.
-func _place(p:Vector2,dir:Vector2,length:float,side:float)->Vector2:
+func _place(p:Vector2,dir:Vector2,length:float,side:float,slots:Array=blade_slots)->Vector2:
 	var half:=length*.395
 	var axis:=dir*half
 	var r:=maxf(5.,length*.15)
@@ -20,7 +20,7 @@ func _place(p:Vector2,dir:Vector2,length:float,side:float)->Vector2:
 	# by the minimum necessary offset before considering a different lane.
 	for attempt in 36:
 		var clear:=true
-		for other in blade_slots:
+		for other in slots:
 			var reach:float=half+r+other[3]
 			if slot.distance_squared_to(other[0])>=reach*reach:continue
 			var gap:float=r+other[2]
@@ -37,9 +37,9 @@ func _place(p:Vector2,dir:Vector2,length:float,side:float)->Vector2:
 			# Degenerate projection, e.g. a designer reducing the radius to 1.
 			# Keep all blades visible even if the normal layout has no gap.
 			blades_clear=false
-			for other in blade_slots:
+			for other in slots:
 				slot.x=maxf(slot.x,other[0].x+other[3]+half+r+1.)
-	blade_slots.append([slot,axis,r,half+r])
+	slots.append([slot,axis,r,half+r])
 	return slot
 
 func _jade_blade(h:CanvasItem,pos:Vector2,d:Vector2,length:float,a:float,t:float)->void:
@@ -71,6 +71,7 @@ func _jade_flights(h:Variant,c:Variant,foot:Vector2,z:float)->void:
 	pt=_place(pt,d,length,1.)
 	var prev:=foot+Vector2(cos(t-.82)*80.,-41.+39.*sin(t-.82)-7.*cos(2.*t-1.64))*z
 	_flow(h,prev,pt,Vector2(cos(t-.4)*7.,sin(t-.4)*6.)*z,5.*z,t,CELADON,.56)
+	qi.paint(h,"phi_kiem.passive",pt-d*length*.39,d,z*.64,t,0.,.68,false,true)
 	_jade_blade(h,pt,d,length,.54+.46*depth,t*4.)
 
 func _pierce(h:Variant,e:Dictionary,foot:Vector2,z:float)->void:
@@ -129,6 +130,7 @@ func _seek(h:Variant,e:Dictionary,foot:Vector2,z:float)->void:
 			var v:=j/12.
 			trail.append(tail.lerp(grip,v)+sweep*(1.-v)*sin(PI*v)+Vector2.DOWN*z*8.*sin(6.*v+t*8.)*(1.-v))
 		_tide(h,trail,(5.+6.*speed)*z,CELADON,.87*a,t*16.+i)
+		qi.paint(h,e.id,grip,d,z*(.41+.25*speed),t+.23*i,0.,a*.81,false,true)
 		if detail>0:_silk(h,trail,1.4*z,IVORY,.63*a)
 		if not spare and absf(t-eta+.27)<.11:
 			Ink.paint(h,"seed",grip,Vector2(39,89)*z,rot,a*(1.-absf(t-eta+.27)/.11),IVORY)
@@ -150,6 +152,7 @@ func _array(h:Variant,e:Dictionary,z:float)->void:
 		if j%6==0 and j<48:tips.append(q)
 	if linked>.01:
 		_tide(h,ring,5.8*z,CELADON,linked,t*4.,true)
+		_seal_turn(h,e.at,r,t,z,qi.palette(e.id),linked)
 		for i in 8:
 			var q:=tips[i]
 			var next:=tips[(i+1)%8]
@@ -303,6 +306,8 @@ func _whisk(h:Variant,e:Dictionary,z:float)->void:
 			var bend:float=(1.-smoothstep(.55,.96,t))*sin(u*TAU-t*6.)*44.+12.*sin(14.*u-t*10.)
 			spine.append(arm.lerp(tip,u)+spread*reach*z*bend*sin(PI*u))
 		_brush(h,spine,z*17.,t*6.,alpha*.97)
+		var life:float=(t-e.spec.release)/(tighten+.43-e.spec.release)
+		qi.paint(h,e.id,tip,spine[-3].direction_to(tip),z*.79,t,life,.93*alpha)
 		for i in (11 if detail>0 else 6):
 			var phase:=i*2.4+t*6.
 			var q:=tip+Vector2.from_angle(phase)*z*(6.+i*1.6)
@@ -400,7 +405,7 @@ func _pet_order(h:Variant,e:Dictionary,z:float)->void:
 	var pet:Variant=h.g.pet
 	var t:float=e.age
 	var a:=smoothstep(0.,.19,t)*(1.-smoothstep(.71,1.,t))
-	var color:=Color("ff8f4c" if pet.dragon else "ceadff")
+	var color:Color=qi.palette("S8",pet.dragon)[2]
 	var p:=_pin(h,pet.p)
 	var r:float=(128. if pet.dragon else 69.)*smoothstep(.0,.6,t)*z
 	_orbit(h,p,Vector2(r,.36*r),t*6.,z,color,a)
@@ -419,6 +424,7 @@ func _spirit_flash(h:Variant,hit:Dictionary,u:float,z:float,p:Vector2)->void:
 	match hit.id:
 		"phat_tran.passive":
 			var bloom:=smoothstep(0.,.52,u)*(1.-smoothstep(.71,1.,u))
+			qi.paint(h,hit.id,p,Vector2.UP,z*1.18,hit.age,u,.98)
 			_light(h,p,57.*z,LOTUS,.63*bloom)
 			for i in 8:
 				var v:=Vector2.from_angle(i*TAU/8.+u*.54)
@@ -433,6 +439,7 @@ func _spirit_flash(h:Variant,hit:Dictionary,u:float,z:float,p:Vector2)->void:
 		"scatter":_ink_drops(h,_pin(h,hit.at)+Vector2.UP*44.*z,hit.dir,u,z,a,10)
 		"P7":
 			var q:=p+Vector2.UP*z*(82.+15.*u)
+			qi.paint(h,"P7",q,Vector2.UP,z,hit.age,u,.86)
 			for i in 3:
 				var rot:=TAU*i/3.+u*4.
 				Ink.paint(h,"lotus",q+Vector2.from_angle(rot)*9.*z,Vector2(9.,18.)*z,rot+.75,a,Color("b69eff"))

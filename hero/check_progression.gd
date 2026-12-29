@@ -112,6 +112,16 @@ func verify(g):
 	g.focus=true
 	g.clock=30.
 	g.initiation=5
+	g.stage=0
+	g.gear.kit.pet.count=0
+	at_level(g,4)
+	check(not g.pet.owned(),"Huyền Nguyệt chưa theo ở cấp 4")
+	at_level(g,5)
+	check(g.pet.owned() and g.gear.kit.pet.count==1,"Tự mở Huyền Nguyệt cấp 5 trước túi gấm")
+	var previous=g.gear.serialize()
+	g.gear.kit.pet.count=0
+	g.gear.restore(previous)
+	check(g.pet.owned() and g.gear.kit.pet.count==1,"Tải lại không mất hoặc nhân đôi linh thú")
 	g.stage=11
 	g.story.dao=0
 	g.story.pos=g.story.index["4.6"]

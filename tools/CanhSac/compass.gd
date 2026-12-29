@@ -83,9 +83,6 @@ func paint(ui,decorated=true):
 	var g=ui.g
 	var zone=g.z
 	var region=g.scene.region
-	for i in (5 if decorated else 0):
-		var alert=g.gear.menu_notice(i)
-		ui.Icons.draw(ui,Vector2(1096+i*72,33),["boutique","artifacts","bag","tree","pause"][i],["Cửa hàng","Pháp khí","Túi đồ","Kỹ năng","Tùy chọn"][i],false,alert)
 	if decorated:
 		ui.box(1210,207,214,27,.91,ui.EDGE,INK)
 		ui.fit(CENTER.x,226,zone.field_name()+("" if g.rift.active else g.shortcuts.hint("map")),204,18,PAPER,1)
@@ -157,12 +154,12 @@ func paint(ui,decorated=true):
 	var side=axis.orthogonal()
 	ui.draw_circle(player,6.,INK)
 	ui.draw_colored_polygon([player+axis*6.,player-axis*4.+side*4.,player-axis*2.,player-axis*4.-side*4.],Color.WHITE)
-	ui.draw_arc(CENTER,R,0,TAU,96,INK,3.,true)
-	ui.draw_arc(CENTER,R+2,0,TAU,96,AQUA if hovered else GOLD,1.6,true)
-	for i in 32:
-		var dir=Vector2.from_angle(i*TAU/32.)
-		ui.draw_line(CENTER+dir*(53. if i%8==0 else 56.),CENTER+dir*58.,GOLD,1.)
+	ui.draw_arc(CENTER+Vector2(0,2),R+3,0,TAU,128,Color("130f18b0"),7.,true)
+	for band in [[5.6,"352318",1.8],[4.4,"d9a566",1.4],[2.6,"644325",2.4],[1.2,"f7d595",1.3],[-.2,"291923",1.6],[-1.8,"110f167a",2.]]:
+		ui.draw_arc(CENTER,R+band[0],0,TAU,128,Color(band[1]),band[2],true)
+	ui.draw_arc(CENTER,R+3.9,3.54,5.05,56,AQUA if hovered else Color("ffedb8"),2.1,true)
+	ui.draw_arc(CENTER,R+2.1,.45,1.91,56,Color("cf9454"),1.4,true)
 	for i in 4:
 		var pt=CENTER+Vector2.UP.rotated(i*PI*.5)*(R-9.)
 		ui.world_text(ui,pt,["B","Đ","N","T"][i],GOLD if i==0 else PAPER,16)
-	if hovered:ui.Icons.glints(ui,CENTER,R+2,AQUA)
+	if hovered:ui.draw_arc(CENTER,R+5,0,TAU,128,Color(AQUA,.65),1.5,true)

@@ -1,6 +1,5 @@
 extends "res://shock/martial_fx.gd"
 
-const Ink=preload("res://shock/spirit_ink.gd")
 const HONEY=Color("ffc04e")
 const MINT=Color("80ffc3")
 
@@ -37,6 +36,24 @@ func _tide(h:CanvasItem,path:PackedVector2Array,w:float,c:Color,a:float,t:float,
 		k[j+4]=Color(c.lightened(.36),.76*b)
 		k[j+5]=Color(c,0.)
 	RenderingServer.canvas_item_add_triangle_array(h.get_canvas_item(),strip_indices(path.size(),6),p,k)
+
+# Only the inscriptions rotate. The edge, flags and damage grid keep their world anchors.
+func _seal_turn(h:Variant,at:Vector2,r:float,t:float,z:float,ramp:Array,a:float)->void:
+	if a<.02:return
+	var n:=8 if detail else 4
+	for j in 2:
+		var turn:=t*(.67 if j==0 else -1.19)+.43*j
+		var radius:=r*(.82 if j==0 else .53)
+		for i in n:
+			var angle:=i*TAU/n+turn
+			var v:=Vector2.from_angle(angle)
+			var p:=_pin(h,at+v*PLANE*radius)
+			var d:Vector2=h.g.scene.screen_vector(v.orthogonal()*PLANE).normalized()
+			var dim:=Vector2(minf(22.,radius*.32),minf(15.,radius*.21))*z
+			var ink:Color=ramp[4 if j else 1]
+			var blink:=.72+.27*sin(angle*3.+t*2.)
+			Ink.paint(h,"seal"+str((i+j)%4),p,dim,d.angle(),blink*a,ink)
+			if i%2==0:qi.glimmer(p,dim*1.39,d.angle(),ramp[2],blink*a*.73,2)
 
 func _orbit(h:CanvasItem,p:Vector2,r:Vector2,t:float,z:float,c:Color,a:float,tilt:float=0.)->void:
 	if a<.02:return
@@ -106,6 +123,7 @@ func _wards(h:Variant,d:Variant,foot:Vector2,z:float)->void:
 	var t:float=h.g.clock
 	var p:=foot+Vector2.UP*39.*z
 	if d.low:
+		qi.paint(h,"dao_khien.passive",p,Vector2.UP,z,t,0.,.67,false,true)
 		var breath:float=.5-.5*cos(t*TAU)
 		Ink.paint(h,"veil",p,Vector2(46,84)*z*(1.+.06*breath),0.,.23+.31*breath,HONEY)
 		_orbit(h,p,Vector2(38.,14.)*z,t*1.62,z*.57,HONEY,.52,-.34)
@@ -113,28 +131,31 @@ func _wards(h:Variant,d:Variant,foot:Vector2,z:float)->void:
 		Ink.paint(h,"wind",at,Vector2.ONE*z*30.,-1.4,.65)
 	if d.shield:
 		var s:Dictionary=d.shield
-		var c:=Color(s.spec.tint)
+		var c:Color=qi.palette(s.id)[2]
+		var rim:=p+Vector2(45.*cos(t*1.47),24.*sin(t*1.47))*z
+		qi.paint(h,s.id,rim,Vector2.UP,z*.58,t,0.,.58*smoothstep(0.,.28,s.left),false,true)
 		var t0:float=s.spec.hold-s.left
 		var a:float=smoothstep(0.,.32,s.left)*(.68+.27*s.hp/s.cap)
 		if s.id=="S2":
 			var r:float=z*(114.+3.*sin(t*3.)+9.*sin(27.*t0)*exp(-8.*t0))
-			Ink.paint(h,"veil",p,Vector2.ONE*r,t*.24,.84*a,c)
-			Ink.paint(h,"foam",p,Vector2.ONE*r,t*.12,.48*a,c.lightened(.39))
+			Ink.paint(h,"veil",p,Vector2.ONE*r,t*.24,.64*a,c)
+			Ink.paint(h,"foam",p,Vector2.ONE*r,t*.12,.39*a,c.lightened(.39))
 			_orbit(h,p,Vector2(.5,.17)*r,t*2.4,z*.65,c,a*.86,sin(t*1.1)*.48)
 			_light(h,p+Vector2(-.26,-.38)*r,z*33.,c,.62*a)
 		else:
-			_temple(h,foot+Vector2.UP*63.*z,(142.+sin(t0*13.)*4.*exp(-t0*2.))*z,t0,a,c,0.)
+			_temple(h,foot+Vector2.UP*63.*z,(142.+sin(t0*13.)*4.*exp(-t0*2.))*z,t0,a*(1.-.48*smoothstep(.05,.26,t0)),c,0.)
 			_orbit(h,foot,Vector2(69,19)*z,t*.96,z,c,a*.7)
 	if d.guard:
 		var gd:Dictionary=d.guard
 		var dir:Vector2=h.g.scene.screen_vector(gd.dir*PLANE).normalized()
 		var age:float=gd.spec.hold-gd.left
-		var c:=Color(gd.spec.tint)
+		var c:Color=qi.palette("dao_khien.main")[2]
 		var a:float=smoothstep(0.,.29,gd.left)
 		var size:float=z*(.35+.65*smoothstep(0.,.15,age)+.09*sin(age*24.)*exp(-age*5.))
 		var at:=p+dir*47.*z
 		var dim:=Vector2(76.+38.*absf(dir.y),123.)*size
 		var roll:float=.14*dir.x
+		qi.paint(h,"dao_khien.main",at,dir,z,t,0.,.54*a,false,true)
 		Ink.paint(h,"veil",at,dim,roll,.4*a,c)
 		Ink.paint(h,"foam",at,dim,roll,.58*a,c.lightened(.34))
 		_light(h,at,dim.y*.53,c,.23*a)
@@ -195,6 +216,7 @@ func _chime(h:Variant,e:Dictionary,z:float)->void:
 			var a:float=smoothstep(-.47,-.14,dt)*(1.-smoothstep(0.,.19,dt))
 			Ink.paint(h,"wind",tip+Vector2(29.*side,-6.)*z,Vector2(side*120.,61.)*z,side*.31,a)
 			Ink.paint(h,"seed",tip,Vector2.ONE*57.*z,0.,a)
+			if dt>=0.:qi.glimmer(tip,Vector2(79,21)*z,.14,qi.palette(e.id)[4],a,1)
 		if t<.8:_orbit(h,p+Vector2.UP*(25.+t*112.)*z,Vector2(98.,18.)*z,t*5.,z,c,bloom)
 	for i in e.pulse:_resound(h,e,i,t-e.spec.pulses[i],z)
 
@@ -288,6 +310,7 @@ func _crescent(h:Variant,e:Dictionary,z:float)->void:
 		flame.append(point-axis*(23.+12.*sin(9.*s+t*6.)+6.*sin(21.*s-t*3.))*z*power)
 	var tip:Vector2=cut[-1]
 	var spin:float=(tip-p).angle()
+	if ult:qi.paint(h,e.id,tip,cut[-4].direction_to(tip),z*(.84+.26*pulse),e.age,t,alpha)
 	_tide(h,cut,34.*z*power,c,alpha,t*8.)
 	_tide(h,flame,9.*z*power,c.lightened(.21),alpha*.85,-t*4.)
 	if t<.66:
@@ -362,15 +385,16 @@ func _ward_hit(h:Variant,hit:Dictionary,u:float,z:float,foot:Vector2)->void:
 		"P10":
 			var age:float=hit.age
 			var flare:float=smoothstep(.2,.34,age)*(1.-smoothstep(.68,1.,age))
+			if age>.22:qi.paint(h,"P10",p,Vector2.UP,z,age,(age-.22)/(hit.life-.22))
 			var lift:float=smoothstep(.22,.8,age)
 			h.draw_rect(Rect2(0,0,1440,810),Color("282339",.28*(1.-lift)))
 			_light(h,p,124.*z,c,flare*.77)
-			Ink.paint(h,"column",Vector2(p.x,foot.y*.5),Vector2(169.*z,foot.y),0.,flare*.68)
+			Ink.paint(h,"column",Vector2(p.x,foot.y*.5),Vector2(153.*z,foot.y),0.,flare*.43)
 			for j in [-1.,1.]:
-				var q:=p+Vector2(j*(46.-43.*lift),23.-41.*lift)*z
-				Ink.paint(h,"wind",q,Vector2(j*88.,156.)*z,j*.4,1.-smoothstep(.6,.92,age))
+				var q:=p+Vector2(j*(54.-17.*lift),23.-41.*lift)*z
+				Ink.paint(h,"wind",q,Vector2(j*76.,145.)*z,j*.4,1.-smoothstep(.48,.84,age))
 				_flow(h,q,Vector2(p.x+j*15.*z,-22.),Vector2(-j*60.*z,0.),z*7.,u*15.,c,flare)
-			Ink.paint(h,"seed",p,Vector2(147,267)*z,0.,flare*.59)
+			Ink.paint(h,"seed",p,Vector2(116,207)*z,0.,flare*.32)
 			for i in (13 if detail>0 else 6):
 				var f:float=fposmod(1.68*age+i*.618,1.)
 				var q:Vector2=p+Vector2((i-(6. if detail>0 else 2.5))*8.+sin(f*9.+i)*7.,47.-360.*f*f)*z

@@ -431,7 +431,7 @@ func verify(g):
 	g.test=false
 	g.rift.command(g,"start")
 	g.test=true
-	check(g.rift.active and g.foes.size()==5 and g.foes[4].elite and d.used==1 and d.stock[2]==0,"start")
+	check(g.rift.active and g.foes.size()==10 and g.foes.filter(func(e):return e.elite).size()==2 and d.used==1 and d.stock[2]==0,"start")
 	g.hunts={}
 	g.test=false
 	g.load_state()
@@ -443,9 +443,9 @@ func verify(g):
 	for i in 3:g._process(.033)
 	await frame(g)
 	for e in g.foes.duplicate():g.defeat(e)
-	check(g.rift.points==7 and g.xp==old and g.fallen.is_empty(),"wave")
+	check(g.rift.points==14 and g.xp==old and g.fallen.is_empty(),"wave")
 	g.rift.tick(g,2.)
-	check(g.foes.size()==5 and g.rift.waves==2,"respawn")
+	check(g.foes.size()==10 and g.rift.waves==2,"respawn")
 	g.rift.tick(g,600.)
 	check(g.xp-old==floori(g.rift.budget/12.) and g.z.field_id==0 and visited==g.discovered,"partial reward")
 	g.rift.command(g,"start")

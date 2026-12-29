@@ -114,7 +114,7 @@ func verify(g):
 		check(root.size==res,"viewport")
 		for b in g.ui.layers.hitboxes(g.ui.buttons):
 			if not Rect2(0,0,1440,810).encloses(b[0]):check(false,"outside "+b[1])
-		for id in ["bag","journal","map","khe_help","cultivation","character","artifacts","tree","boutique","pause"]:
+		for id in ["group:bag","group:journal","map","khe_help","group:cultivation","character","group:activities","group:tree","boutique","pause"]:
 			press(g,id)
 			check(g.panel==("pause" if id=="khe_help" else id),"press %s %d"%[id,res.x])
 			if id=="character" and g.panel=="character":
@@ -342,9 +342,17 @@ func benchmark(g):
 			print("VK FPS detail ",detail," mode ",mode," avg %.1f p95 %.1f ms max %.1f at "%[samples.size()*1000000./(prev-start),samples[int(samples.size()*.95)],worst],where," end ",g.p/g.z.s," lift ",g.hero.lift," frames ",samples.size()," visible ",g.ui.layers.strips[1].visible)
 			check(g.p.distance_to(g.z.xy(648,220))<28.,"route")
 			if detail==2:await shot(g,["walk","low","high","cloud"][mode])
+		var begin=Time.get_ticks_usec()
+		var times=[]
+		var last=begin
 		key(g,KEY_SPACE)
 		for i in 32:
 			g._process(.02)
-			await process_frame
-		check(not g.airborne() and g.z.valid(g.p),"landing")
+			await RenderingServer.frame_post_draw
+			var now=Time.get_ticks_usec()
+			times.append(.001*(now-last))
+			last=now
+		times.sort()
+		print("VK FPS detail ",detail," landing avg %.1f p95 %.1f ms"%[times.size()*1000000./(last-begin),times[30]])
+		check(not g.airborne() and g.z.valid(g.p) and g.ui.layers.strips[1].visible,"landing")
 		if detail==2:await shot(g,"land")

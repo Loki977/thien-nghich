@@ -35,7 +35,7 @@ static func nursery(shop,h,a,d):
 		h.box(x,y,228,202,1.,GOLD if picked else K.LINE,K.LIT if picked else K.CARD)
 		if i>=d.space:
 			shop.label(h,x+114,y+92,"Chưa mở",18,SOFT,190)
-			shop.label(h,x+114,y+124,"Thú Viên · 60 Ngọc",15,GOLD,190)
+			shop.label(h,x+114,y+124,"Mở tại Thú Viên",15,GOLD,190)
 		elif j<0:
 			var pet=d.pets[i]
 			var n=int(pet.type)

@@ -71,8 +71,11 @@ func setup():
 		if region==regions.get(16) or region==regions.get(15):region.village.meadow.active(region,false)
 		region.set_active(false)
 		region.repair_sites()
-	# The EXP instance must never reuse the campaign's portals or destroyed scenery.
+	# Keep just one private arena in memory and never reuse campaign scenery.
 	var key=-1 if g.rift.active else z.field_id
+	if key==-1 and regions.has(key) and regions[key].zone.field_id!=z.field_id:
+		regions[key].queue_free()
+		regions.erase(key)
 	if not regions.has(key):
 		var resource=preload("res://hamlet/vankhe.gd")
 		if z.id==5: resource=preload("res://hamlet/outlands.gd")

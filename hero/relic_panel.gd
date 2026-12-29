@@ -93,7 +93,7 @@ func draw(h):
 	h.ink.landscape(h,Rect2(74,45,1292,720))
 	h.draw_rect(Rect2(82,53,1276,73),Color(K.LIT,.42))
 	h.tx(117,107,"Nhân vật" if profile else "Pháp khí",33,GOLD,0,h.serif)
-	h.tx(712,100,"%d Xu      ·      %d Ngọc      ·      %d Vàng"%[g.coins,m.jade,m.gold],20,PALE,1,h.bold)
+	h.tx(712,100,"%d Xu      ·      %d Vàng khóa      ·      %d Vàng nạp"%[g.coins,m.locked_gold,m.gold],19,PALE,1,h.bold)
 	h.button(1038,70,180,"Pháp khí" if profile else "Hồ sơ","artifacts" if profile else "profile",true)
 	h.button(1230,70,99,"Đóng","")
 	if profile:profile_page(h,m)
@@ -113,8 +113,8 @@ func draw(h):
 		h.button(1049,698,274,"Cửa hàng"+h.g.shortcuts.hint("boutique"),"boutique",false,39)
 		return
 	h.fit(119,726,note if note else "Thẻ đổi tên   × %d"%m.cards,517,18,JADE)
-	buy(h,652,698,240,"Thẻ đổi tên · 50 Ngọc","card")
-	buy(h,903,698,225,"Thẻ · 25 Vàng","premium")
+	buy(h,652,698,240,"Thẻ · 25 Vàng khóa","card")
+	buy(h,903,698,225,"Thẻ · 25 Vàng nạp","premium")
 	h.button(1142,698,181,"Cửa hàng","boutique",false,39)
 
 func profile_page(h,m):
@@ -320,8 +320,8 @@ func collection(h):
 		h.tx(1035,508,"Đã sở hữu   ·   Chọn ô để trang bị hoặc tháo",18,GOLD,1)
 	else:
 		h.button(764,481,182,"Chưa đạt" if g.cultivation.kills<a[5] or g.cultivation.realm<a[2] else "Nhận miễn phí","relic_claim",false,39)
-		buy(h,956,481,166,"%d Ngọc"%a[6],"jade")
-		buy(h,1132,481,170,"%d Vàng"%ceili(a[6]*.5),"gold")
+		buy(h,956,481,166,"%d Vàng khóa"%ceili(a[6]*.5),"jade")
+		buy(h,1132,481,170,"%d Vàng nạp"%ceili(a[6]*.5),"gold")
 	for slot in 2:
 		var i=r.equipped(g,slot)
 		var label=r.LIST[i][0] if i>=0 else "Trống"
