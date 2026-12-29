@@ -11,8 +11,18 @@
 ## Quy trình
 
 - Tự chọn skill trong `.agents/skills/` dù người dùng không nhắc. Đọc `SKILL.md` của từng skill đã chọn một lần trước khi dùng. Dùng `using-agent-skills` và `using-superpowers` để chọn quy trình, ưu tiên `wuxia-*` và Godot khi thiết kế game.
+- Mỗi lần làm việc liên quan, tự tìm và đọc thêm skill phù hợp trong `tools/` trước khi sửa. Dùng `godot-skill-main/skill/godot/SKILL.md` cho GDScript, cảnh và kiểm thử, `godot-ui-integration-main/SKILL.md` khi tích hợp giao diện, `pixelfx-main/skills/pixelfx/SKILL.md` cho hiệu ứng và hoạt ảnh pixel. Với gán phím và hệ thống nhập, xem `awesome-gamedev-agent-skills-main/skills/disciplines/input-systems/SKILL.md`. Nếu có thư mục mới, đối chiếu mô tả trong `SKILL.md` với công việc. Các bộ mã nguồn, danh mục công cụ chỉ dùng làm tài liệu tham khảo.
+- Giữ kiến trúc giao diện hiện hành của game. Với HUD vẽ bằng GDScript, kiểm tra cả bố cục hiển thị và vùng bấm bằng Godot cục bộ. Ưu tiên các kiểm thử có sẵn và dữ liệu thử tách biệt.
 - Sửa mã dùng `ponytail`, sửa lỗi dùng `systematic-debugging`, xác minh theo `verification-before-completion`. Khi cần TDD, chọn một trong `test-driven-development` hoặc `agent-test-driven-development`.
 - Khi tìm hiểu kiến trúc, xem `graphify-out/THIEN_NGHICH.md`, tra Graphify rồi đối chiếu mã tại dòng được chỉ ra.
+
+## Chọn skill Tu Tiên HD-2D
+
+- Tự chọn theo [danh mục và đường dẫn của dự án](tools/TuTien-HD2D-42-Skills/TuTien-HD2D/DANH-MUC.md) khi công việc liên quan. Tìm theo đúng chủ đề hoặc tên skill, đọc `SKILL.md` ở liên kết tương ứng trước khi làm, kể cả khi người dùng không gõ `$`. Chỉ kết hợp thêm skill khi công việc chạm nhiều hệ.
+- Tu luyện dùng `xianxia-cultivation`, độ kiếp dùng `xianxia-tribulation`, chiêu thức dùng `xianxia-combat`, thuộc tính ngũ hành dùng `xianxia-five-elements`. Luyện đan, pháp bảo và kinh tế lần lượt dùng `xianxia-alchemy`, `xianxia-artifact`, `xianxia-economy`.
+- Tông môn dùng `xianxia-sect`, cốt truyện và kỳ ngộ dùng `xianxia-lore`, hành vi và quan hệ NPC dùng `xianxia-npc-simulation`, lịch và tiến trình ngoại tuyến dùng `xianxia-world-simulation`. Với lưu, tải hoặc nhận quà một lần, xem thêm `save-systems`.
+- Cảnh 3D với nhân vật pixel dùng `godot-hd2d-xianxia` cùng `wuxia-hd2d-art`. Tra danh mục khi làm camera, hình ảnh, âm thanh, HUD, AI, thiết kế, cân bằng và kỹ thuật Godot. Khi đo FPS, dùng bản game ở `tools/awesome-gamedev-agent-skills-main/skills/disciplines/performance-optimization/SKILL.md` để tránh trùng tên với bản tối ưu ứng dụng.
+- Đối chiếu với luật dự án, Đồ Giám, mã và bản lưu hiện có. Các số mẫu, góc camera, kiến trúc, quy tắc giao dịch và công cụ ngoài trong skill chỉ để tham khảo. Giữ cơ chế đã chốt trừ phần người dùng yêu cầu đổi.
 
 ## Đồ họa môi trường
 
