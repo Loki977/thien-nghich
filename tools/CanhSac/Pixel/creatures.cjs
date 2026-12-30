@@ -71,14 +71,17 @@ function ball(p,r,ramp,bias=0){
   put(i,j,cz+l,shade(ramp,n,bias))
  }
 }
-function tri(p,q,r,color){
+function tri(p,q,r,color,tones=null){
  const [x,y,z]=project(p),Q=project(q),R=project(r)
  const dx=Q[0]-x,dy=Q[1]-y,ex=R[0]-x,ey=R[1]-y,det=dx*ey-ex*dy
  if(abs(det)<.001)return
  for(let j=ceil(min(y,Q[1],R[1]));j<=max(y,Q[1],R[1]);j++)
  for(let i=ceil(min(x,Q[0],R[0]));i<=max(x,Q[0],R[0]);i++){
   let u=((i-x)*ey-(j-y)*ex)/det,v=(dx*(j-y)-dy*(i-x))/det
-  if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001)put(i,j,z+u*(Q[2]-z)+v*(R[2]-z),color)
+  if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001){
+   const ink=tones?color[max(0,min(6,round(tones[0]*(1-u-v)+tones[1]*u+tones[2]*v)))]:color
+   put(i,j,z+u*(Q[2]-z)+v*(R[2]-z),ink)
+  }
  }
 }
 function seam(p,q,c,w=1,bias=.6){
@@ -289,7 +292,11 @@ function fox(clip,t,breed=0){
 const forms={
  moon:{draw:(c,t)=>fox(c,t),pitch:.30,clips:['idle','fly','spit','moon','hurt']},
  dragon:{draw:(c,t)=>dragon(c,t),pitch:.32,clips:['idle','fly','bite','coil','hurt']},
- guard:{draw:(c,t)=>guard(c,t),pitch:.29,clips:['idle','walk','storm','strike','hurt']},
+ guard:{draw:(c,t)=>require('./crystal_guard.cjs').draw(c,t),pitch:.43,
+  clips:['idle','walk','strike','storm','invoke','hurt','wings','shatter','sweep'],secondPage:['strike','storm','hurt'],thirdPage:['sweep','invoke']},
+ loi_co_long:{draw:(c,t)=>require('./loi_co_long.cjs').draw(c,t),pitch:.29,
+  clips:['idle','walk','strike','storm','dash','invoke','hurt'],counts:{strike:24},
+  secondPage:['strike','dash'],thirdPage:['storm','invoke']},
  mountain:{draw:(c,t)=>turtle(c,t,false),pitch:.36,clips:['idle','walk','spike','roar','hurt']},
  twin:{draw:(c,t)=>turtle(c,t,true),pitch:.36,clips:['idle','walk','stomp','fire','hurt']}
 }
@@ -311,7 +318,6 @@ function sheet(name,file,clip='idle',t=.16){
  }
  png(file,w*4,h*2,buf)
 }
-if(process.argv[2]==='sheet')sheet(process.argv[3],process.argv[4],process.argv[5],process.argv[6]?Number(process.argv[6]):.16)
 
 // Hinged jaws, paired horns and beard whiskers. The two heads use independent frames.
 function wyrmHead(base,angle,size,jaw,phase,kind){
@@ -457,87 +463,6 @@ function dragon(clip,t){
  }
  let mouth=wyrmHead(head,.13*sin(beat),1.13,jaw,beat,'dragon')
  mark('mouth',mouth);mark('heart',head)
-}
-
-function guard(clip,t){
- const phase=t*TAU,moving=clip==='walk',casting=clip==='storm',hit=clip==='strike'
- const walk=moving?1:0,roll=sin(phase)*walk
- const draw=casting?pulse(0,.57,.73,1,t):hit?pulse(0,.37,.4,.61,t):0
- const swing=hit?pulse(.35,.63,.7,1,t):casting?pulse(.63,.76,.82,1,t):0
- const recoil=clip==='hurt'?sin(t*PI):0
- const flap=max(-.33,sin(phase)*.47+.12+draw*.43-swing*.69)
- const root=[1.6*roll,35+sin(phase)*1.6-3*abs(roll)+draw*4-6*swing-4*recoil,4*swing]
- const chest=off(root,0,23,walk*4+swing*8-draw*3-recoil*6)
- const head=off(chest,0,15+draw*3-3*recoil,5+swing*6)
- for(let s of sides){
-  const lift=max(0,s*roll)
-  const hip=off(root,s*7,-2,0),paw=[s*(10+5*swing),4+11*lift,s*(7+cos(phase)*13*walk)+2]
-  const knee=off(mix(hip,paw,.49),s*3,2+lift*5,8+lift*5)
-  chain([hip,knee,paw],[7.2,5.6,3.9],navy)
-  tube(knee,mix(knee,paw,.68),6.3,4.8,bronze)
-  ball(off(knee,0,0,3.4),5.7,gold)
-  plume(off(knee,0,0,8),off(paw,0,3,5),3.4,gold)
-  collar(knee,paw,.74,.89,5,gold)
-  talons(paw,s,4.9,navy,gold)
-  wing(off(chest,s*8,6,-7),s,flap,.48+.12*walk-.43*draw,55,true)
-  // Dực Vệ opens a second fan of falcon pinions during the windup.
-  for(let i=0;i<6;i++){
-   const base=off(chest,s*10,-4,-10)
-   const end=off(base,s*(19+i*5+draw*9),-36+i*6+flap*14,-24+sin(phase-i*.4)*7)
-   plume(base,end,6,i%2?azure:navy,[s*.25,.3,1],s*2)
-   plume(mix(base,end,.63),end,3,i%2?ice:gold)
-  }
- }
- tube(root,chest,10.5,16.5,navy)
- for(let j=0;j<3;j++){
-  const mid=off(root,0,6+j*4,2.5)
-  tube(mid,off(mid,0,4,0),11+j,12+j,bronze)
-  tube(mid,off(mid,0,1.6,0),11.7+j,12.2+j,gold)
- }
- for(let j=0;j<10;j++){
-  const a=j*TAU/10,k=sin(a),v=cos(a)
-  const hip=off(root,10*k,2,10*v)
-  const hem=off(root,17*k+2*sin(phase+j),-18+4*v+abs(roll)*4,17*v-3*walk)
-  const n=[k,0,v]
-  plume(hip,hem,6.8,j%2?crimson:navy,n)
-  plume(add(hip,n),add(mix(hip,hem,.76),mul(n,4)),4.9,bronze,n)
-  seam(add(hip,n),add(mix(hip,hem,.74),mul(n,6)),gold[4])
- }
- ball(chest,[17,11,12],bronze);ball(off(chest,0,0,5),[15,9,10],gold)
- for(let s of sides){
-  for(let j=0;j<3;j++){
-   plume(off(chest,s*2,2-j*3,15-j),off(chest,s*(18-j),9-j*4,6),3.8, j===1?navy:gold,[s*.5,0,1])
-  }
-  const rootCape=off(chest,s*9,0,-8)
-  const tail=off(root,s*(19+6*sin(phase+s)), -25+7*walk+6*sin(phase),-29-12*walk-9*draw)
-  plume(rootCape,tail,11,crimson,[0,0,-1],s*5)
-  plume(off(rootCape,0,-3,-1),off(tail,s*8,7,-5),4.8,bronze,[0,0,-1],3*s)
-  const shoulder=off(chest,s*16,1,0)
-  const lead=hit&&s<0
-  const elbow=off(shoulder,s*(10+draw*5),-13+draw*14+swing*9,-3-7*walk*roll*s+(lead?16*swing:0))
-  const wrist=off(elbow,s*(4-draw*8-swing*12),-12+draw*27+swing*11,8+draw*4+swing*(lead?15:6)+walk*roll*s*11)
-  tube(shoulder,elbow,6.6,4.3,navy)
-  ball(shoulder,[9,8,9],bronze)
-  ball(off(shoulder,s*1.6,2,0),[9,7,9.4],gold)
-  for(let j=0;j<3;j++){
-   const b=off(shoulder,s*(3+j*1.8),3-j*2,4)
-   plume(b,off(b,s*(11-j),9-j*3,-4),4,gold,[s*.3,0,1])
-  }
-  ball(off(shoulder,s*3,2,8),3.65,navy)
-  ball(off(shoulder,s*3,2,10),2.53,ice,1.3)
-  tube(elbow,wrist,6.2,4.1,navy)
-  collar(elbow,wrist,.1,.3,6.6,gold)
-  collar(elbow,wrist,.63,.91,5.46,gold)
-  plume(off(wrist,s*3,0,0),off(elbow,s*8,4,-4),3.8,bronze)
-  const hand=off(wrist,0,-3+draw*5,2+swing*3)
-  talons(hand,s,4.8,navy,gold,swing*1.15)
-  mark(s<0?'hand':'left',hand)
- }
- ball(off(chest,0,0,14),5.4,bronze)
- ball(off(chest,0,0,16.5),3.8,ice,1.6)
- ball(off(root,0,2,11),4.3,gold);ball(off(root,0,2,14),2.45,crimson,1)
- mark('heart',off(chest,0,0,18))
- mark('mouth',wyrmHead(head,roll*.13-.19*draw+.2*swing,.85,.14+.7*draw,phase,'guard'))
 }
 
 // Separate scutes with a beveled rim. Spines sit on the dome and inherit its roll.
@@ -710,8 +635,8 @@ function turtle(clip,t,twin){
 function bake(name){
  const pages=[[]],clips={},dirs=[],bounds=[0,0,0,0]
  for(const clip of forms[name].clips){
-  const N=['hurt','land'].includes(clip)?12:forms[name].frames||12
-  const page=forms[name].secondPage?.includes(clip)?1:0
+  const N=name==='guard' ? ({strike:18,hurt:6,shatter:15,wings:9,sweep:25}[clip]||12) : forms[name].counts?.[clip]||(['hurt','land'].includes(clip)?12:forms[name].frames||12)
+  const page=forms[name].thirdPage?.includes(clip)?2:forms[name].secondPage?.includes(clip)?1:0
   const frames=pages[page]??=[]
   const list=clips[clip]=[]
   const loop=['idle','fly','walk'].includes(clip)
@@ -736,7 +661,7 @@ function bake(name){
 }
 function writeAtlas(name,frames,page){
  // Tight shelves with transparent gutters. UVs and contact points travel together.
- const width=name==='moon'?2048:['twin','deva','maiden'].includes(name)?4096:3072
+ const width=name==='moon'?2048:['twin','deva','maiden','guard','loi_co_long'].includes(name)?4096:3072
  let x=1,y=1,h=0
  for(const {info,f} of frames.sort((a,b)=>b.f.h-a.f.h)){
   if(x+f.w+1>width){x=1;y+=h+2;h=0}
@@ -792,10 +717,12 @@ if(process.argv[2]==='layout'){
 }
 
 // Share the orthographic rasterizer with the village atlas.
-module.exports={begin,finish,off,mix,ball,tube,tri,collar,seam,plume,chain,pal,sand,navy,gold,ivory,slate,crimson}
+module.exports={begin,finish,off,mix,ball,tube,tri,collar,seam,plume,chain,pal,sand,navy,gold,ivory,slate,crimson,
+ add,sub,mul,unit,cross,dot,view,shade,smooth}
 
 
 Object.assign(module.exports,{bake,forms,mark,frame,wing,wyrmHead,talons,pulse,fire,ice,azure,rose,bronze,pearl,frost,obsidian,white,violet,rock,moss,cloud})
+if(require.main===module && process.argv[2]==='sheet')sheet(process.argv[3],process.argv[4],process.argv[5],process.argv[6]?Number(process.argv[6]):.16)
 if(require.main===module && process.argv[2]==='bake'){
  require('./legends.cjs')
  for(const key of (process.argv.length>3?process.argv.slice(3):Object.keys(forms)))bake(key)

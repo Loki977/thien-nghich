@@ -58,13 +58,13 @@ func render(w,g):
 	var area=Rect2(g.cam-Vector2(110,80),Vector2(1660,1140))
 	if g.lair and g.lair.hp>0 and g.z.id in [7,8] and g.p.distance_squared_to(g.lair.p)<2200000.:
 		var center=g.lair.pack.center
-		if g.z.id==7:
+		if g.z.id==7 and not g.lair.pack.alert:
 			var beat=g.clock*.7
 			var f=fposmod(beat,1.)
 			if f<.24:
 				var ground=w.pin(center+Vector2.from_angle(floor(beat)*2.4)*388.)
 				if area.has_point(ground):bolt(w,ground,750.,floor(beat)+floor(f*16.),(1.-f/.24)*.87)
-		elif scatter<1.1:
+		elif g.z.id==8 and scatter<1.1:
 			var unit=w.region.pixel_scale(center)
 			var elapsed=maxf(0.,scatter)
 			for i in (19 if g.settings.detail>0 else 12):

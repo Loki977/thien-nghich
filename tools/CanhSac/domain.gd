@@ -4,14 +4,15 @@ const SIGNS={
 	14:[7,"Lôi · Vô Diện","ff594e",preload("res://data/kiep_chu.gd").TITLE],
 	1:[4,"Thổ · Sơn Ấn","e4b166","Sơn Quy Cự Thú"],
 	-1:[2,"Thủy · Huyền Giáp","53e6ed","Huyền Quy Hai Đầu"],
-	2:[0,"Kim · Phong Nhận","ffe084","Dực Vệ"],
+	2:[6,"Quang · Tinh Thể","8fe3ff","Dực Vệ"],
 	6:[3,"Hỏa · Xích Diệm","ff5763","Xích Vũ Hầu"],
-	7:[7,"Lôi · Thiên Phạt","baaaff","Nguyệt Ảnh Vệ"],
+	7:[7,"Lôi · Thiên Phạt","baaaff","Lôi Cổ Long"],
 	8:[6,"Quang · Hồ Hỏa","d488ff","Cửu Vỹ Hồ Yêu"]
 }
 
 static func aspect(g,e):
 	if e.has("kiep"):return SIGNS[14]
+	if g.z.id==2 and not e.has("crystal"):return [0,"Kim · Phong Nhận","ffe084","Huyết Ma sứ giả"]
 	return SIGNS[-1 if g.z.id==1 and e.species==g.Zones.TWIN else g.z.id]
 
 static func paint(w,g):
@@ -84,9 +85,9 @@ static func label(ui,e):
 		ui.tx(1001,107,"Pha %d/3  ·  "%e.kiep.phase+tip,15,Color("ffbf82"),1,ui.bold)
 		return
 	var info=aspect(ui.g,e)
-	ui.box(1043,26,156,48,.89)
-	ui.tx(1121,45,info[1],14,ui.GOLD,1,ui.bold)
-	ui.tx(1121,64,"Sát thương +15%" if ui.g.z.id!=1 else "Giảm sát thương 15%",13,Color(info[2]),1,ui.bold)
+	ui.box(887,85,150,48,.89)
+	ui.tx(962,104,info[1],14,ui.GOLD,1,ui.bold)
+	ui.tx(962,123,"Sát thương +15%" if ui.g.z.id!=1 else "Giảm sát thương 15%",13,Color(info[2]),1,ui.bold)
 	if e.has("lives"):
 		ui.box(557,84,326,30,.86,Color("c982f3"),Color("24112e"))
 		ui.tx(575,104,"Tái sinh" if ui.g.clock<e.rebirth_until else "%d / 9 mạng"%e.lives,15,Color("ffdaff"),0,ui.bold)

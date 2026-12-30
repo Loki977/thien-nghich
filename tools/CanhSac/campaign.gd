@@ -3,11 +3,14 @@ extends "res://game.gd"
 # Ground sites are both the telegraph and the collision mask.
 var field_magic=preload("res://tools/CanhSac/elements_fx.gd").new()
 var fox=preload("res://tools/CanhSac/fox_arts.gd").new()
+const Crystal=preload("res://hero/duc_ve.gd")
+const Thunder=preload("res://hero/loi_co_long.gd")
+const EMISSARY_MOVES=[["Huyết Trảo",.82,68,1.2],["Đoạt Phách",1.23,96,.88],["Vạn Hồn Kiếp",1.48,54,1.65]]
 const PATTERNS={
 	14:preload("res://data/kiep_chu.gd").SKILLS,
-	2:[["Song Kiềm",.82,68,1.2],["Độc Vĩ",1.23,96,.88],["Kim Châm",1.48,54,1.65]],
+	2:Crystal.MOVES,
 	6:[["Xích Giác",1.08,79,.65],["Huyết Đề",.97,133,1.32],["Kinh Cức",1.52,67,1.15]],
-	7:[["Long Trảo",.73,80,.95],["Thương Lôi",1.36,71,1.55],["Vân Bộ",1.05,103,.7]],
+	7:Thunder.MOVES,
 	8:[["Mê Hồn",1.25,58,2.85],["Mị Hỏa",1.13,83,2.65],["Phá Không",1.04,55,2.48],
 		["Hồ Hỏa",.94,69,.8],["Cửu Vĩ",1.58,76,1.4],["Huyễn Tâm",1.15,93,1.12]]
 }
@@ -17,9 +20,15 @@ func charge_storm(e):
 	var dir=e.p.direction_to(aim)
 	if dir==Vector2.ZERO:dir=Vector2.RIGHT
 	var side=dir.orthogonal()
-	var count=PATTERNS[z.id].size()
+	if e.has("crystal"):
+		e.crystal.begin(self,e,posmod(e.rage-1,Crystal.MOVES.size()))
+		return
+	if e.has("thunder"):
+		e.thunder.begin(self,e,posmod(e.rage-1,Thunder.MOVES.size()))
+		return
+	var moves=EMISSARY_MOVES if z.id==2 else PATTERNS[z.id]
+	var count=moves.size()
 	var start=(e.rage-1)%count
-	if z.id==7:start=[2,0,1][start]
 	var row=e.get("tuning",{})
 	var index=FoeRules.next_enabled(row,start,count)
 	if index<0:
@@ -29,11 +38,10 @@ func charge_storm(e):
 	e.rage+=posmod(index-start,count)
 	var slot=index%3
 	e.spell=slot
-	var art=PATTERNS[z.id][index]
+	var art=moves[index]
 	var spec=FoeRules.skill(row,index)
 	e.cast_power=spec.get("power",100.)*.01
 	e.art_name=art[0]
-	if emissary and is_same(e,emissary.boss):e.art_name=["Huyết Trảo","Đoạt Phách","Vạn Hồn Kiếp"][slot]
 	e.wind=spec.get("wind",art[1])
 	e.charge=e.wind
 	e.radius=spec.get("radius",art[2])
@@ -60,13 +68,6 @@ func charge_storm(e):
 			e.sites=[e.p,p]
 		62:
 			for i in range(-3,4):e.sites.append(p+side*i*106+dir*abs(i)*39)
-		70:
-			for i in range(-2,3):e.sites.append(p+side*i*98)
-		71:
-			e.sites.append(p)
-			for i in 6:
-				e.sites.append(p+dir.rotated(i*TAU/6)*179)
-		72:e.sites=[e.p,p]
 		80:
 			for i in 5:e.sites.append(p+dir.rotated(i*TAU/5)*83)
 		81:
@@ -77,6 +78,12 @@ func charge_storm(e):
 	music.play("pressure",-11.,.9+slot*.16)
 
 func foe_hit(e):
+	if e.has("thunder"):
+		if e.thunder.skill>=0:e.thunder.advance(self,e,maxf(0.,-e.thunder.time))
+		return
+	if e.has("crystal"):
+		if e.crystal.skill>=0:e.crystal.advance(self,e,e.wind)
+		return
 	if e.k!=6 or not e.has("art_name"):return super(e)
 	if e.get("fox_art",false):
 		fox.release(self,e)
@@ -105,19 +112,19 @@ func foe_hit(e):
 		22,80:
 			for i in range(-1,2):
 				hostile_shots.append({"source":e,"power":e.get("cast_power",1.),"from":e.p,"to":e.target+dir.orthogonal()*i*118.,"age":0.,"radius":46.,"tone":color,"life":.65 if z.id==8 else .41,"height":hero.ride})
-		60,72:
-			var goal=e.sites.back() if z.id==6 else e.target
+		60:
+			var goal=e.sites.back()
 			for i in range(1,13):
 				var loc=e.takeoff.lerp(goal,i/12.)
 				if not z.valid(loc) or not z.can_walk(e.p,loc) or loc.distance_to(e.pack.center)>FoeRules.domain_radius(e):break
 				move_foe(e,loc)
 				burst(loc,4,color,64.)
-		61,71:
-			if hit:stun_end=maxf(stun_end,clock+(.55 if z.id==6 else .75)*FoeRules.control_scale(gear.stats))
+		61:
+			if hit:stun_end=maxf(stun_end,clock+.55*FoeRules.control_scale(gear.stats))
 		82:
 			if hit:e.hp=minf(e.cap,e.hp+e.cap*.018)
 	shake=3.+e.spell
-	music.play("thunder" if z.id==7 else "cast",-7.,.86+.12*e.spell)
+	music.play("cast",-7.,.86+.12*e.spell)
 
 const GATE_POWER=2250
 const BANDS={131:0,150:1,219:2,439:3,443:3,557:4,88:1,406:3,493:3,197:2}
@@ -176,6 +183,8 @@ func gate_hint(to=2):
 func change_zone(zone):
 	if access_zone(zone) and not law.locked():
 		if zone!=customizer.arena:customizer.arena=-1
+		if lair and lair.has("crystal"):lair.crystal.cancel()
+		if lair and lair.has("thunder"):lair.thunder.cancel()
 		field_magic.traces.clear()
 		field_magic.scatter=-1.
 		fox.clear()
@@ -211,8 +220,19 @@ func add_foe(k,pos,species=6,pack=null,elite=false):
 	if z.id>=6:
 		var rank=z.id-6
 		e.title=Zones.BOSS_NAMES[z.id]
-		e.a.guard_pose.key=["simian","selene","deva"][rank]
+		e.a.guard_pose.key=FoeRules.BOSSES.find_key(z.id)
 		e.a.set_meta("aura",[Color("ff9661"),Color("8fe1ff"),Color.WHITE][rank])
+	if z.id==7 and not rift.active:
+		e.thunder=Thunder.new()
+		e.sites=[]
+		e.spell=0
+		e.a.guard_pose.advance(scene,e,p,0.)
+	if z.field_id==2 and not rift.active:
+		e.crystal=Crystal.new()
+		e.a.guard_pose.crystal=e.crystal
+		e.a.guard_pose.advance(scene,e,p,0.)
+		e.sites=[]
+		e.spell=0
 	lair=e
 	if z.id==8:
 		preload("res://tools/CanhSac/Pixel/wing_guard.gd").load_veil()

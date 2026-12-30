@@ -3,6 +3,13 @@ uniform vec3 daylight=vec3(1.);
 render_mode specular_disabled, ambient_light_disabled, cull_disabled;
 uniform int family;
 uniform bool forbidden=false;
+uniform vec4 dunes;
+uniform vec4 vitrified;
+uniform vec4 vortex;
+uniform vec3 shelter[3];
+uniform float sweep_angle;
+uniform vec4 crystal_beam;
+uniform float beam_heat;
 uniform bool jade_city=false;
 uniform bool khe=false;
 uniform sampler2D canopy_map : filter_linear, repeat_disable;
@@ -16,6 +23,7 @@ uniform vec3 biome=vec3(1.0);
 uniform float map_unit;
 uniform vec3 hero;
 uniform vec3 rider;
+uniform vec3 scorpion;
 uniform vec2 travel;
 uniform vec3 gust;
 uniform vec4 skill_blast;
@@ -158,6 +166,15 @@ void fragment(){
 		bool wide=forbidden || jade_city || khe;
 		float fade=1.-smoothstep(wide ? 1.45 : .82,wide ? 3.25 : 1.68,length(rel*vec2(1.,.78)));
 		if(fade>.0 && hash(vec3(floor(FRAGCOORD.xy),1.))<fade*(town ? 1. : .99))discard;
+	}
+	if(family==2 && dunes.z>0.){
+		float d=length((wp.xz-dunes.xy)*vec2(1.,.58));
+		if(hash(vec3(floor(wp.xz*1.4),2.))<dunes.z*(1.-smoothstep(19.,37.,d)))discard;
+	}
+	if(scorpion.z<-.1 && obstacle && VERTEX.z>scorpion.z){
+		vec2 rel=VERTEX.xy-scorpion.xy*VERTEX.z/scorpion.z;
+		float veil=1.-smoothstep(7.5,11.5,length(rel*vec2(.86,1.)));
+		if(hash(vec3(floor(FRAGCOORD.xy),3.))<veil)discard;
 	}
 	if(pit.z>0. && wp.y<pit.w+1.95 && distance(wp.xz,pit.xy)<pit.z) discard;
 	float g=hash(floor(wp*18.));
@@ -350,6 +367,53 @@ void fragment(){
 				EMISSION=mix(EMISSION,crust*.66+vec3(1.1,.66,.08)*heat*heat,cover);
 			}
 		}
+	}
+	if(family==8 && dunes.z>0.){
+		vec2 loc=wp.xz-dunes.xy;
+		float grit=brush(wp.xz*6.);
+		float shore=1.-smoothstep(26.,39.,length(loc*vec2(1.,.58))+grit*4.);
+		float cover=shore*dunes.z;
+		float swell=sin(loc.y*.36+loc.x*.1+sin(loc.x*.32)*1.9);
+		float ripples=sin(loc.y*6.6+loc.x*2.4+3.2*swell+grit*.57);
+		float dune=.42+.24*swell+.12*grit+.048*ripples;
+		vec3 sand=mix(vec3(.31,.088,.078),vec3(1.,.681,.31),dune);
+		if(vortex.z>0.){
+			vec2 q=(wp.xz-vortex.xy)/vortex.z;
+			float r=length(q);
+			float swirl=sin(atan(q.y,q.x+.001)*6.+r*29.+vortex.w*11.+grit);
+			sand=mix(sand,vec3(.084,.019,.086)+r*.28+swirl*.11,1.-smoothstep(.1,1.,r));
+		}
+		if(vitrified.w>0.){
+			vec2 q=wp.xz-vitrified.xy;
+			float r=length(q);
+			float theta=mod(atan(q.y,q.x+.0001)-vitrified.z+TAU,TAU);
+			float melt=step(theta,sweep_angle)*vitrified.w*step(r,61.11);
+			float heat=0.;
+			if(beam_heat>0.){
+				vec2 ray=crystal_beam.zw-crystal_beam.xy;
+				float t=clamp(dot(q,ray)/max(dot(ray,ray),.001),0.,1.);
+				float gap=length(q-t*ray);
+				heat=beam_heat*(1.-smoothstep(.08,2.24,gap+grit*.28));
+				melt=max(melt,heat);
+			}
+			for(int i=0;i<3;i++){
+				vec2 p=shelter[i].xy-vitrified.xy;
+				float along=clamp(dot(q,p)/max(.001,dot(q,q)),0.,1.);
+				melt*=step(shelter[i].z,length(q*along-p));
+			}
+			vec2 uv=wp.xz*.74;
+			float coarse=brush(uv);
+			float facet=brush(uv*2.6+.52*coarse);
+			float spec=.36*(1.-smoothstep(.0,.058,abs(coarse+.24*facet-.53)))+.22*pow(facet,3.);
+			vec3 quartz=mix(vec3(.058,.12,.33),vec3(.32,.58,.82),facet*coarse);
+			quartz+=vec3(.55,.91,1.)*spec+vec3(.74,.23,.57)*pow(grit,6.);
+			sand=mix(sand,quartz,melt*.89);
+			float veins=smoothstep(.42,.69,facet+.25*coarse);
+			sand+=vec3(.85,.23,.08)*heat*(.18+.81*veins);
+		}
+		sand*=mix(vec3(1.),vec3(.29,.32,.68),dunes.w);
+		ALBEDO=mix(ALBEDO,sand,cover);
+		EMISSION=mix(EMISSION,sand*.57,cover);
 	}
 	if(fault_time>=0. && (family==3 || family==0 || family==8) && wp.y<4.6){
 		fault_line(wp.xz,ALBEDO,EMISSION);

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Domain=preload("res://tools/CanhSac/domain.gd")
+const TABLETS=[1,-1,2,6,7,8] # Engraving order in Inscription.png
 const ROCK=[[-15,0],[-21,7],[-25,17],[-24,29],[-21,37],[-21,51],[-20,62],[-14,71],[-8,77],[-3,79],[5,78],[13,74],[18,66],[19,56],[22,48],[22,36],[25,27],[25,16],[20,7],[14,0]]
 const BASE=[[-26,-4],[-28,1],[-27,8],[-22,10],[19,10],[26,9],[28,4],[27,-4]]
 static var inscription:ImageTexture
@@ -11,7 +12,7 @@ var rng=RandomNumberGenerator.new()
 const DIR="res://tools/CanhSac/Pixel/"
 var carving:Image
 func bake(id,atlas):
-	var slot=Domain.SIGNS.keys().find(id)
+	var slot=TABLETS.find(id)
 	carving=atlas.get_region(Rect2i((slot%3)*384,(slot/3)*640,384,640))
 	rng.seed=926
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -34,7 +35,7 @@ func build(id):
 		mineral.code=FileAccess.get_file_as_string("res://tools/CanhSac/stele.gdshader")
 	var mat=ShaderMaterial.new()
 	mat.shader=mineral
-	var slot=Domain.SIGNS.keys().find(id)
+	var slot=TABLETS.find(id)
 	mat.set_shader_parameter("tile",Vector2(slot%3,slot/3))
 	mat.set_shader_parameter("letters",inscription)
 	node.material_override=mat

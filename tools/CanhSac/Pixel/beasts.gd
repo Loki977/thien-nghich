@@ -1,7 +1,7 @@
 extends RefCounted
 # Frames are anchored to the floor for bosses and the flight center for pets.
 const ROOT="res://tools/CanhSac/Pixel/"
-const SCALE={"maiden":.56,"cub1":1.7,"cub2":1.64,"cub3":1.65,"cub4":1.62,"moon":1.76,"dragon":2.05,"simian":.61,"selene":.63,"deva":.56,"guard":.61,"mountain":2.06,"twin":2.23}
+const SCALE={"maiden":.56,"cub1":1.7,"cub2":1.64,"cub3":1.65,"cub4":1.62,"moon":1.76,"dragon":2.05,"simian":.61,"loi_co_long":.39,"deva":.56,"guard":.31,"mountain":2.06,"twin":2.23}
 const LOOP=["idle","fly","walk"]
 static var sets={}
 static var textures={}
@@ -15,8 +15,8 @@ static func sprite(key:String) -> ImageTexture:
 static func enter_map(area,_owns_pet):
 	if area==8:prepare("maiden")
 	else:sets.erase("maiden")
-	var lord={2:"guard",6:"simian",7:"selene",8:"deva"}.get(area,"")
-	for key in ["mountain","twin","guard","simian","selene","deva"]:
+	var lord={2:"guard",6:"simian",7:"loi_co_long",8:"deva"}.get(area,"")
+	for key in ["mountain","twin","guard","simian","loi_co_long","deva"]:
 		if key==lord or (area==1 and key in ["mountain","twin"]):prepare(key)
 		else:sets.erase(key)
 
@@ -33,9 +33,10 @@ static func prepare(key:String):
 		crop.resize(box.size.x*3,box.size.y*3,Image.INTERPOLATE_NEAREST)
 		textures[key+"_face"]=ImageTexture.create_from_image(crop)
 	sets[key]={"texture":ImageTexture.create_from_image(image),"clips":data.clips}
-	# Load the additional combat sheet at map entry, never on the first attack.
-	if data.get("pages",1)==2:
-		sets[key].combat=ImageTexture.create_from_image(Image.load_from_file(file+"_1.png"))
+	# Decode all poses at map entry. The active frame specifies its own page.
+	sets[key].pages=[sets[key].texture]
+	for page in range(1,int(data.get("pages",1))):
+		sets[key].pages.append(ImageTexture.create_from_image(Image.load_from_file(file+"_"+str(page)+".png")))
 	# Keep only the eight resting silhouettes on the CPU for the shatter transition.
 	if key in ["mountain","twin"]:
 		var shards=[]
@@ -87,7 +88,7 @@ static func point(key:String,frame:Array,joint:String) -> Vector2:
 static func paint(canvas,key:String,frame:Array,position=Vector2.ZERO):
 	var size=Vector2(frame[2],frame[3])
 	var target=Rect2(position+Vector2(frame[4],frame[5])*SCALE[key],size*SCALE[key])
-	var sheet=sets[key].combat if frame.size()>7 and frame[7]==1 else sets[key].texture
+	var sheet=sets[key].pages[int(frame[7]) if frame.size()>7 else 0]
 	canvas.draw_texture_rect_region(sheet,target,Rect2(Vector2(frame[0],frame[1]),size))
 
 static func fox_fire(canvas,frame,scale_px,clock,opacity=1.):

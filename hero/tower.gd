@@ -17,7 +17,7 @@ const EXTRA=[
 	["crit_damage","ST bạo kích"],["control_resist","Kháng khống chế"],["crit_reduction","Giảm ST bạo kích"]]
 const PCT_CHANCE=20
 const GUARDS=["Huyền Giáp","Yêu Hồ","Thạch Linh","Phong Lang","Quỷ Tướng"]
-const BOSSES=["Huyết Nha","Bích Xà","Thiên Mục","Ma Viên","Lôi Giao","Quỷ Vương","U Phượng","Cửu Đầu","Thiên Ma"]
+const BOSSES=["Huyết Nha","Bích Xà","Thiên Mục","Lôi Cổ Long","Lôi Giao","Quỷ Vương","U Phượng","Lôi Cổ Long · Ma hóa","Thiên Ma"]
 const TRAITS=["Giáp dày","Kháng thuật","Cường công","Truy kích","Cân bằng"]
 var panel=preload("res://hero/tower_panel.gd").new()
 var rng=RandomNumberGenerator.new()
@@ -192,7 +192,7 @@ static func enemy(n):
 	var title=BOSSES[n/10-1] if boss else GUARDS[kind]
 	var factor=1.06 if boss else 1.
 	var cp=roundi(176000.*pow(26.,(n-1)/98.)*(1.03 if boss else 1.)/100.)*100
-	return {"n":n,"boss":boss,"kind":kind,"title":title,"cp":cp,
+	return {"n":n,"boss":boss,"kind":kind,"title":title,"image":"loi_co_long" if n in [40,80] else "","cp":cp,
 		"hp":roundi((835.+n*9.6)*factor*(1.10 if kind==3 else 1.)),
 		"atk":roundi((136.+n*1.78)*factor*(1.12 if kind==2 else 1.)),
 		"def":roundi((29.+n*.36)*factor*(1.15 if kind in [0,1] else 1.))}

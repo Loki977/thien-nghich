@@ -53,7 +53,7 @@ func eligible(g,e):
 func pick(g,reach,aim):
 	var target=null
 	var best=INF
-	for e in g.foes:
+	for e in g.attack_targets():
 		if g.schools.dist(g.p,e.p)>reach+e.get("body_radius",0.) or not eligible(g,e):continue
 		var score=g.schools.dist(g.p if aim==null else aim,e.p)
 		if score>=best or not g.z.can_walk(g.p,e.p):continue
@@ -446,7 +446,7 @@ func projectile(g,e):
 	e.travel=distance
 	var blocked=distance+.01<finish
 	var found=[]
-	for foe in g.foes:
+	for foe in g.attack_targets():
 		var v=(foe.p-e.origin)/PLANE
 		var along=v.dot(e.dir)
 		var r=a.radius+foe.get("body_radius",0.)
@@ -488,7 +488,7 @@ static func radius(e,i):
 
 func thrust(g,e,i,start,finish):
 	var list=[]
-	for foe in g.foes:
+	for foe in g.attack_targets():
 		if not g.BossRules.inside_lane(foe.p,start,finish,e.spec.radius+foe.get("body_radius",0.)):continue
 		if not eligible(g,foe) or not g.z.can_walk(start,foe.p):continue
 		var along=((foe.p-e.origin)/PLANE).dot(e.dir)

@@ -70,7 +70,11 @@ func _ready():
 	for cue in guardian_sounds:
 		banks[cue]=synth(cue,0.,guardian_sounds[cue])
 	banks["claw"]=synth("claw",0.,.29)
+	banks["sand_rush"]=synth("sand_rush",0.,4.5)
+	banks["gem_bell"]=synth("gem_bell",0.,1.5)
+	banks["gem_charge"]=synth("gem_charge",0.,2.)
 	banks["kiep_heart"]=synth("kiep_heart",0.,.56)
+	banks["taiko"]=synth("taiko",0.,.85)
 	const SLAM="res://audio/rock_slam.wav"
 	var slam=AudioStreamWAV.load_from_file(SLAM) if FileAccess.file_exists(SLAM) else load(SLAM)
 	for cue in ["kiep_slam","quy_slam","quy_crumble"]:
@@ -97,6 +101,20 @@ func synth(key,hz,duration):
 		var v=0.0
 		noise=lerp(noise,rng.randf_range(-1,1),0.31)
 		match key:
+			"taiko":
+				var phase=TAU*(73.*t+.86*(1.-exp(-49.*t)))
+				v=(1.32*sin(phase)+.53*sin(1.52*phase)+.21*sin(2.17*phase))*exp(-5.8*t)
+				v+=noise*(2.4*exp(-69.*t)+.46*exp(-12.*t))
+			"gem_bell":
+				for partial in [1.,2.67,4.13,6.28]:
+					v+=sin(TAU*735.*t*partial)*exp(-1.6*t*partial)/sqrt(partial)
+				v+=noise*exp(-65.*t)
+			"gem_charge":
+				var angle=TAU*t*(290.+185.*u)
+				v=(sin(angle)+.46*sin(2.014*angle)+.28*sin(angle*4.102))*sqrt(u)*2.1
+			"sand_rush":
+				var howl=TAU*t*(88.+91.*u)+sin(t*13.)*.8
+				v=(.47*sin(howl)+.17*sin(howl*3.02)+noise*2.7)*(.42+u*2.)*(1.+.26*sin(t*21.))
 			"quy_growl","quy_roar":
 				var howl=key=="quy_roar"
 				var hz0=86. if howl else 59.

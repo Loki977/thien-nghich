@@ -388,7 +388,7 @@ func gust(g,e):
 	e.travel=finish
 	if start==finish or e.seen.get(0,{}).size()>=a.limit:return
 	var candidates=[]
-	for foe in g.foes:
+	for foe in g.attack_targets():
 		var v=(foe.p-e.origin)/PLANE
 		var x=v.dot(e.dir)
 		var r=foe.get("body_radius",0.)

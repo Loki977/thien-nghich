@@ -69,17 +69,32 @@ Mua hạt ở Đan Phường sẽ tự gieo vào luống. Đến hạn có thể
 | Khu vực | Thủ lĩnh | Cách nhận biết đòn |
 |---|---|---|
 | Đồng Kim Diệp | Sơn Quy, Huyền Quy | Gai và gầm ở dạng đầu. Giậm, phun và quét tia ở dạng hai |
-| Trúc Lâm | Dực Vệ | Song Kiềm kẹp hai bên, Độc Vĩ gây choáng, Kim Châm bắn tỏa |
+| Trúc Lâm | Dực Vệ | Song Nhận Tinh Cương, Địa Châm Tinh Thể, Lưu Sa Nuốt Sao, Thiên Châm Xạ Nhật, Vạn Tinh Lạc, Tinh Vẫn Diệt Thế |
 | Xích Vân Cốc | Xích Vũ Hầu | Xích Giác lao thẳng, Huyết Đề giậm choáng, Kinh Cức dựng hàng gai |
-| Hàn Nguyệt Hồ | Nguyệt Ảnh Vệ | Vân Bộ áp sát, Long Trảo quét ngang, Thương Lôi đánh tâm và sáu điểm |
+| Hàn Nguyệt Hồ | Lôi Cổ Long | Lôi Trảo Liệt Không, Ngũ Cổ Thiên Lôi, Điện Quang Đột Kích, Vạn Lôi Thiên Phạt |
 | Thiên Khuyết | Cửu Vỹ Hồ Yêu | Hồ Hỏa bắn ba luồng, Huyễn Tâm hút máu, Cửu Vĩ xòe quạt |
 
 **Cửu Vỹ Hồ Yêu** có chín mạng trong một lần vào Thiên Khuyết. Rời bản đồ hoặc tải lại sẽ đặt lại số mạng. Mỗi lần tái sinh kéo dài 0,95 giây, hồi đầy máu và chặn sát thương trong khoảng này. Thưởng, nhiệm vụ và kinh nghiệm chỉ tính ở mạng cuối. Quyền sở hữu tọa kỵ lưu cùng nhân vật. Chọn ở F7 → Thú Viên → Cửu Vỹ Hồ Yêu rồi nhấn Y. Tốc độ bay bằng Thanh Loan. [Xem lãnh địa và phần thưởng](LanhDia.html).
 
-Nguyệt Ảnh Vệ gây sát thương Lôi. Sét môi trường chỉ trang trí. Kháng Lôi độc lập với Thủy. Cảnh báo đỏ của đòn đánh vẫn hoạt động sau khi bỏ vòng kết giới. [Khung thoại](DoiThoai.png) dùng VT323 theo [SIL OFL](../Pixel/VT323-OFL.txt).
+Lôi Cổ Long gây sát thương Lôi. Dưới 30% HP, phá ít nhất hai trống trong 8 giây và đứng trong một khe xanh ở hướng trống đã vỡ để né Vạn Lôi Thiên Phạt. Sét môi trường chỉ trang trí. Kháng Lôi độc lập với Thủy. Cảnh báo đỏ của đòn đánh vẫn hoạt động sau khi bỏ vòng kết giới. [Khung thoại](DoiThoai.png) dùng VT323 theo [SIL OFL](../Pixel/VT323-OFL.txt).
 
 Từ thư mục Pixel, chạy lần lượt `node stitches.cjs`, `node legends.cjs`, `node embers.cjs`, `node creatures.cjs bake mountain twin moon cub1 cub2 cub3 cub4` và `node gallery.cjs` để dựng lại. Tà, giáp vai, khóa và dải lụa dùng tọa độ khớp từ hoạt ảnh Vân Trì. Thân áo bên trong vẫn dùng chung. Hai dạng rùa dùng khung riêng cũ, bổ sung phản ứng trúng đòn.
 
 Bản chuyển thể còn dùng chung một số nguyên liệu, giá và hệ trang bị khác tài liệu. Một số bí pháp dùng vùng sát thương thay cho đạn riêng. Chưa đo FPS dài hạn hay kiểm chứng cân bằng cả chiến dịch. Dữ liệu lưu tại máy.
 
 Hình sách [White book của Willdabeast](https://game-icons.net/1x1/willdabeast/white-book.html) theo CC BY 3.0, bỏ nền, đổi màu và ghép huy hiệu trong game. Chi tiết trong `../Pixel/manual.LICENSE.txt`. Xem [thư viện ảnh](index.html).
+
+### Bàn giao Lôi Cổ Long
+
+**Mốc 30/12/2026.** Vào F11 → Thử chiến → Lôi Cổ Long tại Hàn Nguyệt Hồ. Đã bỏ boss cũ, giữ cấp 39, 51.000 HP, 705 công và phần thưởng của bãi. Xem [tư thế nghỉ](dia70.png) và [Ngũ Cổ Thiên Lôi](dia71.png) chụp trong game.
+
+- Mẫu 3D ở [loi_co_long.cjs](../Pixel/loi_co_long.cjs) xuất 768 khung, 8 hướng, 7 động tác. Đã nối lưới qua khớp, thêm lọn bờm, lông vai, hông, cổ chân và lửa động ở đuôi. Sửa mẫu xong chạy `node tools/CanhSac/Pixel/creatures.cjs bake loi_co_long` từ gốc, rồi chạy `gallery.cjs`, `portraits.cjs` và `procession.cjs preview` trong thư mục Pixel.
+- [Logic trận đấu](../../../hero/loi_co_long.gd) dùng chung `boss_cast.gd` với Dực Vệ. Ba chiêu thường hồi sau 6, 14 và 10 giây. Tuyệt kỹ tạm dùng một lần dưới 30% HP. Mỗi trống có 0,9% HP tối đa của boss. Trong 8 giây phải phá ít nhất hai trống và vào khe xanh. Đòn kiếm, ranh giới khe, linh thú, ngắt chiêu và hoàn âm có kiểm thử ở [check_loi_co_long.gd](../../../hero/check_loi_co_long.gd).
+
+**Việc còn dở**
+
+1. Ưu tiên chỉnh camera khi nhân vật đứng phía bắc. Ở 1280 × 720 thanh võ học có thể che trống phía dưới và một phần vòng sét. So lại ở góc nghiêng thứ hai, thử bấm chuột sát viền và né bằng nhân vật cấp 39.
+2. So với ảnh mẫu ở cả tám hướng, nhất là vai nối ngực, khuỷu chân sau, các mảng lông khi vồ chéo và chóp đuôi khuất sau bờm. Kiểm tra lửa động trong Đồ Giám và hình thực ở tháp tầng 40, 80.
+3. Đánh trọn trận bằng trang bị thường để chốt máu trống, sát thương và nhịp dồn của tuyệt kỹ. Nghe lại tiếng trống, khoảng lặng 0,5 giây và sấm sau cú đập. Kiểm thử tự động dùng sát thương cao để tách riêng cơ chế phá trống.
+
+Chạy `godot --headless --path . --script hero/check_loi_co_long.gd -- test offline memory`. Để xem khung hình, bỏ `--headless` và thêm `shots` ở cuối. Kiểm tra thêm `check_duc_ve.gd`, `check_boss_marks.gd`, `check_boss_retreat.gd` và `check_weapon_matrix.gd` khi sửa phần dùng chung.

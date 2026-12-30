@@ -130,6 +130,8 @@ Mặc định tiêu hao 8 MP một lần, tầm 410, hồi cơ sở 2 giây. M�
 
 ## Tìm đúng nơi sửa
 
+Xem [bàn giao Lôi Cổ Long](tools/CanhSac/VanCac/README.md#bàn-giao-lôi-cổ-long) để tiếp tục chỉnh ngoại hình, vùng báo chiêu và trận thử ở Hàn Nguyệt Hồ.
+
 Xem [ghi chú cho phiên sau về kỹ năng vũ khí](docs/he_thong_ky_nang_vu_khi.md#ghi-chú-cho-phiên-sau) để tiếp tục từ đợt gần nhất, tra ma trận chiêu, hiệu ứng và kiểm thử.
 
 | Phần việc | Mã nguồn và dữ liệu |

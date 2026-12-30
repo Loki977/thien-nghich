@@ -39,7 +39,7 @@ func basic(g):
 		"release":first*.85,"first":first,"end":finish,"life":finish+.18,"speed":speed,"count":1,"lock":wait}
 
 func valid(g,e):
-	return e!=null and e.hp>0 and not e.get("returning",false) and is_instance_valid(e.a) and e in g.foes
+	return e!=null and e.hp>0 and not e.get("returning",false) and is_instance_valid(e.a) and e in g.attack_targets()
 
 func dist(p,q):
 	return ((p-q)/PLANE).length()
@@ -47,7 +47,7 @@ func dist(p,q):
 func closest(g,p,r,ignore={},aim=null):
 	var best=null
 	var score=INF
-	for e in g.foes:
+	for e in g.attack_targets():
 		if e.hp<=0 or e.get("returning",false) or ignore.has(e.a.get_instance_id()):continue
 		var d=dist(e.p,p)
 		if d>r+e.get("body_radius",0.):continue
@@ -321,7 +321,7 @@ func portion(a,i):
 
 func ordered(g,center,radius):
 	var list=[]
-	for e in g.foes:
+	for e in g.attack_targets():
 		if e.hp>0 and not e.get("returning",false) and dist(center,e.p)<=radius+e.get("body_radius",0.):
 			list.append(e)
 	list.sort_custom(func(a,b):return (a.p/PLANE).distance_squared_to(center/PLANE)<(b.p/PLANE).distance_squared_to(center/PLANE))
@@ -337,7 +337,7 @@ func projectiles(g,a):
 		var start=maxf(0.,(a.prev-launch)*a.speed)
 		var finish=minf(a.reach,(a.age-launch)*a.speed)
 		var candidates=[]
-		for e in g.foes:
+		for e in g.attack_targets():
 			var v=(e.p-a.origin)/PLANE
 			var x=v.dot(a.dir)
 			var r=a.radius+e.get("body_radius",0.)
@@ -550,6 +550,7 @@ func contact(g,a,e,i,damage):
 		last_sound=g.clock
 	recent=5.
 	a.hits[key]=a.hits.get(key,0)+1
+	if e.has("drum"):return true
 	if a.get("back",false):return true
 	if extra>0.:
 		if not a.has("extra"):g.show_text(e.p,data.forms[form].a[0] if a.branch==1 else data.forms[form].b[0],a.color.to_html(false))

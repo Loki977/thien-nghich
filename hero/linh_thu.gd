@@ -328,7 +328,7 @@ func fly(toward,dt,rate=1.):
 func choose_foe():
 	var best=null
 	var value=INF
-	for e in g.foes:
+	for e in g.attack_targets():
 		if e.hp<=0.: continue
 		if e.has("kiep") and not e.pack.alert:continue
 		var d=distance(e.p,g.p)
@@ -398,14 +398,14 @@ func burst(at,rad,kind,layered=false):
 func tick_bolts(dt):
 	for b in bolts.duplicate():
 		b.age+=dt
-		if b.foe!=null and b.foe in g.foes: b.to=b.foe.p
+		if b.foe!=null and b.foe in g.attack_targets(): b.to=b.foe.p
 		if b.age<b.life: continue
 		bolts.erase(b)
 		burst(b.to,b.radius,&"orb",b.spec.get("element_foley",false))
 		g.strike(b.to,b.radius,b.damage,Vector2.ZERO,-2,-1,b.to,null,b.spec)
 
 func track(dt):
-	if foe!=null and foe in g.foes:
+	if foe!=null and foe in g.attack_targets():
 		center=center.lerp(foe.p,1.-exp(-dt*18.))
 
 func ground_hit(drill):

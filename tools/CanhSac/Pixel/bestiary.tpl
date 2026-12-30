@@ -67,17 +67,23 @@ function sync(){
  highlight('grid',dir);dirty=true
 }
 function rotate(d){dir=(d+8)%8;auto=false;sync()}
-function action(k){clip=k;t=0;highlight('clip',Object.keys(db[key].clips).indexOf(k));sync()}
+function action(k){
+ clip=k;t=0
+ const rows=db[key].clips[k]
+ $('time').max=rows[0].length-1
+ const page=rows[0][0][7]
+ atlas.src='Bestiary/'+key+(page?'_'+page:'')+'.png'
+ highlight('clip',Object.keys(db[key].clips).indexOf(k));sync()
+}
 function select(k){
  key=k
  $('title').textContent=names[k]
  highlight('cast',Object.keys(names).indexOf(k))
  $('clip').replaceChildren()
- for(const c of Object.keys(db[k].clips))button('clip',motion[c],()=>action(c))
+ for(const c of Object.keys(db[k].clips))button('clip',motion[c]||({invoke:'Tụ sao',wings:'Dực Khai',shatter:'Tan vỡ',sweep:'Thiên Châm Xạ Nhật'})[c],()=>action(c))
  atlas=new Image()
  atlas.onload=()=>dirty=true
  atlas.onerror=()=>{$('frame').textContent='Thiếu ảnh'}
- atlas.src='Bestiary/'+k+'.png'
  action(k==='moon'||k==='dragon'?'fly':'walk')
 }
 const views=dirs.map((d,i)=>{
@@ -102,13 +108,13 @@ function tick(now){
  if(playing){
   const speed={moon:12,dragon:7,guard:10,mountain:6,twin:6}
   const prev=Math.floor(t)
-  t=(t+dt*(clip==='idle'||clip==='fly'?speed[key]:clip==='bite'||clip==='spit'?19:clip==='walk'?10:8))%12
+  t=(t+dt*(clip==='idle'||clip==='fly'?speed[key]:clip==='bite'||clip==='spit'?19:clip==='walk'?10:8))%db[key].clips[clip][0].length
   if(Math.floor(t)!==prev)dirty=true
   if(auto&&(turn+=dt)>.82){turn=0;dir=(dir+1)%8;sync()}
  }
  if(dirty){
   const i=Math.floor(t),frames=db[key].clips[clip]
-  $('time').value=i;$('frame').value=String(i+1).padStart(2,'0')+' / 12'
+  $('time').value=i;$('frame').value=String(i+1).padStart(2,'0')+' / '+frames[0].length
   views.forEach((c,d)=>paint(c,frames[d][i]))
   paint($('hero'),frames[dir][i])
   dirty=false

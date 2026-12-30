@@ -336,6 +336,8 @@ func close_game(to_login=false):
 		say("Không thể lưu tiến độ. Kiểm tra thư mục saves.")
 		return
 	exiting=true
+	if lair and lair.has("crystal"):lair.crystal.cancel()
+	if lair and lair.has("thunder"):lair.thunder.cancel()
 	contributions.release(self,save_path)
 	set_process(false)
 	music.shutdown()
@@ -381,7 +383,9 @@ func in_domain(e):
 	return e.p.distance_to(e.pack.center)<=BossRules.domain_radius(e)
 
 func interrupt_boss(e):
+	if e.has("thunder"):e.thunder.cancel()
 	if e.has("kiep"):e.kiep.cancel()
+	if e.has("crystal"):e.crystal.cancel()
 	e.wind=0.
 	if e.has("sites"):e.sites=[]
 	e.velocity=Vector2.ZERO
@@ -405,6 +409,8 @@ func boss_retreat(e,dt):
 		e.stun=0.
 		e.rage=0
 		if e.has("kiep"):e.kiep.reset()
+		if e.has("crystal"):e.crystal.reset()
+		if e.has("thunder"):e.thunder.reset()
 		e.broken=0.
 		e.a.field_alert=false
 		e.erase("blind_until")
@@ -586,6 +592,10 @@ func prepare_emissary():
 		spawn_boss()
 	for e in foes:
 		if e.k==6 and e.species==6:
+			if e.has("crystal"):
+				interrupt_boss(e)
+				e.erase("crystal")
+				e.a.guard_pose.crystal=null
 			emissary=preload("res://hero/emissary.gd").new(self,e)
 			break
 
@@ -1519,9 +1529,17 @@ func guide():
 					path.remove_at(path.size()-1)
 		click_use=false
 
+# Drums are temporary combat targets. They never join packs, grant loot or persist.
+func attack_targets():
+	if not lair or not lair.has("thunder") or not lair.thunder.charging():return foes
+	var targets=foes.filter(func(e):return not is_same(e,lair))
+	for drum in lair.thunder.drums:
+		if drum.hp>0:targets.append(drum)
+	return targets
+
 func nearest_enemy(distance,k=0):
 	var found=null
-	for e in foes:
+	for e in attack_targets():
 		if k!=0 and e.species!=k: continue
 		var d=e.p.distance_to(p)-e.get("body_radius",0.)
 		if d<distance:
@@ -1814,7 +1832,12 @@ func cast(i,mouse=false,click_point=null):
 	var skill=preload("res://skill_rules.gd").basic("j" if i==0 else "q") if i<=1 else {}
 	if i==1:story.apply_wave(skill)
 	var target=nearest_enemy(skill.reach if i==0 or (i==1 and story.wave_path()==0) else [148,420,475,0,0][i])
-	if click_point==null:click_point=scene.from_screen(get_local_mouse_position())
+	if click_point==null:
+		var cursor=get_local_mouse_position()
+		click_point=scene.from_screen(cursor)
+		if mouse and lair and lair.has("crystal") and lair.crystal.core>0:
+			var core=scene.region.desert.anchor(scene,lair,"core")-cam
+			if cursor.distance_to(core)<85.:click_point=lair.p
 	var aim=p.direction_to(click_point)
 	if target and not mouse: aim=p.direction_to(target.p)
 	elif not mouse: aim=face
@@ -1933,26 +1956,31 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 	if panel=="death" or chain_scene():return
 	var basic=skill_data.get("melee",false)
 	var echo=skill_data.get("echo",false)
-	for e in ([single_victim] if single_victim!=null else foes.duplicate()):
+	for victim in ([single_victim] if single_victim!=null else attack_targets().duplicate()):
+		var drum=victim if victim.has("drum") else null
+		if drum!=null and (amount<=0. or drum.hp<=0 or not drum in attack_targets()):continue
+		var e=lair if drum!=null else victim
+		if drum==null and e.has("thunder") and e.thunder.charging():continue
 		if e.has("kiep") and not e.pack.alert and skill_data.get("pet",false):continue
 		if e.get("returning",false):continue
 		if e.has("armor") and p.distance_to(e.pack.center)>BossRules.domain_radius(e):continue
 		if e.has("rebirth_until") and clock<e.rebirth_until:continue
-		if outline!=null and not Geometry2D.is_point_in_polygon(e.p,outline): continue
-		var v=impact_offset(e.p,at,end)
-		var radius=e.get("body_radius",0.)
+		var point=victim.p
+		if outline!=null and not Geometry2D.is_point_in_polygon(point,outline): continue
+		var v=impact_offset(point,at,end)
+		var radius=victim.get("body_radius",0.)
 		if v.length()>r+radius or (v.length()>45+radius and dir.dot(v.normalized())<cut): continue
-		if hits!=-1 and e.get("last",-2)==hits: continue
+		if hits!=-1 and victim.get("last",-2)==hits: continue
 		if story.enemy!=null and story.protected(self,e):continue
 		# A sweep spans several frames. Other attacks can overwrite e.last in between.
 		var hit_amount=amount
 		if skill_data.has("touched"):
-			var key=e.a.get_instance_id()
-			var contact=e.p-v*sunder.PLANE
-			if skill_data.touched.has(key) or not z.can_walk(contact,e.p):continue
+			var key=victim.a.get_instance_id()
+			var contact=point-v*sunder.PLANE
+			if skill_data.touched.has(key) or not z.can_walk(contact,point):continue
 			skill_data.touched[key]=true
 			if skill_data.prior.has(key):hit_amount*=.25
-		if not echo:e.last=hits
+		if not echo:victim.last=hits
 		if e.has("kiep") and e.kiep.raining():
 			if hit_amount>0.:
 				if result!=null:
@@ -1999,6 +2027,23 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 			factor*=1.+exposed
 		if e.k==6 or e.has("title"):factor*=1.+estate.state.crew*.05
 		var dmg=maxi(1,roundi(hit_amount*factor*critical))
+		if drum!=null:
+			var loss=e.thunder.hit_drum(self,drum,dmg)
+			if basic:melee.contact(self,drum.p,56.,"metal")
+			if result!=null:
+				result.confirmed=loss>0
+				result.special="drum"
+			if skill_data.has("confirmed"):skill_data.confirmed=loss>0
+			continue
+		if e.has("crystal") and e.crystal.core>0:
+			var lost=mini(e.crystal.core,dmg)
+			e.crystal.limit_damage(self,e,dmg)
+			if result!=null:
+				result.confirmed=lost>0
+				result.special="core"
+			if skill_data.has("confirmed"):skill_data.confirmed=lost>0
+			damage_number(e.p,lost,false,false,280.,e.a)
+			continue
 		var armored=e.get("armor",0)>0
 		if result!=null:result.armor_before=e.get("armor",0)
 		if e.has("armor"):
@@ -2007,6 +2052,8 @@ func strike(at,r,amount,dir=Vector2.ZERO,cut=-2,hits=-1,end=null,outline=null,sk
 				dmg=roundi(dmg*1.25)
 				effect("slash",e.p,.47,"9dfff9",face,166.)
 			dmg=BossRules.armor_damage(e,dmg)
+			if e.has("crystal"):dmg=e.crystal.limit_damage(self,e,dmg)
+			if e.has("thunder"):dmg=e.thunder.limit_damage(e,dmg)
 			if armored and e.armor==0 and e.hp>dmg:
 				interrupt_boss(e)
 				show_text(e.p-Vector2(0,104),"Vỡ giáp  ×3","ffe280")
@@ -2087,6 +2134,11 @@ func defeat(e):
 		return
 	if e.species==Zones.TWIN:
 		guardian.finish()
+	if e.has("thunder"):e.thunder.cancel()
+	if e.has("crystal"):
+		e.crystal.cancel()
+		e.hp=0
+		scene.region.crystal_death(e)
 	relics.record(self,e)
 	cultivation.defeat(self,e)
 	foes.erase(e)
@@ -2253,6 +2305,8 @@ func check_player_death():
 			return
 		if gear.treasury.workshop.revive(self):return
 		if incarnation.active():incarnation.finish(self)
+		if lair and lair.has("crystal"):lair.crystal.quiet(false)
+		if lair and lair.has("thunder"):interrupt_boss(lair)
 		if lair and lair.has("kiep") and (lair.kiep.raining() or lair.kiep.sweeping() or chain_scene()):
 			interrupt_boss(lair)
 			scene.refresh(0.)
@@ -2504,6 +2558,14 @@ func tick_foes(dt,elapsed=0.):
 		cells[cell].append(e)
 	var aura=schools.matrix.casts.pressure(self)
 	for e in nearby:
+		if e.has("thunder"):
+			e.thunder.tick(self,e,clampf(elapsed,dt,.1))
+			if panel=="death":return
+			continue
+		if e.has("crystal"):
+			e.crystal.tick(self,e,clampf(elapsed,dt,.1))
+			if panel=="death":return
+			continue
 		if e.has("kiep"):
 			# Keep long attacks on active gameplay time even when
 			# the movement step is capped on slower machines.
@@ -2855,6 +2917,9 @@ func _process(dt):
 	if z:music.score.switch_to(music.score.theme_for(self,dt))
 	if panel=="death":
 		death_time+=dt
+		if lair and lair.has("crystal") and lair.crystal.events:
+			lair.crystal.fade(dt)
+			scene.refresh(dt)
 		ui.queue_redraw()
 		return
 	if customizer.opened():return
@@ -2880,6 +2945,8 @@ func _process(dt):
 		trial.tick(dt)
 		return
 	if law.tick(dt):return
+	if lair and lair.has("crystal") and lair.crystal.opening>0.:
+		dt*=lair.crystal.SLOW
 	var elapsed=dt
 	if cultivation.tick_sky(self,elapsed):return
 	if panel=="" or (panel=="cultivation" and hero.meditating):

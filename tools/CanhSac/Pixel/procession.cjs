@@ -119,13 +119,22 @@ function bird(k,c,t){
 }
 
 for (const [i,key] of rigs.entries())forms[key]={draw:(c,t)=>i===3||i===5?bird(i,c,t):steed(i,c,t),pitch:.25,clips:['idle','walk']}
-const lords=['simian','selene','deva']
+const lords=['simian','loi_co_long','deva']
 require('./legends.cjs')
 const all=[...rigs,...lords]
 if(process.argv[2]==='preview'){
  const w=1584,h=1488,buf=Buffer.alloc(w*h*4)
  for(let i=0;i<all.length;i++)for(let j=0;j<6;j++){
   const f=frame(all[i],i<6?'walk':j>3?'storm':'idle',j,.68)
+  if(all[i]==='loi_co_long'){
+   const scale=min(254/f.w,207/f.h)
+   const left=round(132+j*264-f.w*scale/2),top=round(840+(i-6)*216+108-f.h*scale/2)
+   for(let y=0;y<f.h*scale;y++)for(let x=0;x<f.w*scale;x++){
+    const src=(Math.floor(y/scale)*f.w+Math.floor(x/scale))*4
+    f.buf.copy(buf,((top+y)*w+left+x)*4,src,src+4)
+   }
+   continue
+  }
   const y0=(i<6?i*140+108:840+(i-6)*216+174)+f.y,x0=132+j*264+f.x
   for(let y=0;y<f.h;y++)if(y0+y>=0&&y0+y<h)f.buf.copy(buf,((y0+y)*w+x0)*4,y*f.w*4,(y+1)*f.w*4)
  }

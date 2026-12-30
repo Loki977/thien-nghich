@@ -102,6 +102,13 @@ func _input(event):
 
 func cast(i,mouse=false,click_point=null):
 	if knocked_down():return
+	if mouse and click_point==null and lair and lair.has("thunder") and lair.thunder.charging():
+		var cursor=get_local_mouse_position()
+		for drum in lair.thunder.drums:
+			var center=preload("res://shock/thunder_stage.gd").drum_center(scene,drum.p,clock)-cam
+			if drum.hp>0 and cursor.distance_to(center)<drum.body_radius*scene.region.pixel_scale(drum.p):
+				click_point=drum.p
+				break
 	if incarnation.active():return super(i,mouse,click_point)
 	if i==0 and schools.matrix.active(self) and schools.matrix.casts.FORMS.has(schools.matrix.selected):
 		if mouse and click_point==null:click_point=scene.from_screen(get_local_mouse_position())

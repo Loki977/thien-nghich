@@ -1,7 +1,7 @@
 extends RefCounted
 const Storage=preload("res://codex_rules.gd")
 const Zones=preload("res://zones.gd")
-const BOSSES={"mountain":1,"twin":-1,"guard":2,"simian":6,"selene":7,"deva":8,"kiep_chu":14}
+const BOSSES={"mountain":1,"twin":-1,"guard":2,"simian":6,"loi_co_long":7,"deva":8,"kiep_chu":14}
 const RECEIPTS=["blood","shards","coins","forge","essence"]
 const MATERIALS=["seeds","pills","flowers","ore","cores","gather","stones","fur","dew","bone","soul","feather","ice","meat"]
 
@@ -53,7 +53,7 @@ const TRAITS={"accuracy":"Chính xác","crit":"Bạo kích","crit_damage":"Thêm
 const SPECIALTIES={
 	8:{"crit":4.},13:{"crit":5.,"crit_damage":10.},14:{"damage_reduction":3.,"control_resist":10.},
 	15:{"penetration":5.},16:{"crit":5.},17:{"accuracy":2.},18:{"crit_resist":3.},20:{"crit_reduction":10.},
-	"simian":{"crit":5.},"selene":{"accuracy":2.,"crit":5.},"deva":{"crit":6.,"penetration":4.}}
+	"simian":{"crit":5.},"loi_co_long":{"accuracy":2.,"crit":5.},"deva":{"crit":6.,"penetration":4.}}
 
 static func critical(attacker,defender,base):
 	var rate=maxf(0.,attacker.get("crit",0.)-defender.get("crit_resist",0.))

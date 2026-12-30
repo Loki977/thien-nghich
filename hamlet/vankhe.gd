@@ -340,8 +340,7 @@ func make_puppet(k):
 
 func boss_floor(pair,key,pixel_size):
 	var sprite=pair[0]
-	# Render each atlas pixel at exactly 2x, preserving size and joint offsets in world space.
-	var density=2./Beasts.SCALE[key]
+	var density=(1. if key in ["guard","loi_co_long"] else 2.)/Beasts.SCALE[key]
 	if not is_equal_approx(pair[1].scale.x,density):
 		pair[1].scale=Vector2.ONE*density
 		sprite.pixel_size=pixel_size/density
@@ -375,11 +374,19 @@ func draw_boss(src,feet):
 	if boss_card.is_empty():
 		var density=2./Beasts.SCALE[pose.key]
 		var size=Vector2i((Vector2(84,78)*density).ceil())*2
-		boss_card=billboard(Puppet.new(),size,roundi(124*density),.466)
+		if pose.key=="guard":
+			# The cropped 3D frames occupy [-161,162] x [-183,71].
+			boss_card=billboard(Puppet.new(),Vector2i(352,292),205,.466)
+		elif pose.key=="loi_co_long":
+			boss_card=billboard(Puppet.new(),Vector2i(384,304),242,.466)
+		else:boss_card=billboard(Puppet.new(),size,roundi(124*density),.466)
 		boss_card[1].kind=6
 	var sprite=boss_card[0]
 	sprite.visible=true
 	sprite.position=feet
+	if pose.crystal and pose.scorpion:
+		sprite.position.y+=pose.scorpion.lift-pose.scorpion.sink*140.
+	if pose.dragon:sprite.position.y+=pose.dragon.lift
 	sprite.scale=Vector3(src.scale.x,src.scale.y,1.)*3./1.68
 	if pose.key=="deva":
 		# Compare idle silhouettes at equal depth. Never rescale with each step,
@@ -392,7 +399,7 @@ func draw_boss(src,feet):
 	style_card(sprite,"atlas/"+("maiden" if pose.key=="deva" and pose.human else pose.key))
 	boss_floor(boss_card,pose.key,.466)
 	var center=cam.to_local(player[0].global_position+Vector3.UP*1.1)
-	sprite.material_override.set_shader_parameter("guard_rider",center if pose.key=="guard" else Vector3.ZERO)
+	sprite.material_override.set_shader_parameter("guard_rider",center if pose.key in ["guard","loi_co_long"] else Vector3.ZERO)
 	sprite.material_override.set_shader_parameter("flash",smoothstep(0.,.059,src.white_flash)*.50)
 	boss_card[2].render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	var actor=boss_card[1]
@@ -582,6 +589,8 @@ func set_view(dt):
 	var arena_weight=boss_view*(1.-maxf(focus,maxf(ritual,wide)))
 	var arena_zoom=.56 if g.z.id==1 else (.59 if g.z.id>=6 else .74)
 	if g.z.forest:arena_zoom=.635
+	if g.lair and g.lair.has("thunder"):
+		arena_zoom=.47 if g.lair.thunder.skill==g.lair.thunder.NOVA else .53
 	if g.z.id==8 and g.lair and g.lair.hp>0:
 		arena_zoom=.96 if g.lair.a.guard_pose.human else .52
 	var base_zoom=g.z.default_zoom()
@@ -632,7 +641,7 @@ func set_view(dt):
 			if e.id=="phat_tran.ult" and e.paid:
 				var drift=smoothstep(.5,1.1,e.age)*(1.-smoothstep(1.1,1.8,e.age))
 				look+=Vector3(e.dir.x,0.,e.dir.y)*drift*1.8*(1.-arena_weight)
-	if g.lair and (g.z.id>=6 or g.z.forest) and arena_weight>0.:
+	if g.lair and (g.z.id>=6 or g.z.forest or g.lair.has("crystal")) and arena_weight>0.:
 		look=look.lerp(world_point(g.lair.p,32.)/8.,.22*arena_weight)
 	if wide>0.:
 		var d=g.sunder.axis
@@ -890,6 +899,12 @@ func set_view(dt):
 			var pos=world_point(g.lair.p)/8.
 			burn=Vector4(pos.x,pos.z,11.2,1.)
 		for mat in materials:mat.set_shader_parameter("white_fire",burn)
+	if g.z.field_id==2:
+		var mask=Vector3.ZERO
+		if boss_visible and g.lair and g.lair.has("crystal"):
+			mask=cam.to_local(boss_card[0].global_position)
+			mask.y+=4.8
+		for mat in materials:mat.set_shader_parameter("scorpion",mask)
 	for mat in materials:
 		mat.set_shader_parameter("rider",rider)
 		mat.set_shader_parameter("clock",g.clock)
@@ -975,6 +990,12 @@ func destroy_line(start,finish,radius,boss_area=false,cone=null):
 			wreck.shatter(self,item,axis)
 			wrecks.append(wreck)
 			var size=clampf(item.half.length()*3.3,48.,184.)
+			if boss_area and g.lair.has("crystal"):
+				# Preserve the depth-tested wreck. Dust starts on the struck edge.
+				var contact=Geometry2D.get_closest_point_to_segment(item.at,start,finish) if start!=finish else start
+				var hit=item.at+(contact-item.at).rotated(item.angle).clamp(-item.half,item.half).rotated(-item.angle)
+				g.lair.crystal.event("wreck",hit*Vector2(L.S,L.S*D),.83,size)
+				continue
 			g.effect("shock",at,.56,"ff983e",Vector2.ZERO,size)
 			if size>=62.: g.effect("pillar",at,.45,"ffd389",Vector2.ZERO,size*.64)
 			g.burst(at,clampi(int(size*.13),5,21),"ffc55c",size*2.)

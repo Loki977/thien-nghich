@@ -188,6 +188,9 @@ func _draw():
 	if not z or g.panel=="barge": return
 	var rect=Rect2(g.cam-Vector2(60,60),Vector2(1560,930))
 	preload("res://tools/CanhSac/domain.gd").paint(self,g)
+	if g.z.field_id==2 and region.get("desert"):region.desert.paint(self,g)
+	if g.lair and g.lair.has("thunder") and g.lair.hp>0:
+		preload("res://shock/thunder_stage.gd").paint(self,g,g.lair)
 	g.field_loot.draw(self)
 	if g.emissary:g.emissary.draw(self)
 	g.divine.draw(self)

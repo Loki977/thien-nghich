@@ -41,6 +41,7 @@ func combat(key):
 		var a=moves[i]
 		skill_names[Foe.id_for(key)][str(i+first)]=a[0]
 		var spec={"on":true,"power":100,"wind":a[1],"recover":a[3]}
+		if (str(key)=="guard" and i==5) or (str(key)=="loi_co_long" and i==3):spec.erase("recover")
 		if str(key)=="kiep_chu" and i==2:
 			spec.erase("power")
 			spec.erase("wind")

@@ -64,7 +64,7 @@ func start():
 			assert(view.road_distance(q)>6. and q.distance_to(g.z.BOSS_SITES[i])>44.)
 		var e=g.lair
 		assert(e!=null)
-		assert(g.enemy_element(e)=={1:4,2:0,6:3,7:7,8:6}[i])
+		assert(g.enemy_element(e)=={1:4,2:6,6:3,7:7,8:6}[i])
 		print("DOMAIN ",i," ",g.enemy_element(e))
 		g.clock=.63
 		for battle in [false,true]:

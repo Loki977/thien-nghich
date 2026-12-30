@@ -130,6 +130,9 @@ func skill_line(line,index,art):
 	host.label(art[0],466,y,236,38,17,host.PALE,self)
 	var inputs={"on":check}
 	for item in [["wind",717,art[1],.1,20,.01],["recover",886,art[3],.1,60,.01],["power",1055,100,1,5000,1],["radius",1230,art[2],1,1500,1]]:
+		if item[0]=="recover" and ((id=="combat/atlas/guard" and index==5) or (id=="combat/atlas/loi_co_long" and index==3)):
+			host.label("Một lần",item[1],y,154,38,15,host.DIM,self)
+			continue
 		if id=="combat/atlas/kiep_chu" and index==3 and item[0]=="wind":
 			host.label("%.2f s"%art[1],item[1],y,154,38,15,host.DIM,self)
 			continue

@@ -197,7 +197,7 @@ func launch(id,index,point):
 	var enemy=null
 	if id in [18,24]:
 		var closest=a.reach
-		for e in g.foes:
+		for e in g.attack_targets():
 			var d=distance(g.p,e.p)-e.get("body_radius",0.)
 			if d<=closest:
 				closest=d
@@ -241,7 +241,7 @@ func launch(id,index,point):
 			g.hero.spear_pitch=g.scene.region.pitch_sine
 		else:
 			# A direct click locks a foe until impact. Empty ground stays fixed.
-			for e in g.foes:
+			for e in g.attack_targets():
 				if e.hp>0 and e.p.is_equal_approx(point):
 					event.enemy=e
 					break
@@ -256,7 +256,7 @@ func mark(kind,pos,life,axis=Vector2.RIGHT,radius=1.):
 func hit(e,power,id,spec_data={}):
 	# A cast shares its spec across targets and pulses. Confirm each contact separately.
 	spec_data.confirmed=false
-	if not e in g.foes:return false
+	if not e in g.attack_targets():return false
 	g.single_victim=e
 	g.hit_element=id
 	g.strike(e.p,1.,power,Vector2.ZERO,-2,-1,null,null,spec_data)
@@ -273,7 +273,7 @@ func shift(e,to):
 func area(f,fraction):
 	var a=f.a
 	var id=f.id
-	for e in g.foes.duplicate():
+	for e in g.attack_targets().duplicate():
 		var v=(e.p-f.at)/PLANE
 		if v.length()>a.radius+e.get("body_radius",0.):continue
 		var landed=hit(e,f.power*fraction,id,a)
@@ -314,7 +314,7 @@ func update_event(f,dt):
 	var a=f.a
 	var t=f.age
 	var id=f.id
-	if id==114 and f.next==0 and f.enemy!=null and f.enemy in g.foes:
+	if id==114 and f.next==0 and f.enemy!=null and f.enemy in g.attack_targets():
 		if distance(f.origin,f.enemy.p)<=a.reach:f.at=f.enemy.p
 	if id==115:
 		if f.next>=1.:return
@@ -324,7 +324,7 @@ func update_event(f,dt):
 			g.music.play("cut",-5.,.81)
 			terrain.touch(f.at,id,f.axis,a.radius)
 		var end=Spear.progress(t)
-		for e in g.foes.duplicate():
+		for e in g.attack_targets().duplicate():
 			var key=e.a.get_instance_id()
 			if f.seen.has(key):continue
 			var v=(e.p-f.at)/PLANE
@@ -345,7 +345,7 @@ func update_event(f,dt):
 		var prev=(f.at-f.origin)/PLANE
 		var dist=a.reach*minf(1.,t/.60)
 		f.at=f.origin+f.axis*dist*PLANE
-		for e in g.foes.duplicate():
+		for e in g.attack_targets().duplicate():
 			var v=(e.p-f.origin)/PLANE
 			var key=e.a.get_instance_id()
 			var across=absf(v.cross(f.axis))
@@ -359,7 +359,7 @@ func update_event(f,dt):
 			f.next+=30.
 		return
 	if id==24:
-		if not f.enemy in g.foes:
+		if not f.enemy in g.attack_targets():
 			f.life=minf(f.life,t+.15)
 			f.next=a.hits
 			return
@@ -369,8 +369,8 @@ func update_event(f,dt):
 			if landed:mark("blood",f.at,.38,f.axis)
 			if f.next==0:terrain.touch(f.at,id,f.axis,32.)
 			f.next+=1
-			if not f.enemy in g.foes:break
-			if landed and f.next==a.hits:afflict(f.enemy,24,3.1,1.,f.attack*a.poison_pct*.01)
+			if not f.enemy in g.attack_targets():break
+			if landed and f.next==a.hits and not f.enemy.has("drum"):afflict(f.enemy,24,3.1,1.,f.attack*a.poison_pct*.01)
 		return
 	if id==27:sun_height=smoothstep(0.,.55,t)*(1.-smoothstep(3.12,3.78,t))
 	var delay={21:.39,23:a.get("delay",1.1),25:.19,27:.84,101:.68,114:Spear.DROP}[id]
@@ -380,7 +380,7 @@ func update_event(f,dt):
 		area(f,fraction)
 		f.next+=1
 	if id==21 and t>=.39 and t<.39+a.hold:
-		for e in g.foes:
+		for e in g.attack_targets():
 			if not f.seen.get(e.a.get_instance_id(),false):continue
 			var v=(e.p-f.at)/PLANE
 			if v.length()<a.radius and v.length()>18:

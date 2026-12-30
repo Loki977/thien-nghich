@@ -1,6 +1,9 @@
 extends RefCounted
 const Pixel=preload("res://tools/CanhSac/Pixel/beasts.gd")
 var key="guard"
+var crystal
+var scorpion
+var dragon
 var direction=0
 var cast=""
 var release=0.
@@ -44,7 +47,7 @@ func phantom(actor):
 	actor.draw_set_transform(Vector2.ZERO)
 var landing=0.
 var rebirth=0.
-const HUES={"guard":"59ffd5","simian":"ff4766","selene":"ada2ff","deva":"bd66ff"}
+const HUES={"guard":"59ffd5","simian":"ff4766","loi_co_long":"fff27a","deva":"bd66ff"}
 
 # This clock belongs to the source actor, not the reusable drawing viewport.
 func advance(scene,enemy,player,dt,displacement=Vector2.ZERO):
@@ -75,6 +78,25 @@ func advance(scene,enemy,player,dt,displacement=Vector2.ZERO):
 		landing=maxf(0.,landing-dt)
 		if last_sky>.18 and sky<=.18:landing=.34
 		if sky>.18 or enemy.wind>0. or release>0. or rebirth>0.:landing=0.
+	if enemy.has("thunder"):
+		if not dragon:dragon=preload("res://tools/CanhSac/Pixel/thunder_pose.gd").new()
+		var b=enemy.thunder
+		if b.skill>=0:aim=b.axis*b.PLANE
+		elif aim.length()<2.:aim=player-enemy.p
+		var stride=Pixel.bearing(scene,displacement).length()
+		walk_cycle=fposmod(walk_cycle+stride/148.,1.)
+		direction=Pixel.heading(Pixel.bearing(scene,aim),direction)
+		dragon.pose(b,broken,stride>.01,walk_cycle,scene.g.clock)
+		return
+	if crystal:
+		if not scorpion:scorpion=preload("res://tools/CanhSac/Pixel/crystal_pose.gd").new()
+		if crystal.skill>=0:aim=crystal.axis*crystal.PLANE*100.
+		elif aim.length()<2.:aim=player-enemy.p
+		var stride=Pixel.bearing(scene,displacement).length()
+		walk_cycle=fposmod(walk_cycle+stride/110.,1.)
+		direction=Pixel.heading(Pixel.bearing(scene,aim),direction)
+		scorpion.pose(crystal,direction,broken,stride>.01,walk_cycle,scene.g.clock)
+		return
 	if enemy.wind>0.:
 		aim=enemy.target-enemy.p
 		cast=["strike","storm","invoke"][enemy.spell]
@@ -91,6 +113,12 @@ func advance(scene,enemy,player,dt,displacement=Vector2.ZERO):
 
 func paint(actor):
 	actor.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	if dragon:
+		dragon.paint(actor,direction)
+		return
+	if crystal and scorpion:
+		scorpion.paint(actor,direction,crystal)
+		return
 	var clip="idle"
 	var u=actor.phase*.76
 	if key=="deva" and human:
@@ -156,13 +184,6 @@ func paint(actor):
 			actor.draw_texture_rect_region(tex,Rect2(pt-Vector2(.5,1.)*extent,Vector2(1.,1.33)*extent),Rect2(tile*48,64,48,64),Color(Color.WHITE,fox_glow))
 	Pixel.paint(actor,key,frame)
 	if key=="deva" and fox_glow>0.:Pixel.fox_fire(actor,frame,Pixel.SCALE[key],t,fox_glow)
-	var orb=Pixel.point(key,frame,"mouth")
-	if key=="selene" and release>0.:
-		for side in [-1,1]:
-			var path=PackedVector2Array([orb])
-			for j in range(1,8):path.append(orb+Vector2(side*(j*3.+3.*sin(t*34+j*2)),j*2.))
-			actor.draw_polyline(path,Color(hue,.6),2.)
-			actor.draw_polyline(path,Color.WHITE,.75)
 	for i in 4:
 		var flash=pow(maxf(0.,sin(t*3.+i*1.54)),8.)
 		var pos=chest+Vector2.from_angle(i*2.4)*15.

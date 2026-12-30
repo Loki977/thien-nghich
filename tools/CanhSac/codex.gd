@@ -382,6 +382,10 @@ func show_entry(row):
 	bones.disabled=row.kind in ["npc","crowd"]
 	for k in clips:
 		var title=VERB.get(k,k)
+		if row.id=="atlas/guard":
+			title={"strike":"Song Nhận Tinh Cương","storm":"Địa Châm Tinh Thể","sweep":"Thiên Châm Xạ Nhật","invoke":"Tụ sao","wings":"Dực Khai","shatter":"Tan vỡ"}.get(k,title)
+		if row.id=="atlas/loi_co_long" and k in ["strike","storm","dash","invoke"]:
+			title=preload("res://hero/loi_co_long.gd").MOVES[["strike","storm","dash","invoke"].find(k)][0]
 		if row.id==KIEP_ID:
 			title=Kiep.SKILLS[Kiep.ATTACK.find(k)][0] if k in Kiep.ATTACK else KIEP_NAMES.get(k,title)
 		action.add_item(fox.labels.get(k,title) if fox_layers.visible else title)
@@ -513,6 +517,11 @@ func refresh():
 			ext.x=maxf(ext.x,maxf(absf(f[4]),absf(f[4]+f[2]*ratio)))
 			ext.y=maxf(ext.y,-f[5])
 		scale_px=minf(6.,minf(305./ext.x,302./ext.y))
+		if chosen.id in ["atlas/guard","atlas/loi_co_long"]:
+			var lower=0.
+			for f in frames:lower=maxf(lower,f[5]+f[3])
+			scale_px=minf(scale_px,382./(ext.y+lower))
+			art.position.y=243.+(ext.y-lower)*scale_px*.5
 		if tab=="Linh thú":art.position.y=247
 	elif chosen.id==KIEP_ID:
 		var fps=Kiep.CLIPS[k][1]

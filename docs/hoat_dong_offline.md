@@ -86,7 +86,7 @@ Mỗi dạng được thử riêng với trang bị phẩm 2. Thời gian là k�
 | Đồng Kim Diệp | Huyền Quy Hai Đầu | 10 · Luyện Khí tầng 13 | 10.040 | 18.200 | 252 | 44,1 |
 | Trúc Lâm | Dực Vệ | 19 · Trúc Cơ | 37.060 | 21.500 | 310 | 39,6 |
 | Xích Vân Cốc | Xích Vũ Hầu | 29 · Kim Đan | 126.931 | 33.500 | 490 | 67,1 |
-| Hàn Nguyệt Hồ | Nguyệt Ảnh Vệ | 39 · Nguyên Anh | 264.209 | 51.000 | 705 | 95,7 |
+| Hàn Nguyệt Hồ | Lôi Cổ Long | 39 · Nguyên Anh | 264.209 | 51.000 | 705 | 95,7 |
 | Thiên Khuyết | Cửu Vỹ Hồ Yêu | 49 · Hóa Thần | 443.157 | 120.600 | 1.050 | 184,8 |
 
 Kiểm tra đường tới năm đấu trường từ điểm vào. Đã dời cặp rùa, Xích Vũ Hầu và Cửu Vỹ để có thêm chỗ di chuyển. Trong lượt đánh liền hai dạng rùa, bot cấp 10 mất 66 giây, HP thấp nhất 79%. Ba boss đầu cũng đã được thử riêng với phẩm 1 và 3. Thời gian hạ Dực Vệ giảm từ 48,1 xuống 34,6 giây, HP thấp nhất tăng từ 40% lên 83%. Cấm khu giữ Vô Diện Kiếp Chủ cấp 90, lực chiến 3.363.864. Các kiểm tra kỹ năng, giai đoạn, giáp và vật phẩm của Kiếp Chủ đã qua.

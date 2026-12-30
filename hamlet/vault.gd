@@ -10,6 +10,7 @@ var chest
 var turtle=[]
 var debris
 var spikes=[]
+var desert
 const Body=preload("res://tools/CanhSac/Pixel/guardian.gd")
 
 # Relics and battle props share the outdoor terrain, camera and cached region.
@@ -30,6 +31,9 @@ func nature():
 		haunt=preload("res://hamlet/fox_haunt.gd").new()
 		haunt.setup(self)
 	build_chest()
+	if zone.field_id==2:
+		desert=preload("res://shock/crystal_stage.gd").new()
+		build_spikes()
 	if frozen:
 		turtle=billboard(Body.new(),Vector2i(680,540),471,Body.PIXELS)
 		turtle[0].texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -71,6 +75,7 @@ func build_spikes():
 	norm=PackedVector3Array()
 	rgb=PackedColorArray()
 	var colors=["382738","76534b","b37b56","f7bd6d","966345","51343a"]
+	if desert:colors=["e8eeff","8fe3ff","1e5bd8","5234a8","e0415a","9c2060"]
 	for i in 9:
 		var axis=Vector3(cos(i*2.4),0,sin(i*2.4))
 		var radius=8. if i==0 else rng.randf_range(2.8,5.1)
@@ -85,7 +90,7 @@ func build_spikes():
 			tri(base+a,base+a.lerp(b,.09),peak,"ffe397")
 	finish_faces()
 	var spike=get_child(-1)
-	for i in 7:
+	for i in (27 if desert else 7):
 		var part=spike if i==0 else spike.duplicate()
 		if i>0:add_child(part)
 		part.hide()
@@ -106,6 +111,26 @@ func turtle_scale():
 func mouth_screen():
 	var center=cam.unproject_position(turtle[0].global_position)
 	return center+turtle[1].mouth*turtle_scale()+w.g.cam
+
+var smoke:MultiMeshInstance3D
+
+func smoke_pool():
+	if not smoke:
+		smoke=MultiMeshInstance3D.new()
+		var batch=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.use_custom_data=true
+		batch.mesh=QuadMesh.new()
+		batch.instance_count=120
+		smoke.multimesh=batch
+		smoke.extra_cull_margin=200.
+		smoke.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		smoke.material_override=ShaderMaterial.new()
+		smoke.material_override.shader=preload("res://shock/plume.gdshader")
+		smoke.material_override.set_shader_parameter("field",w.g.tempest.cloudmap)
+		smoke.material_override.set_shader_parameter("scorched",true)
+		add_child(smoke)
+	return smoke
 
 func update_guardian():
 	var g=w.g
@@ -177,9 +202,13 @@ func crystal(a,b,r):
 		bar(e+l,b,.43,"71ebff",4)
 		if i%2: bar(a+l*.62,e+l,.32,"61a6e7",4)
 
+func crystal_death(e):
+	if desert:desert.shatter(w.g,e)
+
 func set_view(dt):
 	super.set_view(dt)
 	marks.sync(w.g,field_soil)
+	if desert:desert.sync(self,w.g,dt)
 	if haunt:haunt.update_den(self,w.g)
 	if turtle:update_guardian()
 	chest.visible=w.g.secret_pos!=Vector2.ZERO and w.g.p.distance_to(w.g.secret_pos)<195.

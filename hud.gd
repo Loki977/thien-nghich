@@ -749,7 +749,8 @@ func _draw():
 	if g.note_t>0 and g.panel in ["","cultivation"]:
 		var wid=minf(920.,font.get_string_size(g.note,0,-1,text_size(18)).x+60)
 		var y=757. if g.panel=="cultivation" else 143.
-		if g.panel=="" and g.z.forest and g.lair and boss_visible(g.lair):y=592.
+		if g.panel=="" and g.lair and (g.z.forest or g.lair.has("crystal") or g.lair.has("thunder")) and boss_visible(g.lair):y=592.
+		if g.panel=="":numbers.reserved.append(Rect2(720-wid/2,y,wid,40))
 		box(720-wid/2,y,wid,40,0.9,K.BRASS)
 		fit(720,y+26.,g.note,wid-30,18,GOLD,1)
 	g.gear.notice.draw(self,g)
@@ -891,7 +892,36 @@ func boss_bar(e):
 	health_bar(e.a,450,54,540,17,fraction,life)
 	for i in range(1,10):draw_rect(Rect2(450+54*i,54,1,17),Color("210c25a8"))
 	tx(720,68,"%d / %d    ·    %d%%"%[e.hp,e.cap,ceili(fraction*100.)],14,Color.WHITE,1,bold)
-	if e.wind>0. and e.has("sites"):
+	if e.has("crystal"):
+		var b=e.crystal
+		var name=b.TITLES[b.phase-1]
+		if b.skill>=0:
+			name=e.art_name
+			if b.skill==b.RAIN:name+="  ·  %d/3"%(b.wave+1)
+			if e.wind>0.:name+="  ·  %.1f s"%e.wind
+		var hue=Color("ff9a9e") if b.core>0 else Color("a8eaff")
+		box(470,84,412,39,.92,hue,K.CARD)
+		tx(676,109,name,17,hue,1,bold)
+		if b.core>0:
+			box(470,125,412,40,.94,hue,K.CARD)
+			tx(676,146,"Đánh vào lõi đỏ  ·  %d / %d"%[b.core,b.max_core],16,hue,1,bold)
+			bar(484,153,384,5,float(b.core)/b.max_core,"ff4765")
+		elif b.skill==b.LASER:
+			tx(676,146,"Nấp sau cột tinh thể",16,hue,1,bold)
+	elif e.has("thunder") and e.thunder.skill>=0:
+		var b=e.thunder
+		var hint=e.art_name
+		if b.skill==b.STORM:hint+="  ·  %d/5"%b.wave
+		if e.wind>0.:hint+="  ·  %.1f s"%e.wind
+		var open=b.broken>=2
+		var color=JADE if open else GOLD
+		box(470,84,412,39,.92,color,K.CARD)
+		tx(676,109,hint,17,color,1,bold)
+		if b.charging():
+			box(470,124,412,39,.92,color,K.CARD)
+			tx(676,148,"Đứng trong khe xanh để tránh thiên lôi" if open else "Đánh vỡ hai trống  ·  %d / 2"%b.broken,16,color,1,bold)
+			bar(484,155,384,4,e.wind/e.charge,"6affe1" if open else "ff8c5f")
+	elif e.wind>0. and e.has("sites"):
 		box(556,84,328,39,.92,JADE,K.CARD)
 		var art=e.art_name if e.has("art_name") else g.STORM_ARTS[e.spell]
 		tx(720,110,"%s    ·    %.1f s"%[art,e.wind],18,JADE,1,bold)
